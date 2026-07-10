@@ -1,0 +1,125 @@
+// Typed client for the IPO Setu FastAPI backend.
+const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
+
+export type Severity = "RED" | "AMBER" | "GREEN" | "INFO";
+export interface Finding {
+  rule_id: string; category: string; severity: Severity;
+  title: string; message: string; citation: string; fields: string[];
+}
+export interface ValidationResult {
+  summary: { counts: Record<Severity, number>; verdict: string; total: number };
+  findings: Finding[];
+}
+export interface AiStatus { provider: string; model: string; live: boolean }
+export interface Period {
+  periodId: string; kind: string; label?: string;
+  revenueFromOperationsMn?: number | null; patMn?: number | null;
+  netWorthMn?: number | null; equityShareCapitalMn?: number | null;
+  totalBorrowingsMn?: number | null;
+}
+export interface ExtractionResult {
+  basis: string; gaap?: string; periods: Period[];
+  provenance: { source: string; extractedBy: AiStatus };
+  checks: { period: string; check: string; ok: boolean }[];
+}
+
+export type SegKind = "plain" | "sourced" | "unsourced";
+export interface Segment { kind: SegKind; text: string; factId?: string; source?: string; label?: string }
+export interface NarrativePara { topic: string; text: string; segments: Segment[] }
+export interface AuditFinding { literal: string; context: string; paragraph?: string }
+export interface NarrativeAudit {
+  sourced: number; unsourced: number; benign: number; provenanceGaps: string[];
+  clean: boolean; verdict: string; findings: AuditFinding[];
+}
+export interface ProvItem { factId: string; value: string; label: string; source: string; count: number }
+export interface NarrativeSection {
+  section: string; title: string; paragraphs: NarrativePara[];
+  provenance: ProvItem[]; audit: NarrativeAudit; generatedBy: AiStatus; adversarial: boolean;
+}
+export interface FactItem { id: string; label: string; value: string; source: string }
+export interface NarrativeResult {
+  generatedBy: AiStatus; adversarial: boolean; factSheet: FactItem[]; sections: NarrativeSection[];
+}
+
+export type ReviewStatus = "pending" | "in_review" | "approved" | "flagged";
+export interface ReviewComment { author: string; text: string; at: string }
+export interface ReviewSectionItem {
+  id: string; num: number; title: string; group: string; status: ReviewStatus;
+  comments: ReviewComment[]; updatedAt: string | null; updatedBy: string | null;
+}
+export interface ChecklistItem {
+  id: string; text: string; citation: string; checked: boolean; checkedBy: string | null; checkedAt: string | null;
+}
+export interface AuditEntry { at: string; actor: string; action: string; detail: string }
+export interface ReviewGate {
+  ready: boolean; blockers: string[]; approved: number; flagged: number; pending: number;
+  sectionsTotal: number; checklistDone: number; checklistTotal: number; redFindings: number;
+}
+export interface ReviewSession {
+  id: string; issuer: string; cin: string | null; docType: string; createdAt: string;
+  sections: ReviewSectionItem[]; checklist: ChecklistItem[]; validation: ValidationResult;
+  audit: AuditEntry[]; gate: ReviewGate; certifiedBy?: string; certifiedAt?: string;
+}
+
+async function j<T>(path: string, opts?: RequestInit): Promise<T> {
+  const r = await fetch(BASE + path, {
+    headers: { "Content-Type": "application/json" }, ...opts,
+  });
+  if (!r.ok) {
+    let detail: unknown = await r.text();
+    try { detail = JSON.parse(detail as string); } catch {}
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify((detail as any)?.detail ?? detail));
+  }
+  return r.json() as Promise<T>;
+}
+
+export const api = {
+  aiStatus: () => j<AiStatus>("/api/ai/status"),
+  demo: () => j<any>("/api/demo"),
+  validate: (issuer: any) => j<ValidationResult>("/api/validate", { method: "POST", body: JSON.stringify(issuer) }),
+  extractFinancials: (text: string) =>
+    j<ExtractionResult>("/api/extract/financials", { method: "POST", body: JSON.stringify({ text }) }),
+  extractFinancialsPdf: (pdfBase64: string) =>
+    j<ExtractionResult>("/api/extract/financials", { method: "POST", body: JSON.stringify({ pdfBase64 }) }),
+  narrativeDraft: (issuer: any, adversarial = false) =>
+    j<NarrativeResult>("/api/narrative/draft" + (adversarial ? "?adversarial=true" : ""),
+      { method: "POST", body: JSON.stringify(issuer) }),
+  async generateDap(issuer: any, ai = false): Promise<Blob> {
+    const r = await fetch(BASE + "/api/generate/dap" + (ai ? "?ai=true" : ""), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(issuer),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    return r.blob();
+  },
+  async generateProspectus(issuer: any, ai = false): Promise<Blob> {
+    const r = await fetch(BASE + "/api/generate/prospectus" + (ai ? "?ai=true" : ""), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(issuer),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    return r.blob();
+  },
+  reviewInit: (issuer: any) =>
+    j<ReviewSession>("/api/review/init", { method: "POST", body: JSON.stringify(issuer) }),
+  reviewSection: (sid: string, sectionId: string, body: { status?: ReviewStatus; comment?: string; actor?: string }) =>
+    j<ReviewSession>(`/api/review/${sid}/section/${sectionId}`, { method: "POST", body: JSON.stringify(body) }),
+  reviewChecklist: (sid: string, itemId: string, checked: boolean, actor: string) =>
+    j<ReviewSession>(`/api/review/${sid}/checklist/${itemId}`, { method: "POST", body: JSON.stringify({ checked, actor }) }),
+  reviewCertify: (sid: string, actor: string) =>
+    j<ReviewSession>(`/api/review/${sid}/certify`, { method: "POST", body: JSON.stringify({ actor }) }),
+};
+
+export function download(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result)); // data: URL — backend strips the prefix
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
