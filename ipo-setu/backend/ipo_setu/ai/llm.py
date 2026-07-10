@@ -1,0 +1,157 @@
+"""Provider-agnostic LLM client with structured (JSON-schema) output.
+
+Works with whichever API key is present — Anthropic, Google Gemini, or OpenAI —
+and degrades to a deterministic mock when none is configured, so the pipeline and
+demo run without a key. Provider SDKs are imported lazily inside each branch, so
+this module imports cleanly even when only one (or none) is installed.
+
+Selection order:
+  1. LLM_PROVIDER env var, if set ("anthropic" | "gemini" | "openai" | "mock")
+  2. First provider whose API key is present in the environment
+  3. "mock"
+
+Env vars read:
+  ANTHROPIC_API_KEY            + optional ANTHROPIC_MODEL   (default claude-opus-4-8)
+  GEMINI_API_KEY / GOOGLE_API_KEY + optional GEMINI_MODEL   (default gemini-2.5-pro)
+  OPENAI_API_KEY              + optional OPENAI_MODEL       (default gpt-4o)
+"""
+from __future__ import annotations
+
+import json
+import os
+
+_ANTHROPIC_DEFAULT = "claude-opus-4-8"   # per claude-api skill; set ANTHROPIC_MODEL=claude-fable-5 for max reasoning
+_GEMINI_DEFAULT = "gemini-2.5-pro"
+_OPENAI_DEFAULT = "gpt-4o"
+
+
+class LLMUnavailable(RuntimeError):
+    """Raised by the mock provider when a real completion is required but no key is set."""
+
+
+def _detect_provider() -> str:
+    forced = os.environ.get("LLM_PROVIDER", "").strip().lower()
+    if forced:
+        return forced
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return "anthropic"
+    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
+        return "gemini"
+    if os.environ.get("OPENAI_API_KEY"):
+        return "openai"
+    return "mock"
+
+
+class LLM:
+    """Thin unified client. `complete_json` is the only method the app needs."""
+
+    def __init__(self, provider: str | None = None):
+        self.provider = provider or _detect_provider()
+
+    # ------------------------------------------------------------------ public
+    def info(self) -> dict:
+        return {"provider": self.provider, "model": self._model(), "live": self.provider != "mock"}
+
+    def complete_json(self, system: str, prompt: str, schema: dict,
+                      *, mock_fn=None, max_tokens: int = 8000) -> dict:
+        """Return a dict validated against `schema`. Routes to the active provider.
+        `mock_fn(system, prompt, schema) -> dict` supplies deterministic output when
+        no provider key is set (keeps the demo runnable)."""
+        fn = {
+            "anthropic": self._anthropic_json,
+            "gemini": self._gemini_json,
+            "openai": self._openai_json,
+        }.get(self.provider)
+        if fn is None:  # mock
+            if mock_fn is not None:
+                return mock_fn(system, prompt, schema)
+            raise LLMUnavailable(
+                "No LLM provider key set (ANTHROPIC_API_KEY / GEMINI_API_KEY / OPENAI_API_KEY) "
+                "and no mock provided. Set a key or pass mock_fn.")
+        data = fn(system, prompt, schema, max_tokens)
+        _validate(data, schema)
+        return data
+
+    # ------------------------------------------------------------- model names
+    def _model(self) -> str:
+        return {
+            "anthropic": os.environ.get("ANTHROPIC_MODEL", _ANTHROPIC_DEFAULT),
+            "gemini": os.environ.get("GEMINI_MODEL", _GEMINI_DEFAULT),
+            "openai": os.environ.get("OPENAI_MODEL", _OPENAI_DEFAULT),
+        }.get(self.provider, "mock")
+
+    # ------------------------------------------------------------- Anthropic
+    def _anthropic_json(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:
+        import anthropic  # lazy
+        client = anthropic.Anthropic()  # resolves ANTHROPIC_API_KEY / ant profile
+        model = self._model()
+        strict = _strictify(schema)
+        kwargs = dict(
+            model=model,
+            max_tokens=max_tokens,
+            system=system,
+            output_config={"format": {"type": "json_schema", "schema": strict}, "effort": "high"},
+            messages=[{"role": "user", "content": prompt}],
+        )
+        # Fable requires server-side fallback + no explicit thinking-disable; adaptive is safe on all current models.
+        if not model.startswith("claude-fable"):
+            kwargs["thinking"] = {"type": "adaptive"}
+        resp = client.messages.create(**kwargs)
+        if getattr(resp, "stop_reason", None) == "refusal":
+            raise RuntimeError(f"Anthropic refused the request: {getattr(resp, 'stop_details', None)}")
+        text = next((b.text for b in resp.content if b.type == "text"), "")
+        return json.loads(text)
+
+    # ------------------------------------------------------------- Gemini
+    def _gemini_json(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:
+        import google.generativeai as genai  # lazy
+        genai.configure(api_key=os.environ.get("GEMINI_API_KEY") or os.environ["GOOGLE_API_KEY"])
+        model = genai.GenerativeModel(self._model(), system_instruction=system)
+        # Gemini honors a JSON mime type; embed the schema in the prompt for portability
+        # across genai versions (response_schema typing varies by version).
+        full = prompt + "\n\nReturn ONLY valid JSON matching this JSON Schema:\n" + json.dumps(schema)
+        resp = model.generate_content(
+            full,
+            generation_config={"response_mime_type": "application/json",
+                               "max_output_tokens": max_tokens})
+        return json.loads(resp.text)
+
+    # ------------------------------------------------------------- OpenAI
+    def _openai_json(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:
+        from openai import OpenAI  # lazy
+        client = OpenAI()  # resolves OPENAI_API_KEY
+        resp = client.chat.completions.create(
+            model=self._model(),
+            max_tokens=max_tokens,
+            response_format={"type": "json_schema",
+                             "json_schema": {"name": "extraction", "schema": _strictify(schema),
+                                             "strict": True}},
+            messages=[{"role": "system", "content": system},
+                      {"role": "user", "content": prompt}],
+        )
+        return json.loads(resp.choices[0].message.content)
+
+
+# ---------------------------------------------------------------- helpers
+
+def _strictify(schema: dict) -> dict:
+    """Add additionalProperties:false to every object (required by strict modes)."""
+    import copy
+    s = copy.deepcopy(schema)
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object" and "additionalProperties" not in node:
+                node["additionalProperties"] = False
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(s)
+    return s
+
+
+def _validate(data: dict, schema: dict) -> None:
+    import jsonschema
+    jsonschema.validate(data, schema)

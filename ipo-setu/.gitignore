@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / Next.js
+node_modules/
+.next/
+frontend/tsc-out.txt
+
+# Generated artifacts (regenerate with generate.py / generate_prospectus.py / validate.py)
+backend/out/
+frontend/e2e-shots/
+
+# Runtime state (reviewer sessions are recreated from an issuer)
+backend/data/reviews/
+
+# OS
+Thumbs.db
+.DS_Store

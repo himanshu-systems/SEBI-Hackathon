@@ -1,0 +1,417 @@
+{
+  "identity": {
+    "legalName": "Meridian Precision Components Limited",
+    "formerNames": [
+      { "name": "Meridian Precision Components Private Limited", "changedOn": "2025-09-12", "reason": "Conversion from private limited to public limited company" }
+    ],
+    "cin": "U29253GJ2016PLC091847",
+    "incorporationDate": "2016-04-21",
+    "rocOffice": "Registrar of Companies, Ahmedabad",
+    "conversionToPublicDate": "2025-09-12",
+    "registeredOffice": {
+      "line1": "Plot No. 214/2, Shapar-Veraval Industrial Area",
+      "line2": "Taluka Kotda Sangani",
+      "city": "Rajkot",
+      "state": "Gujarat",
+      "pincode": "360024",
+      "country": "India"
+    },
+    "corporateOffice": null,
+    "website": "www.meridianprecision.in",
+    "email": "info@meridianprecision.in",
+    "telephone": "+91 281 292 4410",
+    "complianceOfficer": {
+      "name": "Priya Nair",
+      "designation": "Company Secretary and Compliance Officer",
+      "email": "cs@meridianprecision.in",
+      "telephone": "+91 281 292 4415"
+    }
+  },
+
+  "offer": {
+    "platform": "NSE_EMERGE",
+    "mechanism": "BOOK_BUILT",
+    "faceValue": 10,
+    "components": {
+      "freshIssue": { "amountMn": 450.0, "shares": null },
+      "offerForSale": [
+        {
+          "sellerName": "Nilesh Vaghasiya",
+          "sellerType": "Promoter Selling Shareholder",
+          "shares": 600000,
+          "amountMn": null,
+          "wacaPerShare": 2.86
+        }
+      ]
+    },
+    "preIpoPlacement": { "intended": true, "capMn": 90.0 },
+    "reservations": { "marketMakerPortionShares": null, "employeeReservationMn": null, "anchorIntended": true },
+    "priceBand": { "floor": null, "cap": null, "fixedPrice": null },
+    "documentDates": { "draftDate": "2026-07-06", "boardApprovalDate": "2026-06-18", "shareholderApprovalDate": "2026-06-27" },
+    "qrCodeUrl": "https://www.meridianprecision.in/investors/drhp"
+  },
+
+  "intermediaries": {
+    "leadManagers": [
+      {
+        "name": "Corniche Capital Advisors Private Limited",
+        "contactPerson": "Aditya Menon",
+        "email": "mb@cornichecapital.in",
+        "telephone": "+91 22 4890 2211",
+        "website": "www.cornichecapital.in",
+        "sebiRegistrationNo": "INM000013275"
+      }
+    ],
+    "registrar": {
+      "name": "Skyline Registry Services Private Limited",
+      "contactPerson": "Pooja Deshmukh",
+      "email": "ipo@skylineregistry.in",
+      "telephone": "+91 22 6260 4400",
+      "website": "www.skylineregistry.in",
+      "sebiRegistrationNo": "INR000004598"
+    },
+    "marketMaker": {
+      "name": "Corniche Securities Private Limited",
+      "contactPerson": "Ravi Bhatt",
+      "email": "mm@cornichesecurities.in",
+      "telephone": "+91 22 4890 2280",
+      "sebiRegistrationNo": "INZ000198735"
+    },
+    "underwriters": [
+      { "name": "Corniche Capital Advisors Private Limited" }
+    ],
+    "statutoryAuditor": {
+      "firmName": "Mehta Toshniwal & Associates",
+      "frn": "118442W",
+      "peerReviewCertNo": "014582"
+    },
+    "certifyingCA": {
+      "firmName": "Doshi Bhagat & Co.",
+      "frn": "132201W",
+      "certificates": [
+        { "purpose": "WACA", "date": "2026-07-02" },
+        { "purpose": "KPI", "date": "2026-07-02" }
+      ]
+    }
+  },
+
+  "business": {
+    "overview": "Our Company is engaged in the manufacture of high-precision machined components and sub-assemblies, catering primarily to the automotive, agricultural equipment and industrial machinery sectors. Our business model combines in-house design support, CNC and VMC based precision machining, quality assurance and just-in-time delivery capabilities, enabling us to serve as a preferred supply-chain partner to original equipment manufacturers and Tier-I suppliers across India and select export markets.",
+    "verticals": [
+      {
+        "name": "Precision Machined Components",
+        "description": "Manufacture of high-tolerance turned, milled and ground components, including shafts, bushings, housings, flanges and couplings, supplied to automotive OEMs and Tier-I suppliers.",
+        "revenueByPeriod": { "FY2026": 1049.32, "FY2025": 903.55, "FY2024": 789.31 }
+      },
+      {
+        "name": "Sub-Assemblies and Kitting",
+        "description": "Assembly of machined components into ready-to-fit sub-assemblies and kits, including gear sub-assemblies and hydraulic manifold assemblies, reducing vendor consolidation effort for our customers.",
+        "revenueByPeriod": { "FY2026": 374.24, "FY2025": 283.65, "FY2024": 189.13 }
+      }
+    ],
+    "industriesServed": "We serve the automotive (passenger and commercial vehicles), agricultural equipment and industrial machinery industries.",
+    "customerClasses": ["original equipment manufacturers (OEMs)", "Tier-I automotive suppliers", "agricultural equipment manufacturers", "export customers in the Middle East and Europe"],
+    "segmentReporting": { "single": true, "basis": "business" },
+    "geographies": {
+      "statesCount": 11,
+      "utCount": 1,
+      "narrative": "As on the date of the Draft Red Herring Prospectus, we supply components to customers located across 11 states and 1 union territory in India, with a concentration in the western automotive manufacturing corridors of Gujarat and Maharashtra. Our export sales are made to customers in the United Arab Emirates, Germany and Italy, and constituted 8.42% of our revenue from operations for Fiscal 2026.",
+      "topStatesByRevenue": [
+        { "state": "Gujarat", "revenueSharePct": 46.21 },
+        { "state": "Maharashtra", "revenueSharePct": 22.85 },
+        { "state": "Haryana", "revenueSharePct": 9.14 }
+      ]
+    },
+    "facilities": [
+      { "kind": "manufacturing", "location": "Shapar-Veraval Industrial Area, Rajkot, Gujarat", "tenure": "owned", "detail": "our primary manufacturing facility comprising 86 CNC and VMC machines as of March 31, 2026" },
+      { "kind": "manufacturing", "location": "Metoda GIDC, Rajkot, Gujarat", "tenure": "leased", "detail": "a supplementary machining unit commissioned in Fiscal 2025" },
+      { "kind": "warehouse", "location": "Chakan, Pune, Maharashtra", "tenure": "leased", "detail": "a finished-goods warehouse serving customers in western India" }
+    ],
+    "customerConcentration": {
+      "applicable": true,
+      "byPeriod": {
+        "FY2026": { "top5AmountMn": 887.45, "top5Pct": 62.34, "top10AmountMn": 1112.08, "top10Pct": 78.12 },
+        "FY2025": { "top5AmountMn": 781.18, "top5Pct": 65.8, "top10AmountMn": 966.97, "top10Pct": 81.45 },
+        "FY2024": { "top5AmountMn": 687.06, "top5Pct": 70.22, "top10AmountMn": 832.65, "top10Pct": 85.1 }
+      }
+    },
+    "supplierConcentration": { "top10PctByPeriod": { "FY2026": 64.18, "FY2025": 67.92, "FY2024": 71.35 } },
+    "strengths": [
+      { "text": "Established relationships with marquee automotive OEMs and Tier-I suppliers, with an average relationship length of over 8 years with our top 10 customers", "sourcedClaim": false },
+      { "text": "Among the leading precision machining suppliers in the Saurashtra auto-components cluster in terms of installed CNC capacity", "sourcedClaim": true },
+      { "text": "In-house design support and quality systems certified to IATF 16949:2016, enabling participation in new platform development programmes of our customers", "sourcedClaim": false },
+      { "text": "Track record of consistent growth in financial performance, with revenue from operations growing at a CAGR of 20.63% between Fiscal 2024 and Fiscal 2026", "sourcedClaim": false },
+      { "text": "Experienced promoters supported by a professional management team with deep domain knowledge in precision engineering", "sourcedClaim": false }
+    ],
+    "strategies": [
+      "Expand our installed machining capacity through the proposed addition of CNC and VMC machines funded from the Net Proceeds",
+      "Deepen wallet share with existing customers by expanding our sub-assembly and kitting vertical",
+      "Grow export revenues in the Middle East and European markets, leveraging the China-plus-one sourcing shift",
+      "Pursue operational efficiencies through automation, in-process quality instrumentation and lean manufacturing initiatives"
+    ],
+    "employees": { "FY2026": 412, "FY2025": 351, "FY2024": 308 },
+    "exports": {
+      "byPeriod": {
+        "FY2026": { "domesticMn": 1303.68, "exportMn": 119.88 },
+        "FY2025": { "domesticMn": 1114.19, "exportMn": 73.01 },
+        "FY2024": { "domesticMn": 930.69, "exportMn": 47.75 }
+      },
+      "markets": "United Arab Emirates, Germany and Italy"
+    }
+  },
+
+  "financials": {
+    "basis": "standalone",
+    "gaap": "IndAS",
+    "periods": [
+      {
+        "periodId": "FY2026",
+        "label": "As at and for the Financial Year ended March 31, 2026",
+        "shortLabel": "Fiscal 2026",
+        "phraseLabel": "the Financial Year ended March 31, 2026",
+        "kind": "fiscal",
+        "endDate": "2026-03-31",
+        "equityShareCapitalMn": 165.0,
+        "netWorthMn": 408.17,
+        "revenueFromOperationsMn": 1423.56,
+        "otherIncomeMn": 12.48,
+        "pbtMn": 131.07,
+        "patMn": 96.32,
+        "financeCostsMn": 24.18,
+        "depreciationAmortisationMn": 38.92,
+        "totalBorrowingsMn": 210.34,
+        "cashFlowOperatingMn": 84.21,
+        "cashFlowInvestingMn": -96.45,
+        "cashFlowFinancingMn": 18.73,
+        "tradeReceivablesMn": 312.4,
+        "operatingProfitMn": 181.69,
+        "weightedAvgShares": 16187671,
+        "sharesOutstandingEnd": 16500000
+      },
+      {
+        "periodId": "FY2025",
+        "label": "As at and for the Financial Year ended March 31, 2025",
+        "shortLabel": "Fiscal 2025",
+        "phraseLabel": "the Financial Year ended March 31, 2025",
+        "kind": "fiscal",
+        "endDate": "2025-03-31",
+        "equityShareCapitalMn": 160.0,
+        "netWorthMn": 289.35,
+        "revenueFromOperationsMn": 1187.2,
+        "otherIncomeMn": 8.34,
+        "pbtMn": 92.45,
+        "patMn": 68.11,
+        "financeCostsMn": 21.06,
+        "depreciationAmortisationMn": 34.15,
+        "totalBorrowingsMn": 189.72,
+        "cashFlowOperatingMn": 61.02,
+        "cashFlowInvestingMn": -44.38,
+        "cashFlowFinancingMn": -8.11,
+        "tradeReceivablesMn": 246.75,
+        "operatingProfitMn": 139.32,
+        "weightedAvgShares": 16000000,
+        "sharesOutstandingEnd": 16000000
+      },
+      {
+        "periodId": "FY2024",
+        "label": "As at and for the Financial Year ended March 31, 2024",
+        "shortLabel": "Fiscal 2024",
+        "phraseLabel": "the Financial Year ended March 31, 2024",
+        "kind": "fiscal",
+        "endDate": "2024-03-31",
+        "equityShareCapitalMn": 160.0,
+        "netWorthMn": 221.24,
+        "revenueFromOperationsMn": 978.44,
+        "otherIncomeMn": 6.12,
+        "pbtMn": 71.88,
+        "patMn": 53.36,
+        "financeCostsMn": 18.44,
+        "depreciationAmortisationMn": 30.87,
+        "totalBorrowingsMn": 165.3,
+        "cashFlowOperatingMn": 48.77,
+        "cashFlowInvestingMn": -52.13,
+        "cashFlowFinancingMn": 6.85,
+        "tradeReceivablesMn": 198.6,
+        "operatingProfitMn": 115.07,
+        "weightedAvgShares": 16000000,
+        "sharesOutstandingEnd": 16000000
+      }
+    ],
+    "kpis": [
+      { "name": "Number of CNC and VMC machines", "unit": "number", "kind": "operational", "byPeriod": { "FY2026": 86, "FY2025": 71, "FY2024": 63 }, "definition": "Number of CNC and VMC machines installed across our manufacturing facilities as of the last day of the relevant Fiscal." },
+      { "name": "Capacity utilisation", "unit": "%", "kind": "operational", "byPeriod": { "FY2026": 78.4, "FY2025": 74.2, "FY2024": 69.8 }, "definition": "Capacity utilisation is calculated as actual machine hours utilised divided by available machine hours for the relevant Fiscal." },
+      { "name": "Number of active customers", "unit": "number", "kind": "operational", "byPeriod": { "FY2026": 112, "FY2025": 97, "FY2024": 85 }, "definition": "Customers billed at least once during the relevant Fiscal." },
+      { "name": "Export revenue as % of revenue from operations", "unit": "%", "kind": "operational", "byPeriod": { "FY2026": 8.42, "FY2025": 6.15, "FY2024": 4.88 }, "definition": "Revenue from customers located outside India as a percentage of revenue from operations." },
+      { "name": "Revenue from operations", "unit": "₹ in million", "kind": "financial-gaap", "byPeriod": { "FY2026": 1423.56, "FY2025": 1187.2, "FY2024": 978.44 }, "definition": "Revenue from operations as per the Restated Financial Information." },
+      { "name": "Profit after tax", "unit": "₹ in million", "kind": "financial-gaap", "byPeriod": { "FY2026": 96.32, "FY2025": 68.11, "FY2024": 53.36 }, "definition": "Restated profit for the year." },
+      { "name": "EBITDA", "unit": "₹ in million", "kind": "financial-nongaap", "byPeriod": { "FY2026": 181.69, "FY2025": 139.32, "FY2024": 115.07 }, "definition": "EBITDA is calculated as restated profit before tax plus finance costs and depreciation and amortisation expense, less other income." },
+      { "name": "EBITDA Margin", "unit": "%", "kind": "financial-nongaap", "byPeriod": { "FY2026": 12.76, "FY2025": 11.74, "FY2024": 11.76 }, "definition": "EBITDA as a percentage of revenue from operations." },
+      { "name": "Return on Net Worth", "unit": "%", "kind": "financial-nongaap", "byPeriod": { "FY2026": 23.6, "FY2025": 23.54, "FY2024": 24.12 }, "definition": "Restated profit after tax as a percentage of Net Worth as at the end of the relevant Fiscal." },
+      { "name": "Return on Capital Employed", "unit": "%", "kind": "financial-nongaap", "byPeriod": { "FY2026": 18.42, "FY2025": 16.85, "FY2024": 15.9 }, "definition": "ROCE is calculated as EBIT divided by capital employed, where capital employed is the sum of Net Worth and total borrowings less cash and cash equivalents." },
+      { "name": "Debt to Equity Ratio", "unit": "times", "kind": "financial-nongaap", "byPeriod": { "FY2026": 0.52, "FY2025": 0.66, "FY2024": 0.75 }, "definition": "Total borrowings divided by Net Worth as at the end of the relevant Fiscal." }
+    ],
+    "kpiCertification": { "certDate": "2026-07-02", "auditCommitteeResolutionDate": "2026-06-30" },
+    "auditorQualifications": { "status": "none" }
+  },
+
+  "capitalStructure": {
+    "authorizedCapitalMn": 250.0,
+    "sharesOutstanding": 16500000,
+    "holders": [
+      { "name": "Nilesh Vaghasiya", "category": "promoter", "shares": 9600000, "isSellingShareholder": true, "waca": 2.86, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 2.86 },
+      { "name": "Bhavika Vaghasiya", "category": "promoter", "shares": 3150000, "isSellingShareholder": false, "waca": 1.95, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 1.95 },
+      { "name": "Vaghasiya Family Trust", "category": "promoter_group", "shares": 750000, "waca": 1.5 },
+      { "name": "Ashwin Mehta", "category": "public", "shares": 900000, "waca": 12.4 },
+      { "name": "Saurin Capital LLP", "category": "public", "shares": 600000, "waca": 18.75 },
+      { "name": "Devanshi Patel", "category": "public", "shares": 500000, "waca": 12.4 },
+      { "name": "Kalpesh Trivedi", "category": "public", "shares": 500000, "waca": 28.0 },
+      { "name": "Riddhi Ventures Private Limited", "category": "public", "shares": 500000, "waca": 45.0, "sharesAcquiredLast1Yr": 500000, "wacaLast1Yr": 45.0 }
+    ],
+    "corporateActions": [
+      { "kind": "preferential", "date": "2025-11-14", "detail": "Preferential allotment of 500,000 Equity Shares of face value of ₹ 10 each at a price of ₹ 45 per Equity Share to Riddhi Ventures Private Limited" }
+    ],
+    "periodWaca": {
+      "last1Yr": { "waca": 45.0, "rangeLow": 45.0, "rangeHigh": 45.0 },
+      "last18Mo": { "waca": 45.0, "rangeLow": 45.0, "rangeHigh": 45.0 },
+      "last3Yr": { "waca": 42.38, "rangeLow": 28.0, "rangeHigh": 45.0, "footnote": "Includes a secondary transfer of 100,000 Equity Shares at ₹ 28 per Equity Share in August 2023." }
+    }
+  },
+
+  "people": {
+    "promoters": [
+      {
+        "name": "Nilesh Vaghasiya",
+        "kind": "individual",
+        "pronoun": "He",
+        "designations": ["Chairman and Managing Director"],
+        "qualifications": ["a bachelor's degree in mechanical engineering from Saurashtra University, Rajkot"],
+        "experienceYears": 22,
+        "experienceDomain": "the precision engineering and auto-components industry",
+        "priorAssociations": ["Fieldking Engineering Works, as a production supervisor"],
+        "associatedSince": "April 2016",
+        "responsibilities": "the overall strategic direction, business development and operations of our Company",
+        "din": "07458213"
+      },
+      {
+        "name": "Bhavika Vaghasiya",
+        "kind": "individual",
+        "pronoun": "She",
+        "designations": ["Whole-Time Director"],
+        "qualifications": ["a bachelor's degree in commerce from Saurashtra University, Rajkot"],
+        "experienceYears": 14,
+        "experienceDomain": "finance and administration functions in the manufacturing sector",
+        "associatedSince": "April 2016",
+        "responsibilities": "the finance, human resources and administration functions of our Company",
+        "din": "07458227"
+      }
+    ],
+    "promoterGroup": [
+      { "name": "Vaghasiya Family Trust", "relationship": "Trust settled by the Promoters" }
+    ],
+    "directors": [
+      { "name": "Nilesh Vaghasiya", "designation": "Chairman and Managing Director", "din": "07458213", "isKmp": true },
+      { "name": "Bhavika Vaghasiya", "designation": "Whole-Time Director", "din": "07458227", "isKmp": true },
+      { "name": "Jayesh Dholakia", "designation": "Non-Executive Director", "din": "08114592" },
+      { "name": "Meera Shah", "designation": "Independent Director", "din": "09231184" },
+      { "name": "R. Krishnan", "designation": "Independent Director", "din": "06874451" },
+      { "name": "Paresh Gandhi", "designation": "Independent Director", "din": "08997263" }
+    ],
+    "kmp": [
+      { "name": "Ketan Sanghvi", "designation": "Chief Financial Officer" },
+      { "name": "Priya Nair", "designation": "Company Secretary and Compliance Officer" }
+    ],
+    "seniorManagement": [
+      { "name": "Rajesh Iyer", "designation": "Vice President – Operations" }
+    ],
+    "groupCompanies": [
+      { "name": "Meridian Toolings LLP", "hasMaterialLitigation": false }
+    ],
+    "subsidiaries": []
+  },
+
+  "objects": {
+    "items": [
+      {
+        "kind": "capex",
+        "particulars": "Funding capital expenditure towards purchase of additional CNC and VMC machines and construction of an additional manufacturing shed at our facility at Shapar-Veraval Industrial Area, Rajkot, Gujarat",
+        "briefDescription": "In order to enhance our existing machining capacity and cater to committed platform programmes of our customers, we propose to install 24 additional CNC and VMC machines and construct an additional manufacturing shed of approximately 3,200 square metres at our existing facility.",
+        "amountMn": 212.4
+      },
+      {
+        "kind": "working_capital",
+        "particulars": "Funding the working capital requirements of our Company",
+        "briefDescription": "Our business is working-capital intensive, requiring continuous funding for procurement of raw materials (steel and aluminium bar stock), maintenance of inventory and extension of credit to customers in line with industry practice.",
+        "amountMn": 150.0
+      },
+      {
+        "kind": "general_corporate",
+        "particulars": "General corporate purposes(1)",
+        "briefDescription": "Deployment towards general corporate purposes, subject to the cap prescribed under the SEBI ICDR Regulations.",
+        "amountMn": null
+      }
+    ],
+    "issueExpensesMn": null,
+    "monitoringAgencyRequired": false
+  },
+
+  "legal": {
+    "materialityPolicy": {
+      "civilThresholdDescription": "Civil proceedings where the amount involved exceeds 2% of the restated profit after tax of the Company for the most recent full Fiscal, or which are otherwise material in the opinion of the Board",
+      "boardResolutionDate": "2026-06-18"
+    },
+    "litigation": [
+      { "entityClass": "company", "direction": "against", "category": "tax", "count": 2, "amountMn": 8.42 },
+      { "entityClass": "company", "direction": "by", "category": "material_civil", "count": 1, "amountMn": 4.15, "description": "Recovery suit filed by the Company against a customer for outstanding dues" },
+      { "entityClass": "promoters", "direction": "against", "category": "tax", "count": 1, "amountMn": 1.28 }
+    ],
+    "groupCompanyLitigationStatement": true,
+    "regulatoryDeclarations": {
+      "debarredBySebi": false,
+      "wilfulDefaulter": false,
+      "fugitiveEconomicOffender": false,
+      "promoterChangeLastYear": false,
+      "insolvencyProceedings": false,
+      "bifrReferred": false
+    },
+    "governmentApprovals": [
+      { "approval": "Consent to Operate under the Air and Water Acts from the Gujarat Pollution Control Board", "status": "obtained" },
+      { "approval": "Factory licence for the Metoda GIDC unit", "status": "obtained" }
+    ]
+  },
+
+  "industry": {
+    "reportSource": "D&B Report",
+    "reportProvider": "Dun & Bradstreet Information Services India Private Limited",
+    "reportDate": "2026-06-15",
+    "summaryParagraphs": [
+      "The Indian auto-components industry recorded a turnover of approximately ₹ 6.6 lakh crore in Fiscal 2025 and is projected to grow at a CAGR of 9-11% through Fiscal 2030, supported by rising vehicle production, increasing localisation of high-precision parts and growing export demand as global OEMs diversify their supply chains. The precision machined components segment, which serves engine, transmission, chassis and hydraulic applications, is expected to outpace overall industry growth on account of rising per-vehicle machining content and the migration of global sourcing to India under China-plus-one strategies.",
+      "Government initiatives, including the Production Linked Incentive (PLI) scheme for automobiles and auto components and improving industrial infrastructure in machining clusters such as Rajkot, Pune and Chennai, are strengthening the competitiveness of Indian precision component manufacturers. The Rajkot-Saurashtra cluster, with its dense ecosystem of forging, casting and machining units, has emerged as one of the leading supply bases for turned and machined automotive components in India.",
+      "Demand from the agricultural equipment and industrial machinery segments provides a countercyclical buffer to automotive demand, while the transition to electric vehicles is creating new machining opportunities in motor housings, battery enclosures and drivetrain components, partially offsetting the anticipated decline in internal-combustion-specific parts."
+    ],
+    "marketFacts": [
+      { "fact": "Indian auto-components industry turnover, Fiscal 2025", "value": "₹ 6.6 lakh crore", "page": "24" },
+      { "fact": "Projected industry CAGR, Fiscal 2025-2030", "value": "9-11%", "page": "31" }
+    ],
+    "peerCompanies": [
+      { "name": "Precision Camshafts Limited", "listed": true, "peRatio": null },
+      { "name": "Talbros Engineering Limited", "listed": true, "peRatio": null }
+    ]
+  },
+
+  "riskFactors": {
+    "top10": [
+      { "text": "We derive a significant portion of our revenue from operations from our top 10 customers, which contributed 78.12%, 81.45% and 85.10% of our revenue from operations for Fiscals 2026, 2025 and 2024, respectively. The loss of, or a significant reduction in business from, any of these customers may adversely affect our business, results of operations, financial condition and cash flows.", "archetype": "customer_concentration", "approved": true },
+      { "text": "We depend substantially on the automotive sector, and any downturn in automotive production volumes, including on account of the transition to electric vehicles reducing demand for certain internal-combustion-engine components we currently manufacture, could adversely affect our business, results of operations and financial condition.", "archetype": "sector_dependence", "approved": true },
+      { "text": "Volatility in the prices of our principal raw materials, being steel and aluminium bar stock, and any inability to pass on such increases to our customers in a timely manner, may adversely affect our margins, results of operations and cash flows.", "archetype": "raw_material", "approved": true },
+      { "text": "All of our manufacturing facilities are located in the Rajkot region of Gujarat, which exposes us to regional concentration risks, including natural disasters, regional labour disruptions and infrastructure constraints, which could adversely affect our business and results of operations.", "archetype": "geographic_concentration", "approved": true },
+      { "text": "Our business is working-capital intensive. Our trade receivables were ₹ 312.40 million, ₹ 246.75 million and ₹ 198.60 million as at March 31, 2026, 2025 and 2024, respectively. Any inability to collect receivables in a timely manner, or at all, or to fund our working capital requirements, may adversely affect our business, results of operations, financial condition and cash flows.", "archetype": "working_capital", "approved": true },
+      { "text": "We do not have long-term purchase agreements with most of our customers, who typically place purchase orders on a rolling schedule basis. Any reduction, modification or cancellation of orders may adversely affect our business, results of operations and cash flows.", "archetype": "no_longterm_contracts", "approved": true },
+      { "text": "Our export revenues, which constituted 8.42% of our revenue from operations for Fiscal 2026, expose us to foreign exchange rate fluctuations, and any adverse movements may affect our results of operations.", "archetype": "forex", "approved": true },
+      { "text": "The objects of the Offer include capital expenditure for the purchase of additional machines and construction of an additional manufacturing shed, which is subject to risks of time and cost overruns, delays in delivery and installation of machinery, and our inability to achieve the intended capacity utilisation, any of which may adversely affect our growth prospects and results of operations.", "archetype": "capex_execution", "approved": true },
+      { "text": "Our Company, Promoters and Directors are involved in certain outstanding legal proceedings, and any adverse outcome in such proceedings may adversely affect our business, reputation, financial condition and cash flows.", "archetype": "litigation", "approved": true },
+      { "text": "We are dependent on our Promoters and Key Managerial Personnel, and the loss of, or our inability to attract and retain, such persons may adversely affect our business, results of operations and growth prospects.", "archetype": "key_person", "approved": true }
+    ]
+  },
+
+  "meta": { "modelVersion": "0.1.0" }
+}

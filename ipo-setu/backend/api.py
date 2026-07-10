@@ -1,0 +1,242 @@
+"""IPO Setu API — thin FastAPI wrapper over the generator + validation engine.
+
+Run:  uvicorn api:app --reload --port 8000
+The Next.js frontend consumes these endpoints; they are also directly demo-able via /docs.
+"""
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, Response
+
+from ipo_setu.model import Issuer, SCHEMA_PATH, fmt_date_long
+from ipo_setu.docgen.dap import build_dap
+from ipo_setu.docgen.prospectus import build_prospectus
+from ipo_setu.validation.engine import run_all, summary
+from ipo_setu.validation import report
+from ipo_setu.ai.llm import LLM, LLMUnavailable
+from ipo_setu.ai import extract as extract_mod
+from ipo_setu.ai import narrative as narrative_mod
+from ipo_setu.review import workspace as review_ws
+
+app = FastAPI(title="IPO Setu API", version="0.1.0",
+              description="SME IPO offer-document generation and compliance validation")
+# Allow the Next.js dev server on any localhost port (not just 3000) so the demo
+# works regardless of which port the frontend happens to bind.
+app.add_middleware(CORSMiddleware,
+                   allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+                   allow_methods=["*"], allow_headers=["*"])
+
+DATA_DIR = Path(__file__).parent / "data"
+
+
+def _issuer(payload: dict) -> Issuer:
+    try:
+        iss = Issuer(payload)
+        # schema validation on demand (loud, structured errors)
+        import jsonschema
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        jsonschema.validate(payload, schema)
+        return iss
+    except jsonschema.ValidationError as e:
+        raise HTTPException(422, detail={"schemaError": e.message, "path": list(e.absolute_path)})
+    except KeyError as e:
+        raise HTTPException(422, detail={"schemaError": f"missing key {e}"})
+
+
+@app.get("/api/schema")
+def get_schema():
+    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+@app.get("/api/demo")
+def get_demo():
+    return json.loads((DATA_DIR / "demo-meridian.json").read_text(encoding="utf-8"))
+
+
+@app.post("/api/validate")
+def validate(payload: dict):
+    iss = _issuer(payload)
+    findings = run_all(iss)
+    return {"summary": summary(findings), "findings": [f.to_dict() for f in findings]}
+
+
+@app.post("/api/validate/html", response_class=HTMLResponse)
+def validate_html(payload: dict):
+    iss = _issuer(payload)
+    findings = run_all(iss)
+    draft = fmt_date_long((iss.offer.get("documentDates") or {}).get("draftDate"))
+    return report.to_html(findings, iss.identity["legalName"], draft)
+
+
+@app.post("/api/generate/dap")
+def generate_dap(payload: dict, ai: bool = False):
+    """Generate the Draft Abridged Prospectus. Pass ?ai=true to draft the Business
+    Overview and Risk Factors sections with the numeric-audit-guarded AI narrative."""
+    iss = _issuer(payload)
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "dap.docx"
+        build_dap(iss, str(out), use_ai_narrative=ai)
+        data = out.read_bytes()
+    name = iss.identity["legalName"].replace(" ", "-")
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{name}-DAP.docx"'})
+
+
+@app.post("/api/generate/prospectus")
+def generate_prospectus(payload: dict, ai: bool = False):
+    """Generate the full Draft (Red Herring) Prospectus — SEBI ICDR Schedule VI, all
+    ten sections / ~33 chapters, with computed Basis-for-Price and MD&A. Pass ?ai=true
+    to draft the Risk Factors and Our Business chapters with the numeric-audit-guarded
+    AI narrative engine. Body = full issuer JSON."""
+    iss = _issuer(payload)
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "prospectus.docx"
+        build_prospectus(iss, str(out), use_ai_narrative=ai)
+        data = out.read_bytes()
+    name = iss.identity["legalName"].replace(" ", "-")
+    suffix = "DRHP" if iss.is_book_built else "Draft-Prospectus"
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{name}-{suffix}.docx"'})
+
+
+# ---------------------------------------------------------------- AI (any provider)
+
+@app.get("/api/ai/status")
+def ai_status():
+    """Which LLM provider is active (anthropic / gemini / openai / mock)."""
+    return LLM().info()
+
+
+def _extractor_text(payload: dict, what: str) -> str:
+    """Resolve text from either pasted `text` or an uploaded `pdfBase64`."""
+    from ipo_setu.ai import pdf as pdf_mod
+    try:
+        text = pdf_mod.text_from_payload(payload)
+    except Exception as e:  # malformed base64 / unreadable PDF
+        raise HTTPException(422, detail=f"Could not read the uploaded PDF: {e}")
+    if not (text or "").strip():
+        raise HTTPException(422, detail=f"Provide `text` or a `pdfBase64` upload ({what}). "
+                                        "If you uploaded a scanned PDF, it has no text layer to extract.")
+    return text
+
+
+@app.post("/api/extract/financials")
+def extract_financials(payload: dict):
+    """Body: {text} or {pdfBase64}. Returns structured periods + provenance + rule-based
+    tie checks. Uses whichever provider key is set; deterministic mock otherwise."""
+    text = _extractor_text(payload, "pasted statement or uploaded financials PDF")
+    try:
+        return extract_mod.extract_financials(text)
+    except LLMUnavailable as e:
+        raise HTTPException(503, detail=str(e))
+
+
+@app.post("/api/extract/identity")
+def extract_identity(payload: dict):
+    """Body: {text} or {pdfBase64} (MOA / Certificate of Incorporation). Returns identity
+    fields + provenance."""
+    text = _extractor_text(payload, "MOA / Certificate of Incorporation")
+    try:
+        return extract_mod.extract_identity(text)
+    except LLMUnavailable as e:
+        raise HTTPException(503, detail=str(e))
+
+
+# ------------------------------------------------ AI narrative + numeric audit
+
+@app.post("/api/narrative/draft")
+def narrative_draft(payload: dict, adversarial: bool = False):
+    """Draft the Business Overview + Risk Factors from the Issuer Data Model.
+
+    Every figure in the prose is rendered from a fact token and carries provenance
+    (source field path); a deterministic numeric audit flags any figure that does not
+    trace to the data model. Pass ?adversarial=true to plant hallucinated numbers and
+    watch the audit catch them. Body = full issuer JSON (e.g. from /api/demo)."""
+    iss = _issuer(payload)
+    return narrative_mod.draft(iss, adversarial=adversarial)
+
+
+@app.post("/api/narrative/business")
+def narrative_business(payload: dict, adversarial: bool = False):
+    iss = _issuer(payload)
+    return narrative_mod.draft_business_overview(iss, adversarial=adversarial)
+
+
+@app.post("/api/narrative/risks")
+def narrative_risks(payload: dict, adversarial: bool = False):
+    iss = _issuer(payload)
+    return narrative_mod.draft_risk_factors(iss, adversarial=adversarial)
+
+
+# ------------------------------------------------ merchant-banker reviewer workspace
+
+def _with_gate(session: dict) -> dict:
+    return {**session, "gate": review_ws.gate(session)}
+
+
+@app.post("/api/review/init")
+def review_init(payload: dict, reset: bool = False):
+    """Create (or refresh) a reviewer session from an issuer. Body = full issuer JSON.
+    Seeds the offer-document chapters, the ICDR Schedule V due-diligence checklist and a
+    live validation snapshot. Pass ?reset=true to start a fresh review."""
+    iss = _issuer(payload)
+    return _with_gate(review_ws.store().init(iss, reset=reset))
+
+
+@app.get("/api/review/{sid}")
+def review_get(sid: str):
+    session = review_ws.store().get(sid)
+    if session is None:
+        raise HTTPException(404, detail=f"No review session {sid!r}. POST the issuer to /api/review/init first.")
+    return _with_gate(session)
+
+
+@app.post("/api/review/{sid}/section/{section_id}")
+def review_section(sid: str, section_id: str, payload: dict | None = None):
+    """Body: {status?: pending|in_review|approved|flagged, comment?: str, actor?: str}."""
+    body = payload or {}
+    try:
+        session = review_ws.store().update_section(
+            sid, section_id, status=body.get("status"), comment=body.get("comment"),
+            actor=body.get("actor", "reviewer"))
+    except KeyError as e:
+        raise HTTPException(404, detail=f"Not found: {e}")
+    except ValueError as e:
+        raise HTTPException(422, detail=str(e))
+    return _with_gate(session)
+
+
+@app.post("/api/review/{sid}/checklist/{item_id}")
+def review_checklist(sid: str, item_id: str, payload: dict | None = None):
+    """Body: {checked: bool, actor?: str}."""
+    body = payload or {}
+    try:
+        session = review_ws.store().toggle_checklist(
+            sid, item_id, bool(body.get("checked")), actor=body.get("actor", "reviewer"))
+    except KeyError as e:
+        raise HTTPException(404, detail=f"Not found: {e}")
+    return _with_gate(session)
+
+
+@app.post("/api/review/{sid}/certify")
+def review_certify(sid: str, payload: dict | None = None):
+    """Record the merchant banker's due-diligence certification. Blocked unless every
+    section is approved, every checklist item is ticked and there are no RED findings."""
+    body = payload or {}
+    try:
+        session = review_ws.store().certify(sid, actor=body.get("actor", "reviewer"))
+    except KeyError as e:
+        raise HTTPException(404, detail=f"Not found: {e}")
+    except ValueError as e:
+        raise HTTPException(409, detail=str(e))
+    return _with_gate(session)

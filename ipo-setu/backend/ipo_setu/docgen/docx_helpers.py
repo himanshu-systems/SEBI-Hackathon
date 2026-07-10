@@ -1,0 +1,233 @@
+"""python-docx helpers: page geometry, dense legal-filing tables, footnote paragraphs,
+shaded title bars, page-number footer. Styling matches the measured sample spec:
+US Letter, Times New Roman, 9.5pt body, 7.5pt table footnotes, narrow margins."""
+from __future__ import annotations
+
+from docx import Document
+from docx.enum.section import WD_SECTION
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Emu, Inches, Pt, RGBColor
+
+FONT = "Times New Roman"
+BODY_PT = 9.5
+SMALL_PT = 7.5
+HEAD_PT = 10
+BANNER_PT = 14
+PAGE_W_IN, PAGE_H_IN = 8.5, 11.0
+MARGIN_IN = 0.55
+CONTENT_W_IN = PAGE_W_IN - 2 * MARGIN_IN
+
+
+def new_document() -> Document:
+    doc = Document()
+    sec = doc.sections[0]
+    sec.page_width, sec.page_height = Inches(PAGE_W_IN), Inches(PAGE_H_IN)
+    sec.left_margin = sec.right_margin = Inches(MARGIN_IN)
+    sec.top_margin, sec.bottom_margin = Inches(0.5), Inches(0.55)
+    style = doc.styles["Normal"]
+    style.font.name = FONT
+    style.font.size = Pt(BODY_PT)
+    style.paragraph_format.space_after = Pt(3)
+    style.paragraph_format.space_before = Pt(0)
+    # ensure east-asian fallback also uses the font
+    rpr = style.element.get_or_add_rPr()
+    rfonts = rpr.find(qn("w:rFonts"))
+    if rfonts is None:
+        rfonts = OxmlElement("w:rFonts")
+        rpr.append(rfonts)
+    for attr in ("w:ascii", "w:hAnsi", "w:cs"):
+        rfonts.set(qn(attr), FONT)
+    _add_page_number_footer(sec)
+    return doc
+
+
+def _add_page_number_footer(section) -> None:
+    footer_para = section.footer.paragraphs[0]
+    footer_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = footer_para.add_run()
+    for fld in ("begin", None, "end"):
+        if fld:
+            el = OxmlElement("w:fldChar")
+            el.set(qn("w:fldCharType"), fld)
+            run._r.append(el)
+        else:
+            instr = OxmlElement("w:instrText")
+            instr.set(qn("xml:space"), "preserve")
+            instr.text = " PAGE "
+            run._r.append(instr)
+    run.font.size = Pt(9)
+    run.font.name = FONT
+
+
+def para(doc, text: str, *, size: float = BODY_PT, bold: bool = False, italic: bool = False,
+         align: str = "justify", space_after: float = 3, space_before: float = 0):
+    p = doc.add_paragraph()
+    p.alignment = {
+        "left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
+        "right": WD_ALIGN_PARAGRAPH.RIGHT, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY,
+    }[align]
+    p.paragraph_format.space_after = Pt(space_after)
+    p.paragraph_format.space_before = Pt(space_before)
+    r = p.add_run(text)
+    r.font.size = Pt(size)
+    r.font.bold = bold
+    r.font.italic = italic
+    r.font.name = FONT
+    return p
+
+
+def footnote(doc, text: str, *, italic: bool = False):
+    return para(doc, text, size=SMALL_PT, italic=italic, align="justify", space_after=1)
+
+
+def heading(doc, text: str, *, size: float = HEAD_PT, space_before: float = 8):
+    return para(doc, text, size=size, bold=True, align="left", space_before=space_before, space_after=4)
+
+
+def title_bar(doc, text: str, *, shaded: bool = True):
+    """Full-width single-cell bold centered caps bar (section separators in header block)."""
+    t = doc.add_table(rows=1, cols=1)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_borders(t)
+    cell = t.cell(0, 0)
+    cell.width = Inches(CONTENT_W_IN)
+    p = cell.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run(text.upper())
+    r.font.bold = True
+    r.font.size = Pt(BODY_PT)
+    r.font.name = FONT
+    if shaded:
+        _shade(cell, "D9D9D9")
+    _tight_cell(cell)
+    return t
+
+
+def table(doc, headers: list[str], rows: list[list[str]], *,
+          widths_in: list[float] | None = None, header_bold: bool = True,
+          size: float = BODY_PT, align_cells: list[str] | None = None,
+          header_center: bool = True):
+    """Bordered dense data table. `rows` cells may be str or (str, dict-of-run-props)."""
+    ncols = len(headers) if headers else len(rows[0])
+    t = doc.add_table(rows=0, cols=ncols)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_borders(t)
+    _fix_layout(t, widths_in, ncols)
+    if headers:
+        cells = t.add_row().cells
+        for i, h in enumerate(headers):
+            _fill_cell(cells[i], h, bold=header_bold, size=size,
+                       align="center" if header_center else "left")
+            if widths_in:
+                cells[i].width = Inches(widths_in[i])
+    for row in rows:
+        cells = t.add_row().cells
+        for i, val in enumerate(row):
+            props = {}
+            if isinstance(val, tuple):
+                val, props = val
+            al = (align_cells[i] if align_cells else "left")
+            _fill_cell(cells[i], str(val), size=size, align=al, **props)
+            if widths_in:
+                cells[i].width = Inches(widths_in[i])
+    return t
+
+
+def merge_row(t, row_idx: int, text: str, *, bold: bool = True, size: float = BODY_PT,
+              align: str = "left"):
+    """Merge an entire existing row and set text (group separator rows like 'Promoters')."""
+    row = t.rows[row_idx]
+    merged = row.cells[0]
+    for c in row.cells[1:]:
+        merged = merged.merge(c)
+    merged.text = ""
+    _fill_cell(merged, text, bold=bold, size=size, align=align)
+    return merged
+
+
+def add_group_row(t, text: str, *, bold: bool = True, size: float = BODY_PT):
+    cells = t.add_row().cells
+    merged = cells[0]
+    for c in cells[1:]:
+        merged = merged.merge(c)
+    _fill_cell(merged, text, bold=bold, size=size, align="left")
+    return merged
+
+
+def _fill_cell(cell, text: str, *, bold: bool = False, italic: bool = False,
+               size: float = BODY_PT, align: str = "left"):
+    _tight_cell(cell)
+    p = cell.paragraphs[0]
+    p.alignment = {
+        "left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
+        "right": WD_ALIGN_PARAGRAPH.RIGHT, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY,
+    }[align]
+    for j, line in enumerate(str(text).split("\n")):
+        if j > 0:
+            p.add_run().add_break()
+        r = p.add_run(line)
+        r.font.bold = bold
+        r.font.italic = italic
+        r.font.size = Pt(size)
+        r.font.name = FONT
+
+
+def _tight_cell(cell):
+    for p in cell.paragraphs:
+        p.paragraph_format.space_after = Pt(1)
+        p.paragraph_format.space_before = Pt(1)
+
+
+def _shade(cell, hex_color: str):
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:fill"), hex_color)
+    cell._tc.get_or_add_tcPr().append(shd)
+
+
+def _set_table_borders(t, sz: int = 4):
+    tbl_pr = t._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), str(sz))
+        el.set(qn("w:color"), "000000")
+        borders.append(el)
+    tbl_pr.append(borders)
+
+
+def _fix_layout(t, widths_in: list[float] | None, ncols: int):
+    if not widths_in:
+        return
+    layout = OxmlElement("w:tblLayout")
+    layout.set(qn("w:type"), "fixed")
+    t._tbl.tblPr.append(layout)
+    grid = t._tbl.tblGrid
+    for col in list(grid.findall(qn("w:gridCol"))):
+        grid.remove(col)
+    for w in widths_in:
+        col = OxmlElement("w:gridCol")
+        col.set(qn("w:w"), str(int(Inches(w).twips)))
+        grid.append(col)
+
+
+def page_break(doc):
+    from docx.enum.text import WD_BREAK
+    p = doc.add_paragraph()
+    p.add_run().add_break(WD_BREAK.PAGE)
+
+
+def qr_image(doc, url: str, caption: str, *, size_in: float = 1.1):
+    """QR code + caption in a small 2-col borderless-ish table (QR left, caption/paras right)."""
+    import io
+    import qrcode
+    img = qrcode.make(url or "https://example.invalid/draft")
+    pil = img.get_image() if hasattr(img, "get_image") else img
+    buf = io.BytesIO()
+    pil.save(buf, format="PNG")
+    buf.seek(0)
+    return buf

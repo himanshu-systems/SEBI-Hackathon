@@ -1,0 +1,215 @@
+"""Issuer Data Model: loading, schema validation, derived metrics, formatting.
+
+The generator consumes plain dicts (validated against schemas/issuer-data-model.schema.json)
+wrapped in a thin accessor class. Derived metrics are computed here — never hand-entered —
+so every EPS/NAV/RoNW in the output provably ties to base data ("one number, entered once").
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+PLACEHOLDER = "[●]"  # [●] — value not determinable at draft stage
+
+SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "issuer-data-model.schema.json"
+
+
+# ---------------------------------------------------------------- formatting
+
+def fmt_mn(v, dp: int = 2) -> str:
+    """₹ million with thousand-grouping; negatives parenthesised: -78.41 -> '(78.41)'."""
+    if v is None:
+        return PLACEHOLDER
+    if isinstance(v, str):
+        return v  # 'Nil', 'Negligible', 'NA', '[●]'
+    if v < 0:
+        return f"({abs(v):,.{dp}f})"
+    return f"{v:,.{dp}f}"
+
+
+def fmt_shares(v) -> str:
+    """Share counts: 121365000 -> '121,365,000'."""
+    if v is None:
+        return PLACEHOLDER
+    if isinstance(v, str):
+        return v
+    return f"{int(v):,}"
+
+
+def fmt_pct(v, dp: int = 2) -> str:
+    if v is None:
+        return PLACEHOLDER
+    if isinstance(v, str):
+        return v
+    return f"{v:.{dp}f}%"
+
+
+def fmt_num(v, dp: int = 2) -> str:
+    if v is None:
+        return PLACEHOLDER
+    if isinstance(v, str):
+        return v
+    if isinstance(v, int):
+        return f"({-v:,})" if v < 0 else f"{v:,}"
+    if v < 0:
+        return f"({abs(v):,.{dp}f})"
+    return f"{v:,.{dp}f}"
+
+
+def fmt_date_long(iso: str | None) -> str:
+    """'2026-06-30' -> 'June 30, 2026'."""
+    if not iso:
+        return PLACEHOLDER
+    import datetime as _dt
+    d = _dt.date.fromisoformat(iso)
+    return f"{d.strftime('%B')} {d.day}, {d.year}"
+
+
+def fmt_rupees(v) -> str:
+    """Absolute rupee value (face value etc.): 10 -> '10', 2.5 -> '2.50'."""
+    if v is None:
+        return PLACEHOLDER
+    if isinstance(v, str):
+        return v
+    if float(v) == int(v):
+        return str(int(v))
+    return f"{v:.2f}"
+
+
+def join_names(names: list[str]) -> str:
+    """['A','B','C'] -> 'A, B AND C' (used upper-cased in banners)."""
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    return ", ".join(names[:-1]) + " AND " + names[-1]
+
+
+# ---------------------------------------------------------------- model
+
+class Issuer:
+    """Thin accessor over the validated issuer dict + derived metrics."""
+
+    def __init__(self, data: dict):
+        self.d = data
+
+    # -- loading -----------------------------------------------------------
+    @classmethod
+    def load(cls, path: str | Path, validate: bool = True) -> "Issuer":
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if validate:
+            import jsonschema
+            schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+            jsonschema.validate(data, schema)
+        return cls(data)
+
+    # -- shorthand sections --------------------------------------------------
+    @property
+    def identity(self) -> dict: return self.d["identity"]
+    @property
+    def offer(self) -> dict: return self.d["offer"]
+    @property
+    def intermediaries(self) -> dict: return self.d["intermediaries"]
+    @property
+    def business(self) -> dict: return self.d["business"]
+    @property
+    def financials(self) -> dict: return self.d["financials"]
+    @property
+    def capital(self) -> dict: return self.d["capitalStructure"]
+    @property
+    def people(self) -> dict: return self.d["people"]
+    @property
+    def objects(self) -> dict: return self.d["objects"]
+    @property
+    def legal(self) -> dict: return self.d["legal"]
+    @property
+    def industry(self) -> dict: return self.d["industry"]
+
+    # -- offer vocabulary ----------------------------------------------------
+    @property
+    def is_book_built(self) -> bool:
+        return self.offer["mechanism"] == "BOOK_BUILT"
+
+    @property
+    def is_sme(self) -> bool:
+        return self.offer["platform"] in ("BSE_SME", "NSE_EMERGE", "BOTH_SME")
+
+    @property
+    def doc_name(self) -> str:
+        """Name of the underlying draft offer document."""
+        return "Draft Red Herring Prospectus" if self.is_book_built else "Draft Prospectus"
+
+    @property
+    def doc_name_final(self) -> str:
+        return "Red Herring Prospectus" if self.is_book_built else "Prospectus"
+
+    @property
+    def lm_title(self) -> str:
+        n = len(self.intermediaries["leadManagers"])
+        base = "BOOK RUNNING LEAD MANAGER" if self.is_book_built else "LEAD MANAGER"
+        return base + ("S" if n > 1 else "")
+
+    @property
+    def lm_abbrev(self) -> str:
+        n = len(self.intermediaries["leadManagers"])
+        base = "BRLM" if self.is_book_built else "LM"
+        return base + ("s" if n > 1 else "")
+
+    @property
+    def exchange_names(self) -> str:
+        p = self.offer["platform"]
+        return {
+            "BSE_SME": "the SME Platform of BSE Limited (“BSE SME”)",
+            "NSE_EMERGE": "the SME Platform of National Stock Exchange of India Limited (“NSE EMERGE”)",
+            "BOTH_SME": "the SME Platforms of BSE Limited (“BSE SME”) and National Stock Exchange of India Limited (“NSE EMERGE”)",
+            "MAINBOARD": "BSE Limited (“BSE”) and National Stock Exchange of India Limited (“NSE”, together with BSE, the “Stock Exchanges”)",
+        }[p]
+
+    @property
+    def face_value(self) -> str:
+        return fmt_rupees(self.offer["faceValue"])
+
+    @property
+    def promoter_names(self) -> list[str]:
+        return [p["name"] for p in self.people["promoters"]]
+
+    @property
+    def has_ofs(self) -> bool:
+        return bool(self.offer["components"].get("offerForSale"))
+
+    @property
+    def offer_word(self) -> str:
+        """Samples use 'Offer' for book-built and 'Issue' for fixed price (common convention)."""
+        return "Offer" if self.is_book_built else "Issue"
+
+    # -- derived financial metrics ------------------------------------------
+    def periods(self) -> list[dict]:
+        return self.financials["periods"]
+
+    def latest_period(self) -> dict:
+        return self.periods()[0]
+
+    def derived(self, p: dict) -> dict:
+        """Compute derived metrics for a period from base data. Never trust hand-entered
+        derivations — recompute; validation engine (P1) flags mismatches vs any provided values."""
+        out = {}
+        pat, rev = p.get("patMn"), p.get("revenueFromOperationsMn")
+        nw = p.get("netWorthMn")
+        was = p.get("weightedAvgShares")
+        shares_end = p.get("sharesOutstandingEnd")
+        ebitda = p.get("ebitdaMn")
+        if ebitda is None and all(p.get(k) is not None for k in ("pbtMn", "financeCostsMn", "depreciationAmortisationMn", "otherIncomeMn")):
+            ebitda = p["pbtMn"] + p["financeCostsMn"] + p["depreciationAmortisationMn"] - p["otherIncomeMn"]
+        out["ebitdaMn"] = ebitda
+        out["totalIncomeMn"] = p.get("totalIncomeMn") or (
+            (rev + p["otherIncomeMn"]) if (rev is not None and p.get("otherIncomeMn") is not None) else None)
+        out["basicEps"] = p.get("basicEps") or (round(pat / was * 1e6, 2) if (pat and was) else None)
+        out["dilutedEps"] = p.get("dilutedEps") or out["basicEps"]
+        out["navPerShare"] = p.get("navPerShare") or (
+            round(nw / shares_end * 1e6, 2) if (nw and shares_end) else None)
+        out["ronwPct"] = round(pat / nw * 100, 2) if (pat and nw) else None
+        out["ebitdaMarginPct"] = round(ebitda / rev * 100, 2) if (ebitda and rev) else None
+        out["patMarginPct"] = round(pat / rev * 100, 2) if (pat and rev) else None
+        out["debtEquity"] = (round(p["totalBorrowingsMn"] / nw, 2)
+                             if (p.get("totalBorrowingsMn") is not None and nw) else None)
+        return out

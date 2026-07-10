@@ -1,0 +1,1159 @@
+"""Full Draft (Red Herring) Prospectus builder — SEBI ICDR Schedule VI, Part A.
+
+Produces a substantially-complete offer document: cover page, table of contents and
+the ten statutory sections (~33 chapters), rendered from one Issuer Data Model. The
+financial narrative chapters — Basis for Offer Price and Management's Discussion and
+Analysis — are *computed* from the restated financials, not templated, so every ratio
+and every period-over-period movement provably ties to the data. Price/allotment-
+dependent values render ``[●]``.
+
+Optionally (`use_ai_narrative=True`) the Risk Factors and Our Business chapters are
+drafted by the AI narrative engine under its numeric-audit guarantee; without a key,
+the deterministic mock drafter is used, so the document builds offline.
+"""
+from __future__ import annotations
+
+from docx.shared import Inches, Pt
+
+from .. import boilerplate as dap_bp
+from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pct,
+                     fmt_rupees, fmt_shares, join_names)
+from . import prospectus_bp as pbp
+from .docx_helpers import (BODY_PT, CONTENT_W_IN, HEAD_PT, SMALL_PT, add_group_row,
+                           footnote, heading, new_document, page_break, para, qr_image,
+                           table, title_bar)
+
+
+# ==================================================================== public API
+
+def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False) -> str:
+    doc = new_document()
+    ctx = {"ai": use_ai_narrative, "narr": None}
+    if use_ai_narrative:
+        from ..ai import narrative as narrative_mod
+        ctx["narr"] = narrative_mod.draft(iss)
+
+    _cover(doc, iss)
+    _toc(doc, iss)
+
+    _section(doc, "SECTION I: GENERAL")
+    _ch_definitions(doc, iss)
+    _ch_conventions(doc, iss)
+    _ch_forward_looking(doc, iss)
+
+    _section(doc, "SECTION II: RISK FACTORS")
+    _ch_risk_factors(doc, iss, ctx)
+
+    _section(doc, "SECTION III: INTRODUCTION")
+    _ch_the_offer(doc, iss)
+    _ch_summary(doc, iss)
+    _ch_general_information(doc, iss)
+    _ch_capital_structure(doc, iss)
+
+    _section(doc, "SECTION IV: PARTICULARS OF THE OFFER")
+    _ch_objects(doc, iss)
+    _ch_basis_for_price(doc, iss)
+    _ch_tax_benefits(doc, iss)
+
+    _section(doc, "SECTION V: ABOUT THE COMPANY")
+    _ch_industry(doc, iss)
+    _ch_business(doc, iss, ctx)
+    _ch_key_regulations(doc, iss)
+    _ch_history(doc, iss)
+    _ch_management(doc, iss)
+    _ch_promoters(doc, iss)
+    _ch_group_companies(doc, iss)
+    _ch_dividend(doc, iss)
+
+    _section(doc, "SECTION VI: FINANCIAL INFORMATION")
+    _ch_restated_financials(doc, iss)
+    _ch_other_financial(doc, iss)
+    _ch_mdna(doc, iss)
+    _ch_capitalisation(doc, iss)
+    _ch_indebtedness(doc, iss)
+
+    _section(doc, "SECTION VII: LEGAL AND OTHER INFORMATION")
+    _ch_litigation(doc, iss)
+    _ch_approvals(doc, iss)
+    _ch_regulatory_disclosures(doc, iss)
+
+    _section(doc, "SECTION VIII: OFFER RELATED INFORMATION")
+    _ch_terms_of_offer(doc, iss)
+    _ch_offer_structure(doc, iss)
+    _ch_offer_procedure(doc, iss)
+
+    _section(doc, "SECTION IX: MAIN PROVISIONS OF THE ARTICLES OF ASSOCIATION")
+    _ch_articles(doc, iss)
+
+    _section(doc, "SECTION X: OTHER INFORMATION")
+    _ch_material_contracts(doc, iss)
+    _ch_declaration(doc, iss)
+
+    doc.save(out_path)
+    return out_path
+
+
+# The canonical table of contents (chapter → is a numbered chapter under a section).
+TOC = [
+    ("SECTION I: GENERAL", None),
+    ("Definitions and Abbreviations", 1), ("Certain Conventions, Presentation of Financial, Industry and Market Data", 2),
+    ("Forward-Looking Statements", 3),
+    ("SECTION II: RISK FACTORS", None), ("Risk Factors", 4),
+    ("SECTION III: INTRODUCTION", None),
+    ("The Offer", 5), ("Summary of the Offer Document", 6), ("General Information", 7), ("Capital Structure", 8),
+    ("SECTION IV: PARTICULARS OF THE OFFER", None),
+    ("Objects of the Offer", 9), ("Basis for Offer Price", 10), ("Statement of Special Tax Benefits", 11),
+    ("SECTION V: ABOUT THE COMPANY", None),
+    ("Industry Overview", 12), ("Our Business", 13), ("Key Regulations and Policies", 14),
+    ("History and Certain Corporate Matters", 15), ("Our Management", 16),
+    ("Our Promoters and Promoter Group", 17), ("Our Group Companies", 18), ("Dividend Policy", 19),
+    ("SECTION VI: FINANCIAL INFORMATION", None),
+    ("Restated Financial Information", 20), ("Other Financial Information", 21),
+    ("Management's Discussion and Analysis of Financial Position and Results of Operations", 22),
+    ("Capitalisation Statement", 23), ("Financial Indebtedness", 24),
+    ("SECTION VII: LEGAL AND OTHER INFORMATION", None),
+    ("Outstanding Litigation and Material Developments", 25), ("Government and Other Approvals", 26),
+    ("Other Regulatory and Statutory Disclosures", 27),
+    ("SECTION VIII: OFFER RELATED INFORMATION", None),
+    ("Terms of the Offer", 28), ("Offer Structure", 29), ("Offer Procedure", 30),
+    ("SECTION IX: MAIN PROVISIONS OF THE ARTICLES OF ASSOCIATION", None),
+    ("Main Provisions of the Articles of Association", 31),
+    ("SECTION X: OTHER INFORMATION", None),
+    ("Material Contracts and Documents for Inspection", 32), ("Declaration", 33),
+]
+
+
+# ==================================================================== layout helpers
+
+def _section(doc, text: str):
+    page_break(doc)
+    para(doc, text, size=13, bold=True, align="center", space_before=6, space_after=6)
+
+
+def _chapter(doc, title: str, num: int):
+    page_break(doc)
+    para(doc, f"{num}. {title.upper()}", size=HEAD_PT + 1, bold=True, align="left",
+         space_before=2, space_after=6)
+
+
+def _sub(doc, text: str):
+    para(doc, text, size=BODY_PT, bold=True, align="left", space_before=6, space_after=2)
+
+
+def _bullet(doc, text: str):
+    para(doc, "• " + text, align="left", space_after=1)
+
+
+def _intermediaries_table(doc, items: list[dict], *, show_reg: bool = True):
+    rows = []
+    for it in items:
+        contact = it.get("contactPerson", PLACEHOLDER)
+        et = f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}"
+        reg = it.get("sebiRegistrationNo", PLACEHOLDER)
+        rows.append([it["name"], contact, et] + ([reg] if show_reg else []))
+    headers = ["Name", "Contact Person", "Email and Telephone"] + (["SEBI Registration No."] if show_reg else [])
+    widths = [2.4, 1.5, 2.3, 1.2] if show_reg else [3.0, 1.6, 2.8]
+    table(doc, headers, rows, widths_in=widths, size=BODY_PT - 0.5)
+
+
+def _periods_phrase(periods: list[dict]) -> str:
+    labels = [p.get("phraseLabel") or p["label"] for p in periods]
+    if len(labels) == 1:
+        return labels[0]
+    return ", ".join(labels[:-1]) + " and " + labels[-1]
+
+
+def _pshort(p: dict) -> str:
+    return p.get("shortLabel") or p["periodId"]
+
+
+# ==================================================================== cover + TOC
+
+def _cover(doc, iss: Issuer):
+    idn = iss.identity
+    para(doc, iss.doc_name.upper(), size=12, bold=True, align="center", space_after=1)
+    para(doc, f"Dated {pbp._draft(iss)}", size=BODY_PT, align="center", space_after=1)
+    para(doc, f"(The {iss.doc_name} will be updated upon filing with the RoC)",
+         size=BODY_PT - 0.5, italic=True, align="center", space_after=1)
+    para(doc, "Please read Section 26 and 32 of the Companies Act, 2013", size=BODY_PT - 0.5,
+         align="center", space_after=1)
+    mech = ("100% Book Built Offer" if iss.is_book_built else "Fixed Price Issue")
+    para(doc, mech, size=BODY_PT - 0.5, bold=True, align="center", space_after=6)
+
+    para(doc, idn["legalName"].upper(), size=14, bold=True, align="center", space_after=1)
+    para(doc, f"CORPORATE IDENTITY NUMBER: {idn['cin']}", size=BODY_PT, bold=True,
+         align="center", space_after=3)
+    inc = fmt_date_long(idn.get("incorporationDate"))
+    para(doc, f"Our Company was incorporated as {(idn.get('formerNames') or [{}])[0].get('name', idn['legalName'])} "
+              f"on {inc}. For details of changes in the name and the registered office of our Company, see "
+              f"“History and Certain Corporate Matters”.", size=BODY_PT - 0.5, space_after=3)
+
+    ro = pbp.dap_addr(idn["registeredOffice"])
+    cp = idn["complianceOfficer"]
+    table(doc,
+          ["REGISTERED OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
+          [[ro, f"{cp['name']}\n{cp.get('designation', 'Company Secretary and Compliance Officer')}",
+            f"Email: {cp.get('email', idn.get('email', PLACEHOLDER))}\nTelephone: {cp.get('telephone', idn.get('telephone', PLACEHOLDER))}",
+            idn["website"]]],
+          widths_in=[2.4, 1.6, 2.0, 1.4], size=BODY_PT - 0.5)
+
+    para(doc, "OUR PROMOTERS: " + join_names(iss.promoter_names).upper(),
+         bold=True, align="center", space_before=3, space_after=3)
+
+    # offer box
+    title_bar(doc, f"THE {iss.offer_word.upper()}")
+    comp = iss.offer["components"]
+    fi = comp.get("freshIssue")
+    ofs = comp.get("offerForSale") or []
+    fv = iss.face_value
+    box = (f"INITIAL PUBLIC {'OFFER' if iss.is_book_built else 'ISSUE'} OF UP TO {PLACEHOLDER} EQUITY SHARES OF "
+           f"FACE VALUE OF ₹ {fv} EACH (THE “EQUITY SHARES”) OF {idn['legalName'].upper()} (THE “COMPANY” OR THE "
+           f"“ISSUER”) FOR CASH AT A PRICE OF ₹ {PLACEHOLDER} PER EQUITY SHARE (INCLUDING A SHARE PREMIUM OF "
+           f"₹ {PLACEHOLDER} PER EQUITY SHARE) (THE “{iss.offer_word.upper()} PRICE”), AGGREGATING UP TO "
+           f"₹ {PLACEHOLDER} MILLION")
+    if fi:
+        box += (f", COMPRISING A FRESH ISSUE OF UP TO {PLACEHOLDER} EQUITY SHARES AGGREGATING UP TO "
+                f"₹ {fmt_mn(fi.get('amountMn'))} MILLION BY THE COMPANY (THE “FRESH ISSUE”)")
+    if ofs:
+        names = join_names([s["sellerName"] for s in ofs])
+        box += (f" AND AN OFFER FOR SALE OF UP TO {PLACEHOLDER} EQUITY SHARES BY {names.upper()} "
+                f"(THE “OFFER FOR SALE”)")
+    box += "."
+    para(doc, box, size=BODY_PT - 0.5, align="justify", space_before=2, space_after=2)
+    for line in pbp.cover_nature(iss):
+        para(doc, line, size=BODY_PT - 0.5, bold=True, align="justify", space_after=2)
+
+    for bar, text in [
+        (f"RISKS IN RELATION TO THE FIRST {iss.offer_word.upper()}", dap_bp.risks_first_offer(iss)),
+        ("GENERAL RISKS", dap_bp.general_risk(iss)),
+        ("COMPANY'S AND SELLING SHAREHOLDERS' ABSOLUTE RESPONSIBILITY" if iss.has_ofs
+         else "COMPANY'S ABSOLUTE RESPONSIBILITY", dap_bp.absolute_responsibility(iss)),
+        ("LISTING", dap_bp.listing_para(iss)),
+    ]:
+        title_bar(doc, bar)
+        para(doc, text, size=BODY_PT - 0.5, space_after=2)
+
+    title_bar(doc, f"{iss.lm_title}")
+    _intermediaries_table(doc, iss.intermediaries["leadManagers"])
+    title_bar(doc, f"REGISTRAR TO THE {iss.offer_word.upper()}")
+    _intermediaries_table(doc, [iss.intermediaries["registrar"]])
+
+
+def _toc(doc, iss: Issuer):
+    page_break(doc)
+    para(doc, "TABLE OF CONTENTS", size=12, bold=True, align="center", space_after=6)
+    t = table(doc, ["", "Page"], [], widths_in=[CONTENT_W_IN - 0.9, 0.9], size=BODY_PT)
+    from .docx_helpers import _fill_cell
+    for title, num in TOC:
+        if num is None:
+            add_group_row(t, title)
+        else:
+            cells = t.add_row().cells
+            _fill_cell(cells[0], f"{num}. {title}", size=BODY_PT, align="left")
+            _fill_cell(cells[1], PLACEHOLDER, size=BODY_PT, align="center")
+
+
+# ==================================================================== SECTION I
+
+def _ch_definitions(doc, iss: Issuer):
+    _chapter(doc, "Definitions and Abbreviations", 1)
+    para(doc, "Unless the context otherwise indicates, requires or implies, the following terms shall have "
+              "the meanings ascribed to them below in this offer document, and references to any statute, "
+              "regulation, rules or guidelines shall include amendments thereto, from time to time.")
+    from .docx_helpers import _fill_cell
+    for group, terms in pbp.build_definitions(iss):
+        _sub(doc, group)
+        t = table(doc, ["Term", "Description"], [], widths_in=[2.1, CONTENT_W_IN - 2.1], size=BODY_PT - 0.5)
+        for term, meaning in terms:
+            cells = t.add_row().cells
+            _fill_cell(cells[0], term, bold=True, size=BODY_PT - 0.5, align="left")
+            _fill_cell(cells[1], meaning, size=BODY_PT - 0.5, align="justify")
+
+
+def _ch_conventions(doc, iss: Issuer):
+    _chapter(doc, "Certain Conventions, Presentation of Financial, Industry and Market Data", 2)
+    for sub, paras in pbp.conventions(iss):
+        _sub(doc, sub)
+        for p in paras:
+            para(doc, p)
+
+
+def _ch_forward_looking(doc, iss: Issuer):
+    _chapter(doc, "Forward-Looking Statements", 3)
+    for p in pbp.forward_looking(iss):
+        para(doc, p)
+
+
+# ==================================================================== SECTION II
+
+def _ch_risk_factors(doc, iss: Issuer, ctx: dict):
+    _chapter(doc, "Risk Factors", 4)
+    para(doc, f"An investment in equity shares involves a high degree of risk. Investors should carefully "
+              f"consider all the information in the {iss.doc_name}, including the risks and uncertainties "
+              f"described below, together with the “Restated Financial Information”, before making an "
+              f"investment in the {iss.offer_word}. If any or a combination of the following risks were to "
+              f"occur, our business, results of operations, financial condition and cash flows could suffer, "
+              f"the trading price of the Equity Shares could decline, and investors may lose all or part of "
+              f"their investment.")
+    _sub(doc, "Internal Risk Factors")
+    if ctx.get("ai") and ctx.get("narr"):
+        rf = ctx["narr"]["sections"][1]  # risk-factors
+        for i, p in enumerate(rf["paragraphs"], 1):
+            para(doc, f"{i}. {p['text']}", space_after=4)
+        _audit_note(doc, rf)
+    else:
+        top10 = ((iss.d.get("riskFactors") or {}).get("top10")) or []
+        if top10:
+            for i, rf in enumerate(top10, 1):
+                para(doc, f"{i}. {rf['text']}", space_after=4)
+        else:
+            para(doc, f"For the top internal risk factors, see the summary at “Summary of the Offer Document”. "
+                      f"[Risk factors to be finalised in the {iss.doc_name_final}.]")
+
+
+def _audit_note(doc, section: dict):
+    a = section.get("audit") or {}
+    if a.get("clean"):
+        footnote(doc, f"[IPO Setu numeric audit: {a.get('sourced', 0)} figures in this section trace to the "
+                      f"issuer data model; 0 unsourced.]", italic=True)
+    else:
+        footnote(doc, f"[IPO Setu numeric audit: {a.get('verdict', '')}. Review flagged figures before filing.]",
+                 italic=True)
+
+
+# ==================================================================== SECTION III
+
+def _ch_the_offer(doc, iss: Issuer):
+    _chapter(doc, "The Offer", 5)
+    w = iss.offer_word
+    fv = iss.face_value
+    comp = iss.offer["components"]
+    fi = comp.get("freshIssue")
+    ofs = comp.get("offerForSale") or []
+    rows = [[f"{w} of Equity Shares",
+             f"Up to {PLACEHOLDER} Equity Shares of face value of ₹ {fv} each, aggregating up to ₹ {PLACEHOLDER} million"]]
+    if fi:
+        rows.append(["of which:", ""])
+        rows.append(["Fresh Issue",
+                     f"Up to {PLACEHOLDER} Equity Shares aggregating up to ₹ {fmt_mn(fi.get('amountMn'))} million"])
+    if ofs:
+        rows.append(["Offer for Sale",
+                     f"Up to {PLACEHOLDER} Equity Shares by the Selling Shareholders, aggregating up to ₹ {PLACEHOLDER} million"])
+    rows.append(["", ""])
+    if iss.is_book_built:
+        rows += [
+            ["A) QIB Portion", f"Not more than {PLACEHOLDER} Equity Shares (not more than 50% of the Net {w})"],
+            ["B) Non-Institutional Portion", f"Not less than {PLACEHOLDER} Equity Shares (not less than 15% of the Net {w})"],
+            ["C) Retail Portion", f"Not less than {PLACEHOLDER} Equity Shares (not less than 35% of the Net {w})"],
+        ]
+    else:
+        rows += [["Allocation", f"Net {w} to the public, allocated in accordance with Regulation 253 of the SEBI ICDR Regulations"]]
+    if iss.is_sme and (iss.intermediaries.get("marketMaker")):
+        rows.append(["Market Maker Reservation Portion", f"Up to {PLACEHOLDER} Equity Shares"])
+    rows += [
+        ["Pre-Offer Equity Shares", f"{fmt_shares(iss.capital['sharesOutstanding'])} Equity Shares"],
+        ["Post-Offer Equity Shares", f"{PLACEHOLDER} Equity Shares"],
+        ["Use of Net Proceeds", "See “Objects of the Offer”. Our Company will not receive any proceeds from the Offer for Sale."
+         if ofs else "See “Objects of the Offer”."],
+    ]
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["Particulars", "Details"], [], widths_in=[2.4, CONTENT_W_IN - 2.4], size=BODY_PT - 0.5)
+    for a, b in rows:
+        cells = t.add_row().cells
+        _fill_cell(cells[0], a, bold=(b == "" or a.startswith(("A)", "B)", "C)"))), size=BODY_PT - 0.5, align="left")
+        _fill_cell(cells[1], b, size=BODY_PT - 0.5, align="left")
+    footnote(doc, f"The {w} is being made through the {'Book Building Process' if iss.is_book_built else 'Fixed Price Process'} "
+                  f"in accordance with the SEBI ICDR Regulations. The {w} Price will be determined by our Company "
+                  f"in consultation with the {iss.lm_abbrev}.", italic=True)
+
+
+def _ch_summary(doc, iss: Issuer):
+    _chapter(doc, "Summary of the Offer Document", 6)
+    para(doc, "The following is a general summary of certain disclosures included in this offer document and "
+              "is neither exhaustive, nor purports to contain a summary of all the disclosures in this offer "
+              "document, nor all details relevant to prospective investors.")
+    _sub(doc, "Primary Business")
+    para(doc, iss.business.get("overview", PLACEHOLDER))
+    _sub(doc, "Summary of the Industry")
+    para(doc, f"For an overview of the industry in which we operate, see “Industry Overview” (Source: "
+              f"{iss.industry.get('reportSource', PLACEHOLDER)}).")
+    _sub(doc, "Promoters")
+    para(doc, f"Our Promoters are {join_names(iss.promoter_names)}.")
+    _sub(doc, "Summary of the Offer")
+    para(doc, f"The {iss.offer_word} comprises a Fresh Issue aggregating up to "
+              f"₹ {fmt_mn((iss.offer['components'].get('freshIssue') or {}).get('amountMn'))} million"
+              + (" and an Offer for Sale." if iss.has_ofs else "."))
+    _sub(doc, "Summary of Restated Financial Information")
+    _fin_snapshot(doc, iss)
+    _sub(doc, "Summary of Outstanding Litigation")
+    para(doc, "A summary of outstanding litigation proceedings involving our Company, Promoters, Directors "
+              "and Key Managerial Personnel is provided under “Outstanding Litigation and Material "
+              "Developments”.")
+    _sub(doc, "Related Party Transactions")
+    para(doc, "For details of related party transactions, see the “Restated Financial Information – Related "
+              "Party Transactions”.")
+
+
+def _fin_snapshot(doc, iss: Issuer):
+    periods = iss.periods()
+    rows_spec = [("Revenue from operations", "revenueFromOperationsMn"),
+                 ("Profit for the year/ period", "patMn"), ("Net Worth", "netWorthMn"),
+                 ("Total Borrowings", "totalBorrowingsMn")]
+    headers = ["Particulars (₹ in million)"] + [_pshort(p) for p in periods]
+    rows = [[lbl] + [fmt_mn(p.get(k)) for p in periods] for lbl, k in rows_spec]
+    n = len(headers)
+    table(doc, headers, rows, widths_in=[2.6] + [(CONTENT_W_IN - 2.6) / (n - 1)] * (n - 1),
+          size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
+
+
+def _ch_general_information(doc, iss: Issuer):
+    _chapter(doc, "General Information", 7)
+    idn = iss.identity
+    _sub(doc, "Registered Office of our Company")
+    para(doc, pbp.dap_addr(idn["registeredOffice"]))
+    para(doc, f"CIN: {idn['cin']} | Website: {idn['website']} | Registrar of Companies: "
+              f"{idn.get('rocOffice', PLACEHOLDER)}")
+    _sub(doc, "Board of Directors")
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["S. No.", "Name", "Designation", "DIN"], [], widths_in=[0.6, 3.0, 2.4, 1.2], size=BODY_PT - 0.5)
+    for i, d in enumerate(iss.people["directors"], 1):
+        cells = t.add_row().cells
+        for j, v in enumerate([f"{i}.", d["name"], d["designation"], d.get("din", PLACEHOLDER)]):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 3) else "left")
+    cp = idn["complianceOfficer"]
+    _sub(doc, "Company Secretary and Compliance Officer")
+    para(doc, f"{cp['name']}, {cp.get('designation', 'Company Secretary and Compliance Officer')}. "
+              f"Email: {cp.get('email', PLACEHOLDER)}; Telephone: {cp.get('telephone', PLACEHOLDER)}.")
+    _sub(doc, iss.lm_title.title())
+    _intermediaries_table(doc, iss.intermediaries["leadManagers"])
+    _sub(doc, "Registrar to the " + iss.offer_word)
+    _intermediaries_table(doc, [iss.intermediaries["registrar"]])
+    _sub(doc, "Statutory Auditor")
+    sa = iss.intermediaries.get("statutoryAuditor") or {}
+    para(doc, f"{sa.get('firmName', PLACEHOLDER)}, Chartered Accountants (Firm Registration No.: "
+              f"{sa.get('frn', PLACEHOLDER)}; Peer Review Certificate No.: {sa.get('peerReviewCertNo', PLACEHOLDER)}).")
+    _sub(doc, "Monitoring Agency")
+    req = (iss.objects.get("monitoringAgencyRequired"))
+    para(doc, ("A monitoring agency will be appointed prior to the filing of the offer document with the RoC, "
+               "in accordance with Regulation 262 of the SEBI ICDR Regulations."
+               if req else
+               "As the Fresh Issue size is not more than ₹ 1,000 million, the appointment of a monitoring "
+               "agency is not required under Regulation 262 of the SEBI ICDR Regulations. The Audit Committee "
+               "of our Company will monitor the utilisation of the Net Proceeds."))
+    _sub(doc, "Credit Rating, IPO Grading and Debenture Trustee")
+    para(doc, f"As the {iss.offer_word} is of Equity Shares, credit rating, IPO grading and the appointment of "
+              f"a debenture trustee are not required.")
+    _sub(doc, "Underwriting")
+    para(doc, f"The {iss.offer_word} is 100% underwritten. The underwriting agreement will be finalised and "
+              f"executed after the determination of the {iss.offer_word} Price but prior to the filing of the "
+              f"{iss.doc_name_final} with the RoC. For an SME offer, the Lead Manager shall underwrite at least "
+              f"15% of the {iss.offer_word} on its own account, in accordance with Regulation 260 of the SEBI "
+              f"ICDR Regulations.")
+
+
+def _ch_capital_structure(doc, iss: Issuer):
+    _chapter(doc, "Capital Structure", 8)
+    cap = iss.capital
+    fv_num = iss.offer["faceValue"]
+    _sub(doc, "Share Capital")
+    rows = [
+        ["A) AUTHORISED SHARE CAPITAL", ""],
+        [f"{fmt_shares(int(cap['authorizedCapitalMn'] * 1e6 / fv_num))} Equity Shares of face value ₹ {iss.face_value} each",
+         fmt_mn(cap["authorizedCapitalMn"])],
+        ["B) ISSUED, SUBSCRIBED AND PAID-UP CAPITAL BEFORE THE " + iss.offer_word.upper(), ""],
+        [f"{fmt_shares(cap['sharesOutstanding'])} Equity Shares of face value ₹ {iss.face_value} each",
+         fmt_mn(cap["sharesOutstanding"] * fv_num / 1e6)],
+        ["C) PRESENT " + iss.offer_word.upper() + " IN TERMS OF THIS OFFER DOCUMENT", ""],
+        [f"Fresh Issue of up to {PLACEHOLDER} Equity Shares", fmt_mn((iss.offer["components"].get("freshIssue") or {}).get("amountMn"))],
+        ["D) PAID-UP CAPITAL AFTER THE " + iss.offer_word.upper(), ""],
+        [f"{PLACEHOLDER} Equity Shares of face value ₹ {iss.face_value} each", PLACEHOLDER],
+        ["E) SECURITIES PREMIUM ACCOUNT", ""],
+        ["Before the " + iss.offer_word, PLACEHOLDER], ["After the " + iss.offer_word, PLACEHOLDER],
+    ]
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["Particulars", "Aggregate value (₹ in million)"], [], widths_in=[CONTENT_W_IN - 2.0, 2.0], size=BODY_PT - 0.5)
+    for a, b in rows:
+        cells = t.add_row().cells
+        _fill_cell(cells[0], a, bold=(b == ""), size=BODY_PT - 0.5, align="left")
+        _fill_cell(cells[1], b, size=BODY_PT - 0.5, align="center")
+
+    ca = cap.get("corporateActions") or []
+    if ca:
+        _sub(doc, "Notes to the Capital Structure — Changes in Capital")
+        for c in ca:
+            para(doc, f"• {fmt_date_long(c.get('date'))}: {c.get('detail', '')}", align="left", space_after=1)
+
+    _sub(doc, f"Shareholding Pattern of our Company — Pre-{iss.offer_word} and Post-{iss.offer_word}")
+    _shareholding_table(doc, iss)
+
+    _sub(doc, "Details of Promoters' Contribution and Lock-in")
+    lockin = "three years"
+    para(doc, f"Pursuant to Regulations 236 and 238 of the SEBI ICDR Regulations, an aggregate of 20% of the "
+              f"fully diluted post-{iss.offer_word} Equity Share capital of our Company held by our Promoters "
+              f"shall be locked in for a period of {lockin} from the date of Allotment, and the Promoters' "
+              f"shareholding in excess of 20% shall be locked in for a period of one year. The specific Equity "
+              f"Shares proposed to be locked in and the exact number will be finalised prior to filing of the "
+              f"{iss.doc_name_final} with the RoC.")
+
+
+def _shareholding_table(doc, iss: Issuer):
+    from .docx_helpers import _fill_cell
+    holders = iss.capital["holders"]
+    total = iss.capital["sharesOutstanding"]
+    headers = ["S. No.", "Name of the Shareholder",
+               f"Pre-{iss.offer_word}: No. of Equity Shares", f"Pre-{iss.offer_word} (%)",
+               f"Post-{iss.offer_word}: No. of Equity Shares*", "Post (%)*"]
+    widths = [0.5, 2.4, 1.6, 1.1, 1.6, 0.9]
+    t = table(doc, headers, [], widths_in=widths, size=BODY_PT - 1,
+              align_cells=["center", "left"] + ["center"] * 4)
+    for key, label in [("promoter", "Promoters"), ("promoter_group", "Promoter Group"),
+                       ("public", "Public (Top 10 Shareholders)")]:
+        grp = sorted([h for h in holders if h["category"] == key], key=lambda h: -h["shares"])
+        if key == "public":
+            grp = grp[:10]
+        if not grp:
+            continue
+        add_group_row(t, label)
+        for i, h in enumerate(grp, 1):
+            cells = t.add_row().cells
+            vals = [f"{i}.", h["name"], fmt_shares(h["shares"]), fmt_pct(h["shares"] / total * 100),
+                    PLACEHOLDER, PLACEHOLDER]
+            for j, v in enumerate(vals):
+                _fill_cell(cells[j], v, size=BODY_PT - 1, align="left" if j == 1 else "center")
+    footnote(doc, "* To be updated on finalisation of the Basis of Allotment.", italic=True)
+
+
+# ==================================================================== SECTION IV
+
+def _ch_objects(doc, iss: Issuer):
+    _chapter(doc, "Objects of the Offer", 9)
+    w = iss.offer_word
+    para(doc, f"Our Company proposes to utilise the Net Proceeds of the Fresh Issue towards the following "
+              f"objects: (i) funding the objects set out below; and (ii) general corporate purposes "
+              f"(collectively, the “Objects”). Our Company will not receive any proceeds from the Offer for "
+              f"Sale." if iss.has_ofs else
+              f"Our Company proposes to utilise the Net Proceeds of the Fresh Issue towards the objects set "
+              f"out below.")
+    from .docx_helpers import _fill_cell
+    rows = []
+    for i, ob in enumerate(iss.objects["items"], 1):
+        rows.append([f"{i}.", ob["particulars"], fmt_mn(ob.get("amountMn"))])
+    t = table(doc, ["Sr. No.", "Particulars", "Estimated amount (₹ in million)"], [],
+              widths_in=[0.6, CONTENT_W_IN - 2.6, 2.0], size=BODY_PT - 0.5)
+    for r in rows:
+        cells = t.add_row().cells
+        for j, v in enumerate(r):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 2) else "left")
+    cells = t.add_row().cells
+    _fill_cell(cells[0], "", size=BODY_PT - 0.5)
+    _fill_cell(cells[1], "Net Proceeds", bold=True, size=BODY_PT - 0.5, align="left")
+    _fill_cell(cells[2], PLACEHOLDER, size=BODY_PT - 0.5, align="center")
+    _sub(doc, "Means of Finance")
+    para(doc, f"The objects of the {w} are proposed to be entirely funded from the Net Proceeds. Accordingly, "
+              f"our Company confirms that there is no requirement to make firm arrangements of finance under "
+              f"Regulation 230(1)(e) of the SEBI ICDR Regulations through verifiable means towards at least "
+              f"75% of the stated means of finance, excluding the amount to be raised through the Fresh Issue.")
+    _sub(doc, "General Corporate Purposes")
+    gcp_cap = ("15% of the Gross Proceeds or ₹ 100 million, whichever is lower" if iss.is_sme
+               else "25% of the Gross Proceeds")
+    para(doc, f"The amount to be utilised for general corporate purposes shall not exceed {gcp_cap}, in "
+              f"compliance with the SEBI ICDR Regulations.")
+    _sub(doc, "Monitoring of Utilisation of Funds")
+    para(doc, "The Audit Committee of our Company will monitor the utilisation of the Net Proceeds and our "
+              "Company will disclose the utilisation of the Net Proceeds under a separate head in its balance "
+              "sheet until such time as the Net Proceeds have been fully utilised.")
+
+
+def _ch_basis_for_price(doc, iss: Issuer):
+    _chapter(doc, "Basis for Offer Price", 10)
+    w = iss.offer_word
+    para(doc, f"The {w} Price will be determined by our Company in consultation with the {iss.lm_abbrev} on "
+              f"the basis of the assessment of market demand for the Equity Shares "
+              + ("through the Book Building Process " if iss.is_book_built else "")
+              + f"and on the basis of the qualitative and quantitative factors described below. The face value "
+              f"of the Equity Shares is ₹ {iss.face_value} each and the {w} Price is ₹ {PLACEHOLDER} per Equity "
+              f"Share, being {PLACEHOLDER} times the face value.")
+    _sub(doc, "Qualitative Factors")
+    for s in iss.business.get("strengths", []):
+        _bullet(doc, s["text"] if isinstance(s, dict) else s)
+    _sub(doc, "Quantitative Factors")
+    periods = iss.periods()
+    fisc = [p for p in periods if p.get("kind") == "fiscal"]
+
+    para(doc, "1. Basic and Diluted Earnings Per Share (“EPS”):", bold=True, align="left", space_before=4)
+    headers = ["Particulars", "Basic EPS (₹)", "Diluted EPS (₹)", "Weight"]
+    rows = []
+    n = len(fisc)
+    for i, p in enumerate(fisc):
+        d = iss.derived(p)
+        rows.append([_pshort(p), fmt_num(d.get("basicEps")), fmt_num(d.get("dilutedEps")), str(n - i)])
+    wavg_basic = _weighted_avg(iss, lambda p: iss.derived(p).get("basicEps"))
+    wavg_dil = _weighted_avg(iss, lambda p: iss.derived(p).get("dilutedEps"))
+    rows.append([("Weighted Average", {"bold": True}), (fmt_num(wavg_basic), {"bold": True}),
+                 (fmt_num(wavg_dil), {"bold": True}), ""])
+    table(doc, headers, rows, widths_in=[3.2, 1.5, 1.5, 1.2], size=BODY_PT - 0.5,
+          align_cells=["left", "center", "center", "center"])
+
+    para(doc, f"2. Price/Earnings (“P/E”) ratio in relation to the {w} Price of ₹ {PLACEHOLDER}:", bold=True,
+         align="left", space_before=4)
+    para(doc, f"P/E ratio based on Basic EPS for the latest Fiscal ({_pshort(fisc[0])}): {PLACEHOLDER}. "
+              f"P/E ratio based on the Weighted Average EPS: {PLACEHOLDER}. The industry P/E ratio is "
+              f"{PLACEHOLDER} (to be updated). For details of comparison with listed peers, see below.")
+
+    para(doc, "3. Return on Net Worth (“RoNW”):", bold=True, align="left", space_before=4)
+    rows = []
+    for i, p in enumerate(fisc):
+        rows.append([_pshort(p), fmt_pct(iss.derived(p).get("ronwPct")), str(n - i)])
+    wavg_ronw = _weighted_avg(iss, lambda p: iss.derived(p).get("ronwPct"))
+    rows.append([("Weighted Average", {"bold": True}), (fmt_pct(wavg_ronw), {"bold": True}), ""])
+    table(doc, ["Particulars", "RoNW (%)", "Weight"], rows, widths_in=[3.6, 2.0, 1.2],
+          size=BODY_PT - 0.5, align_cells=["left", "center", "center"])
+
+    para(doc, "4. Net Asset Value (“NAV”) per Equity Share:", bold=True, align="left", space_before=4)
+    d0 = iss.derived(fisc[0])
+    para(doc, f"NAV per Equity Share as at {fmt_date_long(fisc[0].get('endDate'))}: ₹ {fmt_num(d0.get('navPerShare'))}. "
+              f"NAV per Equity Share after the {w}: ₹ {PLACEHOLDER}. {w} Price: ₹ {PLACEHOLDER}.")
+
+    _sub(doc, "5. Comparison with Listed Industry Peers")
+    peers = iss.industry.get("peerCompanies") or []
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["Name of the Company", "Face Value (₹)", "P/E", "RoNW (%)", "NAV (₹)", "Revenue (₹ mn)"], [],
+              widths_in=[2.8, 1.0, 0.9, 1.1, 1.0, 1.4], size=BODY_PT - 0.5)
+    cells = t.add_row().cells
+    ours = [f"{iss.identity['legalName']} (our Company)", iss.face_value, PLACEHOLDER,
+            fmt_pct(d0.get("ronwPct")), fmt_num(d0.get("navPerShare")), fmt_mn(fisc[0].get("revenueFromOperationsMn"))]
+    for j, v in enumerate(ours):
+        _fill_cell(cells[j], v, bold=(j == 0), size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+    for pc in peers:
+        cells = t.add_row().cells
+        for j, v in enumerate([pc.get("name", PLACEHOLDER), iss.face_value, fmt_num(pc.get("peRatio")),
+                               PLACEHOLDER, PLACEHOLDER, PLACEHOLDER]):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+    footnote(doc, "Peer P/E, RoNW and NAV to be updated based on the latest audited financials of the peers "
+                  "and the Offer Price. Peers have been selected on the basis of comparability of business.", italic=True)
+    _sub(doc, f"6. The {w} Price")
+    para(doc, f"The {w} Price of ₹ {PLACEHOLDER} has been determined by our Company in consultation with the "
+              f"{iss.lm_abbrev}, and is justified based on the above qualitative and quantitative factors. For "
+              f"our key performance indicators considered in determining the {w} Price, see “Other Financial "
+              f"Information — Key Performance Indicators”.")
+
+
+def _weighted_avg(iss: Issuer, metric):
+    fisc = [p for p in iss.periods() if p.get("kind") == "fiscal"]
+    n = len(fisc)
+    num, den = 0.0, 0
+    for i, p in enumerate(fisc):
+        v = metric(p)
+        if v is None:
+            return None
+        w = n - i
+        num += v * w
+        den += w
+    return round(num / den, 2) if den else None
+
+
+def _ch_tax_benefits(doc, iss: Issuer):
+    _chapter(doc, "Statement of Special Tax Benefits", 11)
+    for p in pbp.special_tax_benefits(iss):
+        para(doc, p)
+
+
+# ==================================================================== SECTION V
+
+def _ch_industry(doc, iss: Issuer):
+    _chapter(doc, "Industry Overview", 12)
+    ind = iss.industry
+    para(doc, f"(Source: {ind.get('reportSource', PLACEHOLDER)} prepared by "
+              f"{ind.get('reportProvider', PLACEHOLDER)})", italic=True, size=BODY_PT - 0.5)
+    for p in ind.get("summaryParagraphs", []):
+        para(doc, p)
+
+
+def _ch_business(doc, iss: Issuer, ctx: dict):
+    _chapter(doc, "Our Business", 13)
+    b = iss.business
+    _sub(doc, "Overview")
+    if ctx.get("ai") and ctx.get("narr"):
+        bo = ctx["narr"]["sections"][0]
+        for p in bo["paragraphs"]:
+            para(doc, p["text"])
+        _audit_note(doc, bo)
+    else:
+        para(doc, b.get("overview", PLACEHOLDER))
+    _sub(doc, "Our Competitive Strengths")
+    for s in b.get("strengths", []):
+        _bullet(doc, s["text"] if isinstance(s, dict) else s)
+    _sub(doc, "Our Strategies")
+    for s in b.get("strategies", []):
+        _bullet(doc, s["text"] if isinstance(s, dict) else s)
+    _sub(doc, "Our Products and Verticals")
+    for v in b.get("verticals", []):
+        if v.get("description"):
+            para(doc, f"{v['name']}: {v['description']}")
+    _sub(doc, "Manufacturing and Other Facilities")
+    for f in (b.get("facilities") or []):
+        para(doc, f"• {f.get('kind', 'Facility').title()} ({f.get('tenure', '')}) at {f.get('location', PLACEHOLDER)}"
+                  f"{('; ' + f['detail']) if f.get('detail') else ''}.", align="left", space_after=1)
+    emp = b.get("employees") or {}
+    if emp:
+        latest = iss.latest_period()["periodId"]
+        _sub(doc, "Human Resources")
+        para(doc, f"As on {fmt_date_long(iss.latest_period().get('endDate'))}, we had "
+                  f"{fmt_shares(emp.get(latest))} employees.")
+
+
+def _ch_key_regulations(doc, iss: Issuer):
+    _chapter(doc, "Key Regulations and Policies", 14)
+    intro, regs = pbp.key_regulations(iss)
+    para(doc, intro)
+    for name, desc in regs:
+        para(doc, f"{name}: {desc}", space_after=2)
+
+
+def _ch_history(doc, iss: Issuer):
+    _chapter(doc, "History and Certain Corporate Matters", 15)
+    idn = iss.identity
+    _sub(doc, "Brief History of our Company")
+    para(doc, f"Our Company was incorporated as "
+              f"{(idn.get('formerNames') or [{}])[0].get('name', idn['legalName'])} on "
+              f"{fmt_date_long(idn.get('incorporationDate'))}, under the Companies Act, at "
+              f"{idn.get('rocOffice', PLACEHOLDER)}. The Corporate Identity Number of our Company is "
+              f"{idn['cin']}.")
+    fns = idn.get("formerNames") or []
+    if fns or idn.get("conversionToPublicDate"):
+        _sub(doc, "Changes in the Name of our Company")
+        for fn in fns:
+            para(doc, f"• On {fmt_date_long(fn.get('changedOn'))}: {fn.get('reason', 'Change of name')} "
+                      f"(from “{fn.get('name')}”).", align="left", space_after=1)
+    _sub(doc, "Main Objects")
+    para(doc, "The main objects of our Company, as set out in our Memorandum of Association, enable us to "
+              "carry on our current business. For details, see our Memorandum of Association filed as a "
+              "material document for inspection.")
+    subs = iss.people.get("subsidiaries") or []
+    _sub(doc, "Subsidiaries")
+    para(doc, f"As on the date of this offer document, our Company has "
+              f"{('the following ' + str(len(subs)) + ' subsidiaries.') if subs else 'no subsidiaries.'}")
+
+
+def _ch_management(doc, iss: Issuer):
+    _chapter(doc, "Our Management", 16)
+    _sub(doc, "Board of Directors")
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["S. No.", "Name, Designation and DIN", "Age", "Other Directorships"], [],
+              widths_in=[0.5, 4.2, 0.7, 1.8], size=BODY_PT - 0.5)
+    for i, d in enumerate(iss.people["directors"], 1):
+        cells = t.add_row().cells
+        info = f"{d['name']}\n{d['designation']}\nDIN: {d.get('din', PLACEHOLDER)}"
+        for j, v in enumerate([f"{i}.", info, PLACEHOLDER, PLACEHOLDER]):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 2) else "left")
+    _sub(doc, "Corporate Governance")
+    para(doc, "Our Company is in compliance with the corporate governance requirements, including with "
+              "respect to the composition of the Board of Directors and the constitution of the Audit "
+              "Committee, the Nomination and Remuneration Committee and the Stakeholders' Relationship "
+              "Committee, as applicable under the Companies Act, 2013 and the SEBI Listing Regulations.")
+    _sub(doc, "Key Managerial Personnel and Senior Management")
+    kmp = iss.people.get("kmp", []) + iss.people.get("seniorManagement", [])
+    for k in kmp:
+        para(doc, f"• {k['name']}, {k['designation']}.", align="left", space_after=1)
+
+
+def _ch_promoters(doc, iss: Issuer):
+    _chapter(doc, "Our Promoters and Promoter Group", 17)
+    para(doc, f"The Promoter{'s' if len(iss.promoter_names) > 1 else ''} of our Company "
+              f"{'are' if len(iss.promoter_names) > 1 else 'is'} {join_names(iss.promoter_names)}.")
+    for p in iss.people["promoters"]:
+        _sub(doc, p["name"])
+        bio = p.get("bio")
+        if not bio:
+            desigs = p.get("designations") or []
+            bio = (f"{p['name']} is one of our Promoters"
+                   + (f" and the {join_names(desigs)} of our Company." if desigs else ".")
+                   + (f" {p.get('pronoun', 'He')} has over {int(p['experienceYears'])} years of experience in "
+                      f"{p.get('experienceDomain', 'the industry')}." if p.get("experienceYears") else ""))
+        para(doc, bio)
+    _sub(doc, "Interests of Promoters")
+    para(doc, "Our Promoters are interested in our Company to the extent of their shareholding and any "
+              "dividends, distributions or other benefits in respect thereof, and to the extent of their "
+              "role in the promotion of our Company. For details, see “Capital Structure”.")
+
+
+def _ch_group_companies(doc, iss: Issuer):
+    _chapter(doc, "Our Group Companies", 18)
+    gc = iss.people.get("groupCompanies") or []
+    if not gc:
+        para(doc, "As on the date of this offer document, our Company does not have any group companies.")
+        return
+    para(doc, "The following are our group companies, identified in accordance with the applicable "
+              "accounting standards and our materiality policy:")
+    for g in gc:
+        para(doc, f"• {g['name']}.", align="left", space_after=1)
+    para(doc, "There are no outstanding litigation proceedings involving our Group Companies which may have "
+              "a material impact on our Company, and none of our Group Companies has any business or other "
+              "interest in our Company, except as disclosed in “Restated Financial Information — Related "
+              "Party Transactions”.")
+
+
+def _ch_dividend(doc, iss: Issuer):
+    _chapter(doc, "Dividend Policy", 19)
+    para(doc, "The declaration and payment of dividends, if any, will be recommended by our Board of "
+              "Directors and approved by our shareholders, at their discretion, subject to the provisions of "
+              "the Articles of Association and applicable law, including the Companies Act, 2013. Our Company "
+              "has adopted a formal dividend distribution policy in accordance with the SEBI Listing "
+              "Regulations. The amount of future dividend payments, if any, will depend on our profits, "
+              "capital requirements, contractual obligations and overall financial condition.")
+
+
+# ==================================================================== SECTION VI
+
+def _fin_summary_table(doc, iss: Issuer):
+    periods = iss.periods()
+    rows_spec = [
+        ("Equity Share capital", lambda p, d: fmt_mn(p.get("equityShareCapitalMn"))),
+        ("Net Worth", lambda p, d: fmt_mn(p.get("netWorthMn"))),
+        ("Revenue from operations", lambda p, d: fmt_mn(p.get("revenueFromOperationsMn"))),
+        ("EBITDA", lambda p, d: fmt_mn(d.get("ebitdaMn"))),
+        ("Profit for the year/ period", lambda p, d: fmt_mn(p.get("patMn"))),
+        ("Basic EPS (₹)", lambda p, d: fmt_num(d.get("basicEps"))),
+        ("Diluted EPS (₹)", lambda p, d: fmt_num(d.get("dilutedEps"))),
+        ("Net Asset Value per Equity Share (₹)", lambda p, d: fmt_num(d.get("navPerShare"))),
+        ("Total Borrowings", lambda p, d: fmt_mn(p.get("totalBorrowingsMn"))),
+        ("Return on Net Worth (%)", lambda p, d: fmt_num(d.get("ronwPct"))),
+    ]
+    headers = ["Particulars (₹ in million, unless stated)"] + [_pshort(p) for p in periods]
+    rows = [[lbl] + [fn(p, iss.derived(p)) for p in periods] for lbl, fn in rows_spec]
+    n = len(headers)
+    table(doc, headers, rows, widths_in=[2.8] + [(CONTENT_W_IN - 2.8) / (n - 1)] * (n - 1),
+          size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
+
+
+def _ch_restated_financials(doc, iss: Issuer):
+    _chapter(doc, "Restated Financial Information", 20)
+    basis = "Consolidated " if iss.financials["basis"] == "consolidated" else ""
+    para(doc, f"The Restated {basis}Financial Information of our Company as at and for "
+              + _periods_phrase(iss.periods()) + f", together with the examination report of the Statutory "
+              f"Auditor thereon, is set out in this section. The summary of the Restated {basis}Financial "
+              f"Information is presented below; the complete Restated Financial Information, including the "
+              f"statement of assets and liabilities, the statement of profit and loss, the statement of cash "
+              f"flows, the statement of changes in equity and the accompanying notes, is annexed to this "
+              f"offer document.")
+    para(doc, "(₹ in million, unless otherwise stated)", italic=True, align="right", size=SMALL_PT + 0.5)
+    _fin_summary_table(doc, iss)
+    aq = iss.financials.get("auditorQualifications") or {"status": "none"}
+    para(doc, ("There are no audit qualifications, reservations, adverse remarks or emphasis of matter which "
+               "have not been given effect to in the Restated Financial Information."
+               if aq.get("status") == "none" else
+               f"Except as stated in {aq.get('detail', PLACEHOLDER)}, there are no audit qualifications which "
+               f"have not been given effect to in the Restated Financial Information."), space_before=3)
+
+
+def _ch_other_financial(doc, iss: Issuer):
+    _chapter(doc, "Other Financial Information", 21)
+    _sub(doc, "Accounting Ratios")
+    periods = iss.periods()
+    rows_spec = [
+        ("Basic EPS (₹)", lambda d, p: fmt_num(d.get("basicEps"))),
+        ("Diluted EPS (₹)", lambda d, p: fmt_num(d.get("dilutedEps"))),
+        ("Return on Net Worth (%)", lambda d, p: fmt_num(d.get("ronwPct"))),
+        ("Net Asset Value per Equity Share (₹)", lambda d, p: fmt_num(d.get("navPerShare"))),
+        ("EBITDA (₹ in million)", lambda d, p: fmt_mn(d.get("ebitdaMn"))),
+        ("EBITDA Margin (%)", lambda d, p: fmt_num(d.get("ebitdaMarginPct"))),
+    ]
+    headers = ["Particulars"] + [_pshort(p) for p in periods]
+    rows = [[lbl] + [fn(iss.derived(p), p) for p in periods] for lbl, fn in rows_spec]
+    n = len(headers)
+    table(doc, headers, rows, widths_in=[2.8] + [(CONTENT_W_IN - 2.8) / (n - 1)] * (n - 1),
+          size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
+    kpis = iss.financials.get("kpis") or []
+    if kpis:
+        _sub(doc, "Key Performance Indicators")
+        headers = ["KPI", "Unit"] + [_pshort(p) for p in periods]
+        rows = [[k["name"], k.get("unit", "")] + [fmt_num(k["byPeriod"].get(p["periodId"])) for p in periods]
+                for k in kpis]
+        n = len(headers)
+        table(doc, headers, rows, widths_in=[2.6, 0.9] + [(CONTENT_W_IN - 3.5) / (n - 2)] * (n - 2),
+              size=BODY_PT - 0.5, align_cells=["left", "center"] + ["center"] * (n - 2))
+    _sub(doc, "Related Party Transactions and Contingent Liabilities")
+    para(doc, "For details of related party transactions and contingent liabilities, see the notes to the "
+              "Restated Financial Information annexed to this offer document.")
+
+
+def _ch_mdna(doc, iss: Issuer):
+    _chapter(doc, "Management's Discussion and Analysis of Financial Position and Results of Operations", 22)
+    para(doc, "The following discussion of our financial position and results of operations should be read "
+              "together with the Restated Financial Information. This discussion contains forward-looking "
+              "statements that involve risks and uncertainties, and reflects our current view with respect to "
+              "future events and financial performance.")
+    _sub(doc, "Significant Factors Affecting our Results of Operations")
+    for f in ["general economic conditions in India and the sectors we serve",
+              "the prices of our principal raw materials and our ability to pass on price increases",
+              "our ability to retain existing customers and add new customers",
+              "capacity utilisation and operating efficiencies at our facilities",
+              "changes in the regulatory and taxation regime applicable to us"]:
+        _bullet(doc, f)
+    _sub(doc, "Results of Operations")
+    fisc = [p for p in iss.periods() if p.get("kind") == "fiscal"]
+    for cur, prev in zip(fisc, fisc[1:]):
+        para(doc, _mdna_compare(iss, cur, prev), space_after=3)
+    _sub(doc, "Summary Comparison")
+    headers = ["Particulars (₹ in million)"] + [_pshort(p) for p in fisc]
+    metrics = [("Revenue from operations", "revenueFromOperationsMn"),
+               ("EBITDA", None), ("Profit for the year", "patMn")]
+    rows = []
+    for lbl, key in metrics:
+        row = [lbl]
+        for p in fisc:
+            row.append(fmt_mn(iss.derived(p).get("ebitdaMn")) if key is None else fmt_mn(p.get(key)))
+        rows.append(row)
+    n = len(headers)
+    table(doc, headers, rows, widths_in=[3.0] + [(CONTENT_W_IN - 3.0) / (n - 1)] * (n - 1),
+          size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
+    _sub(doc, "Liquidity and Capital Resources")
+    latest = fisc[0]
+    para(doc, f"Our primary sources of liquidity are cash flows from operating activities, borrowings and the "
+              f"proceeds of equity issuances. For {_pshort(latest)}, our net cash generated from operating "
+              f"activities was ₹ {fmt_mn(latest.get('cashFlowOperatingMn'))} million, net cash used in "
+              f"investing activities was ₹ {fmt_mn(latest.get('cashFlowInvestingMn'))} million, and net cash "
+              f"from financing activities was ₹ {fmt_mn(latest.get('cashFlowFinancingMn'))} million.")
+    _sub(doc, "Capital Expenditure")
+    para(doc, "Our historical capital expenditure has primarily been towards the acquisition of plant and "
+              "machinery and the expansion of our facilities. We expect our capital expenditure to increase "
+              "in line with the objects of the Offer. For details, see “Objects of the Offer”.")
+
+
+def _mdna_compare(iss: Issuer, cur: dict, prev: dict) -> str:
+    def chg(a, b):
+        if a is None or b is None or b == 0:
+            return None
+        return (a - b) / abs(b) * 100
+    dc, dp = iss.derived(cur), iss.derived(prev)
+    rev_c, rev_p = cur.get("revenueFromOperationsMn"), prev.get("revenueFromOperationsMn")
+    pat_c, pat_p = cur.get("patMn"), prev.get("patMn")
+    eb_c, eb_p = dc.get("ebitdaMn"), dp.get("ebitdaMn")
+    rc = chg(rev_c, rev_p)
+    pc = chg(pat_c, pat_p)
+
+    def dir_word(x):
+        return "increased" if (x is not None and x >= 0) else "decreased"
+    parts = [f"{_pshort(cur)} compared to {_pshort(prev)}:"]
+    if rc is not None:
+        parts.append(f"Revenue from operations {dir_word(rc)} by {fmt_pct(abs(rc))} to "
+                     f"₹ {fmt_mn(rev_c)} million in {_pshort(cur)} from ₹ {fmt_mn(rev_p)} million in "
+                     f"{_pshort(prev)}, primarily on account of higher sales volumes and the expansion of our "
+                     f"operations.")
+    if pc is not None:
+        parts.append(f"Profit for the year {dir_word(pc)} by {fmt_pct(abs(pc))} to ₹ {fmt_mn(pat_c)} million "
+                     f"from ₹ {fmt_mn(pat_p)} million.")
+    if eb_c is not None and eb_p is not None:
+        parts.append(f"EBITDA was ₹ {fmt_mn(eb_c)} million (EBITDA margin of "
+                     f"{fmt_pct(dc.get('ebitdaMarginPct'))}), compared to ₹ {fmt_mn(eb_p)} million "
+                     f"(margin of {fmt_pct(dp.get('ebitdaMarginPct'))}) in the previous Fiscal.")
+    return " ".join(parts)
+
+
+def _ch_capitalisation(doc, iss: Issuer):
+    _chapter(doc, "Capitalisation Statement", 23)
+    latest = iss.latest_period()
+    d = iss.derived(latest)
+    para(doc, f"The following table sets forth our capitalisation as at {fmt_date_long(latest.get('endDate'))}, "
+              f"derived from the Restated Financial Information, and as adjusted to give effect to the "
+              f"{iss.offer_word}. This table should be read together with “Financial Indebtedness”, "
+              f"“Management's Discussion and Analysis…” and the Restated Financial Information.")
+    borrow = latest.get("totalBorrowingsMn")
+    nw = latest.get("netWorthMn")
+    esc = latest.get("equityShareCapitalMn")
+    de = d.get("debtEquity")
+    other = (nw - esc) if (nw is not None and esc is not None) else None
+    rows = [
+        ["Total Borrowings (A)", fmt_mn(borrow), PLACEHOLDER],
+        ["Total Equity:", "", ""],
+        ["  Equity Share capital", fmt_mn(esc), PLACEHOLDER],
+        ["  Other equity", fmt_mn(other), PLACEHOLDER],
+        ["Total Equity (B)", fmt_mn(nw), PLACEHOLDER],
+        ["Total Borrowings / Total Equity (A/B)", (fmt_num(de) + " times") if de is not None else PLACEHOLDER, PLACEHOLDER],
+    ]
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["Particulars (₹ in million)", f"Pre-{iss.offer_word} (as at {_pshort(latest)})",
+                    f"As adjusted for the {iss.offer_word}*"], [],
+              widths_in=[3.4, 2.0, 2.0], size=BODY_PT - 0.5)
+    for a, b, c in rows:
+        cells = t.add_row().cells
+        _fill_cell(cells[0], a, bold=a.startswith("Total") or a.endswith(":"), size=BODY_PT - 0.5, align="left")
+        _fill_cell(cells[1], b, size=BODY_PT - 0.5, align="center")
+        _fill_cell(cells[2], c, size=BODY_PT - 0.5, align="center")
+    footnote(doc, f"* The as-adjusted column will be updated on determination of the {iss.offer_word} Price and "
+                  f"the finalisation of the Basis of Allotment.", italic=True)
+
+
+def _ch_indebtedness(doc, iss: Issuer):
+    _chapter(doc, "Financial Indebtedness", 24)
+    latest = iss.latest_period()
+    para(doc, f"As at {fmt_date_long(latest.get('endDate'))}, our total borrowings (comprising non-current and "
+              f"current borrowings) were ₹ {fmt_mn(latest.get('totalBorrowingsMn'))} million, as per the "
+              f"Restated Financial Information. Our financing arrangements contain customary covenants, "
+              f"including restrictions that require us to obtain the consent of our lenders for certain "
+              f"corporate actions. For further details of our financing arrangements, see the notes to the "
+              f"Restated Financial Information.")
+
+
+# ==================================================================== SECTION VII
+
+def _ch_litigation(doc, iss: Issuer):
+    _chapter(doc, "Outstanding Litigation and Material Developments", 25)
+    para(doc, f"A summary of outstanding litigation proceedings involving our Company, Directors, Promoters "
+              f"and Key Managerial Personnel as on the date of the {iss.doc_name}, determined in accordance "
+              f"with the SEBI ICDR Regulations and our Materiality Policy, is set out below.")
+    lits = iss.legal["litigation"]
+
+    def count(entity, direction):
+        return sum(l["count"] for l in lits if l["entityClass"] == entity and l["direction"] == direction
+                   and isinstance(l["count"], int))
+
+    def amt(entity):
+        vals = [l.get("amountMn") for l in lits if l["entityClass"] == entity]
+        nums = [v for v in vals if isinstance(v, (int, float))]
+        return fmt_mn(sum(nums)) if nums else "Nil"
+
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["Nature of proceedings", "By our Company", "Against our Company",
+                    "Aggregate amount involved (₹ in million)*"], [],
+              widths_in=[3.0, 1.5, 1.6, 1.3], size=BODY_PT - 0.5)
+    for entity, label in [("company", "Company"), ("directors", "Directors"),
+                          ("promoters", "Promoters"), ("kmp", "Key Managerial Personnel")]:
+        cells = t.add_row().cells
+        vals = [label, str(count(entity, "by")), str(count(entity, "against")), amt(entity)]
+        for j, v in enumerate(vals):
+            _fill_cell(cells[j], v, bold=(j == 0), size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+    footnote(doc, "* To the extent quantifiable. For details of each proceeding, see the detailed disclosures "
+                  "in this section.", italic=True)
+    para(doc, "There are no material developments since the date of the last balance sheet included in the "
+              "Restated Financial Information which are likely to materially and adversely affect the trading "
+              "or profitability of our Company, or the value of our assets or our ability to pay our "
+              "liabilities, other than as disclosed in this offer document.", space_before=3)
+
+
+def _ch_approvals(doc, iss: Issuer):
+    _chapter(doc, "Government and Other Approvals", 26)
+    para(doc, "Our Company has obtained the necessary consents, licences, permissions, registrations and "
+              "approvals from the relevant governmental and statutory authorities that are material for "
+              "carrying on our business. The following is an indicative list of material approvals:")
+    approvals = iss.legal.get("governmentApprovals") or []
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["S. No.", "Approval / Licence", "Status"], [], widths_in=[0.6, CONTENT_W_IN - 2.1, 1.5], size=BODY_PT - 0.5)
+    for i, a in enumerate(approvals, 1):
+        cells = t.add_row().cells
+        for j, v in enumerate([f"{i}.", a.get("approval", PLACEHOLDER), a.get("status", PLACEHOLDER).title()]):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 2) else "left")
+    para(doc, "Certain approvals may have expired in the ordinary course and our Company has either made, or "
+              "is in the process of making, applications for their renewal.", space_before=3)
+
+
+def _ch_regulatory_disclosures(doc, iss: Issuer):
+    _chapter(doc, "Other Regulatory and Statutory Disclosures", 27)
+    for sub, paras in pbp.other_regulatory_disclosures(iss):
+        _sub(doc, sub)
+        for p in paras:
+            para(doc, p)
+
+
+# ==================================================================== SECTION VIII
+
+def _ch_terms_of_offer(doc, iss: Issuer):
+    _chapter(doc, "Terms of the Offer", 28)
+    for sub, paras in pbp.terms_of_offer(iss):
+        _sub(doc, sub)
+        for p in paras:
+            para(doc, p)
+
+
+def _ch_offer_structure(doc, iss: Issuer):
+    _chapter(doc, "Offer Structure", 29)
+    w = iss.offer_word
+    if iss.is_book_built:
+        from .docx_helpers import _fill_cell
+        t = table(doc, ["Particulars", "QIBs", "Non-Institutional Investors", "Retail Individual Investors"], [],
+                  widths_in=[1.9, 1.7, 1.9, 1.9], size=BODY_PT - 0.5)
+        rows = [
+            ["Number of Equity Shares available for allocation*", "Not more than " + PLACEHOLDER,
+             "Not less than " + PLACEHOLDER, "Not less than " + PLACEHOLDER],
+            ["Percentage of Net " + w + " available for allocation", "Not more than 50%",
+             "Not less than 15%", "Not less than 35%"],
+            ["Mode of Bidding", "ASBA (mandatory)", "ASBA (mandatory)", "ASBA including UPI"],
+        ]
+        for r in rows:
+            cells = t.add_row().cells
+            for j, v in enumerate(r):
+                _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+        footnote(doc, "* Subject to valid Bids being received at or above the Offer Price. Allocation to all "
+                      "categories shall be made in accordance with the SEBI ICDR Regulations.", italic=True)
+    else:
+        para(doc, f"This being a Fixed Price {w}, allocation in the net {w} to the public category shall be "
+                  f"made in accordance with Regulation 253 of the SEBI ICDR Regulations. At least 50% of the "
+                  f"net {w} shall be available for allocation to Retail Individual Investors and the remainder "
+                  f"to other investors.")
+    if iss.is_sme and iss.intermediaries.get("marketMaker"):
+        _sub(doc, "Market Making")
+        para(doc, f"The Equity Shares of our Company are proposed to be listed on {pbp._exchange_short(iss)}, "
+                  f"with market making by {iss.intermediaries['marketMaker'].get('name', PLACEHOLDER)} for a "
+                  f"minimum period of three years from the date of listing, in accordance with the SEBI ICDR "
+                  f"Regulations and the SME platform requirements.")
+
+
+def _ch_offer_procedure(doc, iss: Issuer):
+    _chapter(doc, "Offer Procedure", 30)
+    for p in pbp.offer_procedure(iss):
+        para(doc, p)
+
+
+# ==================================================================== SECTION IX
+
+def _ch_articles(doc, iss: Issuer):
+    _chapter(doc, "Main Provisions of the Articles of Association", 31)
+    intro, arts = pbp.articles_of_association(iss)
+    para(doc, intro)
+    for name, desc in arts:
+        _sub(doc, name)
+        para(doc, desc)
+
+
+# ==================================================================== SECTION X
+
+def _ch_material_contracts(doc, iss: Issuer):
+    _chapter(doc, "Material Contracts and Documents for Inspection", 32)
+    para(doc, "The following contracts (not being contracts entered into in the ordinary course of business "
+              "carried on by our Company or entered into more than two years before the date of this offer "
+              "document) which are or may be deemed material have been entered into, or will be entered into, "
+              "by our Company. Copies of these contracts and the documents for inspection referred to below "
+              "may be inspected at the Registered Office between 10:00 a.m. and 5:00 p.m. on all Working Days "
+              "from the date of the offer document until the Bid/Offer Closing Date.")
+    _sub(doc, "Material Contracts to the Offer")
+    for c in ["Engagement letter and the Offer Agreement with the Lead Manager.",
+              "Agreement with the Registrar to the Offer.",
+              "Underwriting Agreement (to be executed).",
+              "Banker to the Offer / Sponsor Bank Agreement (to be executed)."]:
+        _bullet(doc, c)
+    _sub(doc, "Material Documents for Inspection")
+    for d in ["Certified copies of the Memorandum and Articles of Association, as amended.",
+              "Certificate of Incorporation and the fresh certificate of incorporation on conversion to a "
+              "public limited company.",
+              "Resolutions of the Board and the shareholders authorising the Offer.",
+              "The examination report of the Statutory Auditor on the Restated Financial Information.",
+              "Consents of the Directors, the Statutory Auditor, the Lead Manager, the Registrar and other "
+              "intermediaries."]:
+        _bullet(doc, d)
+
+
+def _ch_declaration(doc, iss: Issuer):
+    _chapter(doc, "Declaration", 33)
+    for p in pbp.declaration(iss):
+        para(doc, p)
+    from .docx_helpers import _fill_cell
+    t = table(doc, ["Signed by", "Name", "Designation"], [], widths_in=[1.6, 3.0, 2.6], size=BODY_PT - 0.5)
+    signers = [(d["name"], d["designation"]) for d in iss.people["directors"]]
+    for k in iss.people.get("kmp", []):
+        signers.append((k["name"], k["designation"]))
+    for i, (nm, desig) in enumerate(signers, 1):
+        cells = t.add_row().cells
+        for j, v in enumerate([f"Signatory {i}", nm, desig]):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left")
+    para(doc, f"Place: {iss.identity['registeredOffice'].get('city', PLACEHOLDER)}    "
+              f"Date: {pbp._draft(iss)}", space_before=6)
