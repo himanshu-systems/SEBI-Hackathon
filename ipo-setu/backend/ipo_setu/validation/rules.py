@@ -33,6 +33,9 @@ def _fiscals(iss: Issuer) -> list[dict]:
       "Post-issue paid-up capital ≤ ₹25 crore")
 def el_paidup(iss, ):
     meta = el_paidup._meta
+    if not iss.is_sme:
+        return make(meta, "INFO", "Mainboard offer under Regulation 6(1) of the SEBI ICDR Regulations — the SME "
+                    "post-issue paid-up capital cap (₹ 25 crore, Chapter IX) does not apply.")
     pre = iss.latest_period().get("equityShareCapitalMn")
     if pre is None:
         return make(meta, "RED", "Equity share capital for the latest period is missing.", ["financials.periods[0].equityShareCapitalMn"])
@@ -348,8 +351,21 @@ def cs_captable(iss):
     declared = iss.capital["sharesOutstanding"]
     if total == declared:
         return make(meta, "GREEN", f"Register total {fmt_shares(total)} equals declared shares outstanding.")
-    return make(meta, "RED", f"Register total {fmt_shares(total)} ≠ declared {fmt_shares(declared)} "
-                             f"(difference {fmt_shares(abs(total - declared))}).")
+    if total > declared:
+        return make(meta, "RED", f"Listed holders {fmt_shares(total)} exceed declared shares outstanding "
+                                 f"{fmt_shares(declared)} (over by {fmt_shares(total - declared)}) — the register "
+                                 f"cannot hold more than the outstanding capital.",
+                    ["capitalStructure.holders", "capitalStructure.sharesOutstanding"])
+    # total < declared: the shareholding table lists the Promoters, Promoter Group and top public
+    # shareholders; the balance is other public shareholders — expected in a real filing.
+    residual = declared - total
+    pct = residual / declared * 100
+    sev = "GREEN" if pct <= 25 else "AMBER"
+    return make(meta, sev, f"Listed holders (Promoters, Promoter Group and top public shareholders) hold "
+                           f"{fmt_shares(total)} of {fmt_shares(declared)} shares outstanding; the residual "
+                           f"{fmt_shares(residual)} ({pct:.2f}%) is held by other public shareholders."
+                           + ("" if pct <= 25 else " Confirm this residual is intended."),
+                ["capitalStructure.holders", "capitalStructure.sharesOutstanding"])
 
 
 @rule("CS-02", "CONSISTENCY", "Internal arithmetic tie", "Vertical revenues sum to revenue from operations")

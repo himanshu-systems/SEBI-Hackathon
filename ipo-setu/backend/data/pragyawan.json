@@ -1,0 +1,783 @@
+{
+  "identity": {
+    "legalName": "Pragyawan Technologies Limited",
+    "formerNames": [],
+    "cin": "U29292DL2011PLC222502",
+    "incorporationDate": "2011-07-01",
+    "rocOffice": "Registrar of Companies, Delhi",
+    "registeredOffice": {
+      "line1": "Flat No. 2, 2nd Floor, Plot No. 70-A/31 Guru Nanak Pura",
+      "line2": "Laxmi Nagar",
+      "city": "Delhi",
+      "state": "Delhi",
+      "pincode": "110092",
+      "country": "India"
+    },
+    "corporateOffice": {
+      "line1": "B 132, Sector-65",
+      "line2": "Gautam Buddha Nagar",
+      "city": "Noida",
+      "state": "Uttar Pradesh",
+      "pincode": "201301",
+      "country": "India"
+    },
+    "website": "www.pragyawan.com",
+    "email": "cs@pragyawan.com",
+    "telephone": "+91 9193666299",
+    "complianceOfficer": {
+      "name": "Ragini Khanna",
+      "designation": "Company Secretary and Compliance Officer",
+      "email": "cs@pragyawan.com",
+      "telephone": "+91 9193666299"
+    }
+  },
+  "offer": {
+    "platform": "MAINBOARD",
+    "mechanism": "BOOK_BUILT",
+    "faceValue": 2,
+    "components": {
+      "freshIssue": {
+        "amountMn": 4000.0
+      },
+      "offerForSale": [
+        {
+          "sellerName": "Puneet Jain",
+          "sellerType": "Promoter Selling Shareholder",
+          "shares": 7500000,
+          "wacaPerShare": 0.1
+        },
+        {
+          "sellerName": "Shefali Jain",
+          "sellerType": "Promoter Selling Shareholder",
+          "shares": 7500000,
+          "wacaPerShare": "Nil"
+        }
+      ]
+    },
+    "preIpoPlacement": {
+      "intended": true,
+      "capMn": 800.0
+    },
+    "reservations": {
+      "anchorIntended": true
+    },
+    "priceBand": {},
+    "documentDates": {
+      "draftDate": "2026-06-30"
+    },
+    "qrCodeUrl": "https://www.pragyawan.com"
+  },
+  "intermediaries": {
+    "leadManagers": [
+      {
+        "name": "Pantomath Capital Advisors Private Limited",
+        "contactPerson": "Kaushal Patwa",
+        "email": "pragyawan.ipo@pantomathgroup.com",
+        "telephone": "1800 889 8711",
+        "website": "www.pantomathcapital.com",
+        "sebiRegistrationNo": "INM000012110"
+      }
+    ],
+    "registrar": {
+      "name": "MUFG Intime India Private Limited",
+      "formerName": "Link Intime India Private Limited",
+      "contactPerson": "Shanti Gopalkrishnan",
+      "email": "pragyawan.ipo@in.mpms.mufg.com",
+      "telephone": "+91 81081 14949",
+      "website": "www.in.mpms.mufg.com",
+      "sebiRegistrationNo": "INR000004058"
+    },
+    "underwriters": [
+      {
+        "name": "Pantomath Capital Advisors Private Limited"
+      }
+    ],
+    "statutoryAuditor": {
+      "firmName": "Khandelwal Badaya & Co."
+    },
+    "certifyingCA": {
+      "firmName": "Khandelwal Badaya & Co.",
+      "certificates": [
+        {
+          "purpose": "WACA",
+          "date": "2026-06-30"
+        },
+        {
+          "purpose": "KPI",
+          "date": "2026-06-30"
+        }
+      ]
+    }
+  },
+  "business": {
+    "overview": "Our Company is engaged in the supply of Skill Development and training products, delivers varied Utility Solutions and operations & maintenance (“O&M”) services. Our business model combines procurement, contract manufacturing, system integration, project execution and lifecycle support capabilities, enabling us to undertake specification-driven projects across multiple geographies in India.",
+    "verticals": [
+      {
+        "name": "Skill Development",
+        "description": "Training products and capacity-building solutions, including customized toolkits for multiple trades under the PM Vishwakarma Yojana (PMVY).",
+        "revenueByPeriod": {
+          "9MFY2026": 5872.86,
+          "FY2025": 1623.05,
+          "FY2024": 647.39,
+          "FY2023": 483.29
+        }
+      },
+      {
+        "name": "Utility Solutions",
+        "description": "Execution and operations & maintenance (O&M) services across power, water, renewable energy and allied infrastructure segments.",
+        "revenueByPeriod": {
+          "9MFY2026": 1897.93,
+          "FY2025": 1970.6,
+          "FY2024": 1469.98,
+          "FY2023": 189.74
+        }
+      }
+    ],
+    "industriesServed": "We serve Central and State Government, public sector undertakings and private sector customers across our Skill Development and Utility Solutions verticals.",
+    "customerClasses": [
+      "Central and State Government",
+      "public sector undertakings",
+      "private sector customers"
+    ],
+    "segmentReporting": {
+      "single": false,
+      "basis": "business"
+    },
+    "geographies": {
+      "statesCount": 29,
+      "utCount": 0,
+      "narrative": "As on the date of the Draft Red Herring Prospectus, we have undertaken projects across 29 states and union territories in India. For the nine months period ended December 31, 2025, the states of Gujarat, Karnataka and Uttar Pradesh contributed 23.87%, 14.88% and 12.76% of our revenue from operations, respectively.",
+      "topStatesByRevenue": [
+        {
+          "state": "Gujarat",
+          "revenueSharePct": 23.87
+        },
+        {
+          "state": "Karnataka",
+          "revenueSharePct": 14.88
+        },
+        {
+          "state": "Uttar Pradesh",
+          "revenueSharePct": 12.76
+        }
+      ]
+    },
+    "facilities": [
+      {
+        "kind": "manufacturing",
+        "location": "India",
+        "tenure": "leased",
+        "detail": "one manufacturing facility operated under lease arrangements"
+      },
+      {
+        "kind": "warehouse",
+        "location": "India",
+        "tenure": "leased",
+        "detail": "warehouses and office premises operated under lease arrangements"
+      }
+    ],
+    "customerConcentration": {
+      "applicable": true,
+      "byPeriod": {
+        "9MFY2026": {
+          "top5AmountMn": 7726.69,
+          "top5Pct": 99.43,
+          "top10AmountMn": 7769.76,
+          "top10Pct": 99.99
+        },
+        "FY2025": {
+          "top5AmountMn": 3518.14,
+          "top5Pct": 97.9,
+          "top10AmountMn": 3573.29,
+          "top10Pct": 99.43
+        },
+        "FY2024": {
+          "top5AmountMn": 2114.03,
+          "top5Pct": 99.84,
+          "top10AmountMn": 2117.37,
+          "top10Pct": 100.0
+        },
+        "FY2023": {
+          "top5AmountMn": 655.35,
+          "top5Pct": 97.37,
+          "top10AmountMn": 668.2,
+          "top10Pct": 99.28
+        }
+      }
+    },
+    "supplierConcentration": {
+      "top10PctByPeriod": {}
+    },
+    "strengths": [
+      {
+        "text": "One of the largest suppliers of customized toolkits for multiple trades under PMVY as on December 31, 2025",
+        "sourcedClaim": true
+      },
+      {
+        "text": "Pan-India operational presence supported by an established supply chain, infrastructure and localised workforce",
+        "sourcedClaim": false
+      },
+      {
+        "text": "Track record of growth in financial performance supported by proven execution capabilities",
+        "sourcedClaim": false
+      },
+      {
+        "text": "Asset-light business model enabling capital efficiency and operational flexibility",
+        "sourcedClaim": false
+      },
+      {
+        "text": "Experienced promoters and management team, having domain knowledge",
+        "sourcedClaim": false
+      }
+    ],
+    "strategies": [
+      "Enhance our existing portfolio to scale growth in our Skill Development vertical",
+      "Augment our Utility Solutions vertical and capitalize on emerging opportunities in O&M services",
+      "Backward integration through selective in-house manufacturing",
+      "Focus on business opportunities with margin-accretive potential, strong cash flow generation and limited receivables risk"
+    ],
+    "employees": {},
+    "exports": {
+      "byPeriod": {},
+      "markets": ""
+    }
+  },
+  "financials": {
+    "basis": "standalone",
+    "gaap": "IndAS",
+    "periods": [
+      {
+        "periodId": "9MFY2026",
+        "label": "As at and for the nine months period ended December 31, 2025",
+        "shortLabel": "Nine months ended December 31, 2025",
+        "phraseLabel": "the nine months period ended December 31, 2025",
+        "kind": "stub",
+        "endDate": "2025-12-31",
+        "equityShareCapitalMn": 475.95,
+        "netWorthMn": 1896.3,
+        "revenueFromOperationsMn": 7770.79,
+        "otherIncomeMn": 20.85,
+        "totalIncomeMn": 7791.64,
+        "ebitdaMn": 1368.62,
+        "patMn": 990.9,
+        "basicEps": 4.16,
+        "dilutedEps": 4.16,
+        "navPerShare": 7.97,
+        "ronwPct": 52.25,
+        "totalBorrowingsMn": 642.99,
+        "tradeReceivablesMn": 3067.31,
+        "cashFlowOperatingMn": 152.81,
+        "cashFlowInvestingMn": -293.17,
+        "cashFlowFinancingMn": 215.93,
+        "sharesOutstandingEnd": 237975000
+      },
+      {
+        "periodId": "FY2025",
+        "label": "As at and for the Financial Year ended March 31, 2025",
+        "shortLabel": "Fiscal 2025",
+        "phraseLabel": "the Financial Year ended March 31, 2025",
+        "kind": "fiscal",
+        "endDate": "2025-03-31",
+        "equityShareCapitalMn": 95.19,
+        "netWorthMn": 906.41,
+        "revenueFromOperationsMn": 3593.65,
+        "otherIncomeMn": 14.85,
+        "totalIncomeMn": 3608.5,
+        "ebitdaMn": 572.53,
+        "patMn": 398.81,
+        "basicEps": 1.68,
+        "dilutedEps": 1.68,
+        "navPerShare": 3.81,
+        "ronwPct": 44.0,
+        "totalBorrowingsMn": 375.84,
+        "tradeReceivablesMn": 1445.44,
+        "cashFlowOperatingMn": -78.41,
+        "cashFlowInvestingMn": -218.21,
+        "cashFlowFinancingMn": 331.9
+      },
+      {
+        "periodId": "FY2024",
+        "label": "As at and for the Financial Year ended March 31, 2024",
+        "shortLabel": "Fiscal 2024",
+        "phraseLabel": "the Financial Year ended March 31, 2024",
+        "kind": "fiscal",
+        "endDate": "2024-03-31",
+        "equityShareCapitalMn": 5.29,
+        "netWorthMn": 507.89,
+        "revenueFromOperationsMn": 2117.37,
+        "otherIncomeMn": 10.69,
+        "totalIncomeMn": 2128.06,
+        "ebitdaMn": 319.88,
+        "patMn": 240.7,
+        "basicEps": 1.01,
+        "dilutedEps": 1.01,
+        "navPerShare": 2.13,
+        "ronwPct": 47.39,
+        "totalBorrowingsMn": 8.61,
+        "tradeReceivablesMn": 389.22,
+        "cashFlowOperatingMn": 121.1,
+        "cashFlowInvestingMn": -129.81,
+        "cashFlowFinancingMn": 2.49
+      },
+      {
+        "periodId": "FY2023",
+        "label": "As at and for the Financial Year ended March 31, 2023",
+        "shortLabel": "Fiscal 2023",
+        "phraseLabel": "the Financial Year ended March 31, 2023",
+        "kind": "fiscal",
+        "endDate": "2023-03-31",
+        "equityShareCapitalMn": 5.29,
+        "netWorthMn": 267.1,
+        "revenueFromOperationsMn": 673.03,
+        "otherIncomeMn": 5.84,
+        "totalIncomeMn": 678.87,
+        "ebitdaMn": 118.01,
+        "patMn": 88.44,
+        "basicEps": 0.37,
+        "dilutedEps": 0.37,
+        "navPerShare": 1.12,
+        "ronwPct": 33.11,
+        "totalBorrowingsMn": 0.0,
+        "tradeReceivablesMn": 160.96,
+        "cashFlowOperatingMn": 84.55,
+        "cashFlowInvestingMn": -109.67,
+        "cashFlowFinancingMn": -3.9
+      }
+    ],
+    "kpis": [
+      {
+        "name": "Order Book",
+        "unit": "₹ in million",
+        "kind": "operational",
+        "byPeriod": {
+          "9MFY2026": 16483.13,
+          "FY2025": 10589.67,
+          "FY2024": 2919.39,
+          "FY2023": 2296.65
+        },
+        "definition": "Order Book comprises the estimated billing from the unexecuted portions of all existing contracts of our Company."
+      },
+      {
+        "name": "Order Book to Revenue from Operations",
+        "unit": "times",
+        "kind": "operational",
+        "byPeriod": {
+          "9MFY2026": 2.12,
+          "FY2025": 2.95,
+          "FY2024": 1.38,
+          "FY2023": 3.41
+        },
+        "definition": "Order Book divided by Revenue from Operations."
+      },
+      {
+        "name": "Presence in number of states",
+        "unit": "number",
+        "kind": "operational",
+        "byPeriod": {
+          "9MFY2026": 24,
+          "FY2025": 8,
+          "FY2024": 2,
+          "FY2023": 2
+        },
+        "definition": "The aggregate number of states and union territories in which the Company has business operations."
+      },
+      {
+        "name": "Total Income",
+        "unit": "₹ in million",
+        "kind": "financial-gaap",
+        "byPeriod": {
+          "9MFY2026": 7791.64,
+          "FY2025": 3608.5,
+          "FY2024": 2128.06,
+          "FY2023": 678.87
+        },
+        "definition": "Aggregate of Revenue from Operations and other income as per the Restated Financial Information."
+      },
+      {
+        "name": "EBITDA Margin",
+        "unit": "%",
+        "kind": "financial-nongaap",
+        "byPeriod": {
+          "9MFY2026": 17.61,
+          "FY2025": 15.93,
+          "FY2024": 15.11,
+          "FY2023": 17.53
+        },
+        "definition": "EBITDA as a percentage of Revenue from Operations."
+      },
+      {
+        "name": "PAT Margin",
+        "unit": "%",
+        "kind": "financial-nongaap",
+        "byPeriod": {
+          "9MFY2026": 12.72,
+          "FY2025": 11.05,
+          "FY2024": 11.31,
+          "FY2023": 13.03
+        },
+        "definition": "Restated profit for the period/year as a percentage of Total Income."
+      },
+      {
+        "name": "Return on Capital Employed",
+        "unit": "%",
+        "kind": "financial-nongaap",
+        "byPeriod": {
+          "9MFY2026": 56.48,
+          "FY2025": 46.05,
+          "FY2024": 64.93,
+          "FY2023": 65.36
+        },
+        "definition": "EBIT as a percentage of capital employed, where capital employed is Net worth plus total borrowings less cash and cash equivalents and other bank balances."
+      },
+      {
+        "name": "Debt to Equity Ratio",
+        "unit": "times",
+        "kind": "financial-nongaap",
+        "byPeriod": {
+          "9MFY2026": 0.34,
+          "FY2025": 0.41,
+          "FY2024": 0.02,
+          "FY2023": 0.0
+        },
+        "definition": "Total borrowings divided by Net worth."
+      },
+      {
+        "name": "Net Working Capital",
+        "unit": "₹ in million",
+        "kind": "financial-nongaap",
+        "byPeriod": {
+          "9MFY2026": 2105.45,
+          "FY2025": 942.56,
+          "FY2024": 133.94,
+          "FY2023": -5.43
+        },
+        "definition": "Current assets excluding cash and bank balances minus current liabilities excluding borrowings, lease liabilities and current tax liabilities (net)."
+      }
+    ],
+    "kpiCertification": {
+      "certDate": "2026-06-30"
+    },
+    "auditorQualifications": {
+      "status": "emphasis_of_matter",
+      "detail": "“Risk Factors” and “Management’s Discussion and Analysis – Auditor’s Observations” in the Draft Red Herring Prospectus"
+    }
+  },
+  "capitalStructure": {
+    "authorizedCapitalMn": 500.0,
+    "sharesOutstanding": 237975000,
+    "holders": [
+      {
+        "name": "Puneet Jain",
+        "category": "promoter",
+        "shares": 121365000,
+        "isSellingShareholder": true,
+        "waca": 0.1,
+        "sharesAcquiredLast1Yr": 97092000,
+        "wacaLast1Yr": "Nil",
+        "wacaLast3Yr": 0.1
+      },
+      {
+        "name": "Shefali Jain",
+        "category": "promoter",
+        "shares": 113133500,
+        "isSellingShareholder": true,
+        "waca": "Nil",
+        "sharesAcquiredLast1Yr": 90506800,
+        "wacaLast1Yr": "Nil",
+        "wacaLast3Yr": "Nil"
+      },
+      {
+        "name": "Kumud Jain",
+        "category": "promoter_group",
+        "shares": 450000
+      },
+      {
+        "name": "Saumil Jain",
+        "category": "promoter_group",
+        "shares": 25000
+      },
+      {
+        "name": "Ishika Jain",
+        "category": "promoter_group",
+        "shares": 25000
+      },
+      {
+        "name": "Tanvi Jain",
+        "category": "public",
+        "shares": 1487500
+      },
+      {
+        "name": "Manish Kumar Jain",
+        "category": "public",
+        "shares": 1487500
+      }
+    ],
+    "corporateActions": [],
+    "periodWaca": {
+      "last1Yr": {
+        "waca": 0.05,
+        "rangeLow": 0.0,
+        "rangeHigh": 14.8
+      },
+      "last18Mo": {
+        "waca": 0.05,
+        "rangeLow": 0.0,
+        "rangeHigh": 14.8
+      },
+      "last3Yr": {
+        "waca": 0.04,
+        "rangeLow": 0.0,
+        "rangeHigh": 14.8
+      }
+    }
+  },
+  "people": {
+    "promoters": [
+      {
+        "name": "Puneet Jain",
+        "kind": "individual",
+        "pronoun": "He",
+        "designations": [
+          "Chairman",
+          "Managing Director",
+          "Chief Executive Officer"
+        ],
+        "qualifications": [
+          "a doctor of philosophy in management from Mewar University, Rajasthan",
+          "a post-graduate diploma in management from the Indian Institute of Management Society, Lucknow",
+          "a master's degree in business administration from Indira Gandhi National Open University",
+          "a master's degree in commerce from Dr. Bhimrao Ambedkar University, Agra",
+          "a bachelor's degree in commerce from Maharshi Dayanand University, Rohtak"
+        ],
+        "experienceYears": 21,
+        "experienceDomain": "various industries",
+        "priorAssociations": [
+          "the Madras Aluminium Company Limited as commercial assistant",
+          "Sterlite Industries (India) Limited as officer",
+          "Teracom Limited as president – corporate business"
+        ],
+        "associatedSince": "July 2024",
+        "responsibilities": "the overall management and strategic direction of our Company"
+      },
+      {
+        "name": "Shefali Jain",
+        "kind": "individual",
+        "pronoun": "She",
+        "designations": [
+          "Non-Executive and Non-Independent Director"
+        ],
+        "qualifications": [
+          "a bachelor's degree in arts from Maharshi Dayanand University, Rohtak"
+        ],
+        "experienceYears": 14,
+        "experienceDomain": "the engineering, procurement and construction industry",
+        "associatedSince": "July 2011",
+        "responsibilities": "guidance to the Board on business matters"
+      }
+    ],
+    "promoterGroup": [
+      {
+        "name": "Kumud Jain",
+        "relationship": "Member of the Promoter Group"
+      },
+      {
+        "name": "Saumil Jain",
+        "relationship": "Member of the Promoter Group"
+      },
+      {
+        "name": "Ishika Jain",
+        "relationship": "Member of the Promoter Group"
+      }
+    ],
+    "directors": [
+      {
+        "name": "Puneet Jain",
+        "designation": "Chairman, Managing Director and Chief Executive Officer",
+        "isKmp": true
+      },
+      {
+        "name": "Shefali Jain",
+        "designation": "Non-Executive and Non-Independent Director"
+      },
+      {
+        "name": "Ashok Kumar Garg",
+        "designation": "Whole-Time Director"
+      },
+      {
+        "name": "Ajay Agarwal",
+        "designation": "Independent Director"
+      },
+      {
+        "name": "Nayan Handa",
+        "designation": "Independent Director"
+      },
+      {
+        "name": "Ravindra Kumar Tyagi",
+        "designation": "Independent Director"
+      },
+      {
+        "name": "Rakesh Mohan Agarwal",
+        "designation": "Independent Director"
+      }
+    ],
+    "kmp": [
+      {
+        "name": "Manish Kumar Jain",
+        "designation": "Chief Financial Officer"
+      },
+      {
+        "name": "Ragini Khanna",
+        "designation": "Company Secretary and Compliance Officer"
+      }
+    ],
+    "seniorManagement": [],
+    "groupCompanies": [
+      {
+        "name": "Pragyawan India Private Limited",
+        "hasMaterialLitigation": false
+      }
+    ],
+    "subsidiaries": []
+  },
+  "objects": {
+    "items": [
+      {
+        "kind": "working_capital",
+        "particulars": "Funding the working capital requirements of our Company",
+        "briefDescription": "Our business operations entail significant working capital requirements and require continuous funding to support day-to-day operations, including procurement of materials, execution of projects and maintenance of inventory levels.",
+        "amountMn": 3041.6
+      },
+      {
+        "kind": "general_corporate",
+        "particulars": "General corporate purposes(1)",
+        "briefDescription": "Deployment of the balance Net Proceeds towards general corporate purposes, not exceeding 25% of the Gross Proceeds of the Offer, in compliance with Regulation 7(2) of the SEBI ICDR Regulations."
+      }
+    ],
+    "monitoringAgencyRequired": true
+  },
+  "legal": {
+    "materialityPolicy": {
+      "civilThresholdDescription": "Civil proceedings where the amount involved exceeds the threshold determined by the Board under the Company's Materiality Policy, or which are otherwise material in the opinion of the Board",
+      "boardResolutionDate": "2026-06-30"
+    },
+    "litigation": [
+      {
+        "entityClass": "company",
+        "direction": "against",
+        "category": "tax",
+        "count": 5,
+        "amountMn": 49.09
+      },
+      {
+        "entityClass": "company",
+        "direction": "against",
+        "category": "statutory_regulatory",
+        "count": 1
+      },
+      {
+        "entityClass": "promoters",
+        "direction": "against",
+        "category": "tax",
+        "count": 1,
+        "amountMn": 0.4
+      },
+      {
+        "entityClass": "kmp",
+        "direction": "against",
+        "category": "criminal",
+        "count": 1
+      }
+    ],
+    "groupCompanyLitigationStatement": true,
+    "regulatoryDeclarations": {
+      "debarredBySebi": false,
+      "wilfulDefaulter": false,
+      "fugitiveEconomicOffender": false,
+      "promoterChangeLastYear": false,
+      "insolvencyProceedings": false,
+      "bifrReferred": false
+    },
+    "governmentApprovals": []
+  },
+  "industry": {
+    "reportSource": "F&S Report",
+    "reportProvider": "Frost & Sullivan",
+    "reportDate": "2026-06-15",
+    "summaryParagraphs": [
+      "The PM Vishwakarma Scheme was inaugurated on September 17, 2023. It has a financial allocation of ₹ 13,000 crore, covering the period from Fiscal 2024 to Fiscal 2028. The PMVY is designed to strengthen traditional artisans and craftspeople by upgrading their skills and expanding market opportunities for their products and services. The Government, through initiatives such as the Ministry of Skill Development & Entrepreneurship (MSDE), is actively working to upskill traditional artisans as well as modern workforce segments to enhance employability and bridge skill gaps.",
+      "Smart classroom adoption across Indian schools is projected to surge through Fiscal 2030, led by government institutions, with rapid growth in aided and private schools driven by digital education initiatives. India's technology spending in the education sector is projected to rise sharply from ₹ 637.50 billion in Fiscal 2025 to ₹ 2,550.00 billion by Fiscal 2030, reflecting a compound annual growth rate of 31.95%.",
+      "India's infrastructure expansion across power distribution, renewable energy, water supply systems and digital connectivity is creating a significant and scalable opportunity for O&M services. Large-scale programmes such as the Jal Jeevan Mission, RDSS and renewable energy deployments are resulting in a rapidly growing base of operational assets that require ongoing maintenance, monitoring and performance optimisation."
+    ],
+    "marketFacts": [
+      {
+        "fact": "PM Vishwakarma Scheme financial allocation, Fiscal 2024–2028",
+        "value": "₹ 13,000 crore",
+        "page": "112"
+      },
+      {
+        "fact": "India education technology spending, Fiscal 2025 → Fiscal 2030 (CAGR 31.95%)",
+        "value": "₹ 637.50 billion → ₹ 2,550.00 billion",
+        "page": "112"
+      }
+    ],
+    "peerCompanies": []
+  },
+  "riskFactors": {
+    "top10": [
+      {
+        "text": "We have maintained longstanding relationships with our customers and revenue generated from our top ten customers amounted to 99.99%, 99.43%, 100.00% and 99.28% of our Revenue from Operations for the nine months period ended December 31, 2025 and Fiscals 2025, 2024 and 2023, respectively. Any loss of such customers or reduction in business or demand from such customers may adversely affect our business, results of operations, financial condition and cash flows.",
+        "archetype": "customer_concentration",
+        "approved": true
+      },
+      {
+        "text": "Our revenues are generated from a diversified mix of customers comprising Central/State Government, public sector undertakings and private sector customers across both our verticals. Revenues from these verticals have fluctuated historically and may continue to fluctuate, and our inability to secure new projects or any slowdown in either vertical could adversely affect our business, financial condition and results of operations.",
+        "archetype": "revenue_fluctuation",
+        "approved": true
+      },
+      {
+        "text": "Our Revenue from Operations have grown at a CAGR of 131.07% between Fiscal 2023 and Fiscal 2025. Such historical growth rates may not be indicative of our future performance, and there can be no assurance that similar levels of growth will continue, which may adversely affect our business, results of operations and financial condition.",
+        "archetype": "growth_sustainability",
+        "approved": true
+      },
+      {
+        "text": "While our Order Book has grown over the last few years, the orders may be delayed, modified, cancelled or not fully paid by our customers, which could adversely affect our business, results of operations and financial condition.",
+        "archetype": "order_book",
+        "approved": true
+      },
+      {
+        "text": "Our Company, Promoters, Directors, Key Managerial Personnel, Senior Management and Group Companies may be involved in outstanding legal proceedings and any adverse outcome in any of these proceedings may adversely impact our business, cash flows, results of operations, financial condition and prospects.",
+        "archetype": "litigation",
+        "approved": true
+      },
+      {
+        "text": "Any increase in the prices of, or shortages, delays or disruptions in the availability of, materials, equipment and/or other inputs required in our operations may have a material adverse effect on our business, financial condition, results of operations and cash flows.",
+        "archetype": "raw_material",
+        "approved": true
+      },
+      {
+        "text": "While we have established relationships with our suppliers, we have not entered into long-term supply agreements with most of them. Any failure by our suppliers to meet their obligations, or our inability to procure materials and equipment in a timely manner or on acceptable commercial terms, may adversely affect our business, financial condition, results of operations and cash flows.",
+        "archetype": "no_longterm_contracts",
+        "approved": true
+      },
+      {
+        "text": "Our business requires significant working capital. We propose to utilise ₹ 3,041.60 million of the Net Proceeds towards our working capital requirements for Fiscals 2027 and 2028. The actual amount and timing of our future working capital requirements may differ from estimates, and if we are unable to raise sufficient working capital our operations may be adversely affected.",
+        "archetype": "working_capital",
+        "approved": true
+      },
+      {
+        "text": "Our outstanding trade receivables as of December 31, 2025 and as of March 31, 2025, 2024 and 2023 were ₹ 3,067.31 million, ₹ 1,445.44 million, ₹ 389.22 million and ₹ 160.96 million, respectively. We may not be able to collect receivables from our customers in a timely manner, or at all, which could adversely affect our business, financial condition, results of operations and cash flows.",
+        "archetype": "receivables",
+        "approved": true
+      },
+      {
+        "text": "Our operations are spread across 21 states and 3 union territories, and 23.87%, 14.88% and 12.76% of our Revenue from Operations was derived from the states of Gujarat, Karnataka and Uttar Pradesh, respectively, for the nine months period ended December 31, 2025. Any disruptions in our operations due to adverse changes in the economic conditions of these states could materially and adversely impact our business, financial performance and results of operations.",
+        "archetype": "geographic_concentration",
+        "approved": true
+      }
+    ]
+  },
+  "meta": {
+    "modelVersion": "0.1.0",
+    "sourceNote": "Data model transcribed from the public Draft Abridged Prospectus of Pragyawan Technologies Limited (DRHP dated June 30, 2026) for a like-for-like regeneration demonstration."
+  }
+}
