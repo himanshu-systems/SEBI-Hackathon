@@ -70,8 +70,11 @@ NSE Emerge issuer (*Meridian Precision Components*) that is arithmetically consi
 
 ## Quickstart
 
+> New to the project? See **[GETTING-STARTED.md](GETTING-STARTED.md)** for a step-by-step setup guide
+> (prerequisites, both terminals, troubleshooting). The short version:
+
 ```bash
-# Backend  (Python 3.11+)
+# Backend  (Python 3.10+)
 cd ipo-setu/backend
 pip install python-docx qrcode jsonschema fastapi uvicorn pypdf docx2pdf  # docx2pdf needs MS Word (optional, for PDF)
 uvicorn api:app --port 8000
