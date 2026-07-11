@@ -9,7 +9,35 @@ There are two parts that run at the same time:
 - **Backend** — a Python API that generates the documents, runs the validation checks and the AI audit.
 - **Frontend** — a Next.js web app (the wizard you click through), which talks to the backend.
 
+You can run it **either** with Docker (one command — see below) **or** manually (sections 1–5).
+
 ---
+
+## Option A — Run with Docker (easiest)
+
+If you have **Docker Desktop** (https://www.docker.com/products/docker-desktop/) installed and running:
+
+```bash
+git clone https://github.com/himanshu-systems/SEBI-Hackathon.git
+cd SEBI-Hackathon
+docker compose up --build
+```
+
+Wait for both images to build, then open **http://localhost:3000** (the API is at
+http://localhost:8000/docs). Stop with `Ctrl+C`, or remove the containers with `docker compose down`.
+
+- No API key needed — the AI runs on the built-in mock.
+- To use a live model, set a key in your shell first (e.g. `export ANTHROPIC_API_KEY=sk-ant-...`),
+  **uncomment** that provider's SDK in `ipo-setu/backend/requirements.txt`, then
+  `docker compose up --build`.
+- Frontend on a different host? Rebuild with the backend URL the browser should use:
+  `NEXT_PUBLIC_API_BASE=http://<host>:8000 docker compose up --build`.
+
+The rest of this guide (Option B) is the manual, no-Docker setup.
+
+---
+
+## Option B — Run manually
 
 ## 1. What you'll need
 

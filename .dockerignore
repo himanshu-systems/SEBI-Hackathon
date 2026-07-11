@@ -1,0 +1,13 @@
+# Applies to the backend build context (the repo root). Keeps the context small —
+# the backend image only needs schemas/ and ipo-setu/backend/.
+.git
+**/node_modules
+**/.next
+**/__pycache__
+**/*.pyc
+**/.venv
+**/venv
+ipo-setu/backend/out
+ipo-setu/backend/data/reviews
+ipo-setu/frontend
+*.pdf

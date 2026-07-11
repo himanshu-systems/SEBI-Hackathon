@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+e2e-shots
+*.tsbuildinfo
+tsc-out.txt
+Dockerfile
+.dockerignore
+npm-debug.log*

@@ -1,0 +1,48 @@
+# IPO Setu — run the whole stack in containers:
+#
+#   docker compose up --build
+#
+# Then open http://localhost:3000  (the API is at http://localhost:8000/docs).
+#
+# Works with no API key — the AI layer falls back to a deterministic mock.
+# To use a live model, set a key in your shell (or a .env file next to this file),
+# e.g.  ANTHROPIC_API_KEY=sk-ant-...  , AND uncomment that provider's SDK in
+# ipo-setu/backend/requirements.txt before building.
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: ipo-setu/backend/Dockerfile
+    image: ipo-setu-backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Passed through from your shell / .env; empty ⇒ mock provider (no key needed).
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-}"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ai/status')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./ipo-setu/frontend
+      dockerfile: Dockerfile
+      args:
+        # The address the user's BROWSER uses to reach the backend (host-published).
+        NEXT_PUBLIC_API_BASE: "${NEXT_PUBLIC_API_BASE:-http://localhost:8000}"
+    image: ipo-setu-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

@@ -71,7 +71,15 @@ NSE Emerge issuer (*Meridian Precision Components*) that is arithmetically consi
 ## Quickstart
 
 > New to the project? See **[GETTING-STARTED.md](GETTING-STARTED.md)** for a step-by-step setup guide
-> (prerequisites, both terminals, troubleshooting). The short version:
+> (prerequisites, both terminals, troubleshooting).
+
+### With Docker (one command)
+
+```bash
+docker compose up --build       # then open http://localhost:3000  (API at :8000/docs)
+```
+
+### Manually (Python 3.10+ and Node 18+)
 
 ```bash
 # Backend  (Python 3.10+)
