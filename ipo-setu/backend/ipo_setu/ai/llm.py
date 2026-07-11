@@ -14,6 +14,15 @@ Env vars read:
   ANTHROPIC_API_KEY            + optional ANTHROPIC_MODEL   (default claude-opus-4-8)
   GEMINI_API_KEY / GOOGLE_API_KEY + optional GEMINI_MODEL   (default gemini-2.5-pro)
   OPENAI_API_KEY              + optional OPENAI_MODEL       (default gpt-4o)
+                             + optional OPENAI_BASE_URL
+
+Use ANY model: the "openai" provider speaks the OpenAI-compatible API, so pointing
+OPENAI_BASE_URL at any compatible gateway lets you run essentially any model without
+new code — e.g. OpenRouter (https://openrouter.ai/api/v1), Together, Groq, Fireworks,
+or a local server (Ollama http://localhost:11434/v1, LM Studio, vLLM). Set
+OPENAI_MODEL to that gateway's model id and OPENAI_API_KEY to its key. If the model
+does not support strict json_schema output, set OPENAI_JSON_MODE=object to fall back
+to json_object mode with the schema embedded in the prompt.
 """
 from __future__ import annotations
 
@@ -116,19 +125,24 @@ class LLM:
                                "max_output_tokens": max_tokens})
         return json.loads(resp.text)
 
-    # ------------------------------------------------------------- OpenAI
+    # ------------------------------------------------------------- OpenAI (+ any OpenAI-compatible gateway)
     def _openai_json(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:
         from openai import OpenAI  # lazy
-        client = OpenAI()  # resolves OPENAI_API_KEY
+        base_url = os.environ.get("OPENAI_BASE_URL") or None  # OpenRouter / Together / Ollama / vLLM / ...
+        client = OpenAI(base_url=base_url)  # resolves OPENAI_API_KEY
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+        # Strict json_schema is best; fall back to json_object for gateways/models that
+        # don't support it (set OPENAI_JSON_MODE=object).
+        if os.environ.get("OPENAI_JSON_MODE", "").lower() == "object":
+            messages[1]["content"] += "\n\nReturn ONLY valid JSON matching this JSON Schema:\n" + json.dumps(schema)
+            response_format = {"type": "json_object"}
+        else:
+            response_format = {"type": "json_schema",
+                               "json_schema": {"name": "extraction", "schema": _strictify(schema),
+                                               "strict": True}}
         resp = client.chat.completions.create(
-            model=self._model(),
-            max_tokens=max_tokens,
-            response_format={"type": "json_schema",
-                             "json_schema": {"name": "extraction", "schema": _strictify(schema),
-                                             "strict": True}},
-            messages=[{"role": "system", "content": system},
-                      {"role": "user", "content": prompt}],
-        )
+            model=self._model(), max_tokens=max_tokens,
+            response_format=response_format, messages=messages)
         return json.loads(resp.choices[0].message.content)
 
 
