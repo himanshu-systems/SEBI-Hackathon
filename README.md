@@ -145,6 +145,6 @@ thresholds are consolidated in [`research/00-REGULATORY-RULEBOOK.md`](research/0
 
 ---
 
-*Solo entry — the whole P0→P3 pipeline is built and verified end-to-end. Remaining runway to the
+*The whole P0→P3 pipeline is built and verified end-to-end. Remaining runway to the
 September finals is depth: more issuer archetypes, OCR for scanned uploads, and sharpening the ruleset
 against real exchange observation letters.*

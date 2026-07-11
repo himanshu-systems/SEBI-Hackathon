@@ -100,10 +100,10 @@
 - Demo-ready seed: the three sample companies + one fictional SME ("demo issuer") with full data.
 
 ## 5. Build phases
-1. **P0 — Data model + DAP generator** (the visible wow: JSON in → 12-page DAP out, side-by-side
+1. **P0 — Data model + DAP generator** (JSON in → 12-page DAP out, side-by-side
    comparable with the real Pragyawan/REIL/SWARA filings).
-2. **P1 — Validation engine + diligence dashboard** (the regulatory-credibility wow).
-3. **P2 — Intake wizard + document extraction** (the accessibility wow).
+2. **P1 — Validation engine + diligence dashboard** (regulatory credibility).
+3. **P2 — Intake wizard + document extraction** (accessibility).
 4. **P3 — Full Draft Prospectus skeleton generation** (coverage of "all material disclosure requirements").
 5. **P4 — Reviewer workspace + provenance viewer** (the "preserve intermediary role" requirement).
 6. **P5 — Polish: bilingual tooltips, demo script, pitch deck.**

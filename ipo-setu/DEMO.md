@@ -1,6 +1,6 @@
 # IPO Setu — demo walkthrough
 
-*The bridge from SME to listed company.* This is the 6-minute flow to run live for judges.
+*The bridge from SME to listed company.* This is a walkthrough of the end-to-end flow.
 Everything below works **with no API key** (a deterministic mock stands in for the LLM), so
 the demo never depends on the network.
 
@@ -22,7 +22,7 @@ Optional, for the *live* AI (not needed for the demo): export any one of `ANTHRO
 `GEMINI_API_KEY`/`GOOGLE_API_KEY`, `OPENAI_API_KEY`. The badge top-right shows the active
 provider (or "mock").
 
-## The story (why this matters)
+## Why this matters
 
 An SME IPO offer document takes **4–6 months and ₹1.5–2.5 crore** in intermediary effort
 before a promoter sees a first draft. IPO Setu inverts that: the promoter brings the records
@@ -31,28 +31,28 @@ regulation-as-code engine checks every rule and a provenance layer guarantees **
 AI-invented numbers**. The merchant banker still reviews and certifies — the tool accelerates,
 it does not disintermediate.
 
-## The 6 steps (what to click)
+## The 6 steps
 
 1. **Issuer** — "Load demo issuer (Meridian Precision Components)". A fictional Rajkot
-   auto-components SME, NSE Emerge, book-built. Point out: one data model, entered once.
+   auto-components SME, NSE Emerge, book-built. One data model, entered once.
 
 2. **Financials — upload, don't type.** Click **Upload financials PDF** (any of the sample
    PDFs, or the generated DRHP itself). The server pulls the text layer; the AI returns a
-   structured 3-year table in ₹ million and runs **tie-checks**. Line to say: *"every number
-   carries provenance back to the source."*
+   structured 3-year table in ₹ million and runs **tie-checks** — every number
+   carries provenance back to the source.
 
 3. **Diligence dashboard.** Auto-runs the validation engine → RED / AMBER / GREEN verdict.
    Each finding **cites its regulation** (ICDR Reg 229/230, NSE FCFE, GCP cap…). On the demo:
    0 RED, 7 AMBER, 56 GREEN → *"CONDITIONALLY READY"*. This is the compliance work-paper.
 
-4. **AI narrative — the money shot.** Click **Draft with AI**. The AI writes the Business
+4. **AI narrative.** Click **Draft with AI**. The AI writes the Business
    Overview and Risk Factors; every figure renders **green** and is clickable → shows the
    exact source field. The banner reads **"ALL FIGURES TRACED TO SOURCE."**
    Then click **⚠ Adversarial test** — this plants fabricated numbers (a "38% market share",
    a "₹2,300 million backlog") into the draft. The numeric audit catches **exactly** those,
    in red, and the banner flips to **"HALLUCINATION FLAGGED."**
-   Line to say: *"This is the accuracy bar a regulator needs — the tool catches its own AI
-   lying, deterministically, with no key."*
+   This is the accuracy bar a regulator needs — the tool catches its own AI
+   lying, deterministically, with no key.
 
 5. **Generate.** Two documents, both editable DOCX with `[●]` for price-dependent values:
    - **Draft Abridged Prospectus** (Reg 246, the March-2026 standardized format).
@@ -67,7 +67,7 @@ it does not disintermediate.
    ticked and there are **no RED findings** — then it records the certification with the
    reviewer's name and timestamp. *"The tool prepares; the banker certifies."*
 
-## One-line differentiators (for Q&A)
+## One-line differentiators
 
 - **First tool native to the March-2026 Draft Abridged Prospectus regime** (Reg 246).
 - **Zero-hallucinated-numbers guarantee** — token-substitution + a deterministic numeric audit,
