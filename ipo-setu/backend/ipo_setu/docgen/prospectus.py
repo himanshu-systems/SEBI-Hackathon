@@ -610,8 +610,10 @@ def _ch_basis_for_price(doc, iss: Issuer):
           size=BODY_PT - 0.5, align_cells=["left", "center", "center"])
 
     para(doc, "4. Net Asset Value (“NAV”) per Equity Share:", bold=True, align="left", space_before=4)
-    d0 = iss.derived(fisc[0])
-    para(doc, f"NAV per Equity Share as at {fmt_date_long(fisc[0].get('endDate'))}: ₹ {fmt_num(d0.get('navPerShare'))}. "
+    d0 = iss.derived(fisc[0])                 # latest full fiscal (annual figures for peer comparison)
+    latest = iss.latest_period()              # most recent period overall (a stub, if one exists)
+    dL = iss.derived(latest)                  # NAV is point-in-time → use the latest available period
+    para(doc, f"NAV per Equity Share as at {fmt_date_long(latest.get('endDate'))}: ₹ {fmt_num(dL.get('navPerShare'))}. "
               f"NAV per Equity Share after the {w}: ₹ {PLACEHOLDER}. {w} Price: ₹ {PLACEHOLDER}.")
 
     _sub(doc, "5. Comparison with Listed Industry Peers")
@@ -621,7 +623,7 @@ def _ch_basis_for_price(doc, iss: Issuer):
               widths_in=[2.8, 1.0, 0.9, 1.1, 1.0, 1.4], size=BODY_PT - 0.5)
     cells = t.add_row().cells
     ours = [f"{iss.identity['legalName']} (our Company)", iss.face_value, PLACEHOLDER,
-            fmt_pct(d0.get("ronwPct")), fmt_num(d0.get("navPerShare")), fmt_mn(fisc[0].get("revenueFromOperationsMn"))]
+            fmt_pct(d0.get("ronwPct")), fmt_num(dL.get("navPerShare")), fmt_mn(fisc[0].get("revenueFromOperationsMn"))]
     for j, v in enumerate(ours):
         _fill_cell(cells[j], v, bold=(j == 0), size=BODY_PT - 0.5, align="left" if j == 0 else "center")
     for pc in peers:
