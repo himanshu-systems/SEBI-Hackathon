@@ -126,7 +126,7 @@ A **6-minute demo walkthrough** is in [`ipo-setu/DEMO.md`](ipo-setu/DEMO.md).
 │   │   └── data/demo-meridian.json
 │   ├── frontend/                # Next.js intake wizard (6 steps) + Playwright e2e.js
 │   └── DEMO.md
-├── application/CONCEPT-NOTE.md  # TechSprint application package
+├── SUBMISSION.md                # hackathon submission summary (title, team, solution, stack)
 ├── docs/                        # FORMAT-BLUEPRINT.md · ARCHITECTURE.md
 ├── research/                    # 00-REGULATORY-RULEBOOK.md · 07-companies-act-scrr.md
 ├── schemas/                     # issuer-data-model.schema.json
