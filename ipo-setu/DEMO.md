@@ -24,8 +24,9 @@ provider (or "mock").
 
 ## Why this matters
 
-An SME IPO offer document takes **4–6 months and ₹1.5–2.5 crore** in intermediary effort
-before a promoter sees a first draft. IPO Setu inverts that: the promoter brings the records
+India listed **243 SME IPOs in 2024** (~₹8,700 crore raised, avg issue ~₹36 crore) — yet each
+offer document still takes **months of manual drafting**, at issue costs running from ~₹50 lakh
+to several crore. IPO Setu inverts that: the promoter brings the records
 they already have, and the tool assembles a **disclosure-ready draft** — while a
 regulation-as-code engine checks every rule and a provenance layer guarantees **no
 AI-invented numbers**. The merchant banker still reviews and certifies — the tool accelerates,

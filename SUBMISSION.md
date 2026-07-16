@@ -22,7 +22,7 @@ https://github.com/himanshu-systems/SEBI-Hackathon
 
 ## Brief Description of the Idea
 
-Preparing an SME IPO offer document takes **4–6 months and ₹1.5–2.5 crore** in intermediary effort before a promoter even sees a first draft. IPO Setu inverts this: the promoter uploads the records they already have (audited financials, MOA, shareholder register), and the system returns a **disclosure-ready draft offer document** — the newly-mandated Draft Abridged Prospectus (Reg 246) and the full Draft Red Herring Prospectus (ICDR Schedule VI) — formatted exactly like a live exchange filing. A regulation-as-code engine validates every rule with citations, and a provenance layer guarantees **zero AI-invented numbers**. The merchant banker still reviews and certifies. The tool doesn't disintermediate — it removes the manual assembly, consistency and completeness burden that is the real bottleneck.
+India listed **243 SME IPOs in 2024** (~₹8,700 crore raised, average issue ~₹36 crore — over 20 a month), yet every one of those offer documents is still assembled by hand, over **months of drafting**, at issue costs running from ~₹50 lakh to several crore. IPO Setu inverts this: the promoter uploads the records they already have (audited financials, MOA, shareholder register), and the system returns a **disclosure-ready draft offer document** — the newly-mandated Draft Abridged Prospectus (Reg 246) and the full Draft Red Herring Prospectus (ICDR Schedule VI) — formatted exactly like a live exchange filing. A regulation-as-code engine validates every rule with citations, and a provenance layer guarantees **zero AI-invented numbers**. The merchant banker still reviews and certifies. The tool doesn't disintermediate — it removes the manual assembly, consistency and completeness burden that is the real bottleneck.
 
 ## Proposed Solution
 
@@ -40,7 +40,7 @@ Validated on a fictional NSE Emerge issuer *and* on a real filing (Pragyawan Tec
 
 - **Primary customer:** merchant banks / lead managers who prepare offer documents across many SME IPOs, and SME promoters directly.
 - **Revenue model:** B2B SaaS — annual subscription (seats) for merchant-banking firms + a per-document generation fee; a self-serve tier for SMEs to produce a hand-off-ready first draft for their lead manager.
-- **Market:** BSE SME + NSE Emerge see a large and growing pipeline of SME IPOs annually, each incurring ₹1.5–2.5 crore of pre-filing preparation. IPO Setu targets a **50–70% reduction** in early-stage drafting cost and time — capturing a fraction of that spend per issue is a strong unit economic.
+- **Market:** 243 SME IPOs listed in 2024 across BSE SME + NSE Emerge (~₹8,700 crore raised, >20/month) — a large, repeatable, growing volume of documents. Issue costs run from ~₹50 lakh to several crore (merchant-banker fees alone ~₹25–30 lakh). IPO Setu targets a **50–70% reduction** in early-stage drafting cost and time — capturing a fraction of that spend per issue is a strong unit economic.
 - **Why now / moat:** first tool native to the March-2026 Draft Abridged Prospectus regime (Reg 246); rules-as-data keep it current to the week without code changes; the accuracy/provenance guarantee is built for a regulator's bar.
 - **Scalability:** swap the rulebook to extend to mainboard IPOs, rights issues (same DAP mandate) and migration filings; and — a natural fit for the SEBI Innovation Sandbox — the same engine that helps issuers draft can help exchanges screen incoming drafts.
 

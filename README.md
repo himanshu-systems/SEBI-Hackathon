@@ -2,12 +2,14 @@
 
 > **SEBI Securities Market TechSprint @ GFF 2026 · Problem Statement 4 — “Simplifying IPO Offer Document Preparation for SMEs”**
 
-An SME IPO offer document takes **4–6 months and ₹1.5–2.5 crore** of intermediary effort before a
-promoter sees a first draft. **IPO Setu** inverts that: the promoter brings the records they already
-have, and the system returns a **disclosure-ready draft offer document** — formatted like a live
-exchange filing, validated against SEBI ICDR Chapter IX with citations, and guaranteed free of
-AI-invented numbers. The merchant banker still reviews and certifies. The tool accelerates; it does
-not disintermediate.
+India listed **243 SME IPOs in 2024** — ~₹8,700 crore raised, average issue ~₹36 crore, more than 20 a
+month. Yet every one of those offer documents is still assembled by hand, over **months of drafting**,
+at issue costs running from ~₹50 lakh to several crore. **IPO Setu** inverts that: the promoter brings
+the records they already have, and the system returns a **disclosure-ready draft offer document** —
+formatted like a live exchange filing, validated against SEBI ICDR Chapter IX with citations, and
+guaranteed free of AI-invented numbers. The merchant banker still reviews and certifies. The tool
+accelerates; it does not disintermediate.
+*(Every figure is sourced in [`hackathon-presentation/FACTS.md`](hackathon-presentation/FACTS.md).)*
 
 *Setu* (सेतु) means **bridge** — the bridge from an SME to a listed company.
 
