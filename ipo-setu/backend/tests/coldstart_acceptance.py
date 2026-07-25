@@ -88,29 +88,15 @@ DAY_ONE = {
     "meta": {"modelVersion": "0.1.0"},
 }
 
-# Fields the promoter should NOT have to supply at draft stage, but the schema currently forces.
-# Each entry that is still needed here is a live finding in docs/PS4-GAP-AUDIT.md (§2.2).
-INTERMEDIARY_DEPENDENT_STOPGAPS = {
-    "intermediaries": {"leadManagers": [{"name": "To be appointed"}],
-                       "registrar": {"name": "To be appointed"}},
-    "people.directors": [{"name": "Rakesh Deshmukh", "designation": "Managing Director"},
-                         {"name": "Sunita Deshmukh", "designation": "Whole-Time Director"},
-                         {"name": "To be appointed", "designation": "Independent Director"}],
-    "people.kmp": [],
-    "legal": {"litigation": []},
-    "industry": {"reportSource": "To be commissioned"},
-}
-
-
-def build_issuer_dict(with_stopgaps: bool = True) -> dict:
-    d = json.loads(json.dumps(DAY_ONE))
-    if with_stopgaps:
-        d["intermediaries"] = INTERMEDIARY_DEPENDENT_STOPGAPS["intermediaries"]
-        d["people"]["directors"] = INTERMEDIARY_DEPENDENT_STOPGAPS["people.directors"]
-        d["people"]["kmp"] = INTERMEDIARY_DEPENDENT_STOPGAPS["people.kmp"]
-        d["legal"] = INTERMEDIARY_DEPENDENT_STOPGAPS["legal"]
-        d["industry"] = INTERMEDIARY_DEPENDENT_STOPGAPS["industry"]
-    return d
+# Historically the schema forced intermediary-supplied data (a lead manager, a registrar, three
+# directors, a commissioned industry report) before it would accept an issuer at all, so this test
+# had to inject placeholder values just to get through the door. Those stopgaps are GONE: a stopgap
+# string such as "To be appointed" prints into the offer document as if it were a fact, which is
+# exactly the misinformation the Phase 0 schema relaxation removed. The parameter is retained only
+# so callers can still ask for the historical shape; nothing in this test uses it.
+def build_issuer_dict(with_stopgaps: bool = False) -> dict:
+    """Day-one promoter data. `with_stopgaps` is a no-op kept for backwards compatibility."""
+    return json.loads(json.dumps(DAY_ONE))
 
 
 def main() -> int:
@@ -119,21 +105,22 @@ def main() -> int:
     failures, notes = [], []
     tmp = tempfile.mkdtemp(prefix="ipo-setu-coldstart-")
 
-    # -- 1. Can a promoter's day-one data even enter the system? --------------
+    # -- 1. Can a promoter's day-one data enter the system at all? ------------
+    #    No merchant banker, no registrar, no industry report, no KMP, no litigation schedule.
     raw_path = os.path.join(tmp, "day_one.json")
-    json.dump(build_issuer_dict(with_stopgaps=False), open(raw_path, "w", encoding="utf-8"), indent=2)
+    json.dump(build_issuer_dict(), open(raw_path, "w", encoding="utf-8"), indent=2)
     try:
         Issuer.load(raw_path)
-        print("[PASS] day-one data accepted with no intermediary-dependent stopgaps")
+        print("[PASS] day-one data accepted — no intermediary-dependent data required")
     except Exception as e:
         first = str(e).split("\n")[0]
-        notes.append(f"day-one data REJECTED by schema: {first[:110]}")
-        print(f"[GAP ] schema rejects pure day-one data -> {first[:100]}")
-        print("       (see docs/PS4-GAP-AUDIT.md §2.2 — intermediary-dependent fields are `required`)")
+        failures.append(f"schema rejects pure day-one data: {first[:110]}")
+        print(f"[FAIL] schema rejects pure day-one data -> {first[:100]}")
+        print("       (see docs/PS4-GAP-AUDIT.md §2.2)")
 
-    # -- 2. With stopgaps, does the pipeline produce value? -------------------
+    # -- 2. Does the pipeline produce value from that data? -------------------
     path = os.path.join(tmp, "issuer.json")
-    json.dump(build_issuer_dict(True), open(path, "w", encoding="utf-8"), indent=2)
+    json.dump(build_issuer_dict(), open(path, "w", encoding="utf-8"), indent=2)
     try:
         iss = Issuer.load(path)
         print("[PASS] issuer validates against the schema")

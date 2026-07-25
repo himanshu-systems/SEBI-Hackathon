@@ -5,7 +5,8 @@ import { api, download, fileToBase64, AiStatus, ValidationResult, ExtractionResu
   ReviewStatus, ChecklistItem } from "@/lib/api";
 
 const SEV_COLOR: Record<Severity, string> = {
-  RED: "var(--red)", AMBER: "var(--amber)", GREEN: "var(--green)", INFO: "var(--info)",
+  RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
+  GREEN: "var(--green)", INFO: "var(--info)",
 };
 const CAT_LABEL: Record<string, string> = {
   ELIGIBILITY: "Eligibility (ICDR Chapter IX + exchange criteria)",
@@ -218,12 +219,14 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
   useEffect(() => { if (issuer && !res) run(); /* eslint-disable-next-line */ }, []);
   const cats = ["ELIGIBILITY", "OFFER_STRUCTURE", "CONSISTENCY", "COMPLETENESS", "ADVISORY"];
   const grouped = (c: string) => (res?.findings || []).filter((f) => f.category === c);
-  const vColor = res && (res.summary.counts.RED ? "var(--red)" : res.summary.counts.AMBER ? "var(--amber)" : "var(--green)");
+  const vColor = res && (res.summary.counts.RED ? "var(--red)" : res.summary.counts.NEEDS_INPUT ? "var(--needs)"
+    : res.summary.counts.AMBER ? "var(--amber)" : "var(--green)");
   return (
     <div className="card">
       <h2>3 · Diligence dashboard</h2>
-      <div className="sub">Every check cites its regulation. RED = blocking, AMBER = confirm before filing,
-        GREEN = passed. This is the review surface the merchant banker signs off on.</div>
+      <div className="sub">Every check cites its regulation. RED = blocking, NEEDS_INPUT = you still need to
+        provide this, AMBER = confirm before filing, GREEN = passed. This is the review surface the merchant
+        banker signs off on.</div>
       <div className="btnrow">
         <button className="btn" disabled={busy} onClick={run}>{busy ? "Checking…" : "Re-run checks"}</button>
       </div>
@@ -233,7 +236,7 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
             <span className="verdict" style={{ background: vColor! }}>{res.summary.verdict}</span>
           </div>
           <div className="tiles">
-            {(["RED", "AMBER", "GREEN", "INFO"] as Severity[]).map((s) => (
+            {(["RED", "NEEDS_INPUT", "AMBER", "GREEN", "INFO"] as Severity[]).map((s) => (
               <div className="tile" key={s}>
                 <div className="n" style={{ color: SEV_COLOR[s] }}>{res.summary.counts[s]}</div>
                 <div className="l">{s}</div>
@@ -461,6 +464,7 @@ function ReviewStep({ issuer, guard, onCertified }: any) {
         <div className="tile"><div className="n" style={{ color: g.flagged ? "var(--red)" : "var(--ink)" }}>{g.flagged}</div><div className="l">FLAGGED</div></div>
         <div className="tile"><div className="n">{g.checklistDone}/{g.checklistTotal}</div><div className="l">DD CHECKLIST</div></div>
         <div className="tile"><div className="n" style={{ color: g.redFindings ? "var(--red)" : "var(--green)" }}>{g.redFindings}</div><div className="l">RED FINDINGS</div></div>
+        <div className="tile"><div className="n" style={{ color: (g.needsInput ?? 0) ? "var(--needs)" : "var(--green)" }}>{g.needsInput ?? 0}</div><div className="l">ANSWERS NEEDED</div></div>
       </div>
 
       {sess.certifiedBy ? (

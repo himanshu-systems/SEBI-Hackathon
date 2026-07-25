@@ -22,7 +22,7 @@ from .. import boilerplate as dap_bp
 # ==================================================================== cover page
 
 def cover_offer_type(iss: Issuer) -> str:
-    comp = iss.offer["components"]
+    comp = iss.offer.get("components") or {}
     fi, ofs = comp.get("freshIssue"), (comp.get("offerForSale") or [])
     if fi and ofs:
         return "FRESH ISSUE AND OFFER FOR SALE"
@@ -57,7 +57,7 @@ def cover_nature(iss: Issuer) -> list[str]:
 def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
     """Definitions & Abbreviations grouped by category → [(term, meaning)]."""
     idn = iss.identity
-    name = idn["legalName"]
+    name = idn.get("legalName", PLACEHOLDER)
     w = iss.offer_word
     lm = iss.lm_abbrev
     reg = "Registrar of Companies" + (f", {idn['rocOffice'].split(',')[-1].strip()}"
@@ -67,7 +67,7 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
         ("“Our Company”, “the Company”, “the Issuer”",
          f"{name}, a company incorporated under the Companies Act, "
          f"{'1956' if (idn.get('incorporationDate','9999') < '2013') else '2013'}, having its "
-         f"Registered Office at {dap_addr(idn['registeredOffice'])}."),
+         f"Registered Office at {dap_addr(idn.get('registeredOffice') or {})}."),
         ("“we”, “us”, “our”",
          "Unless the context otherwise indicates or implies, refers to our Company."),
         ("Articles / Articles of Association / AoA",
@@ -77,10 +77,11 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
         ("Memorandum / MoA",
          "The memorandum of association of our Company, as amended from time to time."),
         ("Promoters",
-         f"The promoters of our Company, namely {join_names(iss.promoter_names)}. For details, "
-         f"see “Our Promoters and Promoter Group”."),
+         f"The promoters of our Company, namely {join_names(iss.promoter_names) or PLACEHOLDER}. For "
+         f"details, see “Our Promoters and Promoter Group”."),
         ("Registered Office",
-         f"The registered office of our Company situated at {dap_addr(idn['registeredOffice'])}."),
+         f"The registered office of our Company situated at "
+         f"{dap_addr(idn.get('registeredOffice') or {})}."),
         ("Statutory Auditor / Auditor",
          f"The statutory auditor of our Company, namely "
          f"{(iss.intermediaries.get('statutoryAuditor') or {}).get('firmName', PLACEHOLDER)}, "
@@ -100,13 +101,13 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
           else "comprising the Fresh Issue.")),
         ("Fresh Issue",
          f"The fresh issue of Equity Shares aggregating up to ₹ "
-         f"{fmt_mn((iss.offer['components'].get('freshIssue') or {}).get('amountMn'))} million by "
-         f"our Company, as described in “The {w}”."),
+         f"{fmt_mn(((iss.offer.get('components') or {}).get('freshIssue') or {}).get('amountMn'))} "
+         f"million by our Company, as described in “The {w}”."),
         (f"{lm} / Lead Manager",
          f"The {dap_bp._lm_long(iss)} to the {w}, namely "
-         f"{', '.join(l['name'] for l in iss.intermediaries['leadManagers'])}."),
+         f"{', '.join(l.get('name', PLACEHOLDER) for l in (iss.intermediaries.get('leadManagers') or [])) or PLACEHOLDER}."),
         ("Registrar / Registrar to the Offer",
-         f"{iss.intermediaries['registrar']['name']}."),
+         f"{(iss.intermediaries.get('registrar') or {}).get('name', PLACEHOLDER)}."),
         ("Net Proceeds",
          "The proceeds of the Fresh Issue less our Company's share of the Offer expenses. For "
          "details, see “Objects of the Offer”."),
@@ -158,16 +159,16 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
 
 def _industry_terms(iss: Issuer) -> list[tuple[str, str]]:
     terms = []
-    for v in iss.business.get("verticals", []):
+    for v in (iss.business.get("verticals") or []):
         if v.get("description"):
-            terms.append((v["name"], v["description"]))
+            terms.append((v.get("name", PLACEHOLDER), v["description"]))
     return terms[:6]
 
 
 # ==================================================================== conventions
 
 def conventions(iss: Issuer) -> list[tuple[str, list[str]]]:
-    basis = "consolidated" if iss.financials["basis"] == "consolidated" else "standalone"
+    basis = "consolidated" if iss.financials.get("basis") == "consolidated" else "standalone"
     gaap = "Ind AS" if iss.financials.get("gaap") == "IndAS" else "Indian GAAP"
     return [
         ("Certain Conventions", [
@@ -370,21 +371,56 @@ def other_regulatory_disclosures(iss: Issuer) -> list[tuple[str, list[str]]]:
         "consortium thereof, and none of our Promoters or Directors is a fugitive economic "
         "offender."]))
 
-    blocks.append(("Disclaimer Clause of SEBI", [
-        f"IT IS TO BE DISTINCTLY UNDERSTOOD THAT SUBMISSION OF THE {iss.doc_name.upper()} TO SEBI "
-        f"SHOULD NOT IN ANY WAY BE DEEMED OR CONSTRUED THAT THE SAME HAS BEEN CLEARED OR APPROVED "
-        f"BY SEBI. SEBI DOES NOT TAKE ANY RESPONSIBILITY EITHER FOR THE FINANCIAL SOUNDNESS OF ANY "
-        f"SCHEME OR THE PROJECT FOR WHICH THE {w.upper()} IS PROPOSED TO BE MADE, OR FOR THE "
-        f"CORRECTNESS OF THE STATEMENTS MADE OR OPINIONS EXPRESSED IN THE {iss.doc_name.upper()}. "
-        + (f"THE {lm.upper()}, HAS CERTIFIED THAT THE DISCLOSURES MADE IN THE "
-           f"{iss.doc_name.upper()} ARE GENERALLY ADEQUATE AND ARE IN CONFORMITY WITH THE SEBI "
-           f"ICDR REGULATIONS.")]))
+    if iss.is_sme:
+        # An SME draft offer document is filed with the STOCK EXCHANGE for in-principle approval,
+        # not with SEBI; SEBI receives the final offer document with the due diligence certificate.
+        # The exchange disclaimer is therefore the primary disclaimer for an SME issue.
+        exch = _exchange_short(iss)
+        blocks.append((f"Disclaimer Clause of {exch}", [
+            f"The {iss.doc_name} has been submitted to {exch} for its in-principle approval for the "
+            f"listing of the Equity Shares on {exch}. {exch} shall scrutinise the {iss.doc_name} "
+            f"and issue its observations thereon, and our Company shall carry out such changes to "
+            f"the {iss.doc_name} as may be required by {exch} prior to the filing of the "
+            f"{iss.doc_name_final} with the RoC.",
+            f"IT IS TO BE DISTINCTLY UNDERSTOOD THAT SUBMISSION OF THE {iss.doc_name.upper()} TO "
+            f"{exch.upper()} SHOULD NOT IN ANY WAY BE DEEMED OR CONSTRUED THAT THE SAME HAS BEEN "
+            f"CLEARED OR APPROVED BY {exch.upper()}. {exch.upper()} DOES NOT IN ANY MANNER "
+            f"WARRANT, CERTIFY OR ENDORSE THE CORRECTNESS OR COMPLETENESS OF ANY OF THE CONTENTS "
+            f"OF THE {iss.doc_name.upper()}, NOR DOES IT WARRANT THAT THE EQUITY SHARES WILL BE "
+            f"LISTED OR WILL CONTINUE TO BE LISTED ON {exch.upper()}, NOR DOES IT TAKE ANY "
+            f"RESPONSIBILITY FOR THE FINANCIAL OR OTHER SOUNDNESS OF OUR COMPANY, ITS PROMOTERS, "
+            f"ITS MANAGEMENT OR ANY SCHEME OR PROJECT OF OUR COMPANY. THE DISCLAIMER CLAUSE AS "
+            f"INTIMATED BY {exch.upper()} TO OUR COMPANY, POST SCRUTINY OF THE "
+            f"{iss.doc_name.upper()}, SHALL BE INCLUDED IN THE {iss.doc_name_final.upper()} PRIOR "
+            f"TO FILING WITH THE ROC.",
+        ]))
+        blocks.append((f"Filing of the {iss.doc_name}", [
+            f"THE {iss.doc_name.upper()} IS NOT BEING FILED WITH SEBI. This {w} being an issue on "
+            f"{exch} in terms of Chapter IX of the SEBI ICDR Regulations, the {iss.doc_name} has "
+            f"been filed with {exch} and not with SEBI, and SEBI shall not issue any observations "
+            f"on the {iss.doc_name}.",
+            f"A copy of the {iss.doc_name_final}, along with the due diligence certificate of the "
+            f"{lm}, shall be furnished to SEBI in accordance with Regulation 246 of the SEBI ICDR "
+            f"Regulations at the time of filing of the {iss.doc_name_final}, and a copy of the "
+            f"Prospectus shall be filed with the RoC in accordance with Section 26 of the Companies "
+            f"Act, 2013.",
+        ]))
+    else:
+        blocks.append(("Disclaimer Clause of SEBI", [
+            f"IT IS TO BE DISTINCTLY UNDERSTOOD THAT SUBMISSION OF THE {iss.doc_name.upper()} TO SEBI "
+            f"SHOULD NOT IN ANY WAY BE DEEMED OR CONSTRUED THAT THE SAME HAS BEEN CLEARED OR APPROVED "
+            f"BY SEBI. SEBI DOES NOT TAKE ANY RESPONSIBILITY EITHER FOR THE FINANCIAL SOUNDNESS OF ANY "
+            f"SCHEME OR THE PROJECT FOR WHICH THE {w.upper()} IS PROPOSED TO BE MADE, OR FOR THE "
+            f"CORRECTNESS OF THE STATEMENTS MADE OR OPINIONS EXPRESSED IN THE {iss.doc_name.upper()}. "
+            + (f"THE {lm.upper()}, HAS CERTIFIED THAT THE DISCLOSURES MADE IN THE "
+               f"{iss.doc_name.upper()} ARE GENERALLY ADEQUATE AND ARE IN CONFORMITY WITH THE SEBI "
+               f"ICDR REGULATIONS.")]))
 
-    blocks.append((f"Disclaimer Clause of the {_exchange_short(iss)}", [
-        f"As required, a copy of the {iss.doc_name} will be submitted to the "
-        f"{_exchange_short(iss)}. The disclaimer clause as intimated by the "
-        f"{_exchange_short(iss)} to our Company, post scrutiny of the {iss.doc_name}, shall be "
-        f"included in the {iss.doc_name_final} prior to filing with the RoC."]))
+        blocks.append((f"Disclaimer Clause of the {_exchange_short(iss)}", [
+            f"As required, a copy of the {iss.doc_name} will be submitted to the "
+            f"{_exchange_short(iss)}. The disclaimer clause as intimated by the "
+            f"{_exchange_short(iss)} to our Company, post scrutiny of the {iss.doc_name}, shall be "
+            f"included in the {iss.doc_name_final} prior to filing with the RoC."]))
 
     blocks.append(("Listing", [
         f"An application will be made to the {_exchange_short(iss)} for permission to deal in and "
@@ -484,6 +520,9 @@ def declaration(iss: Issuer) -> list[str]:
 # ==================================================================== helpers
 
 def dap_addr(a: dict) -> str:
+    a = a or {}
+    if not a:
+        return PLACEHOLDER
     parts = [a.get("line1"), a.get("line2"), a.get("city"),
              f"{a.get('state', '')} {a.get('pincode', '')}".strip(), a.get("country", "India")]
     return ", ".join(x for x in parts if x)
@@ -503,11 +542,11 @@ def _exchange_short(iss: Issuer) -> str:
     return {
         "BSE_SME": "BSE SME", "NSE_EMERGE": "NSE Emerge",
         "BOTH_SME": "BSE SME and NSE Emerge", "MAINBOARD": "Stock Exchanges",
-    }[iss.offer["platform"]]
+    }.get(iss.offer.get("platform"), PLACEHOLDER)
 
 
 def _designated(iss: Issuer) -> str:
-    p = iss.offer["platform"]
+    p = iss.offer.get("platform")
     if p == "BSE_SME":
         return "BSE Limited"
     if p == "NSE_EMERGE":

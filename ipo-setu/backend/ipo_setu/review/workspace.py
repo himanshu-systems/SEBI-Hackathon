@@ -210,7 +210,10 @@ def gate(session: dict) -> dict:
     flagged = [s for s in secs if s["status"] == "flagged"]
     pending = [s for s in secs if s["status"] in ("pending", "in_review")]
     checked = sum(1 for i in session["checklist"] if i["checked"])
-    red = session["validation"]["summary"]["counts"].get("RED", 0)
+    counts = session["validation"]["summary"]["counts"]
+    red = counts.get("RED", 0)
+    # sessions persisted before NEEDS_INPUT existed hold a frozen 4-key counts dict
+    needs_input = counts.get("NEEDS_INPUT", 0)
     blockers = []
     if flagged:
         blockers.append(f"{len(flagged)} section(s) flagged")
@@ -220,6 +223,9 @@ def gate(session: dict) -> dict:
         blockers.append(f"{len(session['checklist']) - checked} due-diligence item(s) open")
     if red:
         blockers.append(f"{red} RED validation finding(s)")
+    if needs_input:
+        # not a compliance failure — a disclosure the issuer has not answered yet
+        blockers.append(f"{needs_input} disclosure(s) awaiting an answer")
     return {
         "ready": not blockers,
         "blockers": blockers,
@@ -227,6 +233,7 @@ def gate(session: dict) -> dict:
         "sectionsTotal": len(secs),
         "checklistDone": checked, "checklistTotal": len(session["checklist"]),
         "redFindings": red,
+        "needsInput": needs_input,
     }
 
 

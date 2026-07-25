@@ -146,25 +146,27 @@ def _bullet(doc, text: str):
 
 def _intermediaries_table(doc, items: list[dict], *, show_reg: bool = True):
     rows = []
-    for it in items:
+    for it in (items or [{}]):
         contact = it.get("contactPerson", PLACEHOLDER)
         et = f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}"
         reg = it.get("sebiRegistrationNo", PLACEHOLDER)
-        rows.append([it["name"], contact, et] + ([reg] if show_reg else []))
+        rows.append([it.get("name", PLACEHOLDER), contact, et] + ([reg] if show_reg else []))
     headers = ["Name", "Contact Person", "Email and Telephone"] + (["SEBI Registration No."] if show_reg else [])
     widths = [2.4, 1.5, 2.3, 1.2] if show_reg else [3.0, 1.6, 2.8]
     table(doc, headers, rows, widths_in=widths, size=BODY_PT - 0.5)
 
 
 def _periods_phrase(periods: list[dict]) -> str:
-    labels = [p.get("phraseLabel") or p["label"] for p in periods]
+    labels = [p.get("phraseLabel") or p.get("label") or _pshort(p) for p in periods]
+    if not labels:
+        return PLACEHOLDER
     if len(labels) == 1:
         return labels[0]
     return ", ".join(labels[:-1]) + " and " + labels[-1]
 
 
 def _pshort(p: dict) -> str:
-    return p.get("shortLabel") or p["periodId"]
+    return p.get("shortLabel") or p.get("periodId") or PLACEHOLDER
 
 
 # ==================================================================== cover + TOC
@@ -180,34 +182,35 @@ def _cover(doc, iss: Issuer):
     mech = ("100% Book Built Offer" if iss.is_book_built else "Fixed Price Issue")
     para(doc, mech, size=BODY_PT - 0.5, bold=True, align="center", space_after=6)
 
-    para(doc, idn["legalName"].upper(), size=14, bold=True, align="center", space_after=1)
-    para(doc, f"CORPORATE IDENTITY NUMBER: {idn['cin']}", size=BODY_PT, bold=True,
+    legal_name = idn.get("legalName", PLACEHOLDER)
+    para(doc, legal_name.upper(), size=14, bold=True, align="center", space_after=1)
+    para(doc, f"CORPORATE IDENTITY NUMBER: {idn.get('cin', PLACEHOLDER)}", size=BODY_PT, bold=True,
          align="center", space_after=3)
     inc = fmt_date_long(idn.get("incorporationDate"))
-    para(doc, f"Our Company was incorporated as {(idn.get('formerNames') or [{}])[0].get('name', idn['legalName'])} "
+    para(doc, f"Our Company was incorporated as {(idn.get('formerNames') or [{}])[0].get('name', legal_name)} "
               f"on {inc}. For details of changes in the name and the registered office of our Company, see "
               f"“History and Certain Corporate Matters”.", size=BODY_PT - 0.5, space_after=3)
 
-    ro = pbp.dap_addr(idn["registeredOffice"])
-    cp = idn["complianceOfficer"]
+    ro = pbp.dap_addr(idn.get("registeredOffice") or {})
+    cp = idn.get("complianceOfficer") or {}
     table(doc,
           ["REGISTERED OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-          [[ro, f"{cp['name']}\n{cp.get('designation', 'Company Secretary and Compliance Officer')}",
+          [[ro, f"{cp.get('name', PLACEHOLDER)}\n{cp.get('designation', 'Company Secretary and Compliance Officer')}",
             f"Email: {cp.get('email', idn.get('email', PLACEHOLDER))}\nTelephone: {cp.get('telephone', idn.get('telephone', PLACEHOLDER))}",
-            idn["website"]]],
+            idn.get("website", PLACEHOLDER)]],
           widths_in=[2.4, 1.6, 2.0, 1.4], size=BODY_PT - 0.5)
 
-    para(doc, "OUR PROMOTERS: " + join_names(iss.promoter_names).upper(),
+    para(doc, "OUR PROMOTERS: " + (join_names(iss.promoter_names).upper() or PLACEHOLDER),
          bold=True, align="center", space_before=3, space_after=3)
 
     # offer box
     title_bar(doc, f"THE {iss.offer_word.upper()}")
-    comp = iss.offer["components"]
+    comp = iss.offer.get("components") or {}
     fi = comp.get("freshIssue")
     ofs = comp.get("offerForSale") or []
     fv = iss.face_value
     box = (f"INITIAL PUBLIC {'OFFER' if iss.is_book_built else 'ISSUE'} OF UP TO {PLACEHOLDER} EQUITY SHARES OF "
-           f"FACE VALUE OF ₹ {fv} EACH (THE “EQUITY SHARES”) OF {idn['legalName'].upper()} (THE “COMPANY” OR THE "
+           f"FACE VALUE OF ₹ {fv} EACH (THE “EQUITY SHARES”) OF {legal_name.upper()} (THE “COMPANY” OR THE "
            f"“ISSUER”) FOR CASH AT A PRICE OF ₹ {PLACEHOLDER} PER EQUITY SHARE (INCLUDING A SHARE PREMIUM OF "
            f"₹ {PLACEHOLDER} PER EQUITY SHARE) (THE “{iss.offer_word.upper()} PRICE”), AGGREGATING UP TO "
            f"₹ {PLACEHOLDER} MILLION")
@@ -215,7 +218,7 @@ def _cover(doc, iss: Issuer):
         box += (f", COMPRISING A FRESH ISSUE OF UP TO {PLACEHOLDER} EQUITY SHARES AGGREGATING UP TO "
                 f"₹ {fmt_mn(fi.get('amountMn'))} MILLION BY THE COMPANY (THE “FRESH ISSUE”)")
     if ofs:
-        names = join_names([s["sellerName"] for s in ofs])
+        names = join_names([s.get("sellerName", PLACEHOLDER) for s in ofs])
         box += (f" AND AN OFFER FOR SALE OF UP TO {PLACEHOLDER} EQUITY SHARES BY {names.upper()} "
                 f"(THE “OFFER FOR SALE”)")
     box += "."
@@ -234,9 +237,9 @@ def _cover(doc, iss: Issuer):
         para(doc, text, size=BODY_PT - 0.5, space_after=2)
 
     title_bar(doc, f"{iss.lm_title}")
-    _intermediaries_table(doc, iss.intermediaries["leadManagers"])
+    _intermediaries_table(doc, iss.intermediaries.get("leadManagers") or [])
     title_bar(doc, f"REGISTRAR TO THE {iss.offer_word.upper()}")
-    _intermediaries_table(doc, [iss.intermediaries["registrar"]])
+    _intermediaries_table(doc, [iss.intermediaries.get("registrar") or {}])
 
 
 def _toc(doc, iss: Issuer):
@@ -305,7 +308,7 @@ def _ch_risk_factors(doc, iss: Issuer, ctx: dict):
         top10 = ((iss.d.get("riskFactors") or {}).get("top10")) or []
         if top10:
             for i, rf in enumerate(top10, 1):
-                para(doc, f"{i}. {rf['text']}", space_after=4)
+                para(doc, f"{i}. {rf.get('text', PLACEHOLDER)}", space_after=4)
         else:
             para(doc, f"For the top internal risk factors, see the summary at “Summary of the Offer Document”. "
                       f"[Risk factors to be finalised in the {iss.doc_name_final}.]")
@@ -327,7 +330,7 @@ def _ch_the_offer(doc, iss: Issuer):
     _chapter(doc, "The Offer", 5)
     w = iss.offer_word
     fv = iss.face_value
-    comp = iss.offer["components"]
+    comp = iss.offer.get("components") or {}
     fi = comp.get("freshIssue")
     ofs = comp.get("offerForSale") or []
     rows = [[f"{w} of Equity Shares",
@@ -351,7 +354,7 @@ def _ch_the_offer(doc, iss: Issuer):
     if iss.is_sme and (iss.intermediaries.get("marketMaker")):
         rows.append(["Market Maker Reservation Portion", f"Up to {PLACEHOLDER} Equity Shares"])
     rows += [
-        ["Pre-Offer Equity Shares", f"{fmt_shares(iss.capital['sharesOutstanding'])} Equity Shares"],
+        ["Pre-Offer Equity Shares", f"{fmt_shares(iss.capital.get('sharesOutstanding'))} Equity Shares"],
         ["Post-Offer Equity Shares", f"{PLACEHOLDER} Equity Shares"],
         ["Use of Net Proceeds", "See “Objects of the Offer”. Our Company will not receive any proceeds from the Offer for Sale."
          if ofs else "See “Objects of the Offer”."],
@@ -378,10 +381,10 @@ def _ch_summary(doc, iss: Issuer):
     para(doc, f"For an overview of the industry in which we operate, see “Industry Overview” (Source: "
               f"{iss.industry.get('reportSource', PLACEHOLDER)}).")
     _sub(doc, "Promoters")
-    para(doc, f"Our Promoters are {join_names(iss.promoter_names)}.")
+    para(doc, f"Our Promoters are {join_names(iss.promoter_names) or PLACEHOLDER}.")
     _sub(doc, "Summary of the Offer")
     para(doc, f"The {iss.offer_word} comprises a Fresh Issue aggregating up to "
-              f"₹ {fmt_mn((iss.offer['components'].get('freshIssue') or {}).get('amountMn'))} million"
+              f"₹ {fmt_mn(((iss.offer.get('components') or {}).get('freshIssue') or {}).get('amountMn'))} million"
               + (" and an Offer for Sale." if iss.has_ofs else "."))
     _sub(doc, "Summary of Restated Financial Information")
     _fin_snapshot(doc, iss)
@@ -402,7 +405,7 @@ def _fin_snapshot(doc, iss: Issuer):
     headers = ["Particulars (₹ in million)"] + [_pshort(p) for p in periods]
     rows = [[lbl] + [fmt_mn(p.get(k)) for p in periods] for lbl, k in rows_spec]
     n = len(headers)
-    table(doc, headers, rows, widths_in=[2.6] + [(CONTENT_W_IN - 2.6) / (n - 1)] * (n - 1),
+    table(doc, headers, rows, widths_in=[2.6] + [(CONTENT_W_IN - 2.6) / max(n - 1, 1)] * (n - 1),
           size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
 
 
@@ -410,24 +413,25 @@ def _ch_general_information(doc, iss: Issuer):
     _chapter(doc, "General Information", 7)
     idn = iss.identity
     _sub(doc, "Registered Office of our Company")
-    para(doc, pbp.dap_addr(idn["registeredOffice"]))
-    para(doc, f"CIN: {idn['cin']} | Website: {idn['website']} | Registrar of Companies: "
-              f"{idn.get('rocOffice', PLACEHOLDER)}")
+    para(doc, pbp.dap_addr(idn.get("registeredOffice") or {}))
+    para(doc, f"CIN: {idn.get('cin', PLACEHOLDER)} | Website: {idn.get('website', PLACEHOLDER)} | "
+              f"Registrar of Companies: {idn.get('rocOffice', PLACEHOLDER)}")
     _sub(doc, "Board of Directors")
     from .docx_helpers import _fill_cell
     t = table(doc, ["S. No.", "Name", "Designation", "DIN"], [], widths_in=[0.6, 3.0, 2.4, 1.2], size=BODY_PT - 0.5)
-    for i, d in enumerate(iss.people["directors"], 1):
+    for i, d in enumerate(iss.people.get("directors") or [], 1):
         cells = t.add_row().cells
-        for j, v in enumerate([f"{i}.", d["name"], d["designation"], d.get("din", PLACEHOLDER)]):
+        for j, v in enumerate([f"{i}.", d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER),
+                               d.get("din", PLACEHOLDER)]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 3) else "left")
-    cp = idn["complianceOfficer"]
+    cp = idn.get("complianceOfficer") or {}
     _sub(doc, "Company Secretary and Compliance Officer")
-    para(doc, f"{cp['name']}, {cp.get('designation', 'Company Secretary and Compliance Officer')}. "
+    para(doc, f"{cp.get('name', PLACEHOLDER)}, {cp.get('designation', 'Company Secretary and Compliance Officer')}. "
               f"Email: {cp.get('email', PLACEHOLDER)}; Telephone: {cp.get('telephone', PLACEHOLDER)}.")
     _sub(doc, iss.lm_title.title())
-    _intermediaries_table(doc, iss.intermediaries["leadManagers"])
+    _intermediaries_table(doc, iss.intermediaries.get("leadManagers") or [])
     _sub(doc, "Registrar to the " + iss.offer_word)
-    _intermediaries_table(doc, [iss.intermediaries["registrar"]])
+    _intermediaries_table(doc, [iss.intermediaries.get("registrar") or {}])
     _sub(doc, "Statutory Auditor")
     sa = iss.intermediaries.get("statutoryAuditor") or {}
     para(doc, f"{sa.get('firmName', PLACEHOLDER)}, Chartered Accountants (Firm Registration No.: "
@@ -454,17 +458,23 @@ def _ch_general_information(doc, iss: Issuer):
 def _ch_capital_structure(doc, iss: Issuer):
     _chapter(doc, "Capital Structure", 8)
     cap = iss.capital
-    fv_num = iss.offer["faceValue"]
+    fv_num = iss.offer.get("faceValue")
+    # Authorised share count and paid-up value are derived — each renders [●] until its inputs exist.
+    auth_mn = cap.get("authorizedCapitalMn")
+    shares_out = cap.get("sharesOutstanding")
+    auth_shares = int(auth_mn * 1e6 / fv_num) if (auth_mn is not None and fv_num) else None
+    paid_up_mn = (shares_out * fv_num / 1e6) if (shares_out is not None and fv_num is not None) else None
     _sub(doc, "Share Capital")
     rows = [
         ["A) AUTHORISED SHARE CAPITAL", ""],
-        [f"{fmt_shares(int(cap['authorizedCapitalMn'] * 1e6 / fv_num))} Equity Shares of face value ₹ {iss.face_value} each",
-         fmt_mn(cap["authorizedCapitalMn"])],
+        [f"{fmt_shares(auth_shares)} Equity Shares of face value ₹ {iss.face_value} each",
+         fmt_mn(auth_mn)],
         ["B) ISSUED, SUBSCRIBED AND PAID-UP CAPITAL BEFORE THE " + iss.offer_word.upper(), ""],
-        [f"{fmt_shares(cap['sharesOutstanding'])} Equity Shares of face value ₹ {iss.face_value} each",
-         fmt_mn(cap["sharesOutstanding"] * fv_num / 1e6)],
+        [f"{fmt_shares(shares_out)} Equity Shares of face value ₹ {iss.face_value} each",
+         fmt_mn(paid_up_mn)],
         ["C) PRESENT " + iss.offer_word.upper() + " IN TERMS OF THIS OFFER DOCUMENT", ""],
-        [f"Fresh Issue of up to {PLACEHOLDER} Equity Shares", fmt_mn((iss.offer["components"].get("freshIssue") or {}).get("amountMn"))],
+        [f"Fresh Issue of up to {PLACEHOLDER} Equity Shares",
+         fmt_mn(((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn"))],
         ["D) PAID-UP CAPITAL AFTER THE " + iss.offer_word.upper(), ""],
         [f"{PLACEHOLDER} Equity Shares of face value ₹ {iss.face_value} each", PLACEHOLDER],
         ["E) SECURITIES PREMIUM ACCOUNT", ""],
@@ -498,8 +508,8 @@ def _ch_capital_structure(doc, iss: Issuer):
 
 def _shareholding_table(doc, iss: Issuer):
     from .docx_helpers import _fill_cell
-    holders = iss.capital["holders"]
-    total = iss.capital["sharesOutstanding"]
+    holders = iss.capital.get("holders") or []
+    total = iss.capital.get("sharesOutstanding")
     headers = ["S. No.", "Name of the Shareholder",
                f"Pre-{iss.offer_word}: No. of Equity Shares", f"Pre-{iss.offer_word} (%)",
                f"Post-{iss.offer_word}: No. of Equity Shares*", "Post (%)*"]
@@ -508,7 +518,7 @@ def _shareholding_table(doc, iss: Issuer):
               align_cells=["center", "left"] + ["center"] * 4)
     for key, label in [("promoter", "Promoters"), ("promoter_group", "Promoter Group"),
                        ("public", "Public (Top 10 Shareholders)")]:
-        grp = sorted([h for h in holders if h["category"] == key], key=lambda h: -h["shares"])
+        grp = sorted([h for h in holders if h.get("category") == key], key=lambda h: -(h.get("shares") or 0))
         if key == "public":
             grp = grp[:10]
         if not grp:
@@ -516,7 +526,9 @@ def _shareholding_table(doc, iss: Issuer):
         add_group_row(t, label)
         for i, h in enumerate(grp, 1):
             cells = t.add_row().cells
-            vals = [f"{i}.", h["name"], fmt_shares(h["shares"]), fmt_pct(h["shares"] / total * 100),
+            sh = h.get("shares")
+            vals = [f"{i}.", h.get("name", PLACEHOLDER), fmt_shares(sh),
+                    fmt_pct(sh / total * 100) if (sh is not None and total) else PLACEHOLDER,
                     PLACEHOLDER, PLACEHOLDER]
             for j, v in enumerate(vals):
                 _fill_cell(cells[j], v, size=BODY_PT - 1, align="left" if j == 1 else "center")
@@ -536,8 +548,8 @@ def _ch_objects(doc, iss: Issuer):
               f"out below.")
     from .docx_helpers import _fill_cell
     rows = []
-    for i, ob in enumerate(iss.objects["items"], 1):
-        rows.append([f"{i}.", ob["particulars"], fmt_mn(ob.get("amountMn"))])
+    for i, ob in enumerate(iss.objects.get("items") or [], 1):
+        rows.append([f"{i}.", ob.get("particulars", PLACEHOLDER), fmt_mn(ob.get("amountMn"))])
     t = table(doc, ["Sr. No.", "Particulars", "Estimated amount (₹ in million)"], [],
               widths_in=[0.6, CONTENT_W_IN - 2.6, 2.0], size=BODY_PT - 0.5)
     for r in rows:
@@ -574,11 +586,12 @@ def _ch_basis_for_price(doc, iss: Issuer):
               f"of the Equity Shares is ₹ {iss.face_value} each and the {w} Price is ₹ {PLACEHOLDER} per Equity "
               f"Share, being {PLACEHOLDER} times the face value.")
     _sub(doc, "Qualitative Factors")
-    for s in iss.business.get("strengths", []):
-        _bullet(doc, s["text"] if isinstance(s, dict) else s)
+    for s in (iss.business.get("strengths") or []):
+        _bullet(doc, s.get("text", PLACEHOLDER) if isinstance(s, dict) else s)
     _sub(doc, "Quantitative Factors")
     periods = iss.periods()
     fisc = [p for p in periods if p.get("kind") == "fiscal"]
+    latest_fisc = fisc[0] if fisc else {}   # no full fiscal yet -> every fiscal figure renders [●]
 
     para(doc, "1. Basic and Diluted Earnings Per Share (“EPS”):", bold=True, align="left", space_before=4)
     headers = ["Particulars", "Basic EPS (₹)", "Diluted EPS (₹)", "Weight"]
@@ -596,7 +609,7 @@ def _ch_basis_for_price(doc, iss: Issuer):
 
     para(doc, f"2. Price/Earnings (“P/E”) ratio in relation to the {w} Price of ₹ {PLACEHOLDER}:", bold=True,
          align="left", space_before=4)
-    para(doc, f"P/E ratio based on Basic EPS for the latest Fiscal ({_pshort(fisc[0])}): {PLACEHOLDER}. "
+    para(doc, f"P/E ratio based on Basic EPS for the latest Fiscal ({_pshort(latest_fisc)}): {PLACEHOLDER}. "
               f"P/E ratio based on the Weighted Average EPS: {PLACEHOLDER}. The industry P/E ratio is "
               f"{PLACEHOLDER} (to be updated). For details of comparison with listed peers, see below.")
 
@@ -610,7 +623,7 @@ def _ch_basis_for_price(doc, iss: Issuer):
           size=BODY_PT - 0.5, align_cells=["left", "center", "center"])
 
     para(doc, "4. Net Asset Value (“NAV”) per Equity Share:", bold=True, align="left", space_before=4)
-    d0 = iss.derived(fisc[0])                 # latest full fiscal (annual figures for peer comparison)
+    d0 = iss.derived(latest_fisc)             # latest full fiscal (annual figures for peer comparison)
     latest = iss.latest_period()              # most recent period overall (a stub, if one exists)
     dL = iss.derived(latest)                  # NAV is point-in-time → use the latest available period
     para(doc, f"NAV per Equity Share as at {fmt_date_long(latest.get('endDate'))}: ₹ {fmt_num(dL.get('navPerShare'))}. "
@@ -622,8 +635,9 @@ def _ch_basis_for_price(doc, iss: Issuer):
     t = table(doc, ["Name of the Company", "Face Value (₹)", "P/E", "RoNW (%)", "NAV (₹)", "Revenue (₹ mn)"], [],
               widths_in=[2.8, 1.0, 0.9, 1.1, 1.0, 1.4], size=BODY_PT - 0.5)
     cells = t.add_row().cells
-    ours = [f"{iss.identity['legalName']} (our Company)", iss.face_value, PLACEHOLDER,
-            fmt_pct(d0.get("ronwPct")), fmt_num(dL.get("navPerShare")), fmt_mn(fisc[0].get("revenueFromOperationsMn"))]
+    ours = [f"{iss.identity.get('legalName', PLACEHOLDER)} (our Company)", iss.face_value, PLACEHOLDER,
+            fmt_pct(d0.get("ronwPct")), fmt_num(dL.get("navPerShare")),
+            fmt_mn(latest_fisc.get("revenueFromOperationsMn"))]
     for j, v in enumerate(ours):
         _fill_cell(cells[j], v, bold=(j == 0), size=BODY_PT - 0.5, align="left" if j == 0 else "center")
     for pc in peers:
@@ -683,22 +697,22 @@ def _ch_business(doc, iss: Issuer, ctx: dict):
     else:
         para(doc, b.get("overview", PLACEHOLDER))
     _sub(doc, "Our Competitive Strengths")
-    for s in b.get("strengths", []):
-        _bullet(doc, s["text"] if isinstance(s, dict) else s)
+    for s in (b.get("strengths") or []):
+        _bullet(doc, s.get("text", PLACEHOLDER) if isinstance(s, dict) else s)
     _sub(doc, "Our Strategies")
-    for s in b.get("strategies", []):
-        _bullet(doc, s["text"] if isinstance(s, dict) else s)
+    for s in (b.get("strategies") or []):
+        _bullet(doc, s.get("text", PLACEHOLDER) if isinstance(s, dict) else s)
     _sub(doc, "Our Products and Verticals")
-    for v in b.get("verticals", []):
+    for v in (b.get("verticals") or []):
         if v.get("description"):
-            para(doc, f"{v['name']}: {v['description']}")
+            para(doc, f"{v.get('name', PLACEHOLDER)}: {v['description']}")
     _sub(doc, "Manufacturing and Other Facilities")
     for f in (b.get("facilities") or []):
         para(doc, f"• {f.get('kind', 'Facility').title()} ({f.get('tenure', '')}) at {f.get('location', PLACEHOLDER)}"
                   f"{('; ' + f['detail']) if f.get('detail') else ''}.", align="left", space_after=1)
     emp = b.get("employees") or {}
     if emp:
-        latest = iss.latest_period()["periodId"]
+        latest = iss.latest_period().get("periodId")
         _sub(doc, "Human Resources")
         para(doc, f"As on {fmt_date_long(iss.latest_period().get('endDate'))}, we had "
                   f"{fmt_shares(emp.get(latest))} employees.")
@@ -717,10 +731,10 @@ def _ch_history(doc, iss: Issuer):
     idn = iss.identity
     _sub(doc, "Brief History of our Company")
     para(doc, f"Our Company was incorporated as "
-              f"{(idn.get('formerNames') or [{}])[0].get('name', idn['legalName'])} on "
+              f"{(idn.get('formerNames') or [{}])[0].get('name', idn.get('legalName', PLACEHOLDER))} on "
               f"{fmt_date_long(idn.get('incorporationDate'))}, under the Companies Act, at "
               f"{idn.get('rocOffice', PLACEHOLDER)}. The Corporate Identity Number of our Company is "
-              f"{idn['cin']}.")
+              f"{idn.get('cin', PLACEHOLDER)}.")
     fns = idn.get("formerNames") or []
     if fns or idn.get("conversionToPublicDate"):
         _sub(doc, "Changes in the Name of our Company")
@@ -743,9 +757,10 @@ def _ch_management(doc, iss: Issuer):
     from .docx_helpers import _fill_cell
     t = table(doc, ["S. No.", "Name, Designation and DIN", "Age", "Other Directorships"], [],
               widths_in=[0.5, 4.2, 0.7, 1.8], size=BODY_PT - 0.5)
-    for i, d in enumerate(iss.people["directors"], 1):
+    for i, d in enumerate(iss.people.get("directors") or [], 1):
         cells = t.add_row().cells
-        info = f"{d['name']}\n{d['designation']}\nDIN: {d.get('din', PLACEHOLDER)}"
+        info = (f"{d.get('name', PLACEHOLDER)}\n{d.get('designation', PLACEHOLDER)}\n"
+                f"DIN: {d.get('din', PLACEHOLDER)}")
         for j, v in enumerate([f"{i}.", info, PLACEHOLDER, PLACEHOLDER]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 2) else "left")
     _sub(doc, "Corporate Governance")
@@ -754,21 +769,23 @@ def _ch_management(doc, iss: Issuer):
               "Committee, the Nomination and Remuneration Committee and the Stakeholders' Relationship "
               "Committee, as applicable under the Companies Act, 2013 and the SEBI Listing Regulations.")
     _sub(doc, "Key Managerial Personnel and Senior Management")
-    kmp = iss.people.get("kmp", []) + iss.people.get("seniorManagement", [])
+    kmp = (iss.people.get("kmp") or []) + (iss.people.get("seniorManagement") or [])
     for k in kmp:
-        para(doc, f"• {k['name']}, {k['designation']}.", align="left", space_after=1)
+        para(doc, f"• {k.get('name', PLACEHOLDER)}, {k.get('designation', PLACEHOLDER)}.",
+             align="left", space_after=1)
 
 
 def _ch_promoters(doc, iss: Issuer):
     _chapter(doc, "Our Promoters and Promoter Group", 17)
     para(doc, f"The Promoter{'s' if len(iss.promoter_names) > 1 else ''} of our Company "
-              f"{'are' if len(iss.promoter_names) > 1 else 'is'} {join_names(iss.promoter_names)}.")
-    for p in iss.people["promoters"]:
-        _sub(doc, p["name"])
+              f"{'are' if len(iss.promoter_names) > 1 else 'is'} "
+              f"{join_names(iss.promoter_names) or PLACEHOLDER}.")
+    for p in (iss.people.get("promoters") or []):
+        _sub(doc, p.get("name", PLACEHOLDER))
         bio = p.get("bio")
         if not bio:
             desigs = p.get("designations") or []
-            bio = (f"{p['name']} is one of our Promoters"
+            bio = (f"{p.get('name', PLACEHOLDER)} is one of our Promoters"
                    + (f" and the {join_names(desigs)} of our Company." if desigs else ".")
                    + (f" {p.get('pronoun', 'He')} has over {int(p['experienceYears'])} years of experience in "
                       f"{p.get('experienceDomain', 'the industry')}." if p.get("experienceYears") else ""))
@@ -788,7 +805,7 @@ def _ch_group_companies(doc, iss: Issuer):
     para(doc, "The following are our group companies, identified in accordance with the applicable "
               "accounting standards and our materiality policy:")
     for g in gc:
-        para(doc, f"• {g['name']}.", align="left", space_after=1)
+        para(doc, f"• {g.get('name', PLACEHOLDER)}.", align="left", space_after=1)
     para(doc, "There are no outstanding litigation proceedings involving our Group Companies which may have "
               "a material impact on our Company, and none of our Group Companies has any business or other "
               "interest in our Company, except as disclosed in “Restated Financial Information — Related "
@@ -824,13 +841,13 @@ def _fin_summary_table(doc, iss: Issuer):
     headers = ["Particulars (₹ in million, unless stated)"] + [_pshort(p) for p in periods]
     rows = [[lbl] + [fn(p, iss.derived(p)) for p in periods] for lbl, fn in rows_spec]
     n = len(headers)
-    table(doc, headers, rows, widths_in=[2.8] + [(CONTENT_W_IN - 2.8) / (n - 1)] * (n - 1),
+    table(doc, headers, rows, widths_in=[2.8] + [(CONTENT_W_IN - 2.8) / max(n - 1, 1)] * (n - 1),
           size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
 
 
 def _ch_restated_financials(doc, iss: Issuer):
     _chapter(doc, "Restated Financial Information", 20)
-    basis = "Consolidated " if iss.financials["basis"] == "consolidated" else ""
+    basis = "Consolidated " if iss.financials.get("basis") == "consolidated" else ""
     para(doc, f"The Restated {basis}Financial Information of our Company as at and for "
               + _periods_phrase(iss.periods()) + f", together with the examination report of the Statutory "
               f"Auditor thereon, is set out in this section. The summary of the Restated {basis}Financial "
@@ -863,16 +880,17 @@ def _ch_other_financial(doc, iss: Issuer):
     headers = ["Particulars"] + [_pshort(p) for p in periods]
     rows = [[lbl] + [fn(iss.derived(p), p) for p in periods] for lbl, fn in rows_spec]
     n = len(headers)
-    table(doc, headers, rows, widths_in=[2.8] + [(CONTENT_W_IN - 2.8) / (n - 1)] * (n - 1),
+    table(doc, headers, rows, widths_in=[2.8] + [(CONTENT_W_IN - 2.8) / max(n - 1, 1)] * (n - 1),
           size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
     kpis = iss.financials.get("kpis") or []
     if kpis:
         _sub(doc, "Key Performance Indicators")
         headers = ["KPI", "Unit"] + [_pshort(p) for p in periods]
-        rows = [[k["name"], k.get("unit", "")] + [fmt_num(k["byPeriod"].get(p["periodId"])) for p in periods]
+        rows = [[k.get("name", PLACEHOLDER), k.get("unit", "")]
+                + [fmt_num((k.get("byPeriod") or {}).get(p.get("periodId"))) for p in periods]
                 for k in kpis]
         n = len(headers)
-        table(doc, headers, rows, widths_in=[2.6, 0.9] + [(CONTENT_W_IN - 3.5) / (n - 2)] * (n - 2),
+        table(doc, headers, rows, widths_in=[2.6, 0.9] + [(CONTENT_W_IN - 3.5) / max(n - 2, 1)] * (n - 2),
               size=BODY_PT - 0.5, align_cells=["left", "center"] + ["center"] * (n - 2))
     _sub(doc, "Related Party Transactions and Contingent Liabilities")
     para(doc, "For details of related party transactions and contingent liabilities, see the notes to the "
@@ -907,10 +925,10 @@ def _ch_mdna(doc, iss: Issuer):
             row.append(fmt_mn(iss.derived(p).get("ebitdaMn")) if key is None else fmt_mn(p.get(key)))
         rows.append(row)
     n = len(headers)
-    table(doc, headers, rows, widths_in=[3.0] + [(CONTENT_W_IN - 3.0) / (n - 1)] * (n - 1),
+    table(doc, headers, rows, widths_in=[3.0] + [(CONTENT_W_IN - 3.0) / max(n - 1, 1)] * (n - 1),
           size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
     _sub(doc, "Liquidity and Capital Resources")
-    latest = fisc[0]
+    latest = fisc[0] if fisc else {}
     para(doc, f"Our primary sources of liquidity are cash flows from operating activities, borrowings and the "
               f"proceeds of equity issuances. For {_pshort(latest)}, our net cash generated from operating "
               f"activities was ₹ {fmt_mn(latest.get('cashFlowOperatingMn'))} million, net cash used in "
@@ -1004,14 +1022,14 @@ def _ch_litigation(doc, iss: Issuer):
     para(doc, f"A summary of outstanding litigation proceedings involving our Company, Directors, Promoters "
               f"and Key Managerial Personnel as on the date of the {iss.doc_name}, determined in accordance "
               f"with the SEBI ICDR Regulations and our Materiality Policy, is set out below.")
-    lits = iss.legal["litigation"]
+    lits = iss.legal.get("litigation") or []
 
     def count(entity, direction):
-        return sum(l["count"] for l in lits if l["entityClass"] == entity and l["direction"] == direction
-                   and isinstance(l["count"], int))
+        return sum(l["count"] for l in lits if l.get("entityClass") == entity and l.get("direction") == direction
+                   and isinstance(l.get("count"), int))
 
     def amt(entity):
-        vals = [l.get("amountMn") for l in lits if l["entityClass"] == entity]
+        vals = [l.get("amountMn") for l in lits if l.get("entityClass") == entity]
         nums = [v for v in vals if isinstance(v, (int, float))]
         return fmt_mn(sum(nums)) if nums else "Nil"
 
@@ -1043,7 +1061,7 @@ def _ch_approvals(doc, iss: Issuer):
     t = table(doc, ["S. No.", "Approval / Licence", "Status"], [], widths_in=[0.6, CONTENT_W_IN - 2.1, 1.5], size=BODY_PT - 0.5)
     for i, a in enumerate(approvals, 1):
         cells = t.add_row().cells
-        for j, v in enumerate([f"{i}.", a.get("approval", PLACEHOLDER), a.get("status", PLACEHOLDER).title()]):
+        for j, v in enumerate([f"{i}.", a.get("approval", PLACEHOLDER), (a.get("status") or PLACEHOLDER).title()]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 2) else "left")
     para(doc, "Certain approvals may have expired in the ordinary course and our Company has either made, or "
               "is in the process of making, applications for their renewal.", space_before=3)
@@ -1150,12 +1168,13 @@ def _ch_declaration(doc, iss: Issuer):
         para(doc, p)
     from .docx_helpers import _fill_cell
     t = table(doc, ["Signed by", "Name", "Designation"], [], widths_in=[1.6, 3.0, 2.6], size=BODY_PT - 0.5)
-    signers = [(d["name"], d["designation"]) for d in iss.people["directors"]]
-    for k in iss.people.get("kmp", []):
-        signers.append((k["name"], k["designation"]))
+    signers = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER))
+               for d in (iss.people.get("directors") or [])]
+    for k in (iss.people.get("kmp") or []):
+        signers.append((k.get("name", PLACEHOLDER), k.get("designation", PLACEHOLDER)))
     for i, (nm, desig) in enumerate(signers, 1):
         cells = t.add_row().cells
         for j, v in enumerate([f"Signatory {i}", nm, desig]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left")
-    para(doc, f"Place: {iss.identity['registeredOffice'].get('city', PLACEHOLDER)}    "
+    para(doc, f"Place: {(iss.identity.get('registeredOffice') or {}).get('city', PLACEHOLDER)}    "
               f"Date: {pbp._draft(iss)}", space_before=6)

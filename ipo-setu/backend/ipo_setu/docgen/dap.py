@@ -61,33 +61,34 @@ def _xref(doc, chapter: str, iss: Issuer, pg: str = PLACEHOLDER):
 
 def _header_block(doc, iss: Issuer):
     idn = iss.identity
-    para(doc, idn["legalName"].upper(), size=14, bold=True, align="center", space_after=1)
-    para(doc, f"CORPORATE IDENTITY NUMBER: {idn['cin']}", size=BODY_PT, bold=True,
+    para(doc, idn.get("legalName", PLACEHOLDER).upper(), size=14, bold=True, align="center", space_after=1)
+    para(doc, f"CORPORATE IDENTITY NUMBER: {idn.get('cin', PLACEHOLDER)}", size=BODY_PT, bold=True,
          align="center", space_after=3)
 
     # offices / contact table
     co = idn.get("corporateOffice")
-    ro_text = _addr(idn["registeredOffice"])
-    cp = idn["complianceOfficer"]
-    contact = f"{cp['name']}\n{cp.get('designation', 'Company Secretary and Compliance Officer')}"
+    ro_text = _addr(idn.get("registeredOffice") or {})
+    cp = idn.get("complianceOfficer") or {}
+    contact = f"{cp.get('name', PLACEHOLDER)}\n{cp.get('designation', 'Company Secretary and Compliance Officer')}"
     emailtel = f"Email: {cp.get('email', idn.get('email', PLACEHOLDER))}\nTelephone: {cp.get('telephone', idn.get('telephone', PLACEHOLDER))}"
+    website = idn.get("website", PLACEHOLDER)
     if co:
         table(doc,
               ["REGISTERED OFFICE", "CORPORATE OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-              [[ro_text, _addr(co), contact, emailtel, idn["website"]]],
+              [[ro_text, _addr(co), contact, emailtel, website]],
               widths_in=[1.6, 1.6, 1.4, 1.7, 1.1], size=BODY_PT - 0.5)
     else:
         table(doc,
               ["REGISTERED AND CORPORATE OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-              [[ro_text, contact, emailtel, idn["website"]]],
+              [[ro_text, contact, emailtel, website]],
               widths_in=[2.4, 1.6, 2.0, 1.4], size=BODY_PT - 0.5)
 
-    para(doc, "OUR PROMOTERS: " + join_names(iss.promoter_names).upper(),
+    para(doc, "OUR PROMOTERS: " + (join_names(iss.promoter_names).upper() or PLACEHOLDER),
          bold=True, align="center", space_before=3, space_after=3)
 
     # details of the offer
     title_bar(doc, f"DETAILS OF THE {iss.offer_word.upper()} TO THE PUBLIC")
-    comp = iss.offer["components"]
+    comp = iss.offer.get("components") or {}
     fi = comp.get("freshIssue")
     ofs_list = comp.get("offerForSale") or []
     fv = iss.face_value
@@ -95,9 +96,10 @@ def _header_block(doc, iss: Issuer):
     ofs_shares = sum(s.get("shares") or 0 for s in ofs_list) or None
     ofs_amt = sum(s.get("amountMn") or 0 for s in ofs_list) or None
     ofs_cell = _size_text(ofs_shares, ofs_amt, fv) if ofs_list else "Not applicable"
-    tot_amt = (fi.get("amountMn") if fi else 0) is not None and ofs_amt is not None and fi and \
-              ((fi.get("amountMn") or 0) + (ofs_amt or 0))
-    total_cell = _size_text(None, tot_amt if tot_amt else None, fv)
+    # Total = whichever components are known. A fresh-issue-only offer has a known total.
+    fi_amt = fi.get("amountMn") if fi else None
+    tot_amt = ((fi_amt or 0) + (ofs_amt or 0)) if (fi_amt is not None or ofs_amt is not None) else None
+    total_cell = _size_text(None, tot_amt, fv)
     offer_type = ("Fresh Issue and Offer for Sale" if (fi and ofs_list)
                   else "Fresh Issue" if fi else "Offer for Sale")
     table(doc,
@@ -111,7 +113,7 @@ def _header_block(doc, iss: Issuer):
     if ofs_list:
         title_bar(doc, "DETAILS OF THE SELLING SHAREHOLDERS, OFFER FOR SALE AND "
                        "WEIGHTED AVERAGE COST OF ACQUISITION")
-        rows = [[s["sellerName"], s["sellerType"],
+        rows = [[s.get("sellerName", PLACEHOLDER), s.get("sellerType", PLACEHOLDER),
                  _size_text(s.get("shares"), s.get("amountMn"), fv),
                  fmt_num(s.get("wacaPerShare"))] for s in ofs_list]
         table(doc, ["NAME", "TYPE",
@@ -133,9 +135,9 @@ def _header_block(doc, iss: Issuer):
 
     # intermediaries
     title_bar(doc, f"DETAILS OF THE {iss.lm_title}")
-    _intermediary_table(doc, iss.intermediaries["leadManagers"])
+    _intermediary_table(doc, iss.intermediaries.get("leadManagers") or [{}])
     title_bar(doc, f"REGISTRAR TO THE {iss.offer_word.upper()}")
-    _intermediary_table(doc, [iss.intermediaries["registrar"]])
+    _intermediary_table(doc, [iss.intermediaries.get("registrar") or {}])
     mm = iss.intermediaries.get("marketMaker")
     if mm and iss.is_sme:
         title_bar(doc, f"MARKET MAKER TO THE {iss.offer_word.upper()}")
@@ -172,7 +174,7 @@ def _header_block(doc, iss: Issuer):
 
 
 def _intermediary_table(doc, items: list[dict]):
-    rows = [[it["name"] + (f"\n(formerly {it['formerName']})" if it.get("formerName") else ""),
+    rows = [[it.get("name", PLACEHOLDER) + (f"\n(formerly {it['formerName']})" if it.get("formerName") else ""),
              it.get("contactPerson", PLACEHOLDER),
              f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}"]
             for it in items]
@@ -214,12 +216,13 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
             para(doc, p["text"])
         _ai_audit_footnote(doc, bo)
     else:
-        para(doc, b["overview"])
+        para(doc, b.get("overview", PLACEHOLDER))
 
     para(doc, "a. Business Overview – Products and Services", bold=True, align="left", space_before=4)
-    for v in b["verticals"]:
+    verticals = b.get("verticals") or []
+    for v in verticals:
         if v.get("description"):
-            para(doc, f"{v['name']}: {v['description']}")
+            para(doc, f"{v.get('name', PLACEHOLDER)}: {v['description']}")
 
     para(doc, "b. Industries Served and Typical Customers", bold=True, align="left", space_before=4)
     txt = b.get("industriesServed", "")
@@ -235,16 +238,16 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
                   "(CODM) for the purposes of resource allocation and assessing performance focuses on the "
                   "business as a whole and accordingly, in the context of Operating Segment as defined under "
                   "Ind AS 108, there is a single reportable segment.")
-    if len(b["verticals"]) > 1 and any(v.get("revenueByPeriod") for v in b["verticals"]):
+    if len(verticals) > 1 and periods and any(v.get("revenueByPeriod") for v in verticals):
         headers = ["Business verticals"]
         for p in periods:
             headers += [f"{_pshort(p)}\nRevenue from Operations (₹ in million)",
                         f"{_pshort(p)}\nAs a % of Revenue from Operations"]
         rows = []
-        for v in b["verticals"]:
-            row = [v["name"]]
+        for v in verticals:
+            row = [v.get("name", PLACEHOLDER)]
             for p in periods:
-                amt = (v.get("revenueByPeriod") or {}).get(p["periodId"])
+                amt = (v.get("revenueByPeriod") or {}).get(p.get("periodId"))
                 rev = p.get("revenueFromOperationsMn")
                 row += [fmt_mn(amt), fmt_pct(amt / rev * 100) if (amt is not None and rev) else PLACEHOLDER]
             rows.append(row)
@@ -253,7 +256,7 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
             total += [fmt_mn(p.get("revenueFromOperationsMn")), "100.00%"]
         rows.append([(c, {"bold": True}) if i == 0 else (c, {"bold": True}) for i, c in enumerate(total)])
         n = len(headers)
-        table(doc, headers, rows, widths_in=[1.3] + [(CONTENT_W_IN - 1.3) / (n - 1)] * (n - 1),
+        table(doc, headers, rows, widths_in=[1.3] + [(CONTENT_W_IN - 1.3) / max(n - 1, 1)] * (n - 1),
               size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
     _xref(doc, "Restated Financial Information – Segment Information", iss)
 
@@ -271,17 +274,18 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
             headers += [f"{_pshort(p)}\nAmount (₹ in million)", f"{_pshort(p)}\n% of Revenue from Operations"]
         r5, r10 = ["Top five customers"], ["Top ten customers"]
         for p in periods:
-            d = by.get(p["periodId"]) or {}
+            d = by.get(p.get("periodId")) or {}
             r5 += [fmt_mn(d.get("top5AmountMn")), fmt_pct(d.get("top5Pct"))]
             r10 += [fmt_mn(d.get("top10AmountMn")), fmt_pct(d.get("top10Pct"))]
         n = len(headers)
         table(doc, headers, [r5, r10],
-              widths_in=[1.3] + [(CONTENT_W_IN - 1.3) / (n - 1)] * (n - 1),
+              widths_in=[1.3] + [(CONTENT_W_IN - 1.3) / max(n - 1, 1)] * (n - 1),
               size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
     para(doc, "")
 
     para(doc, "f. Key Manufacturing and Other Facilities", bold=True, align="left", space_before=4)
-    fac_bits = [f"Our Registered Office is located at {_addr(iss.identity['registeredOffice'], oneline=True)}."]
+    fac_bits = [f"Our Registered Office is located at "
+                f"{_addr(iss.identity.get('registeredOffice') or {}, oneline=True)}."]
     if iss.identity.get("corporateOffice"):
         fac_bits.append(f"Our Corporate Office is located at {_addr(iss.identity['corporateOffice'], oneline=True)}.")
     for f in (b.get("facilities") or []):
@@ -291,20 +295,20 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
 
     para(doc, "g. Business Strengths and Strategies", bold=True, align="left", space_before=4)
     para(doc, "Strengths:", bold=True, align="left")
-    for s in b["strengths"]:
-        text = s["text"] if isinstance(s, dict) else s
+    for s in (b.get("strengths") or []):
+        text = s.get("text", PLACEHOLDER) if isinstance(s, dict) else s
         if isinstance(s, dict) and s.get("sourcedClaim"):
-            text += f" (Source: {iss.industry['reportSource']})"
+            text += f" (Source: {iss.industry.get('reportSource', PLACEHOLDER)})"
         para(doc, "• " + text, align="left", space_after=1)
     para(doc, "Strategies:", bold=True, align="left", space_before=3)
-    for s in b["strategies"]:
-        para(doc, "• " + (s["text"] if isinstance(s, dict) else s), align="left", space_after=1)
+    for s in (b.get("strategies") or []):
+        para(doc, "• " + (s.get("text", PLACEHOLDER) if isinstance(s, dict) else s), align="left", space_after=1)
     _xref(doc, "Our Business – Competitive Strengths” and “Our Business – Our Strategies", iss)
 
 
 def _s2_industry(doc, iss: Issuer):
     ind = iss.industry
-    heading(doc, f"2. Summary of the Industry (Source: {ind['reportSource']})")
+    heading(doc, f"2. Summary of the Industry (Source: {ind.get('reportSource', PLACEHOLDER)})")
     for p in ind.get("summaryParagraphs", []):
         para(doc, p)
     _xref(doc, "Industry Overview", iss)
@@ -314,9 +318,9 @@ def _s3_promoters(doc, iss: Issuer):
     heading(doc, "3. Promoters")
     names = iss.promoter_names
     para(doc, f"The Promoter{'s' if len(names) > 1 else ''} of our Company "
-              f"{'are' if len(names) > 1 else 'is'} {join_names(names)}.")
-    for p in iss.people["promoters"]:
-        para(doc, p["name"], bold=True, align="left", space_before=3)
+              f"{'are' if len(names) > 1 else 'is'} {join_names(names) or PLACEHOLDER}.")
+    for p in (iss.people.get("promoters") or []):
+        para(doc, p.get("name", PLACEHOLDER), bold=True, align="left", space_before=3)
         para(doc, p.get("bio") or _compose_bio(p, iss))
     _xref(doc, "Our Promoters and Promoter Group” and “Our Management", iss)
 
@@ -325,8 +329,8 @@ def _s4_objects(doc, iss: Issuer):
     heading(doc, f"4. Objects of the {iss.offer_word}")
     para(doc, f"Our Company proposes to utilise the Net Proceeds towards funding the following objects:")
     rows = []
-    for i, ob in enumerate(iss.objects["items"], 1):
-        rows.append([f"{i}.", ob["particulars"], ob.get("briefDescription", ""),
+    for i, ob in enumerate(iss.objects.get("items") or [], 1):
+        rows.append([f"{i}.", ob.get("particulars", PLACEHOLDER), ob.get("briefDescription", ""),
                      fmt_mn(ob.get("amountMn"))])
     rows.append(["", ("Net Proceeds", {"bold": True}), "", PLACEHOLDER])
     table(doc, ["Sr. No.", "Particulars", "Brief description", "Estimated amount to be funded from the Net Proceeds (₹ in million)"],
@@ -350,7 +354,7 @@ def _s5_shareholding(doc, iss: Issuer):
     para(doc, f"The aggregate shareholding of our Promoters, members of the Promoter Group and the top 10 "
               f"Shareholders (other than the Promoters and Promoter Group) as on the date of the {iss.doc_name} "
               f"and as at the date of Allotment is set forth below:")
-    holders = iss.capital["holders"]
+    holders = iss.capital.get("holders") or []
     fv = iss.face_value
     bb = iss.is_book_built
     if bb:
@@ -370,14 +374,14 @@ def _s5_shareholding(doc, iss: Issuer):
                    f"Post-{iss.offer_word}: No. of Equity Shares*", "% of shareholding*"]
         post_cells = [PLACEHOLDER] * 2
         widths = [0.5, 2.2, 1.5, 1.1, 1.3, 0.8]
-    total = iss.capital["sharesOutstanding"]
+    total = iss.capital.get("sharesOutstanding")
     t = table(doc, headers, [], widths_in=widths, size=BODY_PT - 1,
               align_cells=["center", "left"] + ["center"] * (len(headers) - 2))
     groups = [("promoter", "Promoters"), ("promoter_group", "Promoter Group"),
               ("public", "Top 10 Shareholders (other than the Promoters and Promoter Group)")]
     for key, label in groups:
-        grp = sorted([h for h in holders if h["category"] == key],
-                     key=lambda h: -h["shares"])
+        grp = sorted([h for h in holders if h.get("category") == key],
+                     key=lambda h: -(h.get("shares") or 0))
         if key == "public":
             grp = grp[:10]
         if not grp:
@@ -385,8 +389,9 @@ def _s5_shareholding(doc, iss: Issuer):
         add_group_row(t, label)
         for i, h in enumerate(grp, 1):
             cells = t.add_row().cells
-            vals = [f"{i}.", h["name"], fmt_shares(h["shares"]),
-                    fmt_pct(h["shares"] / total * 100)] + post_cells
+            sh = h.get("shares")
+            vals = [f"{i}.", h.get("name", PLACEHOLDER), fmt_shares(sh),
+                    fmt_pct(sh / total * 100) if (sh is not None and total) else PLACEHOLDER] + post_cells
             from .docx_helpers import _fill_cell
             for j, v in enumerate(vals):
                 _fill_cell(cells[j], v, size=BODY_PT - 1,
@@ -398,7 +403,7 @@ def _s5_shareholding(doc, iss: Issuer):
 
 
 def _s6_financials(doc, iss: Issuer):
-    basis = "Consolidated " if iss.financials["basis"] == "consolidated" else ""
+    basis = "Consolidated " if iss.financials.get("basis") == "consolidated" else ""
     heading(doc, f"6. Summary of Restated {basis}Financial Information")
     periods = iss.periods()
     para(doc, f"The following details are derived from the Restated {basis}Financial Information as at and for "
@@ -419,7 +424,7 @@ def _s6_financials(doc, iss: Issuer):
         ("Cash flow from/ (used in) investing activities", lambda p, d: fmt_mn(p.get("cashFlowInvestingMn"))),
         ("Cash flow from/ (used in) financing activities", lambda p, d: fmt_mn(p.get("cashFlowFinancingMn"))),
     ]
-    headers = ["Particulars"] + [p["label"] for p in periods]
+    headers = ["Particulars"] + [_plabel(p) for p in periods]
     rows = []
     for label, fn in rows_spec:
         row = [label]
@@ -427,7 +432,7 @@ def _s6_financials(doc, iss: Issuer):
             row.append(fn(p, iss.derived(p)))
         rows.append(row)
     n = len(headers)
-    table(doc, headers, rows, widths_in=[2.6] + [(CONTENT_W_IN - 2.6) / (n - 1)] * (n - 1),
+    table(doc, headers, rows, widths_in=[2.6] + [(CONTENT_W_IN - 2.6) / max(n - 1, 1)] * (n - 1),
           size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
     para(doc, "Notes:", bold=True, align="left", space_before=2)
     for note in [
@@ -465,22 +470,23 @@ def _s7_kpis(doc, iss: Issuer):
     groups = [("operational", "Operational KPIs"), ("financial-gaap", "Financial KPIs – GAAP Measures"),
               ("financial-nongaap", "Financial KPIs – Non-GAAP Measures")]
     n = len(headers)
-    t = table(doc, headers, [], widths_in=[2.5, 0.9] + [(CONTENT_W_IN - 3.4) / (n - 2)] * (n - 2),
+    t = table(doc, headers, [], widths_in=[2.5, 0.9] + [(CONTENT_W_IN - 3.4) / max(n - 2, 1)] * (n - 2),
               size=BODY_PT - 0.5, align_cells=["left", "center"] + ["center"] * (n - 2))
     note_no = 0
     notes = []
     from .docx_helpers import _fill_cell
     for kind, label in groups:
-        grp = [k for k in kpis if k["kind"] == kind]
+        grp = [k for k in kpis if k.get("kind") == kind]
         if not grp:
             continue
         add_group_row(t, label)
         for k in grp:
             note_no += 1
-            notes.append(f"({note_no}) {k.get('definition', k['name'])}")
+            name = k.get("name", PLACEHOLDER)
+            notes.append(f"({note_no}) {k.get('definition', name)}")
             cells = t.add_row().cells
-            vals = [f"{k['name']}({note_no})", k["unit"]] + [
-                fmt_num(k["byPeriod"].get(p["periodId"])) for p in periods]
+            vals = [f"{name}({note_no})", k.get("unit", PLACEHOLDER)] + [
+                fmt_num((k.get("byPeriod") or {}).get(p.get("periodId"))) for p in periods]
             for j, v in enumerate(vals):
                 _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
     para(doc, "Notes:", bold=True, align="left", space_before=2)
@@ -506,7 +512,7 @@ def _s8_risks(doc, iss: Issuer, narr: dict | None = None):
     else:
         top10 = ((iss.d.get("riskFactors") or {}).get("top10")) or []
         for i, rf in enumerate(top10[:10], 1):
-            para(doc, f"{i}. {rf['text']}", space_after=3)
+            para(doc, f"{i}. {rf.get('text', PLACEHOLDER)}", space_after=3)
     para(doc, f"For further details of the risks applicable to us, see “Risk Factors” on page {PLACEHOLDER} of "
               f"the {iss.doc_name}. Investors are advised to read the risk factors carefully before making an "
               f"investment decision in the {iss.offer_word}.", space_before=2)
@@ -516,9 +522,9 @@ def _s9_waca(doc, iss: Issuer):
     heading(doc, "9. The details of weighted average cost of acquisition of shares for Promoters and Selling "
                  "Shareholders")
     fv = iss.face_value
-    holders = [h for h in iss.capital["holders"]
-               if h["category"] == "promoter" or h.get("isSellingShareholder")]
-    rows = [[h["name"], fmt_shares(h["shares"]), fmt_num(h.get("waca")),
+    holders = [h for h in (iss.capital.get("holders") or [])
+               if h.get("category") == "promoter" or h.get("isSellingShareholder")]
+    rows = [[h.get("name", PLACEHOLDER), fmt_shares(h.get("shares")), fmt_num(h.get("waca")),
              "Nil" if not h.get("sharesAcquiredLast1Yr") else fmt_shares(h["sharesAcquiredLast1Yr"]),
              fmt_num(h.get("wacaLast1Yr"))]
             for h in holders]
@@ -566,20 +572,20 @@ def _s10_board(doc, iss: Issuer):
     add_group_row(t, "Board of Directors")
     from .docx_helpers import _fill_cell
     kmp_star = False
-    for i, d in enumerate(iss.people["directors"], 1):
+    for i, d in enumerate(iss.people.get("directors") or [], 1):
         cells = t.add_row().cells
-        name = d["name"] + ("*" if d.get("isKmp") else "") + ("**" if d.get("nomineeOf") else "")
+        name = d.get("name", PLACEHOLDER) + ("*" if d.get("isKmp") else "") + ("**" if d.get("nomineeOf") else "")
         kmp_star = kmp_star or d.get("isKmp", False)
-        for j, v in enumerate([f"{i}.", name, d["designation"]]):
+        for j, v in enumerate([f"{i}.", name, d.get("designation", PLACEHOLDER)]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j == 0 else "left")
     add_group_row(t, "Key Managerial Personnel (other than our Executive Directors)")
-    for i, k in enumerate(iss.people["kmp"], 1):
+    for i, k in enumerate(iss.people.get("kmp") or [], 1):
         cells = t.add_row().cells
-        for j, v in enumerate([f"{i}.", k["name"], k["designation"]]):
+        for j, v in enumerate([f"{i}.", k.get("name", PLACEHOLDER), k.get("designation", PLACEHOLDER)]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j == 0 else "left")
     if kmp_star:
         footnote(doc, "* Also a Key Managerial Personnel.", italic=True)
-    for d in iss.people["directors"]:
+    for d in (iss.people.get("directors") or []):
         if d.get("nomineeOf"):
             footnote(doc, f"** Nominee director of {d['nomineeOf']}.", italic=True)
             break
@@ -589,8 +595,8 @@ def _s10_board(doc, iss: Issuer):
 def _s11_auditor(doc, iss: Issuer):
     heading(doc, "11. Auditor Qualifications")
     aq = iss.financials.get("auditorQualifications") or {"status": "none"}
-    basis = "Consolidated " if iss.financials["basis"] == "consolidated" else ""
-    if aq["status"] == "none":
+    basis = "Consolidated " if iss.financials.get("basis") == "consolidated" else ""
+    if aq.get("status") == "none":
         para(doc, f"There are no qualifications of the Statutory Auditor which have not been given effect to in "
                   f"the Restated {basis}Financial Information.")
     else:
@@ -605,20 +611,20 @@ def _s12_litigation(doc, iss: Issuer):
               f"{'Subsidiaries, ' if iss.people.get('subsidiaries') else ''}Directors, Promoters, Key Managerial "
               f"Personnel and Senior Management as on the date of the {iss.doc_name}, in accordance with the "
               f"SEBI ICDR Regulations and the Materiality Policy, is provided below:")
-    lits = iss.legal["litigation"]
+    lits = iss.legal.get("litigation") or []
 
     def agg(entity, direction, category):
-        matches = [l for l in lits if l["entityClass"] == entity and l["direction"] == direction
-                   and l["category"] == category]
+        matches = [l for l in lits if l.get("entityClass") == entity and l.get("direction") == direction
+                   and l.get("category") == category]
         if not matches:
             return "Nil" if category != "sebi_exchange_disciplinary_5yr" or entity == "promoters" else "NA"
-        counts = [l["count"] for l in matches]
+        counts = [l.get("count") for l in matches]
         if all(isinstance(c, str) for c in counts):
             return counts[0]
         return str(sum(c for c in counts if isinstance(c, int)))
 
     def amt(entity, direction):
-        matches = [l for l in lits if l["entityClass"] == entity and l["direction"] == direction]
+        matches = [l for l in lits if l.get("entityClass") == entity and l.get("direction") == direction]
         vals = [l.get("amountMn") for l in matches if l.get("amountMn") is not None]
         nums = [v for v in vals if isinstance(v, (int, float))]
         if any(v == "Not Quantifiable" for v in vals):
@@ -672,6 +678,9 @@ def _closing(doc, iss: Issuer):
 # ---------------------------------------------------------------- small utils
 
 def _addr(a: dict, oneline: bool = False) -> str:
+    a = a or {}
+    if not a:
+        return PLACEHOLDER
     parts = [a.get("line1"), a.get("line2"), a.get("city"),
              f"{a.get('state', '')} {a.get('pincode', '')}".strip(), a.get("country", "India")]
     return ", ".join(x for x in parts if x)
@@ -685,11 +694,17 @@ def _size_text(shares, amount_mn, fv: str) -> str:
 
 
 def _pshort(p: dict) -> str:
-    return p.get("shortLabel") or p["periodId"]
+    return p.get("shortLabel") or p.get("periodId") or PLACEHOLDER
+
+
+def _plabel(p: dict) -> str:
+    return p.get("label") or p.get("shortLabel") or p.get("periodId") or PLACEHOLDER
 
 
 def _periods_phrase(periods: list[dict]) -> str:
-    labels = [p.get("phraseLabel") or p["label"] for p in periods]
+    labels = [p.get("phraseLabel") or _plabel(p) for p in periods]
+    if not labels:
+        return PLACEHOLDER
     if len(labels) == 1:
         return labels[0]
     return ", ".join(labels[:-1]) + " and " + labels[-1]
@@ -697,15 +712,16 @@ def _periods_phrase(periods: list[dict]) -> str:
 
 def _compose_bio(p: dict, iss: Issuer) -> str:
     pr = p.get("pronoun", "He")
+    name = p.get("name", PLACEHOLDER)
     bits = []
     desigs = p.get("designations") or []
     if desigs:
-        bits.append(f"{p['name']} is one of our Promoters and the {join_names(desigs)} of our Company.")
+        bits.append(f"{name} is one of our Promoters and the {join_names(desigs)} of our Company.")
     else:
-        bits.append(f"{p['name']} is one of our Promoters.")
+        bits.append(f"{name} is one of our Promoters.")
     if p.get("kind") in ("body_corporate", "llp"):
         cd = p.get("corporateDetail") or {}
-        return (f"{p['name']} was incorporated on {fmt_date_long(cd.get('incorporationDate'))}. Its registered "
+        return (f"{name} was incorporated on {fmt_date_long(cd.get('incorporationDate'))}. Its registered "
                 f"office is located at {cd.get('registeredOffice', PLACEHOLDER)}. It is primarily engaged in "
                 f"{cd.get('businessDescription', PLACEHOLDER)}.")
     if p.get("qualifications"):

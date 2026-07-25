@@ -136,20 +136,21 @@ def qr_caption(iss: Issuer) -> str:
 
 def preamble_paras(iss: Issuer) -> list[str]:
     lm_sites = " and ".join(
-        lm.get("website", PLACEHOLDER) for lm in iss.intermediaries["leadManagers"])
+        lm.get("website", PLACEHOLDER)
+        for lm in (iss.intermediaries.get("leadManagers") or [{}])) or PLACEHOLDER
     exch_sites = {
         "BSE_SME": "BSE Limited at www.bseindia.com",
         "NSE_EMERGE": "National Stock Exchange of India Limited at www.nseindia.com",
         "BOTH_SME": "BSE Limited and National Stock Exchange of India Limited at www.bseindia.com and www.nseindia.com, respectively",
         "MAINBOARD": "National Stock Exchange of India Limited and BSE Limited at www.nseindia.com and www.bseindia.com, respectively",
-    }[iss.offer["platform"]]
+    }.get(iss.offer.get("platform"), PLACEHOLDER)
     p1 = (
         f"The following is a general summary of certain disclosures in the {iss.doc_name} and the terms of the "
         f"{iss.offer_word} and it is not exhaustive, nor does it purport to contain a summary of all the disclosures "
         f"in the {iss.doc_name} or all details relevant to prospective investors. This summary should be read in "
         f"conjunction with, and is qualified in its entirety by, the more detailed information appearing elsewhere "
         f"in the {iss.doc_name}, which is available at the websites of SEBI at www.sebi.gov.in, {exch_sites}, the "
-        f"Company at {iss.identity['website']} and the {iss.lm_abbrev} at {lm_sites}."
+        f"Company at {iss.identity.get('website', PLACEHOLDER)} and the {iss.lm_abbrev} at {lm_sites}."
     )
     p2 = (
         f"References below to page numbers are to page numbers of the {iss.doc_name} dated "
@@ -195,14 +196,14 @@ def cert_footnote(iss: Issuer, purpose: str = "WACA") -> str:
 # ------------------------------------------------------------------ helpers
 
 def _lm_long(iss: Issuer) -> str:
-    n = len(iss.intermediaries["leadManagers"])
+    n = len(iss.intermediaries.get("leadManagers") or [])
     if iss.is_book_built:
         return "book running lead manager" + ("s" if n > 1 else "")
     return "lead manager" + ("s" if n > 1 else "")
 
 
 def _designated_exchange(iss: Issuer) -> str:
-    p = iss.offer["platform"]
+    p = iss.offer.get("platform")
     if p == "BSE_SME":
         return "BSE Limited"
     if p == "NSE_EMERGE":

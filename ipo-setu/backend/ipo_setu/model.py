@@ -61,7 +61,10 @@ def fmt_date_long(iso: str | None) -> str:
     if not iso:
         return PLACEHOLDER
     import datetime as _dt
-    d = _dt.date.fromisoformat(iso)
+    try:
+        d = _dt.date.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return str(iso)  # a part-supplied date is shown as entered, never a crash
     return f"{d.strftime('%B')} {d.day}, {d.year}"
 
 
@@ -104,35 +107,37 @@ class Issuer:
         return cls(data)
 
     # -- shorthand sections --------------------------------------------------
+    # Every section is optional at draft stage: a missing group is an empty group,
+    # never a KeyError — the generators render [●] and the validator asks for it.
     @property
-    def identity(self) -> dict: return self.d["identity"]
+    def identity(self) -> dict: return self.d.get("identity") or {}
     @property
-    def offer(self) -> dict: return self.d["offer"]
+    def offer(self) -> dict: return self.d.get("offer") or {}
     @property
-    def intermediaries(self) -> dict: return self.d["intermediaries"]
+    def intermediaries(self) -> dict: return self.d.get("intermediaries") or {}
     @property
-    def business(self) -> dict: return self.d["business"]
+    def business(self) -> dict: return self.d.get("business") or {}
     @property
-    def financials(self) -> dict: return self.d["financials"]
+    def financials(self) -> dict: return self.d.get("financials") or {}
     @property
-    def capital(self) -> dict: return self.d["capitalStructure"]
+    def capital(self) -> dict: return self.d.get("capitalStructure") or {}
     @property
-    def people(self) -> dict: return self.d["people"]
+    def people(self) -> dict: return self.d.get("people") or {}
     @property
-    def objects(self) -> dict: return self.d["objects"]
+    def objects(self) -> dict: return self.d.get("objects") or {}
     @property
-    def legal(self) -> dict: return self.d["legal"]
+    def legal(self) -> dict: return self.d.get("legal") or {}
     @property
-    def industry(self) -> dict: return self.d["industry"]
+    def industry(self) -> dict: return self.d.get("industry") or {}
 
     # -- offer vocabulary ----------------------------------------------------
     @property
     def is_book_built(self) -> bool:
-        return self.offer["mechanism"] == "BOOK_BUILT"
+        return self.offer.get("mechanism") == "BOOK_BUILT"
 
     @property
     def is_sme(self) -> bool:
-        return self.offer["platform"] in ("BSE_SME", "NSE_EMERGE", "BOTH_SME")
+        return self.offer.get("platform") in ("BSE_SME", "NSE_EMERGE", "BOTH_SME")
 
     @property
     def doc_name(self) -> str:
@@ -145,37 +150,37 @@ class Issuer:
 
     @property
     def lm_title(self) -> str:
-        n = len(self.intermediaries["leadManagers"])
+        n = len(self.intermediaries.get("leadManagers") or [])
         base = "BOOK RUNNING LEAD MANAGER" if self.is_book_built else "LEAD MANAGER"
         return base + ("S" if n > 1 else "")
 
     @property
     def lm_abbrev(self) -> str:
-        n = len(self.intermediaries["leadManagers"])
+        n = len(self.intermediaries.get("leadManagers") or [])
         base = "BRLM" if self.is_book_built else "LM"
         return base + ("s" if n > 1 else "")
 
     @property
     def exchange_names(self) -> str:
-        p = self.offer["platform"]
+        p = self.offer.get("platform")
         return {
             "BSE_SME": "the SME Platform of BSE Limited (“BSE SME”)",
             "NSE_EMERGE": "the SME Platform of National Stock Exchange of India Limited (“NSE EMERGE”)",
             "BOTH_SME": "the SME Platforms of BSE Limited (“BSE SME”) and National Stock Exchange of India Limited (“NSE EMERGE”)",
             "MAINBOARD": "BSE Limited (“BSE”) and National Stock Exchange of India Limited (“NSE”, together with BSE, the “Stock Exchanges”)",
-        }[p]
+        }.get(p, PLACEHOLDER)
 
     @property
     def face_value(self) -> str:
-        return fmt_rupees(self.offer["faceValue"])
+        return fmt_rupees(self.offer.get("faceValue"))
 
     @property
     def promoter_names(self) -> list[str]:
-        return [p["name"] for p in self.people["promoters"]]
+        return [p.get("name", PLACEHOLDER) for p in (self.people.get("promoters") or [])]
 
     @property
     def has_ofs(self) -> bool:
-        return bool(self.offer["components"].get("offerForSale"))
+        return bool((self.offer.get("components") or {}).get("offerForSale"))
 
     @property
     def offer_word(self) -> str:
@@ -184,10 +189,11 @@ class Issuer:
 
     # -- derived financial metrics ------------------------------------------
     def periods(self) -> list[dict]:
-        return self.financials["periods"]
+        return self.financials.get("periods") or []
 
     def latest_period(self) -> dict:
-        return self.periods()[0]
+        ps = self.periods()
+        return ps[0] if ps else {}
 
     def derived(self, p: dict) -> dict:
         """Compute derived metrics for a period from base data. Never trust hand-entered

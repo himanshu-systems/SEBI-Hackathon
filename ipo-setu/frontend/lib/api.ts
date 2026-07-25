@@ -1,7 +1,7 @@
 // Typed client for the IPO Setu FastAPI backend.
 const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
-export type Severity = "RED" | "AMBER" | "GREEN" | "INFO";
+export type Severity = "RED" | "NEEDS_INPUT" | "AMBER" | "GREEN" | "INFO";
 export interface Finding {
   rule_id: string; category: string; severity: Severity;
   title: string; message: string; citation: string; fields: string[];
@@ -54,6 +54,7 @@ export interface AuditEntry { at: string; actor: string; action: string; detail:
 export interface ReviewGate {
   ready: boolean; blockers: string[]; approved: number; flagged: number; pending: number;
   sectionsTotal: number; checklistDone: number; checklistTotal: number; redFindings: number;
+  needsInput?: number;
 }
 export interface ReviewSession {
   id: string; issuer: string; cin: string | null; docType: string; createdAt: string;

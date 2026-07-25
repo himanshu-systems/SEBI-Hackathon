@@ -38,13 +38,15 @@ def el_paidup(iss, ):
                     "post-issue paid-up capital cap (₹ 25 crore, Chapter IX) does not apply.")
     pre = iss.latest_period().get("equityShareCapitalMn")
     if pre is None:
-        return make(meta, "RED", "Equity share capital for the latest period is missing.", ["financials.periods[0].equityShareCapitalMn"])
+        return make(meta, "NEEDS_INPUT", "Equity share capital as at the latest period is needed before the ₹ 250.00 mn "
+                    "post-issue cap can be tested. Provide equityShareCapitalMn (₹ mn) for the latest period from the "
+                    "audited balance sheet.", ["financials.periods[0].equityShareCapitalMn"])
     if pre > MAX_POST_ISSUE_PAIDUP:
         return make(meta, "RED", f"Pre-issue paid-up capital ₹ {fmt_mn(pre)} mn already exceeds ₹ 250.00 mn — "
                                  f"not eligible for the SME platform.", ["financials.periods[0].equityShareCapitalMn"])
-    fi = (iss.offer["components"].get("freshIssue") or {})
+    fi = ((iss.offer.get("components") or {}).get("freshIssue") or {})
     floor = (iss.offer.get("priceBand") or {}).get("floor")
-    fv = float(iss.offer["faceValue"])
+    fv = float(iss.offer.get("faceValue") or 0)
     if fi.get("amountMn") and floor:
         new_shares = fi["amountMn"] * 1e6 / floor
         post = pre + new_shares * fv / 1e6
@@ -63,7 +65,10 @@ def el_operating_profit(iss):
     meta = el_operating_profit._meta
     fiscals = _fiscals(iss)
     if len(fiscals) < 3:
-        return make(meta, "RED", f"Only {len(fiscals)} full financial years provided — 3 required.",
+        return make(meta, "NEEDS_INPUT", f"Only {len(fiscals)} full financial year(s) are on record; the test looks at "
+                    f"the 3 preceding financial years. Provide the remaining year(s) under financials.periods "
+                    f"(kind 'fiscal') with operatingProfitMn, or pbtMn, financeCostsMn, "
+                    f"depreciationAmortisationMn and otherIncomeMn so operating profit can be derived.",
                     ["financials.periods"])
     vals = []
     for p in fiscals:
@@ -72,9 +77,18 @@ def el_operating_profit(iss):
             op = iss.derived(p).get("ebitdaMn")
         vals.append((p["periodId"], op))
     passing = [pid for pid, v in vals if v is not None and v >= MIN_OPERATING_PROFIT]
+    unknown = [pid for pid, v in vals if v is None]
     detail = ", ".join(f"{pid}: ₹ {fmt_mn(v)} mn" for pid, v in vals)
     if len(passing) >= 2:
         return make(meta, "GREEN", f"Satisfied in {len(passing)} of 3 years ({detail}).")
+    if unknown:
+        return make(meta, "NEEDS_INPUT", f"Operating profit could not be computed for {', '.join(unknown)}, so this "
+                    f"test has not been run — it has not been failed ({detail}). For each of those years provide "
+                    f"operatingProfitMn, or provide pbtMn, financeCostsMn, depreciationAmortisationMn and "
+                    f"otherIncomeMn and operating profit (EBITDA) will be derived from them.",
+                    ["financials.periods[*].operatingProfitMn", "financials.periods[*].pbtMn",
+                     "financials.periods[*].financeCostsMn", "financials.periods[*].depreciationAmortisationMn",
+                     "financials.periods[*].otherIncomeMn"])
     return make(meta, "RED", f"Operating profit (EBITDA) ≥ ₹ 10.00 mn achieved in only {len(passing)} of the 3 "
                              f"preceding financial years ({detail}). The issuer is not currently eligible.")
 
@@ -86,7 +100,9 @@ def el_track_record(iss):
     inc = iss.identity.get("incorporationDate")
     draft = (iss.offer.get("documentDates") or {}).get("draftDate")
     if not inc:
-        return make(meta, "RED", "Incorporation date missing.", ["identity.incorporationDate"])
+        return make(meta, "NEEDS_INPUT", "Date of incorporation is needed to measure the 3-year track record. Provide "
+                    "identity.incorporationDate (YYYY-MM-DD, per the Certificate of Incorporation).",
+                    ["identity.incorporationDate"])
     years = ((dt.date.fromisoformat(draft) if draft else dt.date.today())
              - dt.date.fromisoformat(inc)).days / 365.25
     if years >= MIN_TRACK_RECORD_YEARS:
@@ -99,23 +115,25 @@ def el_track_record(iss):
       "Offer-for-Sale caps: ≤20% of issue size; each seller ≤50% of holding")
 def el_ofs_caps(iss):
     meta = el_ofs_caps._meta
-    ofs = iss.offer["components"].get("offerForSale") or []
+    ofs = (iss.offer.get("components") or {}).get("offerForSale") or []
     if not ofs:
         return make(meta, "GREEN", "No Offer for Sale component — caps not applicable.")
     out = []
-    holders = {h["name"]: h for h in iss.capital["holders"]}
+    holders = {h.get("name"): h for h in (iss.capital.get("holders") or [])}
     for s in ofs:
         h = holders.get(s["sellerName"])
         if not h:
-            out.append(make(meta, "RED", f"Selling shareholder {s['sellerName']} not found in the shareholder "
-                                         f"register.", ["capitalStructure.holders"]))
+            out.append(make(meta, "NEEDS_INPUT", f"Selling shareholder {s['sellerName']} is not yet in the shareholder "
+                            f"register, so the 50%-of-holding cap could not be tested. Add {s['sellerName']} to "
+                            f"capitalStructure.holders with the pre-issue shares held (the register may legitimately "
+                            f"be partial at draft stage).", ["capitalStructure.holders"]))
             continue
         if s.get("shares"):
             pct = s["shares"] / h["shares"]
             sev = "GREEN" if pct <= OFS_MAX_PCT_OF_HOLDING else "RED"
             out.append(make(meta, sev, f"{s['sellerName']} offers {fmt_shares(s['shares'])} of "
                                        f"{fmt_shares(h['shares'])} shares held ({pct:.2%}; limit 50%)."))
-    fi_amt = (iss.offer["components"].get("freshIssue") or {}).get("amountMn")
+    fi_amt = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
     ofs_amt = sum(s.get("amountMn") or 0 for s in ofs)
     if ofs_amt and fi_amt:
         pct = ofs_amt / (fi_amt + ofs_amt)
@@ -136,8 +154,9 @@ def el_declarations(iss):
               "insolvencyProceedings", "bifrReferred"]
     missing = [k for k in needed if k not in decl]
     if missing:
-        return make(meta, "RED", f"Declarations not provided for: {', '.join(missing)}.",
-                    [f"legal.regulatoryDeclarations.{k}" for k in missing])
+        return make(meta, "NEEDS_INPUT", f"Regulation 228 negative declarations are not yet on record. Confirm true/false "
+                    f"for each of: {', '.join(missing)} (legal.regulatoryDeclarations) — for the issuer, its promoters "
+                    f"and its directors.", [f"legal.regulatoryDeclarations.{k}" for k in missing])
     bad = [k for k in needed if decl.get(k)]
     if bad:
         return make(meta, "RED", f"Disqualifying declaration(s) true: {', '.join(bad)} — issuer is ineligible "
@@ -163,24 +182,41 @@ def el_promoter_change(iss):
 def el_website(iss):
     meta = el_website._meta
     if not iss.identity.get("website"):
-        return make(meta, "RED", "Issuer website is required.", ["identity.website"])
-    return make(meta, "GREEN", f"Website provided: {iss.identity['website']}.")
+        return make(meta, "NEEDS_INPUT", "Issuer website address not yet provided — a functional website is required "
+                    "before filing. Provide identity.website.", ["identity.website"])
+    return make(meta, "GREEN", f"Website provided: {iss.identity.get("website", "")}.")
 
 
 @rule("BSE-01", "ELIGIBILITY", "BSE SME listing criteria", "BSE SME: net worth and NTA thresholds")
 def bse_criteria(iss):
-    if iss.offer["platform"] not in ("BSE_SME", "BOTH_SME"):
+    if iss.offer.get("platform") not in ("BSE_SME", "BOTH_SME"):
         return None
     meta = bse_criteria._meta
     out = []
     fiscals = _fiscals(iss)
+    if not fiscals:
+        return make(meta, "NEEDS_INPUT", "No financial years are on record, so the BSE SME net-worth and Net Tangible "
+                    "Asset tests could not be run. Provide financials.periods (kind 'fiscal') with netWorthMn for the "
+                    "preceding 2 FYs and netTangibleAssetsMn for the last FY.",
+                    ["financials.periods[*].netWorthMn", "financials.periods[0].netTangibleAssetsMn"])
     nws = [(p["periodId"], p.get("netWorthMn")) for p in fiscals[:2]]
-    if all(v is not None and v >= BSE_MIN_NET_WORTH for _, v in nws):
+    nw_gaps = [pid for pid, v in nws if v is None]
+    if len(nws) < 2 or nw_gaps:
+        why = []
+        if nw_gaps:
+            why.append(f"not provided for {', '.join(nw_gaps)}")
+        if len(nws) < 2:
+            why.append(f"only {len(nws)} of the preceding 2 FYs are on record")
+        out.append(make(meta, "NEEDS_INPUT", f"Net worth is not on record for both of the preceding 2 FYs "
+                        f"({'; '.join(why)}), so the ₹ 10.00 mn (₹1 crore) test could not be run. Provide "
+                        f"netWorthMn (₹ mn) for each of those years.", ["financials.periods[*].netWorthMn"]))
+    elif all(v >= BSE_MIN_NET_WORTH for _, v in nws):
         out.append(make(meta, "GREEN", "Net worth ≥ ₹ 10.00 mn in each of the preceding 2 FYs ("
                         + ", ".join(f"{pid}: ₹ {fmt_mn(v)} mn" for pid, v in nws) + ")."))
     else:
         out.append(make(meta, "RED", "Net worth below ₹ 10.00 mn (₹1 crore) in one or both of the preceding "
-                                     "two financial years."))
+                                     "two financial years ("
+                        + ", ".join(f"{pid}: ₹ {fmt_mn(v)} mn" for pid, v in nws) + ")."))
     nta = fiscals[0].get("netTangibleAssetsMn")
     if nta is None:
         out.append(make(meta, "AMBER", "Net Tangible Assets for the last FY not provided — BSE SME requires "
@@ -193,12 +229,14 @@ def bse_criteria(iss):
 
 @rule("NSE-01", "ELIGIBILITY", "NSE Emerge eligibility criteria", "NSE Emerge: positive net worth")
 def nse_networth(iss):
-    if iss.offer["platform"] not in ("NSE_EMERGE", "BOTH_SME"):
+    if iss.offer.get("platform") not in ("NSE_EMERGE", "BOTH_SME"):
         return None
     meta = nse_networth._meta
     nw = iss.latest_period().get("netWorthMn")
     if nw is None:
-        return make(meta, "RED", "Net worth for latest period missing.", ["financials.periods[0].netWorthMn"])
+        return make(meta, "NEEDS_INPUT", "Net worth as at the latest period is needed for the NSE Emerge positive "
+                    "net-worth test. Provide netWorthMn (₹ mn) for the latest period.",
+                    ["financials.periods[0].netWorthMn"])
     sev = "GREEN" if nw > 0 else "RED"
     return make(meta, sev, f"Net worth as at the latest period: ₹ {fmt_mn(nw)} mn.")
 
@@ -206,17 +244,25 @@ def nse_networth(iss):
 @rule("NSE-02", "ELIGIBILITY", "NSE Emerge criteria (FCFE, eff. Sep 1, 2024; computation revised Apr 2026)",
       "NSE Emerge: positive Free Cash Flow to Equity in 2 of 3 FYs")
 def nse_fcfe(iss):
-    if iss.offer["platform"] not in ("NSE_EMERGE", "BOTH_SME"):
+    if iss.offer.get("platform") not in ("NSE_EMERGE", "BOTH_SME"):
         return None
     meta = nse_fcfe._meta
     fiscals = _fiscals(iss)
     vals = [(p["periodId"], p.get("fcfeMn")) for p in fiscals]
-    if any(v is None for _, v in vals):
-        return make(meta, "AMBER",
-                    "FCFE not provided for all three FYs. NSE Emerge requires positive FCFE in at least 2 of 3 "
-                    "preceding FYs, computed per NSE's revised methodology (April 2026), which includes proceeds "
-                    "from issuance of capital as a positive component. Provide per-year FCFE (fcfeMn) computed by "
-                    "the statutory auditor.", ["financials.periods[*].fcfeMn"])
+    gaps = [pid for pid, v in vals if v is None]
+    if len(vals) < 3 or gaps:
+        why = []
+        if gaps:
+            why.append(f"not provided for {', '.join(gaps)}")
+        if len(vals) < 3:
+            why.append(f"only {len(vals)} of the 3 preceding FYs are on record")
+        return make(meta, "NEEDS_INPUT",
+                    f"Free Cash Flow to Equity is not on record for all 3 preceding FYs ({'; '.join(why)}), so "
+                    f"this test has not been run. NSE Emerge requires "
+                    f"positive FCFE in at least 2 of 3 preceding FYs, computed per NSE's revised methodology "
+                    f"(April 2026), which includes proceeds from issuance of capital as a positive component. "
+                    f"Provide per-year FCFE (fcfeMn, ₹ mn) computed by the statutory auditor.",
+                    ["financials.periods[*].fcfeMn"])
     passing = [pid for pid, v in vals if v > 0]
     detail = ", ".join(f"{pid}: ₹ {fmt_mn(v)} mn" for pid, v in vals)
     sev = "GREEN" if len(passing) >= 2 else "RED"
@@ -229,11 +275,11 @@ def nse_fcfe(iss):
       "General corporate purposes ≤ 15% of issue size or ₹10 crore (lower)")
 def os_gcp(iss):
     meta = os_gcp._meta
-    fi_amt = (iss.offer["components"].get("freshIssue") or {}).get("amountMn") or 0
-    ofs_amt = sum(s.get("amountMn") or 0 for s in (iss.offer["components"].get("offerForSale") or []))
+    fi_amt = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn") or 0
+    ofs_amt = sum(s.get("amountMn") or 0 for s in ((iss.offer.get("components") or {}).get("offerForSale") or []))
     issue_size = fi_amt + ofs_amt
     cap = min(GCP_MAX_PCT * issue_size, GCP_MAX_ABS) if issue_size else GCP_MAX_ABS
-    gcp_items = [o for o in iss.objects["items"] if o["kind"] == "general_corporate"]
+    gcp_items = [o for o in (iss.objects.get("items") or []) if o.get("kind") == "general_corporate"]
     if not gcp_items:
         return make(meta, "INFO", "No general corporate purposes object included.")
     amt = gcp_items[0].get("amountMn")
@@ -249,7 +295,7 @@ def os_gcp(iss):
       "No repayment of promoter/promoter-group/related-party loans from proceeds")
 def os_promoter_loans(iss):
     meta = os_promoter_loans._meta
-    debt_objects = [o for o in iss.objects["items"] if o["kind"] in ("debt_repayment", "subsidiary_investment")]
+    debt_objects = [o for o in (iss.objects.get("items") or []) if o.get("kind") in ("debt_repayment", "subsidiary_investment")]
     if not debt_objects:
         return make(meta, "GREEN", "Objects contain no borrowing-repayment component.")
     suspicious = [o for o in debt_objects
@@ -267,12 +313,22 @@ def os_promoter_loans(iss):
 @rule("OS-03", "OFFER_STRUCTURE", "Reg 236/238 ICDR", "Minimum promoter contribution 20% with lock-in")
 def os_mpc(iss):
     meta = os_mpc._meta
-    prom = sum(h["shares"] for h in iss.capital["holders"] if h["category"] == "promoter")
-    ofs_prom = sum(s.get("shares") or 0 for s in (iss.offer["components"].get("offerForSale") or [])
+    prom_holders = [h for h in (iss.capital.get("holders") or []) if h.get("category") == "promoter"]
+    pre_total = iss.capital.get("sharesOutstanding")
+    if not prom_holders:
+        return make(meta, "NEEDS_INPUT", "No holder in the shareholder register is tagged as a promoter, so the 20% "
+                    "minimum promoter contribution could not be tested. Provide each promoter's pre-issue "
+                    "shareholding under capitalStructure.holders with category 'promoter'.",
+                    ["capitalStructure.holders"])
+    if not pre_total:
+        return make(meta, "NEEDS_INPUT", "Pre-issue shares outstanding are not on record, so the promoters' "
+                    "percentage holding could not be computed. Provide capitalStructure.sharesOutstanding.",
+                    ["capitalStructure.sharesOutstanding"])
+    prom = sum(h.get("shares") or 0 for h in prom_holders)
+    ofs_prom = sum(s.get("shares") or 0 for s in ((iss.offer.get("components") or {}).get("offerForSale") or [])
                    if "Promoter" in s.get("sellerType", ""))
-    pre_total = iss.capital["sharesOutstanding"]
     post_prom = prom - ofs_prom
-    fi = iss.offer["components"].get("freshIssue") or {}
+    fi = (iss.offer.get("components") or {}).get("freshIssue") or {}
     floor = (iss.offer.get("priceBand") or {}).get("floor")
     if fi.get("amountMn") and floor:
         new_shares = fi["amountMn"] * 1e6 / floor
@@ -294,8 +350,9 @@ def os_underwriting(iss):
     if iss.intermediaries.get("underwriters"):
         return make(meta, "AMBER", "Underwriters appointed. Ensure the underwriting agreement covers 100% of the "
                                    "issue and the Lead Manager underwrites at least 15% on its own account.")
-    return make(meta, "RED", "SME issues must be 100% underwritten — no underwriters recorded.",
-                ["intermediaries.underwriters"])
+    return make(meta, "NEEDS_INPUT", "No underwriter is on record yet. SME issues must be 100% underwritten (≥15% by "
+                "the Lead Manager on its own account) before filing — record each underwriter under "
+                "intermediaries.underwriters once appointed.", ["intermediaries.underwriters"])
 
 
 @rule("OS-05", "OFFER_STRUCTURE", "Reg 261 ICDR", "Market maker appointed (3-year obligation)")
@@ -304,10 +361,11 @@ def os_market_maker(iss):
         return None
     meta = os_market_maker._meta
     if iss.intermediaries.get("marketMaker"):
-        return make(meta, "GREEN", f"Market maker appointed: {iss.intermediaries['marketMaker']['name']} "
+        return make(meta, "GREEN", f"Market maker appointed: {(iss.intermediaries.get("marketMaker") or {}).get("name", "[●]")} "
                                    f"(compulsory market making for at least 3 years).")
-    return make(meta, "RED", "Market maker is mandatory for SME issues — none recorded.",
-                ["intermediaries.marketMaker"])
+    return make(meta, "NEEDS_INPUT", "No market maker is on record yet. A market maker is mandatory for an SME issue "
+                "(compulsory market making for at least 3 years) — provide intermediaries.marketMaker (name and SEBI "
+                "registration number) once appointed.", ["intermediaries.marketMaker"])
 
 
 @rule("OS-09", "OFFER_STRUCTURE", "Standard Pre-IPO placement conditions (Rule 19(2)(b) SCRR interplay)",
@@ -317,7 +375,7 @@ def os_pre_ipo(iss):
     pp = iss.offer.get("preIpoPlacement") or {}
     if not pp.get("intended"):
         return None
-    fi_amt = (iss.offer["components"].get("freshIssue") or {}).get("amountMn")
+    fi_amt = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
     cap = pp.get("capMn")
     if cap is None or fi_amt is None:
         return make(meta, "AMBER", "Pre-IPO placement intended but cap or fresh-issue amount missing.")
@@ -330,14 +388,32 @@ def os_pre_ipo(iss):
       "Stated objects fit within fresh issue proceeds")
 def os_objects_fit(iss):
     meta = os_objects_fit._meta
-    fi_amt = (iss.offer["components"].get("freshIssue") or {}).get("amountMn")
+    fi_amt = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
     if not fi_amt:
         return None
-    known = sum(o.get("amountMn") or 0 for o in iss.objects["items"])
+    items = (iss.objects.get("items") or [])
+    known = sum(o["amountMn"] for o in items if o.get("amountMn") is not None)
+    unquantified = [o for o in items if o.get("amountMn") is None]
     if known > fi_amt + TOL:
         return make(meta, "RED", f"Quantified objects total ₹ {fmt_mn(known)} mn exceeds the fresh issue of "
                                  f"₹ {fmt_mn(fi_amt)} mn.")
     headroom = fi_amt - known
+    # GCP and issue expenses are the balancing figures fixed at the Prospectus stage — being [●] now is
+    # draft-stage indeterminacy. Any other object without an amount is data the issuer has yet to supply.
+    balancing = [o for o in unquantified if o.get("kind") in ("general_corporate", "issue_expenses")]
+    pending = [o for o in unquantified if o not in balancing]
+    if pending:
+        names = ", ".join(o.get("particulars") or o.get("kind") or "unnamed object" for o in pending)
+        return make(meta, "NEEDS_INPUT", f"{len(pending)} object(s) carry no amount yet ({names}), so the "
+                    f"₹ {fmt_mn(headroom)} mn apparent headroom against the ₹ {fmt_mn(fi_amt)} mn fresh issue is not "
+                    f"a real surplus and the fit could not be confirmed. Provide amountMn (₹ mn) for each of those "
+                    f"objects.", ["objects.items[*].amountMn"])
+    if balancing:
+        return make(meta, "AMBER", f"Quantified objects total ₹ {fmt_mn(known)} mn against a fresh issue of "
+                    f"₹ {fmt_mn(fi_amt)} mn. The ₹ {fmt_mn(headroom)} mn balance is not free headroom — it is the "
+                    f"unquantified "
+                    + " and ".join(dict.fromkeys(o.get("kind", "").replace("_", " ") for o in balancing))
+                    + f", which is fixed at the Prospectus stage.")
     return make(meta, "GREEN", f"Quantified objects ₹ {fmt_mn(known)} mn leave ₹ {fmt_mn(headroom)} mn headroom "
                                f"for GCP and issue expenses within the ₹ {fmt_mn(fi_amt)} mn fresh issue.")
 
@@ -347,8 +423,19 @@ def os_objects_fit(iss):
 @rule("CS-01", "CONSISTENCY", "Internal arithmetic tie", "Shareholder register sums to shares outstanding")
 def cs_captable(iss):
     meta = cs_captable._meta
-    total = sum(h["shares"] for h in iss.capital["holders"])
-    declared = iss.capital["sharesOutstanding"]
+    holders = iss.capital.get("holders") or []
+    total = sum(h.get("shares") or 0 for h in holders)
+    declared = iss.capital.get("sharesOutstanding")
+    if declared is None or not holders:
+        need = []
+        if declared is None:
+            need.append("the total number of Equity Shares outstanding (capitalStructure.sharesOutstanding)")
+        if not holders:
+            need.append("the shareholder register (capitalStructure.holders — name, category and shares held)")
+        return make(meta, "NEEDS_INPUT",
+                    "The register cannot be reconciled against shares outstanding until you provide "
+                    + " and ".join(need) + ".",
+                    ["capitalStructure.holders", "capitalStructure.sharesOutstanding"])
     if total == declared:
         return make(meta, "GREEN", f"Register total {fmt_shares(total)} equals declared shares outstanding.")
     if total > declared:
@@ -374,7 +461,7 @@ def cs_verticals(iss):
     out = []
     for p in iss.periods():
         rev = p.get("revenueFromOperationsMn")
-        vals = [(v.get("revenueByPeriod") or {}).get(p["periodId"]) for v in iss.business["verticals"]]
+        vals = [(v.get("revenueByPeriod") or {}).get(p["periodId"]) for v in (iss.business.get("verticals") or [])]
         if rev is None or any(v is None for v in vals):
             continue
         s = sum(vals)
@@ -389,7 +476,7 @@ def cs_verticals(iss):
 @rule("CS-03", "CONSISTENCY", "Internal arithmetic tie", "Share capital equals shares × face value")
 def cs_capital_fv(iss):
     meta = cs_capital_fv._meta
-    fv = float(iss.offer["faceValue"])
+    fv = float(iss.offer.get("faceValue") or 0)
     out = []
     for p in iss.periods():
         cap, sh = p.get("equityShareCapitalMn"), p.get("sharesOutstandingEnd")
@@ -485,11 +572,13 @@ def cs_kpi_ties(iss):
 def cs_ofs_register(iss):
     meta = cs_ofs_register._meta
     out = []
-    holders = {h["name"]: h for h in iss.capital["holders"]}
-    for s in iss.offer["components"].get("offerForSale") or []:
+    checked = 0
+    holders = {h.get("name"): h for h in (iss.capital.get("holders") or [])}
+    for s in (iss.offer.get("components") or {}).get("offerForSale") or []:
         h = holders.get(s["sellerName"])
         if not h:
-            continue  # EL-04 already reports missing seller
+            continue  # EL-04 already asks for the seller's register entry
+        checked += 1
         if not h.get("isSellingShareholder"):
             out.append(make(meta, "AMBER", f"{s['sellerName']} is in the OFS but not flagged as a selling "
                                            f"shareholder in the register."))
@@ -499,7 +588,12 @@ def cs_ofs_register(iss):
         sw, hw = s.get("wacaPerShare"), h.get("waca")
         if isinstance(sw, (int, float)) and isinstance(hw, (int, float)) and abs(sw - hw) > 0.011:
             out.append(make(meta, "RED", f"{s['sellerName']}: WACA in offer table ({sw}) ≠ register ({hw})."))
-    return out or make(meta, "GREEN", "OFS sellers consistent with the shareholder register.")
+    if out:
+        return out
+    if not checked:
+        return None  # no seller could be matched to the register — EL-04 carries the ask
+    return make(meta, "GREEN", f"OFS seller(s) reconciled to the shareholder register ({checked} of "
+                               f"{len((iss.offer.get("components") or {}).get('offerForSale') or [])} matched).")
 
 
 @rule("CS-08", "CONSISTENCY", "Internal tie", "Exports split sums to revenue")
@@ -523,20 +617,37 @@ def cs_exports(iss):
 @rule("CS-09", "CONSISTENCY", "Registrar of Companies conventions", "CIN consistent with state and year")
 def cs_cin(iss):
     meta = cs_cin._meta
-    cin = iss.identity["cin"]
+    cin = iss.identity.get("cin")
+    if not cin or len(cin) < 12:
+        return make(meta, "NEEDS_INPUT",
+                    "The Corporate Identity Number is needed before it can be cross-checked against the "
+                    "registered-office state and the year of incorporation. Provide identity.cin exactly as "
+                    "printed on the Certificate of Incorporation (21 characters).", ["identity.cin"])
     state_codes = {"Gujarat": "GJ", "Maharashtra": "MH", "Delhi": "DL", "Tamil Nadu": "TN",
                    "Karnataka": "KA", "Telangana": "TG", "West Bengal": "WB", "Uttar Pradesh": "UP",
                    "Rajasthan": "RJ", "Madhya Pradesh": "MP", "Haryana": "HR"}
-    st = iss.identity["registeredOffice"].get("state")
+    st = (iss.identity.get("registeredOffice") or {}).get("state")
     code, year = cin[6:8], cin[8:12]
-    out = []
-    if st in state_codes and state_codes[st] != code:
-        out.append(make(meta, "AMBER", f"CIN state code '{code}' does not match registered office state {st} — "
-                                       f"verify (may be explained by office relocation)."))
     inc = iss.identity.get("incorporationDate", "")
-    if inc and inc[:4] != year:
-        out.append(make(meta, "AMBER", f"CIN year '{year}' differs from incorporation year {inc[:4]}."))
-    return out or make(meta, "GREEN", f"CIN consistent with registered-office state and incorporation year.")
+    out, checked = [], []
+    if st in state_codes:
+        checked.append("registered-office state")
+        if state_codes[st] != code:
+            out.append(make(meta, "AMBER", f"CIN state code '{code}' does not match registered office state {st} — "
+                                           f"verify (may be explained by office relocation)."))
+    if inc:
+        checked.append("incorporation year")
+        if inc[:4] != year:
+            out.append(make(meta, "AMBER", f"CIN year '{year}' differs from incorporation year {inc[:4]}."))
+    if out:
+        return out
+    if not checked:
+        need = [p for p, v in (("identity.registeredOffice.state", st), ("identity.incorporationDate", inc)) if not v]
+        return make(meta, "NEEDS_INPUT", f"CIN {cin} could not be cross-checked — neither a recognised "
+                    f"registered-office state nor an incorporation date is on record to compare it against. "
+                    f"Provide {' and '.join(need) or 'identity.registeredOffice.state'}.",
+                    need or ["identity.registeredOffice.state"])
+    return make(meta, "GREEN", f"CIN consistent with the {' and '.join(checked)}.")
 
 
 @rule("CS-10", "CONSISTENCY", "Diligence prompt", "Net-worth movement explained by PAT and capital events")
@@ -583,9 +694,10 @@ def cp_dap_slots(iss):
         (bool(iss.offer.get("qrCodeUrl")), "QR code target URL (preamble)", "offer.qrCodeUrl"),
         (bool((iss.offer.get("documentDates") or {}).get("draftDate")), "Draft document date", "offer.documentDates.draftDate"),
     ]
+    # This rule is pure presence-detection: an absent block is an unanswered question, not a defect.
     missing = [(label, path) for ok, label, path in checks if not ok]
     for label, path in missing:
-        out.append(make(meta, "RED", f"Missing/insufficient: {label}.", [path]))
+        out.append(make(meta, "NEEDS_INPUT", f"Not yet provided: {label}. Supply {path}.", [path]))
     if not missing:
         out.append(make(meta, "GREEN", f"All {len(checks)} mandatory DAP content blocks present."))
     return out
@@ -602,12 +714,14 @@ def cp_kpi_cert(iss):
     has_cert = any(c.get("purpose") == "KPI" for c in ca.get("certificates", []))
     out = []
     if not has_cert:
-        out.append(make(meta, "RED", "KPIs disclosed but no CA/auditor KPI certificate recorded.",
-                        ["intermediaries.certifyingCA.certificates"]))
+        out.append(make(meta, "NEEDS_INPUT", "KPIs are disclosed but no CA/auditor KPI certificate is on record. "
+                        "Provide the certifying CA and a certificate with purpose 'KPI' under "
+                        "intermediaries.certifyingCA.certificates.", ["intermediaries.certifyingCA.certificates"]))
     if not kc.get("auditCommitteeResolutionDate"):
         out.append(make(meta, "AMBER", "Audit Committee approval date for KPIs not recorded — required, along "
                                        "with confirmation that no other KPIs were shared with investors in the "
                                        "preceding three years.", ["financials.kpiCertification"]))
+    # Both sub-checks emit a finding when their input is absent, so an empty `out` means both were verified.
     return out or make(meta, "GREEN", "KPI certificate and Audit Committee approval recorded.")
 
 
@@ -616,14 +730,18 @@ def cp_intermediaries(iss):
     meta = cp_intermediaries._meta
     out = []
     if not iss.intermediaries.get("leadManagers"):
-        out.append(make(meta, "RED", "Lead Manager not appointed.", ["intermediaries.leadManagers"]))
+        out.append(make(meta, "NEEDS_INPUT", "Lead Manager not yet on record — provide the name and SEBI registration "
+                        "number under intermediaries.leadManagers once appointed.", ["intermediaries.leadManagers"]))
     if not iss.intermediaries.get("registrar"):
-        out.append(make(meta, "RED", "Registrar not appointed.", ["intermediaries.registrar"]))
+        out.append(make(meta, "NEEDS_INPUT", "Registrar to the Offer not yet on record — provide the name and SEBI "
+                        "registration number under intermediaries.registrar once appointed.",
+                        ["intermediaries.registrar"]))
     aud = iss.intermediaries.get("statutoryAuditor") or {}
     if not aud.get("peerReviewCertNo"):
         out.append(make(meta, "AMBER", "Statutory auditor peer-review certificate number not recorded — restated "
                                        "financials must be certified by a peer-reviewed auditor.",
                         ["intermediaries.statutoryAuditor.peerReviewCertNo"]))
+    # Each sub-check emits a finding when its input is absent, so an empty `out` means all three were verified.
     return out or make(meta, "GREEN", "Lead manager, registrar and peer-reviewed auditor recorded.")
 
 
@@ -643,27 +761,48 @@ def cp_mm_portion(iss):
 @rule("AD-01", "ADVISORY", "Risk factor adequacy (Schedule VI)", "Data-implied risks covered in top-10")
 def ad_risk_coverage(iss):
     meta = ad_risk_coverage._meta
-    top10 = " ".join(rf["text"].lower() for rf in ((iss.d.get("riskFactors") or {}).get("top10") or []))
-    out = []
+    rfs = (iss.d.get("riskFactors") or {}).get("top10") or []
+    if not rfs:
+        return make(meta, "NEEDS_INPUT", "No risk factors are on record, so the risks implied by the issuer's own "
+                    "numbers could not be cross-checked against the top-10. Provide riskFactors.top10.",
+                    ["riskFactors.top10"])
+    top10 = " ".join(rf["text"].lower() for rf in rfs)
+    out, checked = [], []
     conc = (iss.business.get("customerConcentration") or {}).get("byPeriod") or {}
     latest = conc.get(iss.latest_period()["periodId"]) or {}
-    if (latest.get("top10Pct") or 0) > 50 and "customer" not in top10:
-        out.append(make(meta, "AMBER", f"Top-10 customers contribute {latest['top10Pct']}% of revenue but no "
-                                       f"customer-concentration risk factor found."))
-    neg_cf = [p["periodId"] for p in iss.periods() if (p.get("cashFlowOperatingMn") or 0) < 0]
-    if neg_cf and "cash flow" not in top10:
-        out.append(make(meta, "AMBER", f"Negative operating cash flows in {', '.join(neg_cf)} but no cash-flow "
-                                       f"risk factor found."))
-    lit = iss.legal.get("litigation") or []
-    if lit and "proceeding" not in top10 and "litigation" not in top10 and "legal" not in top10:
-        out.append(make(meta, "AMBER", "Outstanding litigation exists but no litigation risk factor found."))
-    return out or make(meta, "GREEN", "Data-implied risk archetypes are covered in the top-10 risk factors.")
+    if latest.get("top10Pct") is not None:
+        checked.append("customer concentration")
+        if latest["top10Pct"] > 50 and "customer" not in top10:
+            out.append(make(meta, "AMBER", f"Top-10 customers contribute {latest['top10Pct']}% of revenue but no "
+                                           f"customer-concentration risk factor found."))
+    cf_periods = [p for p in iss.periods() if p.get("cashFlowOperatingMn") is not None]
+    if cf_periods:
+        checked.append("operating cash flows")
+        neg_cf = [p["periodId"] for p in cf_periods if p["cashFlowOperatingMn"] < 0]
+        if neg_cf and "cash flow" not in top10:
+            out.append(make(meta, "AMBER", f"Negative operating cash flows in {', '.join(neg_cf)} but no cash-flow "
+                                           f"risk factor found."))
+    lit = iss.legal.get("litigation")
+    if lit is not None:
+        checked.append("litigation")
+        if lit and "proceeding" not in top10 and "litigation" not in top10 and "legal" not in top10:
+            out.append(make(meta, "AMBER", "Outstanding litigation exists but no litigation risk factor found."))
+    if out:
+        return out
+    if not checked:
+        return make(meta, "NEEDS_INPUT", "No customer-concentration, operating cash-flow or litigation data is on "
+                    "record, so the top-10 risk factors could not be cross-checked against the issuer's own numbers. "
+                    "Provide business.customerConcentration, cashFlowOperatingMn per period and legal.litigation.",
+                    ["business.customerConcentration", "financials.periods[*].cashFlowOperatingMn",
+                     "legal.litigation"])
+    return make(meta, "GREEN", f"Risk archetypes implied by the {', '.join(checked)} data are covered in the top-10 "
+                               f"risk factors.")
 
 
 @rule("AD-02", "ADVISORY", "Companies Act 2013 s.149 / LODR board composition", "Board composition")
 def ad_board(iss):
     meta = ad_board._meta
-    dirs = iss.people["directors"]
+    dirs = (iss.people.get("directors") or [])
     indep = [d for d in dirs if "independent" in d["designation"].lower()]
     out = []
     if len(indep) < 2:

@@ -1,23 +1,27 @@
 """Validation engine core: rules-as-data, citation-backed findings.
 
 Severity model:
-  RED   — blocking: non-compliant or mandatory input missing
-  AMBER — indeterminate at draft stage / requires confirmation before filing
-  GREEN — check performed and passed
-  INFO  — diligence prompt (not a defect)
+  RED         — blocking: data was supplied and it is non-compliant
+  NEEDS_INPUT — the promoter has not supplied this data yet — we could not perform the check
+  AMBER       — indeterminate at draft stage / requires confirmation before filing
+  GREEN       — check performed and passed
+  INFO        — diligence prompt (not a defect)
+
+At draft stage a missing answer is a QUESTION, not a judgment: an eligible issuer must never
+be told it FAILS a test that was never run for want of data.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-SEVERITY_ORDER = {"RED": 0, "AMBER": 1, "INFO": 2, "GREEN": 3}
+SEVERITY_ORDER = {"RED": 0, "NEEDS_INPUT": 1, "AMBER": 2, "INFO": 3, "GREEN": 4}
 
 
 @dataclass
 class Finding:
     rule_id: str
     category: str          # ELIGIBILITY | OFFER_STRUCTURE | CONSISTENCY | COMPLETENESS | ADVISORY
-    severity: str          # RED | AMBER | GREEN | INFO
+    severity: str          # RED | NEEDS_INPUT | AMBER | GREEN | INFO
     title: str
     message: str
     citation: str
@@ -67,9 +71,11 @@ def run_all(iss) -> list[Finding]:
 
 
 def summary(findings: list[Finding]) -> dict:
-    counts = {"RED": 0, "AMBER": 0, "GREEN": 0, "INFO": 0}
+    counts = {"RED": 0, "NEEDS_INPUT": 0, "AMBER": 0, "GREEN": 0, "INFO": 0}
     for f in findings:
         counts[f.severity] += 1
+    n = counts["NEEDS_INPUT"]
     verdict = ("NOT FILING-READY" if counts["RED"] else
+               f"INCOMPLETE — {n} answer{'' if n == 1 else 's'} needed" if n else
                "CONDITIONALLY READY — resolve AMBER items" if counts["AMBER"] else "FILING-READY")
     return {"counts": counts, "verdict": verdict, "total": len(findings)}

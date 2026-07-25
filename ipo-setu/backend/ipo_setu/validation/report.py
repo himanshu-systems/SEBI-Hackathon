@@ -6,8 +6,9 @@ import json
 
 from .engine import Finding, summary
 
-BADGE = {"RED": "●", "AMBER": "●", "GREEN": "●", "INFO": "○"}
-COLOR = {"RED": "#c0392b", "AMBER": "#b9770e", "GREEN": "#1e7d46", "INFO": "#5d6d7e"}
+BADGE = {"RED": "●", "NEEDS_INPUT": "◆", "AMBER": "●", "GREEN": "●", "INFO": "○"}
+COLOR = {"RED": "#c0392b", "NEEDS_INPUT": "#2b5ce6", "AMBER": "#b9770e", "GREEN": "#1e7d46",
+         "INFO": "#5d6d7e"}
 CATEGORY_LABEL = {
     "ELIGIBILITY": "Eligibility (ICDR Chapter IX + exchange criteria)",
     "OFFER_STRUCTURE": "Offer structure",
@@ -20,7 +21,8 @@ CATEGORY_LABEL = {
 def to_console(findings: list[Finding]) -> str:
     s = summary(findings)
     lines = [f"VERDICT: {s['verdict']}   "
-             f"(RED {s['counts']['RED']} | AMBER {s['counts']['AMBER']} | "
+             f"(RED {s['counts']['RED']} | NEEDS INPUT {s['counts']['NEEDS_INPUT']} | "
+             f"AMBER {s['counts']['AMBER']} | "
              f"GREEN {s['counts']['GREEN']} | INFO {s['counts']['INFO']})", ""]
     for f in findings:
         if f.severity == "GREEN":
@@ -29,6 +31,9 @@ def to_console(findings: list[Finding]) -> str:
         lines.append(f"        {f.message}")
         lines.append(f"        cite: {f.citation}")
     lines.append("")
+    if s["counts"]["NEEDS_INPUT"]:
+        lines.append(f"({s['counts']['NEEDS_INPUT']} check(s) could not be performed — supply the fields listed "
+                     f"above and re-run; nothing above is a finding against the issuer)")
     lines.append(f"({s['counts']['GREEN']} GREEN checks passed — full detail in the HTML/JSON report)")
     return "\n".join(lines)
 
@@ -41,6 +46,7 @@ def to_json(findings: list[Finding]) -> str:
 def to_html(findings: list[Finding], issuer_name: str, draft_date: str) -> str:
     s = summary(findings)
     verdict_color = ("#c0392b" if s["counts"]["RED"] else
+                     "#2b5ce6" if s["counts"]["NEEDS_INPUT"] else
                      "#b9770e" if s["counts"]["AMBER"] else "#1e7d46")
     cats: dict[str, list[Finding]] = {}
     for f in findings:
@@ -94,6 +100,7 @@ def to_html(findings: list[Finding], issuer_name: str, draft_date: str) -> str:
 <div class="verdict">{esc(s['verdict'])}</div>
 <div class="tiles">
  <div class="tile"><div class="n" style="color:{COLOR['RED']}">{counts['RED']}</div><div class="l">RED · BLOCKING</div></div>
+ <div class="tile"><div class="n" style="color:{COLOR['NEEDS_INPUT']}">{counts['NEEDS_INPUT']}</div><div class="l">NEEDS INPUT · ANSWER</div></div>
  <div class="tile"><div class="n" style="color:{COLOR['AMBER']}">{counts['AMBER']}</div><div class="l">AMBER · CONFIRM</div></div>
  <div class="tile"><div class="n" style="color:{COLOR['GREEN']}">{counts['GREEN']}</div><div class="l">GREEN · PASSED</div></div>
  <div class="tile"><div class="n" style="color:{COLOR['INFO']}">{counts['INFO']}</div><div class="l">INFO · PROMPTS</div></div>
