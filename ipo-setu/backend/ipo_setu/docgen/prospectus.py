@@ -648,6 +648,8 @@ def _ch_objects(doc, iss: Issuer):
     _fill_cell(cells[0], "", size=BODY_PT - 0.5)
     _fill_cell(cells[1], "Net Proceeds", bold=True, size=BODY_PT - 0.5, align="left")
     _fill_cell(cells[2], PLACEHOLDER, size=BODY_PT - 0.5, align="center")
+    _objects_detail(doc, iss)
+    _objects_schedule(doc, iss)
     _sub(doc, "Means of Finance")
     para(doc, f"The objects of the {w} are proposed to be entirely funded from the Net Proceeds. Accordingly, "
               f"our Company confirms that there is no requirement to make firm arrangements of finance under "
@@ -679,6 +681,8 @@ def _ch_objects(doc, iss: Issuer):
     else:
         para(doc, f"The details of fees payable to the {iss.lm_title.lower()} are {PLACEHOLDER}.")
 
+    _objects_standard_disclosures(doc, iss)
+    _objects_expenses(doc, iss)
     _sub(doc, "Monitoring of Utilisation of Funds")
     para(doc, "The Audit Committee of our Company will monitor the utilisation of the Net Proceeds and our "
               "Company will disclose the utilisation of the Net Proceeds under a separate head in its balance "
@@ -1123,16 +1127,18 @@ def _ch_mdna(doc, iss: Issuer):
               "statements that involve risks and uncertainties, and reflects our current view with respect to "
               "future events and financial performance.")
     _sub(doc, "Significant Factors Affecting our Results of Operations")
-    for f in ["general economic conditions in India and the sectors we serve",
-              "the prices of our principal raw materials and our ability to pass on price increases",
-              "our ability to retain existing customers and add new customers",
-              "capacity utilisation and operating efficiencies at our facilities",
-              "changes in the regulatory and taxation regime applicable to us"]:
+    for f in (iss.financials.get("mdnaFactors") or
+              ["general economic conditions in India and the sectors we serve",
+               "the prices of our principal raw materials and our ability to pass on price increases",
+               "our ability to retain existing customers and add new customers",
+               "capacity utilisation and operating efficiencies at our facilities",
+               "changes in the regulatory and taxation regime applicable to us"]):
         _bullet(doc, f)
     _sub(doc, "Results of Operations")
     fisc = [p for p in iss.periods() if p.get("kind") == "fiscal"]
     for cur, prev in zip(fisc, fisc[1:]):
         para(doc, _mdna_compare(iss, cur, prev), space_after=3)
+    _mdna_discussion(doc, iss)
     _sub(doc, "Summary Comparison")
     headers = ["Particulars (₹ in million)"] + [_pshort(p) for p in fisc]
     metrics = [("Revenue from operations", "revenueFromOperationsMn"),
@@ -1741,3 +1747,192 @@ def _litigation_detail(doc, iss: Issuer):
                 n += 1
     footnote(doc, "Amounts stated are as claimed and are not an admission of liability. Matters that "
                   "are not quantifiable are disclosed as such.")
+
+
+# ------------------------------------------------------- MD&A line-item discussion
+# A filed MD&A walks the restated profit and loss line by line and explains each movement.
+# The movement is arithmetic and is computed here; the *reason* is the issuer's, and comes from
+# financials.mdnaNotes. Where no reason is on record the movement is still stated and the
+# explanation renders as a placeholder — never invented.
+
+#: Rows that are subtotals or headings rather than discussable line items.
+_MDNA_SKIP = ("expenses", "tax expense", "total expenses (before finance costs and depreciation)")
+
+
+def _mdna_line_items(iss: Issuer) -> list[dict]:
+    pl = ((iss.financials.get("statements") or {}).get("profitAndLoss") or {}).get("rows") or []
+    out = []
+    for r in pl:
+        name = str(r.get("particulars", "")).strip()
+        if not name or not (r.get("values") or {}):
+            continue
+        if name.lower() in _MDNA_SKIP:
+            continue
+        out.append(r)
+    return out
+
+
+def _pct_move(cur, prev):
+    if prev in (None, 0) or cur is None:
+        return None
+    return (cur - prev) / abs(prev)
+
+
+def _mdna_discussion(doc, iss: Issuer):
+    items = _mdna_line_items(iss)
+    fisc = [p for p in iss.periods() if p.get("kind") == "fiscal"]
+    if not items or len(fisc) < 2:
+        return
+    notes = iss.financials.get("mdnaNotes") or {}
+    for cur, prev in zip(fisc, fisc[1:]):
+        a, b = cur["periodId"], prev["periodId"]
+        _sub(doc, f"{_pshort(cur)} compared with {_pshort(prev)}")
+        for r in items:
+            name = str(r["particulars"]).strip()
+            vals = r.get("values") or {}
+            x, y = vals.get(a), vals.get(b)
+            if x is None or y is None:
+                continue
+            pct = _pct_move(x, y)
+            direction = ("increased" if x > y else "decreased" if x < y else "remained unchanged")
+            delta = abs(x - y)
+            sentence = (f"{name} {direction} from ₹ {fmt_mn(y)} million in {_pshort(prev)} to "
+                        f"₹ {fmt_mn(x)} million in {_pshort(cur)}")
+            if pct is not None and x != y:
+                sentence += f", a change of ₹ {fmt_mn(delta)} million or {abs(pct):.2%}"
+            sentence += "."
+            note = notes.get(name)
+            if note:
+                sentence += " " + note
+            else:
+                sentence += f" The reason for this movement is {PLACEHOLDER}."
+            para(doc, sentence, space_after=2)
+
+
+# ------------------------------------------------------------- Objects detail
+# A filed Objects chapter gives each object its own sub-section: what it is, how the amount was
+# arrived at, and when it will be spent — followed by the standard disclosures on deployment,
+# interim use, appraisal, bridge financing and issue expenses.
+
+_DETAIL_LABEL = {
+    "location": "Location", "capacityAdded": "Capacity to be added",
+    "basisOfEstimate": "Basis of the estimate", "lenders": "Lenders",
+    "fiscalYearsFunded": "Financial years funded",
+}
+
+
+def _objects_detail(doc, iss: Issuer):
+    items = iss.objects.get("items") or []
+    detailed = [o for o in items
+                if o.get("briefDescription") or (o.get("detail") or {})]
+    if not detailed:
+        return
+    _sub(doc, "Details of the Objects")
+    for i, ob in enumerate(items, 1):
+        if not (ob.get("briefDescription") or (ob.get("detail") or {})):
+            continue
+        para(doc, f"{i}. {ob.get('particulars', PLACEHOLDER)}", bold=True, align="left",
+             space_before=5, space_after=1)
+        if ob.get("amountMn") is not None:
+            para(doc, f"Estimated amount: ₹ {fmt_mn(ob['amountMn'])} million.", space_after=1)
+        if ob.get("briefDescription"):
+            para(doc, ob["briefDescription"], space_after=1)
+        det = ob.get("detail") or {}
+        for key, label in _DETAIL_LABEL.items():
+            if det.get(key):
+                para(doc, f"{label}: {det[key]}", space_after=1)
+        sched = det.get("deploymentScheduleMn") or {}
+        if sched:
+            from .docx_helpers import _fill_cell
+            t = table(doc, ["Financial year", "Amount proposed to be deployed (₹ in million)"], [],
+                      widths_in=[2.2, CONTENT_W_IN - 2.2], size=BODY_PT - 0.5)
+            for fy in sorted(sched):
+                cells = t.add_row().cells
+                for j, v in enumerate([fy.replace("FY", "Fiscal "), fmt_mn(sched[fy])]):
+                    _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+            total = sum(sched.values())
+            if ob.get("amountMn") is not None and abs(total - ob["amountMn"]) > 0.011:
+                footnote(doc, f"The deployment schedule totals ₹ {fmt_mn(total)} million against a "
+                              f"stated object amount of ₹ {fmt_mn(ob['amountMn'])} million; these must "
+                              f"be reconciled before filing.", italic=True)
+
+
+def _objects_schedule(doc, iss: Issuer):
+    """Year-wise deployment across every object that carries a schedule."""
+    items = iss.objects.get("items") or []
+    with_sched = [o for o in items if (o.get("detail") or {}).get("deploymentScheduleMn")]
+    if not with_sched:
+        return
+    years = sorted({fy for o in with_sched for fy in o["detail"]["deploymentScheduleMn"]})
+    from .docx_helpers import _fill_cell
+    _sub(doc, "Schedule of Deployment of the Net Proceeds")
+    headers = ["Particulars"] + [y.replace("FY", "Fiscal ") for y in years] + ["Total"]
+    n = len(headers)
+    t = table(doc, headers, [], widths_in=[3.0] + [(CONTENT_W_IN - 3.0) / max(n - 1, 1)] * (n - 1),
+              size=BODY_PT - 0.5)
+    col_tot = {y: 0.0 for y in years}
+    for o in with_sched:
+        s = o["detail"]["deploymentScheduleMn"]
+        cells = t.add_row().cells
+        vals = [o.get("particulars", PLACEHOLDER)[:70]]
+        for y in years:
+            vals.append(fmt_mn(s[y]) if y in s else "—")
+            col_tot[y] += s.get(y, 0.0)
+        vals.append(fmt_mn(sum(s.values())))
+        for j, v in enumerate(vals):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+    cells = t.add_row().cells
+    tot = [("Total", {"bold": True})] + [(fmt_mn(col_tot[y]), {"bold": True}) for y in years] \
+        + [(fmt_mn(sum(col_tot.values())), {"bold": True})]
+    for j, (v, props) in enumerate(tot):
+        _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center", **props)
+
+
+def _objects_standard_disclosures(doc, iss: Issuer):
+    w = iss.offer_word
+    o = iss.objects
+    _sub(doc, "Appraisal of the Objects")
+    appraiser = o.get("appraisedBy")
+    para(doc, (f"The objects of the {w} have been appraised by {appraiser}."
+               if appraiser else
+               f"None of the objects of the {w} has been appraised by any bank, financial institution "
+               f"or other independent agency. The estimates have been made by our management on the "
+               f"basis of quotations and internal assessments, and may be subject to revision."))
+    _sub(doc, "Interim Use of the Net Proceeds")
+    para(doc, o.get("interimUse") or
+         (f"Pending utilisation for the purposes described above, our Company will deposit the Net "
+          f"Proceeds only in scheduled commercial banks included in the Second Schedule to the Reserve "
+          f"Bank of India Act, 1934. Our Company confirms that it will not use the Net Proceeds for any "
+          f"investment in the equity markets."))
+    _sub(doc, "Bridge Financing Facilities")
+    bf = o.get("bridgeFinancing")
+    para(doc, (bf if bf else
+               f"Our Company has not raised any bridge loan against the Net Proceeds as at the date of "
+               f"the {iss.doc_name}."))
+
+
+def _objects_expenses(doc, iss: Issuer):
+    rows = iss.objects.get("issueExpenses") or []
+    if not rows:
+        return
+    from .docx_helpers import _fill_cell
+    _sub(doc, f"{iss.offer_word} Expenses")
+    t = table(doc, ["Particulars", "Estimated amount (₹ in million)",
+                    "% of total expenses", f"% of {iss.offer_word.lower()} size"], [],
+              widths_in=[CONTENT_W_IN - 4.2, 1.6, 1.3, 1.3], size=BODY_PT - 0.5)
+    tot = 0.0
+    for r in rows:
+        cells = t.add_row().cells
+        amt = r.get("amountMn")
+        tot += amt or 0.0
+        vals = [r.get("particulars", PLACEHOLDER),
+                fmt_mn(amt) if amt is not None else PLACEHOLDER,
+                fmt_num(r.get("pctOfTotalExpenses")) if r.get("pctOfTotalExpenses") is not None else PLACEHOLDER,
+                fmt_num(r.get("pctOfIssueSize")) if r.get("pctOfIssueSize") is not None else PLACEHOLDER]
+        for j, v in enumerate(vals):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+    cells = t.add_row().cells
+    for j, v in enumerate(["Total estimated expenses", fmt_mn(tot), "100.00", PLACEHOLDER]):
+        _fill_cell(cells[j], v, bold=True, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+    footnote(doc, "Expenses are exclusive of applicable taxes. The break-up has been certified by an "
+                  "independent chartered accountant.")

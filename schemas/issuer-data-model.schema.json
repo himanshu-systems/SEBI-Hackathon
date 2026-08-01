@@ -191,6 +191,16 @@
         "kpiCertification": { "type": "object", "properties": { "certDate": { "type": "string", "format": "date" }, "auditCommitteeResolutionDate": { "type": "string", "format": "date" } } },
         "auditorQualifications": { "type": "object", "properties": { "status": { "enum": ["none", "emphasis_of_matter", "qualifications_not_given_effect"] }, "detail": { "type": "string" }, "crossRefs": { "type": "array", "items": { "type": "string" } } }, "description": "Drives §11 variant" },
         "restatementAdjustments": { "type": "string", "description": "Summary of material restatement adjustments, acquisitions/common-control notes (SWARA-style note under KPI table)" },
+        "mdnaNotes": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Restated P&L line item (exact `particulars` text) → the issuer's explanation of why it moved. The movement itself is computed from the statements, so this supplies only the reason, which is the part a company alone knows."
+        },
+        "mdnaFactors": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Significant factors affecting results of operations, in the issuer's own terms. Falls back to a generic list when absent."
+        },
         "relatedParty": {
           "type": "object",
           "properties": {
@@ -353,6 +363,19 @@
         },
         "issueExpensesMn": { "type": ["number", "null"] },
         "monitoringAgencyRequired": { "type": "boolean" },
+        "issueExpenses": {
+          "type": "array",
+          "items": { "type": "object", "required": ["particulars"], "properties": {
+            "particulars": { "type": "string" },
+            "amountMn": { "type": ["number", "null"] },
+            "pctOfTotalExpenses": { "type": ["number", "null"] },
+            "pctOfIssueSize": { "type": ["number", "null"] }
+          } },
+          "description": "Break-up of the estimated issue expenses. Certified by an independent CA (cert.issue-expenses)."
+        },
+        "appraisedBy": { "type": ["string", "null"], "description": "Agency that appraised the objects; null → not appraised, which must be stated" },
+        "interimUse": { "type": "string", "description": "How Net Proceeds will be deployed pending utilisation — Reg 230 requires this to be stated" },
+        "bridgeFinancing": { "type": ["string", "null"], "description": "Bridge loans to be repaid from the Net Proceeds; null → none availed" },
         "bankSanctionLetterDisclosed": { "type": ["boolean", "null"], "description": "Where an object is part-funded by a bank/FI, whether the sanction-letter details are disclosed in the offer document" },
         "merchantBankerFees": {
           "type": "object",

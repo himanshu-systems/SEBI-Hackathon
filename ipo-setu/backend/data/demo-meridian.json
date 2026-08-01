@@ -653,6 +653,26 @@
     ],
     "kpiCertification": { "certDate": "2026-07-02", "auditCommitteeResolutionDate": "2026-06-30" },
     "auditorQualifications": { "status": "none" },
+    "mdnaFactors": [
+      "the volume of platform programmes awarded by our principal customers and the rate at which those programmes are released",
+      "the price of steel and aluminium bar stock, and the extent to which price movements can be passed through under our customer contracts",
+      "capacity utilisation, which was 80.80%, 77.20% and 74.90% in Fiscals 2026, 2025 and 2024 respectively",
+      "the proportion of revenue derived from exports and the movement in the rupee against the currencies in which we invoice",
+      "the availability and cost of operators trained on computer-controlled machine tools",
+      "the cost and availability of working capital finance, given the working-capital intensity of our operations",
+      "changes in the regulatory and taxation regime applicable to the automotive component sector"
+    ],
+    "mdnaNotes": {
+      "Revenue from operations": "The increase was driven by higher volumes from existing platform programmes following the commissioning of additional machining capacity, together with a higher share of export orders.",
+      "Other income": "The movement reflects higher interest earned on fixed deposits and a larger net foreign exchange gain on export receivables.",
+      "Cost of materials consumed": "Materials cost moved broadly in line with volumes; steel and aluminium bar-stock prices were largely passed through under the price-adjustment provisions in our principal customer contracts.",
+      "Changes in inventories of finished goods and work-in-progress": "The build-up reflects higher work-in-progress held against confirmed order releases scheduled for delivery in the following quarter.",
+      "Employee benefits expense": "The increase reflects headcount growth from 351 to 412 and an annual wage revision, partly offset by improved output per operator.",
+      "Other expenses": "Power and fuel and consumption of stores and spares rose with machine hours run; job-work charges increased as certain secondary operations were outsourced during the capacity ramp.",
+      "Finance costs": "Finance costs rose with higher average utilisation of working capital facilities to fund the increase in inventories and receivables.",
+      "Depreciation and amortisation expense": "The charge increased on account of machines commissioned during the year, depreciated on a pro-rata basis from the date each was put to use.",
+      "Restated profit for the year": "The improvement reflects operating leverage on a higher revenue base, partly offset by higher finance and depreciation charges arising from the capacity addition."
+    },
     "relatedParty": {
       "armsLengthConfirmed": true,
       "auditCommitteeApproved": true,
@@ -3031,6 +3051,59 @@
     ],
     "issueExpensesMn": null,
     "monitoringAgencyRequired": false,
+    "issueExpenses": [
+      {
+        "particulars": "Fees payable to the Book Running Lead Manager",
+        "amountMn": 13.85,
+        "pctOfTotalExpenses": 45.26,
+        "pctOfIssueSize": 3.08
+      },
+      {
+        "particulars": "Fees payable to the Registrar to the Issue",
+        "amountMn": 1.2,
+        "pctOfTotalExpenses": 3.92,
+        "pctOfIssueSize": 0.27
+      },
+      {
+        "particulars": "Fees payable to the legal counsel",
+        "amountMn": 2.4,
+        "pctOfTotalExpenses": 7.84,
+        "pctOfIssueSize": 0.53
+      },
+      {
+        "particulars": "Fees payable to the Statutory Auditor and the independent Chartered Accountant",
+        "amountMn": 3.1,
+        "pctOfTotalExpenses": 10.13,
+        "pctOfIssueSize": 0.69
+      },
+      {
+        "particulars": "Advertising, printing and stationery",
+        "amountMn": 2.85,
+        "pctOfTotalExpenses": 9.31,
+        "pctOfIssueSize": 0.63
+      },
+      {
+        "particulars": "Fees payable to the Market Maker (three-year obligation)",
+        "amountMn": 4.5,
+        "pctOfTotalExpenses": 14.71,
+        "pctOfIssueSize": 1.0
+      },
+      {
+        "particulars": "Regulatory, listing and depository fees",
+        "amountMn": 1.8,
+        "pctOfTotalExpenses": 5.88,
+        "pctOfIssueSize": 0.4
+      },
+      {
+        "particulars": "Miscellaneous expenses",
+        "amountMn": 0.9,
+        "pctOfTotalExpenses": 2.94,
+        "pctOfIssueSize": 0.2
+      }
+    ],
+    "appraisedBy": null,
+    "interimUse": "Pending utilisation for the purposes described above, our Company will deposit the Net Proceeds only in scheduled commercial banks included in the Second Schedule to the Reserve Bank of India Act, 1934. Our Company confirms that it shall not use the Net Proceeds for any investment in the equity markets, for the purchase of land, or for any speculative purpose.",
+    "bridgeFinancing": null,
     "bankSanctionLetterDisclosed": null,
     "merchantBankerFees": {
       "fixedFeeMn": 8.50,
