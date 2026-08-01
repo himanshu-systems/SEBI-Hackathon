@@ -50,6 +50,7 @@ expectation and therefore caps out at AMBER.
 | EL-10 | Converted from proprietorship/partnership/LLP → **1 full FY** as a company before filing; prior entity's operational track record may still count | Reg 229(4) |
 | EL-11 | **1 year** from a complete change of promoters, or a new promoter acquiring >50%, before the draft may be filed | Exchange criteria |
 | EL-12 | All outstanding convertible securities converted before filing (ESOPs excepted) | Reg 5(2) read with Ch. IX |
+| EL-13 | **Leverage ≤ 3:1** (debt ÷ net worth), applied **excluding financial-sector issuers**; nil/negative net worth fails outright | Exchange criteria |
 
 ### B.2 BSE SME additional
 | ID | Rule |
@@ -78,7 +79,7 @@ expectation and therefore caps out at AMBER.
 | OS-04 | 100% underwriting mandatory; ≥15% underwritten by Lead Manager own account | Reg 260 |
 | OS-05 | Market making compulsory for ≥3 years | Reg 261 |
 | OS-06 | Minimum application size ₹2 lakh (verify: 2024-25 proposal to move to 2 lots ≈ ₹4 lakh — confirm final position at build) | Reg 267 area |
-| OS-07 | Minimum allottees: 50 | Reg 268 |
+| OS-07 | **Minimum allottees: 200** (raised from 50) — tested at draft stage for structural achievability: issue size ÷ ₹2 lakh minimum application must exceed 200 | Reg 268(1) |
 | OS-08 | Minimum subscription 90% of fresh issue | Reg 260/Companies Act s.39 |
 | OS-09 | Pre-IPO placement disclosure if intended; reduces fresh issue; ≤20% of fresh issue | standard practice per samples |
 | OS-17 | **GCP + unidentified acquisitions ≤ 25% of issue size (combined)** — a cap, not a prohibition | 2025 amendment |

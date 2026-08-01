@@ -20,6 +20,9 @@ MONITORING_THRESHOLD_MN = 500.0        # ₹50 cr fresh issue — Reg 262, reduc
 MIN_ISSUE_SIZE_MN = 100.0              # ₹10 cr — exchange norm (BSE SME / NSE Emerge), not an ICDR mandate
 CONVERSION_MIN_FULL_FYS = 1            # Reg 229(4) — 1 full FY as a company after conversion
 PROMOTER_CHANGE_COOLOFF_YEARS = 1      # exchange norm — 1 yr from complete promoter change / >50% acquisition
+MIN_ALLOTTEES_SME = 200                # Reg 268(1) — raised from 50
+MIN_APPLICATION_VALUE_MN = 0.2         # ₹2 lakh — SME minimum application (two lots)
+MAX_LEVERAGE = 3.0                     # debt : equity — exchange criterion, ex-financials
 PRE_IPO_MAX_PCT_OF_FI = 0.20
 MIN_TRACK_RECORD_YEARS = 3
 BSE_MIN_NET_WORTH = 10.0               # ₹1 cr in each of preceding 2 FYs
@@ -1028,6 +1031,77 @@ def ad_board(iss):
         out.append(make(meta, "GREEN", f"Board of {len(dirs)} includes {len(indep)} independent directors."))
     return out
 
+
+@rule("EL-13", "ELIGIBILITY", "BSE SME / NSE Emerge listing criteria (leverage, applied ex-financials)",
+      "Leverage ratio not more than 3:1")
+def el_leverage(iss):
+    meta = el_leverage._meta
+    fiscals = _fiscals(iss)
+    if not fiscals:
+        return make(meta, "NEEDS_INPUT", "No full financial year is on record, so the leverage ratio could not "
+                    "be computed.", ["financials.periods"])
+    p = fiscals[0]
+    debt, nw = p.get("totalBorrowingsMn"), p.get("netWorthMn")
+    if debt is None or nw is None:
+        return make(meta, "NEEDS_INPUT", f"Total borrowings and/or net worth are not on record for {p['periodId']}, "
+                    f"so the leverage ratio could not be computed.",
+                    ["financials.periods[*].totalBorrowingsMn", "financials.periods[*].netWorthMn"])
+    # Lending and finance businesses run structurally geared and the criterion is not applied to them;
+    # we surface that rather than pass or fail such an issuer on a ratio that does not govern it.
+    text = " ".join(str(iss.business.get(k) or "") for k in ("overview", "industriesServed")).lower()
+    financial = any(w in text for w in ("nbfc", "non-banking financial", "lending", "microfinance",
+                                        "housing finance", "banking"))
+    if nw <= 0:
+        return make(meta, "RED", f"Net worth is ₹ {fmt_mn(nw)} mn as at {p['periodId']} — a negative or nil net "
+                                 f"worth fails the exchange net-worth condition and makes the leverage ratio "
+                                 f"meaningless.")
+    ratio = debt / nw
+    detail = (f"Total borrowings ₹ {fmt_mn(debt)} mn against net worth ₹ {fmt_mn(nw)} mn as at "
+              f"{p['periodId']} — {ratio:.2f}:1.")
+    if financial:
+        return make(meta, "INFO", f"{detail} The 3:1 leverage criterion is applied excluding financial-sector "
+                                  f"issuers, and this issuer appears to be one — confirm the position with the "
+                                  f"designated stock exchange.")
+    if ratio <= MAX_LEVERAGE:
+        return make(meta, "GREEN", f"{detail} Within the {MAX_LEVERAGE:.0f}:1 exchange limit.")
+    return make(meta, "RED", f"{detail} This exceeds the {MAX_LEVERAGE:.0f}:1 leverage limit applied by the SME "
+                             f"platforms.")
+
+
+@rule("OS-07", "OFFER_STRUCTURE", "Reg 268(1) ICDR — minimum number of allottees (raised from 50)",
+      "Offer can achieve the minimum of 200 allottees")
+def os_min_allottees(iss):
+    meta = os_min_allottees._meta
+    if not iss.is_sme:
+        return make(meta, "INFO", "Chapter IX minimum of 200 allottees does not apply; a mainboard issue is "
+                                  "subject to its own minimum under Regulation 49.")
+    comp = iss.offer.get("components") or {}
+    fi = ((comp.get("freshIssue") or {}).get("amountMn") or 0)
+    ofs = sum(s.get("amountMn") or 0 for s in (comp.get("offerForSale") or []))
+    issue_size = fi + ofs
+    if not issue_size:
+        return make(meta, "NEEDS_INPUT", "Issue size is not on record, so it could not be tested whether the "
+                    "offer can reach 200 allottees.", ["offer.components"])
+    # Allotment is a post-issue fact, but the offer can be structurally incapable of reaching 200
+    # allottees: at the SME minimum application of ₹2 lakh, a small issue simply cannot be spread
+    # that widely. That much is testable now, and a failure here cannot be fixed after filing.
+    capacity = issue_size / MIN_APPLICATION_VALUE_MN
+    if capacity < MIN_ALLOTTEES_SME:
+        return make(meta, "RED",
+                    f"An issue of ₹ {fmt_mn(issue_size)} mn can be allotted to at most {capacity:.0f} applicants "
+                    f"at the ₹ {MIN_APPLICATION_VALUE_MN * 10:.0f} lakh minimum application size, so the "
+                    f"{MIN_ALLOTTEES_SME}-allottee minimum under Regulation 268(1) cannot be met. Increase the "
+                    f"issue size.")
+    if capacity < MIN_ALLOTTEES_SME * 2:
+        return make(meta, "AMBER",
+                    f"An issue of ₹ {fmt_mn(issue_size)} mn allows at most {capacity:.0f} applicants at the "
+                    f"minimum application size, against the {MIN_ALLOTTEES_SME}-allottee minimum under "
+                    f"Regulation 268(1). The margin is thin — the offer will fail if applications skew towards "
+                    f"larger bids, and allotment cannot be completed below the minimum.")
+    return make(meta, "GREEN",
+                f"An issue of ₹ {fmt_mn(issue_size)} mn can be spread across up to {capacity:.0f} applicants at "
+                f"the minimum application size, comfortably above the {MIN_ALLOTTEES_SME}-allottee minimum. "
+                f"Reaching it remains a condition of allotment.")
 
 # ============================================================== EVIDENCE
 # A disclosure the issuer cannot back is where the exchange's observations come from. These rules
