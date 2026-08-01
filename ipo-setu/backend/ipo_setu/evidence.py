@@ -38,7 +38,21 @@ PARTIES = {
     "registrar": "Registrar to the Issue",
     "depository": "Depository (NSDL / CDSL)",
     "banker": "Banker to the Issue",
+    "company_banker": "Bankers to the Company",
+    "chartered_engineer": "Independent Chartered Engineer",
+    "syndicate": "Syndicate Member",
+    "audit_committee": "Audit Committee of the Board",
+    "exchange": "Stock Exchange (BSE SME / NSE Emerge)",
     "third_party": "Third party",
+}
+
+#: When an item actually falls due. A promoter told at draft stage that a Sponsor Bank consent is
+#: missing is being misinformed — it is not due until the RHP is filed with the RoC. Real filings
+#: draw exactly this line: some consents are "obtained", others "will be obtained".
+STAGES = {
+    "drhp": "Required for the draft filing",
+    "rhp": "Required later, with the RHP filed with the RoC",
+    "post_filing": "Arises only after the draft is filed",
 }
 
 KINDS = ("certificate", "consent", "agreement", "document")
@@ -55,6 +69,7 @@ class EvidenceSpec:
     citation: str
     backs: tuple[str, ...] = ()    # chapters / disclosures that depend on this
     udin_required: bool = False    # ICAI/ICSI certificates carry a UDIN
+    stage: str = "drhp"            # key of STAGES — when this actually falls due
     applies: Callable[[Issuer], bool] | None = None   # None → always applies
     note: str = ""
 
@@ -304,17 +319,17 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  backs=("Material Contracts and Documents for Inspection",)),
     EvidenceSpec("agr.market-making", "agreement",
                  "Market Making Agreement between the Company, the Lead Manager and the Market Maker",
-                 "lead_manager", "ICDR Reg 261 (SME market making)",
+                 "lead_manager", "ICDR Reg 261 (SME market making)", stage="rhp",
                  backs=("Material Contracts and Documents for Inspection", "Offer Structure"),
                  applies=_is_sme),
     EvidenceSpec("agr.underwriting", "agreement",
                  "Underwriting Agreement between the Company, the Lead Manager and the Underwriters",
-                 "lead_manager", "ICDR Reg 260 (100% underwriting for SME offers)",
+                 "lead_manager", "ICDR Reg 260 (100% underwriting for SME offers)", stage="rhp",
                  backs=("Material Contracts and Documents for Inspection",)),
     EvidenceSpec("agr.banker", "agreement",
                  "Banker to the Issue Agreement among the Company, the Lead Manager, the Banker to "
                  "the Issue and the Registrar",
-                 "banker", "ICDR Schedule VI (Material Contracts)",
+                 "banker", "ICDR Schedule VI (Material Contracts)", stage="rhp",
                  backs=("Material Contracts and Documents for Inspection",)),
     EvidenceSpec("agr.tripartite-nsdl", "agreement",
                  "Tripartite Agreement among NSDL, the Company and the Registrar to the Issue",
@@ -326,7 +341,7 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  backs=("Material Contracts and Documents for Inspection",)),
     EvidenceSpec("agr.monitoring", "agreement",
                  "Monitoring Agency Agreement",
-                 "lead_manager", "ICDR Reg 262",
+                 "lead_manager", "ICDR Reg 262", stage="rhp",
                  backs=("Objects of the Offer",), applies=_needs_monitoring),
 
     # ---- source documents the issuer already holds -----------------------------
@@ -368,6 +383,80 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  "EPF and ESIC challans evidencing the deposit of employee statutory dues",
                  "issuer", "EPF Act, 1952; ESI Act, 1948",
                  backs=("Our Business",)),
+    # ---- items evidenced by the Material Documents list of a real SME filing ----
+    EvidenceSpec("cert.chartered-engineer", "certificate",
+                 "Chartered Engineer's certificate on installed and production capacity, the "
+                 "capacity expansion proposed, the machinery to be installed, and verification of "
+                 "the quotations obtained for it",
+                 "chartered_engineer", "Companies Act, 2013 s.26(5) and s.2(38) (expert)",
+                 backs=("Objects of the Offer", "Our Business"),
+                 applies=lambda iss: any(o.get("kind") == "capex"
+                                         for o in (iss.objects.get("items") or [])),
+                 note="This is the evidence that actually backs a capex object. XD-06 tests the "
+                      "disclosure; this is the certificate behind it."),
+    EvidenceSpec("cert.due-diligence-sebi", "certificate",
+                 "Due diligence certificate addressed to SEBI, with the Form G confirmations",
+                 "lead_manager", "ICDR Schedule V, Form A and Form G", stage="rhp",
+                 backs=("Other Regulatory and Statutory Disclosures",),
+                 note="Distinct from the exchange-addressed certificate filed with the draft: an "
+                      "SME draft goes to the exchange, and SEBI receives the final offer document."),
+    EvidenceSpec("doc.site-visit-report", "document",
+                 "Site visit report of the issuer, issued by the Lead Manager",
+                 "lead_manager", "Exchange due diligence; listed as a material document",
+                 backs=("Our Business",)),
+    EvidenceSpec("doc.in-principle-approval", "document",
+                 "In-principle listing approval issued by the Stock Exchange",
+                 "exchange", "ICDR Reg 246; exchange listing procedure", stage="post_filing",
+                 backs=("Other Regulatory and Statutory Disclosures",),
+                 note="Follows the exchange's scrutiny, site visit and promoter interview before "
+                      "its Listing Advisory Committee. It cannot exist at draft stage."),
+    EvidenceSpec("doc.board-resolution-drhp", "document",
+                 "Board resolution approving the draft offer document",
+                 "issuer", "Companies Act, 2013 s.179",
+                 backs=("Other Regulatory and Statutory Disclosures",),
+                 note="Separate from the resolution authorising the issue itself."),
+    EvidenceSpec("doc.audit-committee-kpi", "document",
+                 "Audit Committee resolution approving the key performance indicators",
+                 "audit_committee", "ICDR (KPI disclosure)",
+                 backs=("Other Financial Information", "Basis for Offer Price"),
+                 applies=_has_kpis,
+                 note="A resolution of the committee, distinct from the chartered accountant's "
+                      "certificate on the same KPIs."),
+    EvidenceSpec("doc.annual-reports", "document",
+                 "Annual reports of the Company for the three preceding financial years",
+                 "issuer", "Companies Act, 2013 s.129; listed as a material document",
+                 backs=("Restated Financial Information",)),
+    EvidenceSpec("agr.non-compete", "agreement",
+                 "Non-compete agreements with group companies and promoter group entities",
+                 "issuer", "ICDR Schedule VI (Our Group Companies)",
+                 applies=_has_group_companies,
+                 backs=("Our Group Companies", "Our Promoters and Promoter Group")),
+    EvidenceSpec("agr.syndicate", "agreement",
+                 "Syndicate Agreement between the Company, the Lead Manager, the Syndicate Member "
+                 "and the Registrar to the Issue",
+                 "syndicate", "ICDR Schedule VI (Material Contracts)", stage="rhp",
+                 backs=("Material Contracts and Documents for Inspection",),
+                 applies=lambda iss: iss.is_book_built),
+    EvidenceSpec("consent.company-bankers", "consent",
+                 "Consent of the Bankers to the Company to being named in the offer document",
+                 "company_banker", "Companies Act, 2013 s.26(5)",
+                 backs=("General Information",),
+                 note="The Company's own bankers, distinct from the Banker to the Issue."),
+    EvidenceSpec("consent.compliance-officer", "consent",
+                 "Consent of the Company Secretary and Compliance Officer to being named",
+                 "issuer", "Companies Act, 2013 s.26(5)",
+                 backs=("General Information",)),
+    EvidenceSpec("consent.legal-advisor", "consent",
+                 "Consent of the Legal Advisor to the Issue to being named",
+                 "legal_counsel", "Companies Act, 2013 s.26(5)",
+                 backs=("General Information",)),
+    EvidenceSpec("consent.issue-banks", "consent",
+                 "Consents of the Public Issue Account Bank, Sponsor Bank, Refund Bank, Syndicate "
+                 "Member and Monitoring Agency to act in their respective capacities",
+                 "banker", "Companies Act, 2013 s.26(5)", stage="rhp",
+                 backs=("General Information",),
+                 note="A real filing records these as consents that WILL be obtained and filed with "
+                      "the RHP at the RoC — they are not due at draft stage."),
 )
 
 BY_ID = {s.id: s for s in CATALOGUE}
@@ -391,6 +480,12 @@ class EvidenceState:
     spec: EvidenceSpec
     status: str                    # not_started | requested | received | not_applicable
     record: dict = field(default_factory=dict)
+
+    @property
+    def due_now(self) -> bool:
+        """Whether this is owed for the DRAFT filing. Items that fall due with the RHP, or that
+        can only exist after the draft is filed, are tracked but not chased."""
+        return self.spec.stage == "drhp"
 
     @property
     def missing_udin(self) -> bool:
@@ -423,14 +518,19 @@ def assess(iss: Issuer) -> list[EvidenceState]:
 def summary(iss: Issuer) -> dict:
     states = assess(iss)
     applicable = [s for s in states if s.status != "not_applicable"]
-    received = [s for s in applicable if s.status == "received"]
+    # Coverage measures what is owed FOR THE DRAFT. Counting a Sponsor Bank consent against a
+    # promoter at draft stage would understate readiness for something not yet due.
+    due = [s for s in applicable if s.due_now]
+    received = [s for s in due if s.status == "received"]
     return {
         "total": len(states),
         "applicable": len(applicable),
+        "dueNow": len(due),
+        "later": len(applicable) - len(due),
         "received": len(received),
-        "requested": len([s for s in applicable if s.status == "requested"]),
-        "outstanding": len([s for s in applicable if s.status == "not_started"]),
-        "pctComplete": round(100.0 * len(received) / len(applicable), 1) if applicable else 0.0,
+        "requested": len([s for s in due if s.status == "requested"]),
+        "outstanding": len([s for s in due if s.status == "not_started"]),
+        "pctComplete": round(100.0 * len(received) / len(due), 1) if due else 0.0,
     }
 
 
@@ -440,6 +540,7 @@ def catalogue_for(iss: Issuer | None = None) -> list[dict]:
         return [{"id": s.id, "kind": s.kind, "title": s.title, "party": s.party,
                  "partyLabel": PARTIES.get(s.party, s.party), "citation": s.citation,
                  "backs": list(s.backs), "udinRequired": s.udin_required, "note": s.note,
+                 "stage": s.stage, "stageLabel": STAGES.get(s.stage, s.stage), "dueNow": s.stage == "drhp",
                  "applicable": True, "status": "not_started", "record": {}} for s in CATALOGUE]
     out = []
     for st in assess(iss):
@@ -448,5 +549,6 @@ def catalogue_for(iss: Issuer | None = None) -> list[dict]:
                     "partyLabel": PARTIES.get(s.party, s.party), "citation": s.citation,
                     "backs": list(s.backs), "udinRequired": s.udin_required, "note": s.note,
                     "applicable": st.status != "not_applicable", "status": st.status,
-                    "record": st.record})
+                    "stage": s.stage, "stageLabel": STAGES.get(s.stage, s.stage),
+                    "dueNow": st.due_now, "record": st.record})
     return out

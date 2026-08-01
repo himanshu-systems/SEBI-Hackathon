@@ -2906,7 +2906,10 @@
             }
           }
         ]
-      }
+      },
+      {"note": "36", "title": "Long-Term Loans and Advances", "rows": [{"particulars": "Security deposits with utilities and lessors", "values": {"FY2026": 9.03, "FY2025": 7.62, "FY2024": 6.22}}, {"particulars": "Capital advances to equipment suppliers", "values": {"FY2026": 4.93, "FY2025": 4.16, "FY2024": 3.39}}, {"particulars": "Advance income tax, net of provision", "values": {"FY2026": 2.46, "FY2025": 2.08, "FY2024": 1.69}}, {"particulars": "Total", "emphasis": true, "values": {"FY2026": 16.42, "FY2025": 13.86, "FY2024": 11.3}}]},
+      {"note": "37", "title": "Current Investments", "rows": [{"particulars": "Investments in mutual funds and other current investments", "values": {"FY2026": 0.0, "FY2025": 0.0, "FY2024": 0.0}}, {"particulars": "Total", "emphasis": true, "values": {"FY2026": 0.0, "FY2025": 0.0, "FY2024": 0.0}}], "footnotes": ["Our Company held no current investments as at the end of any period presented."]},
+      {"note": "38", "title": "Statement of Tax Shelter", "rows": [{"particulars": "Restated profit before tax", "values": {"FY2026": 131.07, "FY2025": 92.45, "FY2024": 71.88}}, {"particulars": "Statutory income tax rate applicable (%)", "values": {"FY2026": 25.168, "FY2025": 25.168, "FY2024": 25.168}}, {"particulars": "Tax at the statutory rate", "emphasis": true, "values": {"FY2026": 32.99, "FY2025": 23.27, "FY2024": 18.09}}, {"particulars": "Adjustments", "emphasis": true}, {"particulars": "Net effect of permanent differences, allowances and deductions", "indent": 1, "values": {"FY2026": 1.76, "FY2025": 1.07, "FY2024": 0.43}}, {"particulars": "Total tax expense as restated", "emphasis": true, "values": {"FY2026": 34.75, "FY2025": 24.34, "FY2024": 18.52}}, {"particulars": "Effective tax rate (%)", "emphasis": true, "values": {"FY2026": 26.51, "FY2025": 26.33, "FY2024": 25.77}}], "footnotes": ["The statutory rate is the rate applicable to a domestic company opting for the concessional regime, inclusive of surcharge and cess."]}
     ]
   },
 

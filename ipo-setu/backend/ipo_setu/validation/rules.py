@@ -1119,10 +1119,19 @@ def ev_outstanding(iss):
     applicable = [s for s in states if s.status != "not_applicable"]
     if not applicable:
         return None
-    outstanding = [s for s in applicable if s.status in ("not_started", "requested")]
+    # Only chase what is owed for the DRAFT. Items that fall due with the RHP, or that can only
+    # exist after the draft is filed, are reported separately rather than as a gap.
+    due = [s for s in applicable if s.due_now]
+    later = [s for s in applicable if not s.due_now and s.status != "received"]
+    outstanding = [s for s in due if s.status in ("not_started", "requested")]
+    out_later = []
+    if later:
+        out_later.append(make(meta, "INFO",
+                              f"{len(later)} item(s) are not due for the draft filing and are tracked for "
+                              f"later: {'; '.join(x.spec.title for x in later)}."))
     if not outstanding:
-        return make(meta, "GREEN", f"All {len(applicable)} applicable certificates, consents, agreements and "
-                                   f"source documents are recorded as received.")
+        return [make(meta, "GREEN", f"All {len(due)} certificates, consents, agreements and source "
+                                    f"documents due for the draft filing are recorded as received.")] + out_later
     by_party: dict[str, list] = {}
     for s in outstanding:
         by_party.setdefault(s.spec.party, []).append(s)
@@ -1135,7 +1144,7 @@ def ev_outstanding(iss):
                         f"{len(items)} item(s) outstanding from the {ev.PARTIES.get(party, party)}: {titles}. "
                         f"These support: {', '.join(chapters) if chapters else 'the offer document generally'}.",
                         [f"evidence.{s.spec.kind}s[{s.spec.id}]" for s in items]))
-    return out
+    return out + out_later
 
 
 @rule("EV-02", "EVIDENCE", "ICAI / ICSI UDIN requirement",
@@ -1194,9 +1203,10 @@ def ev_coverage(iss):
     if not s["applicable"]:
         return None
     return make(meta, "INFO",
-                f"Evidence coverage {s['pctComplete']:.0f}% — {s['received']} of {s['applicable']} applicable "
-                f"items received, {s['requested']} requested, {s['outstanding']} not yet started. "
-                f"({s['total'] - s['applicable']} catalogue items are not applicable to this offer.)")
+                f"Evidence coverage {s['pctComplete']:.0f}% — {s['received']} of {s['dueNow']} items due for "
+                f"the draft filing are received, {s['requested']} requested, {s['outstanding']} not yet "
+                f"started. A further {s['later']} fall due with the RHP or after filing, and "
+                f"{s['total'] - s['applicable']} are not applicable to this offer.")
 
 
 # ======================================================= EXCHANGE REVIEW (XD-*)

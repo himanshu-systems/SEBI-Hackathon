@@ -531,6 +531,8 @@ def _ch_general_information(doc, iss: Issuer):
                   f"Audit Committee of our Company will monitor the utilisation of the Net Proceeds, and a statutory "
                   f"auditor's certificate on such utilisation will be submitted to the Stock Exchange along with each "
                   f"half-yearly financial result until the Net Proceeds are fully utilised.")
+    _sub(doc, "Green Shoe Option")
+    para(doc, f"No green shoe option is contemplated in this {iss.offer_word}.")
     _sub(doc, "Credit Rating, IPO Grading and Debenture Trustee")
     para(doc, f"As the {iss.offer_word} is of Equity Shares, credit rating, IPO grading and the appointment of "
               f"a debenture trustee are not required.")
@@ -1485,18 +1487,26 @@ def _ch_declaration(doc, iss: Issuer):
     _chapter(doc, iss, "Declaration", 33)
     for p in pbp.declaration(iss):
         para(doc, p)
-    from .docx_helpers import _fill_cell
-    t = table(doc, ["Signed by", "Name", "Designation"], [], widths_in=[1.6, 3.0, 2.6], size=BODY_PT - 0.5)
-    signers = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER))
+    # A real filing repeats the declaration once per signatory, each with its own signature block,
+    # rather than listing the signatories in a single table.
+    city = (iss.identity.get("registeredOffice") or {}).get("city", PLACEHOLDER)
+    signers = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER), d.get("din"))
                for d in (iss.people.get("directors") or [])]
     for k in (iss.people.get("kmp") or []):
-        signers.append((k.get("name", PLACEHOLDER), k.get("designation", PLACEHOLDER)))
-    for i, (nm, desig) in enumerate(signers, 1):
-        cells = t.add_row().cells
-        for j, v in enumerate([f"Signatory {i}", nm, desig]):
-            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left")
-    para(doc, f"Place: {(iss.identity.get('registeredOffice') or {}).get('city', PLACEHOLDER)}    "
-              f"Date: {pbp._draft(iss)}", space_before=6)
+        signers.append((k.get("name", PLACEHOLDER), k.get("designation", PLACEHOLDER), None))
+    if not signers:
+        para(doc, f"The signatories to this declaration are {PLACEHOLDER}.")
+        return
+    for nm, desig, din in signers:
+        para(doc, "SIGNED BY THE DIRECTOR OF OUR COMPANY" if din
+             else "SIGNED BY THE KEY MANAGERIAL PERSONNEL OF OUR COMPANY",
+             bold=True, align="left", space_before=10, space_after=6)
+        para(doc, "____________________________", align="left", space_after=1)
+        para(doc, nm, bold=True, align="left", space_after=1)
+        para(doc, desig, align="left", space_after=1)
+        if din:
+            para(doc, f"DIN: {din}", align="left", space_after=1)
+        para(doc, f"Place: {city}    Date: {pbp._draft(iss)}", align="left", space_after=2)
 
 
 # The three chapters the real SME filings carry in Section III / Section VIII and this
