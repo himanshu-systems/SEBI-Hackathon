@@ -23,6 +23,8 @@ from ipo_setu.ai.llm import LLM, LLMUnavailable
 from ipo_setu.ai import extract as extract_mod
 from ipo_setu.ai import narrative as narrative_mod
 from ipo_setu.review import workspace as review_ws
+from ipo_setu import evidence as evidence_mod
+from ipo_setu import worklist as worklist_mod
 
 app = FastAPI(title="IPO Setu API", version="0.1.0",
               description="SME IPO offer-document generation and compliance validation")
@@ -57,6 +59,22 @@ def get_schema():
 @app.get("/api/demo")
 def get_demo():
     return json.loads((DATA_DIR / "demo-meridian.json").read_text(encoding="utf-8"))
+
+
+@app.post("/api/evidence")
+def evidence(payload: dict):
+    """The evidence register for an issuer: every certificate, consent, agreement and source
+    document the draft depends on, with applicability resolved and current status."""
+    iss = _issuer(payload)
+    return {"summary": evidence_mod.summary(iss),
+            "parties": evidence_mod.PARTIES,
+            "items": evidence_mod.catalogue_for(iss)}
+
+
+@app.get("/api/evidence/catalogue")
+def evidence_catalogue():
+    """The catalogue alone — what any SME issue needs, before an issuer exists."""
+    return {"parties": evidence_mod.PARTIES, "items": evidence_mod.catalogue_for(None)}
 
 
 @app.post("/api/validate")
@@ -128,6 +146,62 @@ def _extractor_text(payload: dict, what: str) -> str:
         raise HTTPException(422, detail=f"Provide `text` or a `pdfBase64` upload ({what}). "
                                         "If you uploaded a scanned PDF, it has no text layer to extract.")
     return text
+
+
+@app.get("/api/extract/kinds")
+def extract_kinds():
+    """What a promoter can upload, and which model group each populates."""
+    return {"kinds": [{"kind": k, "group": v["group"], "label": v["label"],
+                       "evidenceId": v["evidenceId"]}
+                      for k, v in extract_mod.EXTRACTORS.items()]}
+
+
+@app.post("/api/extract/{kind}")
+def extract_any(kind: str, payload: dict):
+    """Body: {text} or {pdfBase64}. Dispatches to the named extractor and returns the model
+    fragment, its provenance and rule-based checks. Deterministic mock when no key is set."""
+    spec = extract_mod.EXTRACTORS.get(kind)
+    if spec is None:
+        raise HTTPException(404, detail=f"Unknown extractor '{kind}'. "
+                                        f"Available: {', '.join(extract_mod.EXTRACTORS)}.")
+    text = _extractor_text(payload, spec["label"])
+    try:
+        return {"kind": kind, "group": spec["group"], **spec["fn"](text)}
+    except LLMUnavailable as e:
+        raise HTTPException(503, detail=str(e))
+
+
+@app.post("/api/worklist")
+def get_worklist(payload: dict):
+    """The diligence report turned around to face the company: what is still needed, grouped by
+    who inside (or around) the company actually holds it, in their language rather than the
+    offer document's."""
+    return worklist_mod.build(_issuer(payload))
+
+
+@app.get("/api/blank")
+def get_blank():
+    """A structurally-valid but empty issuer, so a first-time promoter can start from their own
+    company rather than editing a demo one. Every disclosure renders as a placeholder and the
+    validator reports it as an answer needed — which is the honest starting state."""
+    # Unknown scalars are OMITTED rather than sent as null or "" — an absent field is an honest
+    # "not answered yet", whereas a null is a claim about the company. Containers are present but
+    # empty so the wizard has something to write into.
+    return {
+        "identity": {"legalName": "", "registeredOffice": {}, "complianceOfficer": {},
+                     "priorEntityType": "none"},
+        "offer": {"platform": "BSE_SME", "mechanism": "BOOK_BUILT", "faceValue": 10,
+                  "components": {"freshIssue": {}, "offerForSale": []},
+                  "documentDates": {}},
+        "business": {"overview": "", "verticals": [], "strengths": [], "strategies": []},
+        "financials": {"basis": "standalone", "periods": []},
+        "capitalStructure": {"holders": []},
+        "people": {"directors": [], "kmp": []},
+        "objects": {"items": []},
+        "legal": {"regulatoryDeclarations": {}},
+        "evidence": {"certificates": [], "consents": [], "agreements": [], "documents": []},
+        "meta": {"modelVersion": "1", "fieldProvenance": {}},
+    }
 
 
 @app.post("/api/extract/financials")

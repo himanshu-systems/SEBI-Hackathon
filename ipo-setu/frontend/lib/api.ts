@@ -62,6 +62,46 @@ export interface ReviewSession {
   audit: AuditEntry[]; gate: ReviewGate; certifiedBy?: string; certifiedAt?: string;
 }
 
+export type EvidenceKind = "certificate" | "consent" | "agreement" | "document";
+export type EvidenceStatus = "not_started" | "requested" | "received" | "not_applicable";
+export interface EvidenceRecord {
+  status?: EvidenceStatus; dateOfIssue?: string | null; udin?: string;
+  issuedByName?: string; reference?: string; note?: string;
+}
+export interface EvidenceItem {
+  id: string; kind: EvidenceKind; title: string; party: string; partyLabel: string;
+  citation: string; backs: string[]; udinRequired: boolean; note: string;
+  applicable: boolean; status: EvidenceStatus; record: EvidenceRecord;
+}
+export interface EvidenceSummary {
+  total: number; applicable: number; received: number; requested: number;
+  outstanding: number; pctComplete: number;
+}
+export interface ExtractorKind {
+  kind: string; group: string; label: string; evidenceId: string | null;
+}
+export interface ExtractionCheck { check: string; ok: boolean; detail?: string; period?: string }
+export interface ExtractionFragment {
+  kind: string; group: string;
+  provenance: { source: string; extractedBy: { provider: string; live: boolean; model?: string } };
+  checks?: ExtractionCheck[];
+  [k: string]: any;
+}
+export interface WorkTask {
+  id: string; kind: "collect" | "provide" | "write"; owner: string; title: string;
+  how: string; source: string; supports?: string[]; rules?: string[];
+  priority: number; evidenceId?: string; fields?: string[]; status?: string;
+}
+export interface WorkGroup { owner: string; label: string; internal: boolean; tasks: WorkTask[] }
+export interface WorklistResult {
+  summary: { done: number; total: number; collect: number; provide: number; write: number;
+             yourTeam: number; outsideParties: number };
+  groups: WorkGroup[];
+}
+export interface EvidenceResult {
+  summary: EvidenceSummary; parties: Record<string, string>; items: EvidenceItem[];
+}
+
 async function j<T>(path: string, opts?: RequestInit): Promise<T> {
   const r = await fetch(BASE + path, {
     headers: { "Content-Type": "application/json" }, ...opts,
@@ -77,7 +117,13 @@ async function j<T>(path: string, opts?: RequestInit): Promise<T> {
 export const api = {
   aiStatus: () => j<AiStatus>("/api/ai/status"),
   demo: () => j<any>("/api/demo"),
+  blank: () => j<any>("/api/blank"),
   validate: (issuer: any) => j<ValidationResult>("/api/validate", { method: "POST", body: JSON.stringify(issuer) }),
+  worklist: (issuer: any) => j<WorklistResult>("/api/worklist", { method: "POST", body: JSON.stringify(issuer) }),
+  evidence: (issuer: any) => j<EvidenceResult>("/api/evidence", { method: "POST", body: JSON.stringify(issuer) }),
+  extractKinds: () => j<{ kinds: ExtractorKind[] }>("/api/extract/kinds"),
+  extract: (kind: string, body: { text?: string; pdfBase64?: string }) =>
+    j<ExtractionFragment>(`/api/extract/${kind}`, { method: "POST", body: JSON.stringify(body) }),
   extractFinancials: (text: string) =>
     j<ExtractionResult>("/api/extract/financials", { method: "POST", body: JSON.stringify({ text }) }),
   extractFinancialsPdf: (pdfBase64: string) =>

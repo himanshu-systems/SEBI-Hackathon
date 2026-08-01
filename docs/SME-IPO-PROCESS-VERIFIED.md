@@ -50,8 +50,8 @@ I checked all 33 rules and their constants against the current text. **The thres
 | 100% underwriting, ≥15% by LM — Reg 260 | `OS-04` | ✅ |
 | Market maker, 3-year obligation — Reg 261 | `OS-05` | ✅ |
 | Pre-IPO placement ≤ 20% of fresh issue | `OS-09` | ✅ |
-| **Minimum 200 allottees — Reg 268(1)** (raised from 50) | — | ❌ **MISSING** |
-| **Leverage ratio ≤ 3:1** (exchange criterion, ex-financials) | — | ❌ **MISSING** |
+| **Minimum 200 allottees — Reg 268(1)** (raised from 50) | `OS-07` | ✅ *(added Aug 2026)* |
+| **Leverage ratio ≤ 3:1** (exchange criterion, ex-financials) | `EL-13` | ✅ *(added Aug 2026)* |
 | Reg 229(4): 1-yr history for converted proprietorship/LLP | partial in `EL-03` | ⚠️ |
 
 **Verdict on the rulebook: substantially accurate.** 13 of 16 checked requirements correctly encoded
@@ -85,7 +85,7 @@ against them, exactly as we did with Pragyawan for mainboard.
 
 ## 4. Defects found by this research
 
-**(a) Missing rules** — Reg 268(1) minimum 200 allottees; leverage ratio ≤ 3:1.
+**(a) Missing rules** — ~~Reg 268(1) minimum 200 allottees; leverage ratio ≤ 3:1.~~ **Closed Aug 2026** — implemented as `OS-07` and `EL-13`.
 
 **(b) Wrong filing route in generated SME text.** For an SME issuer we emit the mainboard formulation:
 > *"IT IS TO BE DISTINCTLY UNDERSTOOD THAT SUBMISSION OF THE DRAFT RED HERRING PROSPECTUS **TO SEBI**…"*
@@ -138,7 +138,7 @@ Several of these are **computable from data we already hold**, and none of them 
 | **P0** | Fix SME filing-route language (exchange, not SEBI) | Substantive accuracy defect in output |
 | **P1** | Validate SME output against real SME filings | Our core fidelity claim is unverified |
 | **P1** | Implement `XD-*` rules from BSE's published defect list | Highest differentiation available |
-| **P1** | Add Reg 268(1) 200-allottee and 3:1 leverage rules | Clean regulatory gaps |
+| ~~P1~~ | ~~Add Reg 268(1) 200-allottee and 3:1 leverage rules~~ | ✅ **Done** — `OS-07`, `EL-13` |
 | **P2** | The promoter interview (capture layer) | The remaining PS4 requirement |
 
 ---

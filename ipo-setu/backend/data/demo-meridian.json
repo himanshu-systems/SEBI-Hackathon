@@ -1,6 +1,8 @@
 {
   "identity": {
     "legalName": "Meridian Precision Components Limited",
+    "priorEntityType": "none",
+    "conversionFromPriorEntityDate": null,
     "formerNames": [
       { "name": "Meridian Precision Components Private Limited", "changedOn": "2025-09-12", "reason": "Conversion from private limited to public limited company" }
     ],
@@ -48,6 +50,7 @@
     "reservations": { "marketMakerPortionShares": null, "employeeReservationMn": null, "anchorIntended": true },
     "priceBand": { "floor": null, "cap": null, "fixedPrice": null },
     "documentDates": { "draftDate": "2026-07-06", "boardApprovalDate": "2026-06-18", "shareholderApprovalDate": "2026-06-27" },
+    "minimumApplicationLots": 2,
     "qrCodeUrl": "https://www.meridianprecision.in/investors/drhp"
   },
 
@@ -150,6 +153,438 @@
       "Pursue operational efficiencies through automation, in-process quality instrumentation and lean manufacturing initiatives"
     ],
     "employees": { "FY2026": 412, "FY2025": 351, "FY2024": 308 },
+    "glossary": [
+      {
+        "term": "CNC",
+        "meaning": "Computer numerical control — machining in which tool movement is directed by a programmed instruction set rather than by a manual operator."
+      },
+      {
+        "term": "VMC",
+        "meaning": "Vertical machining centre — a machining centre whose spindle axis is oriented vertically."
+      },
+      {
+        "term": "IATF",
+        "meaning": "International Automotive Task Force, which publishes the IATF 16949 quality management standard for automotive production part suppliers."
+      },
+      {
+        "term": "CAGR",
+        "meaning": "Compound annual growth rate."
+      },
+      {
+        "term": "Machine hour",
+        "meaning": "One hour of available productive time on a single machine, used as our measure of installed capacity."
+      },
+      {
+        "term": "Tolerance",
+        "meaning": "The permissible deviation of a machined dimension from its specified value, expressed in microns."
+      },
+      {
+        "term": "Tier-one supplier",
+        "meaning": "A supplier that sells components directly to an original equipment manufacturer."
+      },
+      {
+        "term": "Job work",
+        "meaning": "Machining carried out on material supplied by the customer, for which we charge a conversion fee."
+      }
+    ],
+    "riskFactors": [
+      {
+        "category": "internal_business",
+        "title": "We depend on a limited number of customers for a substantial portion of our revenue, and the loss of any one of them could materially reduce our revenue and profitability.",
+        "body": [
+          "Our top ten customers accounted for 71.20%, 76.40% and 81.60% of our revenue from operations in Fiscals 2026, 2025 and 2024 respectively, and our largest customer alone accounted for 18.40% of revenue from operations in Fiscal 2026. We do not have long-term supply agreements with most of our customers and supply against purchase orders that may be varied or cancelled.",
+          "If any of our major customers reduces its order volumes, delays or defers deliveries, renegotiates prices, or ceases to do business with us, and we are unable to replace that revenue on comparable terms, our revenue, margins and cash flows would be adversely affected."
+        ],
+        "quantification": "Revenue from the top ten customers: ₹1,013.58 million in Fiscal 2026 (71.20% of revenue from operations)."
+      },
+      {
+        "category": "internal_business",
+        "title": "A substantial portion of our revenue is derived from the automotive component sector, and a downturn in that sector would adversely affect us.",
+        "body": [
+          "Our precision machined components are supplied principally to tier-1 automotive suppliers. Demand in that sector is cyclical and is affected by vehicle production volumes, emission regulation, the transition to electric powertrains and consumer financing conditions, none of which we control.",
+          "A sustained reduction in automotive production, or a shift in vehicle architecture that reduces demand for the components we machine, could reduce our order book and utilisation."
+        ]
+      },
+      {
+        "category": "internal_business",
+        "title": "Our operations are concentrated in a single manufacturing location, and any disruption there would halt a substantial part of our production.",
+        "body": [
+          "Our manufacturing facilities are located at a single industrial cluster. Any fire, flood, equipment failure, power interruption, labour unrest, epidemic or enforcement action affecting that location would disrupt production across substantially all of our capacity, and we do not maintain an alternative facility to which production could be transferred at short notice."
+        ]
+      },
+      {
+        "category": "internal_business",
+        "title": "We operate in a capital-intensive business and our capacity utilisation may not improve in line with our planned capital expenditure.",
+        "body": [
+          "Capacity utilisation was 80.80%, 77.20% and 74.90% in Fiscals 2026, 2025 and 2024 respectively. A significant portion of the Net Proceeds is proposed to be deployed towards additional plant and machinery. If demand does not grow as anticipated, the additional capacity would remain under-utilised while depreciation and finance costs would continue to be incurred, reducing our return on capital employed."
+        ],
+        "quantification": "Capital commitments outstanding as at March 31, 2026: ₹64.20 million."
+      },
+      {
+        "category": "internal_business",
+        "title": "We depend on the continued availability of steel and alloy raw materials, and increases in their prices may not be passed on to customers.",
+        "body": [
+          "Cost of materials consumed represented 57.07% of our revenue from operations in Fiscal 2026. We do not have long-term price agreements with most suppliers and our purchases from our top five suppliers represented 41.60% of purchases in Fiscal 2026.",
+          "Where customer contracts do not contain price-adjustment provisions, or where adjustment operates only after a lag, an increase in raw material prices would compress our gross margin."
+        ],
+        "quantification": "Cost of materials consumed: ₹812.44 million in Fiscal 2026 (57.07% of revenue from operations)."
+      },
+      {
+        "category": "internal_business",
+        "title": "We depend on skilled machinists and engineers, and attrition or wage inflation could disrupt our operations and increase our costs.",
+        "body": [
+          "Our processes require operators trained on CNC and VMC equipment. Employee benefits expense was ₹214.86 million in Fiscal 2026, representing 15.09% of revenue from operations, and our headcount grew from 308 to 412 over the three Fiscals under review. Competition for skilled operators in our region is intense and the loss of trained personnel could reduce throughput and quality."
+        ]
+      },
+      {
+        "category": "internal_business",
+        "title": "Our order book is not a reliable indicator of our future revenue.",
+        "body": [
+          "Orders may be modified, deferred or cancelled by customers, and the revenue we ultimately recognise may differ materially from the value of orders on hand. Investors should not rely on our order book as an indication of our future results."
+        ]
+      },
+      {
+        "category": "internal_business",
+        "title": "We may be unable to maintain the quality certifications our customers require.",
+        "body": [
+          "Our customers require compliance with quality management standards and conduct periodic audits. Suspension or withdrawal of a certification, or failure of a customer audit, could result in suspension of supply approvals, rejection of consignments, warranty claims or delisting as an approved supplier."
+        ]
+      },
+      {
+        "category": "internal_business",
+        "title": "Product defects could expose us to warranty and recall claims and damage our reputation.",
+        "body": [
+          "Components we machine are incorporated into safety-relevant assemblies. A defect attributable to us could result in rejection, rework, line-stoppage claims, recall costs or the loss of a customer relationship, and our insurance may not cover the full amount of such claims."
+        ]
+      },
+      {
+        "category": "internal_business",
+        "title": "We derive an increasing proportion of revenue from exports and are exposed to foreign exchange and trade-policy risk.",
+        "body": [
+          "Revenue from outside India was ₹327.42 million in Fiscal 2026, representing 23.00% of revenue from operations, up from 17.91% in Fiscal 2024. We do not hedge all of our foreign currency exposure. Adverse currency movements, the imposition of tariffs or anti-dumping duties, or changes in export incentive schemes could reduce the profitability of our export business."
+        ],
+        "quantification": "Export revenue: ₹327.42 million in Fiscal 2026 (23.00% of revenue from operations)."
+      },
+      {
+        "category": "internal_financial",
+        "title": "Our trade receivables are substantial and increasing, and delays in collection could constrain our working capital.",
+        "body": [
+          "Trade receivables were ₹312.40 million, ₹246.75 million and ₹198.60 million as at the end of Fiscals 2026, 2025 and 2024, representing 21.94%, 20.78% and 20.30% of revenue from operations respectively. Days of sales outstanding increased from 74 days to 80 days over the same period.",
+          "If our customers delay payment beyond agreed terms or default, we may be required to increase our allowance for expected credit loss and to fund a larger working capital gap through borrowings."
+        ],
+        "quantification": "Trade receivables: ₹312.40 million as at March 31, 2026; days of sales outstanding 80 days."
+      },
+      {
+        "category": "internal_financial",
+        "title": "We have substantial indebtedness and our financing agreements contain restrictive covenants.",
+        "body": [
+          "Total borrowings were ₹210.34 million as at March 31, 2026, and our debt-equity ratio was 0.52 times. Our facilities are secured by a first charge over our fixed assets, hypothecation of inventories and book debts, and the personal guarantees of our Promoters.",
+          "Our financing agreements require lender consent for certain corporate actions and a breach could result in acceleration and enforcement of security against assets essential to our operations."
+        ],
+        "quantification": "Total borrowings: ₹210.34 million as at March 31, 2026 (debt-equity ratio 0.52 times)."
+      },
+      {
+        "category": "internal_financial",
+        "title": "Our working capital requirements are significant and are expected to increase.",
+        "body": [
+          "Our business requires us to carry inventories and to extend credit to customers. Inventories increased from ₹60.60 million to ₹144.40 million between Fiscals 2024 and 2026. A portion of the Net Proceeds is proposed to be applied towards working capital, and if our requirements exceed our estimates we may need additional financing on terms that may not be favourable."
+        ]
+      },
+      {
+        "category": "internal_financial",
+        "title": "Our margins may not be sustained at historical levels.",
+        "body": [
+          "Our EBITDA margin was 12.76%, 11.73% and 11.76% in Fiscals 2026, 2025 and 2024 respectively. Margins depend on product mix, raw material prices, capacity utilisation and pricing pressure from customers, and there is no assurance that recent improvements will continue."
+        ],
+        "quantification": "EBITDA: ₹181.69 million in Fiscal 2026 (EBITDA margin 12.76%)."
+      },
+      {
+        "category": "internal_financial",
+        "title": "We have contingent liabilities that, if they crystallise, would adversely affect our financial condition.",
+        "body": [
+          "Contingent liabilities not provided for aggregated ₹22.86 million as at March 31, 2026, comprising disputed goods and services tax demands, disputed income tax demands and outstanding bank guarantees. An adverse determination in respect of these matters would require us to make payments for which no provision has been made."
+        ],
+        "quantification": "Contingent liabilities: ₹22.86 million as at March 31, 2026 (5.60% of Net Worth)."
+      },
+      {
+        "category": "internal_financial",
+        "title": "Our negative cash flow from investing activities may continue.",
+        "body": [
+          "We used ₹96.45 million, ₹44.38 million and ₹52.13 million in investing activities in Fiscals 2026, 2025 and 2024 respectively, principally on plant and machinery. Continued capital expenditure means our investing cash flows are likely to remain negative and we will depend on operating cash flows and borrowings to fund them."
+        ]
+      },
+      {
+        "category": "internal_financial",
+        "title": "We have entered into related party transactions and may continue to do so.",
+        "body": [
+          "Related party transactions aggregated ₹23.40 million in Fiscal 2026, representing 1.64% of revenue from operations, and included Director remuneration and rent paid to our Promoters for factory premises. Although our Audit Committee has approved these transactions as being on an arm's length basis, there is no assurance that we could have obtained more favourable terms from unrelated parties."
+        ],
+        "quantification": "Related party transactions: ₹23.40 million in Fiscal 2026 (1.64% of revenue from operations)."
+      },
+      {
+        "category": "internal_financial",
+        "title": "We have not paid dividends in the past and cannot assure you that we will pay dividends in the future.",
+        "body": [
+          "Our ability to pay dividends will depend on our earnings, capital requirements, the restrictions in our financing agreements and our Board's assessment of the funds required for our growth. Investors should not purchase Equity Shares in expectation of dividend income."
+        ]
+      },
+      {
+        "category": "internal_legal",
+        "title": "We are subject to outstanding litigation, an adverse outcome in which could affect our business.",
+        "body": [
+          "There are outstanding legal proceedings involving our Company, our Promoters and our Directors before various forums. For details, see “Outstanding Litigation and Material Developments”. Any adverse determination, or the diversion of management attention and the incurring of legal costs in defending these matters, could adversely affect our results."
+        ]
+      },
+      {
+        "category": "internal_legal",
+        "title": "We require statutory and regulatory approvals to operate, and the failure to obtain or renew them could interrupt our operations.",
+        "body": [
+          "Our operations require consents under environmental legislation, factory licences, and registrations under labour legislation. Certain approvals are subject to periodic renewal and some applications may be pending as at the date of this offer document. If an approval is not renewed, is renewed on onerous terms, or is revoked, we may be required to curtail or suspend operations."
+        ]
+      },
+      {
+        "category": "internal_legal",
+        "title": "There have been delays in the deposit of employee statutory dues.",
+        "body": [
+          "There were instances during the three Fiscals under review in which contributions to the employees' provident fund and the employees' state insurance were deposited after the statutory due date. Such delays can attract interest, damages and prosecution under the applicable legislation."
+        ],
+        "quantification": "Delays occurred in 1, 1 and 2 months in Fiscals 2026, 2025 and 2024 respectively."
+      },
+      {
+        "category": "internal_legal",
+        "title": "Non-compliance with environmental laws could result in penalties and closure.",
+        "body": [
+          "Our machining operations generate metal waste, used cutting fluids and effluent, and are subject to environmental regulation. Environmental standards are becoming more stringent and compliance may require additional capital expenditure. Non-compliance could result in monetary penalties, directions to suspend operations, or closure of a facility."
+        ]
+      },
+      {
+        "category": "internal_legal",
+        "title": "We may be unable to protect our technical know-how and designs.",
+        "body": [
+          "We rely on unregistered know-how, process documentation and customer-specific tooling designs. We may be unable to prevent former employees or competitors from using this information, and we may become subject to claims that we have infringed the intellectual property of others."
+        ]
+      },
+      {
+        "category": "internal_legal",
+        "title": "Some of our immovable properties are not owned by us.",
+        "body": [
+          "A portion of our premises is occupied on the basis of arrangements with our Promoters and third parties. If these arrangements are terminated or are not renewed on commercially acceptable terms, or if title to any property is successfully challenged, we may be required to vacate and relocate operations, which would involve cost and disruption."
+        ]
+      },
+      {
+        "category": "internal_management",
+        "title": "We are dependent on our Promoters and senior management, and the loss of their services could adversely affect us.",
+        "body": [
+          "Our Promoters have been responsible for our customer relationships and technical direction. The loss of their services, or of members of our senior management, and any delay in finding suitably qualified replacements, could adversely affect our operations and growth."
+        ]
+      },
+      {
+        "category": "internal_management",
+        "title": "Our Promoters will continue to hold a substantial shareholding after the Issue and will be able to influence matters requiring shareholder approval.",
+        "body": [
+          "Following the Issue our Promoters and members of our Promoter Group will continue to hold a significant proportion of our post-Offer equity share capital and will be in a position to influence the outcome of matters requiring shareholder approval, including the appointment of Directors and the approval of significant corporate transactions. Their interests may differ from those of our other shareholders."
+        ]
+      },
+      {
+        "category": "internal_management",
+        "title": "Our Promoters have provided personal guarantees for our borrowings which, if revoked, could require us to refinance.",
+        "body": [
+          "Our Promoters have guaranteed certain of our credit facilities. If a guarantee is revoked or withdrawn, or if our lenders require replacement security, we may be required to arrange alternative security or to refinance those facilities on terms that may be less favourable."
+        ]
+      },
+      {
+        "category": "internal_management",
+        "title": "Our Promoters and Directors have interests in us other than as shareholders.",
+        "body": [
+          "Our Promoters and certain Directors are interested in our Company by virtue of their remuneration, the rent we pay for factory premises, and the reimbursement of expenses. These interests may give rise to conflicts with the interests of our other shareholders."
+        ]
+      },
+      {
+        "category": "external_industry",
+        "title": "The precision engineering industry is highly fragmented and competitive.",
+        "body": [
+          "We compete with organised and unorganised manufacturers, some of which may have greater financial resources, broader process capability or longer-standing customer approvals than we do. Competition may result in pricing pressure, the loss of customer approvals, or the need to invest in additional capability, any of which could reduce our margins."
+        ]
+      },
+      {
+        "category": "external_industry",
+        "title": "Technological change in the sectors we serve could reduce demand for our products.",
+        "body": [
+          "Changes in vehicle architecture, materials substitution, additive manufacturing and the electrification of powertrains may reduce demand for certain machined components. If we do not adapt our process capability to the components required by these platforms, our order book could decline."
+        ]
+      },
+      {
+        "category": "external_industry",
+        "title": "Industry information in this offer document is derived from a commissioned report and should not be relied upon as independent.",
+        "body": [
+          "Industry and market data in “Industry Overview” is derived from a report commissioned and paid for by our Company for the purposes of the Issue. The report uses assumptions and methodologies which may prove inaccurate, has not been independently verified by us or by the Lead Manager, and its author is an interested party to that extent."
+        ]
+      },
+      {
+        "category": "external_macro",
+        "title": "A slowdown in economic growth in India could adversely affect our business.",
+        "body": [
+          "Substantially all of our operations and assets are located in India and a majority of our revenue is derived from Indian customers. A slowdown in Indian economic growth, an increase in interest rates, higher inflation, or a reduction in industrial capital formation could reduce demand for our products and increase our financing costs."
+        ]
+      },
+      {
+        "category": "external_macro",
+        "title": "Changes in tax legislation could adversely affect our results.",
+        "body": [
+          "Changes in Indian tax legislation, including in relation to goods and services tax, income tax rates, the availability of allowances and the interpretation of transfer pricing provisions, may increase our tax burden or the cost of compliance, and may be applied retrospectively."
+        ]
+      },
+      {
+        "category": "external_macro",
+        "title": "Natural disasters, epidemics, civil unrest and other force majeure events could disrupt our operations.",
+        "body": [
+          "Our operations could be disrupted by natural disasters, adverse weather, outbreaks of infectious disease, terrorist attacks or civil unrest, whether affecting our facilities, our workforce, our suppliers, our customers or the transport infrastructure on which we depend."
+        ]
+      },
+      {
+        "category": "external_macro",
+        "title": "Political and regulatory instability, and changes in trade policy, could affect our export business.",
+        "body": [
+          "Our exports expose us to the trade policies of importing jurisdictions. The imposition of tariffs, quotas, sanctions, technical barriers or local-content requirements, and any deterioration in bilateral relations, could restrict our access to export markets."
+        ]
+      },
+      {
+        "category": "offer_related",
+        "title": "The Offer Price is not indicative of the market price of the Equity Shares after listing.",
+        "body": [
+          "The Offer Price will be determined by our Company in consultation with the Lead Manager on the basis of the Book Building Process and may not be indicative of the price at which the Equity Shares will trade after listing. The market price may be volatile and investors may be unable to resell their Equity Shares at or above the Issue Price."
+        ]
+      },
+      {
+        "category": "offer_related",
+        "title": "The Equity Shares have not previously been traded and an active market may not develop.",
+        "body": [
+          "Prior to the Issue there has been no public market for the Equity Shares. Securities listed on the SME platform are typically less liquid than those listed on the main board, and the trading lot is larger. An active or liquid market in the Equity Shares may not develop or be sustained after listing."
+        ]
+      },
+      {
+        "category": "offer_related",
+        "title": "The minimum application size on the SME platform is significantly higher than on the main board, which limits liquidity.",
+        "body": [
+          "Applications in the Issue must be made for a minimum of two lots, which requires a materially larger investment than the minimum application in a main board issue. This restricts the pool of investors able to trade in the Equity Shares and may reduce liquidity and increase price volatility."
+        ]
+      },
+      {
+        "category": "offer_related",
+        "title": "Any future issuance of Equity Shares, or sales by our Promoters, may dilute your shareholding or affect the trading price.",
+        "body": [
+          "We may issue additional Equity Shares to fund our growth, which would dilute the shareholding of existing shareholders. Sales of Equity Shares by our Promoters following the expiry of the applicable lock-in periods, or the perception that such sales may occur, could adversely affect the trading price of the Equity Shares."
+        ]
+      },
+      {
+        "category": "offer_related",
+        "title": "The deployment of the Net Proceeds is not subject to monitoring by an independent monitoring agency.",
+        "body": [
+          "As the Fresh Issue does not exceed ₹500.00 million, the appointment of a monitoring agency is not required under Regulation 262 of the SEBI ICDR Regulations. The deployment of the Net Proceeds will be monitored by our Audit Committee, and investors will be dependent on that oversight and on the statutory auditor's certification submitted to the Stock Exchange."
+        ]
+      },
+      {
+        "category": "offer_related",
+        "title": "Our funding requirements and the proposed deployment of the Net Proceeds have not been appraised by any independent agency.",
+        "body": [
+          "The objects of the Issue have been estimated by our management on the basis of quotations and internal assessments and have not been appraised by a bank, financial institution or other independent agency. Our estimates may prove inaccurate and any variation may require us to reschedule deployment or to seek additional funding."
+        ]
+      },
+      {
+        "category": "offer_related",
+        "title": "We may be required to vary the objects of the Issue, which would require shareholder approval.",
+        "body": [
+          "Any material variation in the objects of the Issue would require the approval of our shareholders by special resolution, and dissenting shareholders would have to be provided an exit opportunity on terms prescribed by SEBI. We may be unable to obtain that approval or to fund the exit opportunity."
+        ]
+      },
+      {
+        "category": "offer_related",
+        "title": "Sale of Equity Shares may attract Indian capital gains tax and the treatment may change.",
+        "body": [
+          "The characterisation and rate of tax on gains arising on the sale of Equity Shares depends on the period of holding, the residential status of the shareholder and the provisions of any applicable tax treaty. Changes in Indian tax legislation or in treaty provisions could increase the tax payable by investors on a disposal of Equity Shares."
+        ]
+      }
+    ],
+    "epfEsicDetails": {
+      "epfRegistered": true,
+      "esicRegistered": true,
+      "epfMonthlyData": [
+        {"period": "FY2024", "month": "April 2023", "employeesRegistered": 275, "amountDepositedRs": 1452000.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "May 2023", "employeesRegistered": 278, "amountDepositedRs": 1467840.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "June 2023", "employeesRegistered": 281, "amountDepositedRs": 1483680.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "July 2023", "employeesRegistered": 284, "amountDepositedRs": 1499520.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "August 2023", "employeesRegistered": 287, "amountDepositedRs": 1515360.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "September 2023", "employeesRegistered": 290, "amountDepositedRs": 1531200.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "October 2023", "employeesRegistered": 293, "amountDepositedRs": 1547040.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "November 2023", "employeesRegistered": 296, "amountDepositedRs": 1562880.0, "delayInDays": 4},
+        {"period": "FY2024", "month": "December 2023", "employeesRegistered": 299, "amountDepositedRs": 1578720.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "January 2024", "employeesRegistered": 302, "amountDepositedRs": 1594560.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "February 2024", "employeesRegistered": 305, "amountDepositedRs": 1610400.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "March 2024", "employeesRegistered": 308, "amountDepositedRs": 1626240.0, "delayInDays": 2},
+        {"period": "FY2025", "month": "April 2024", "employeesRegistered": 312, "amountDepositedRs": 1647360.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "May 2024", "employeesRegistered": 315, "amountDepositedRs": 1663200.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "June 2024", "employeesRegistered": 319, "amountDepositedRs": 1684320.0, "delayInDays": 6},
+        {"period": "FY2025", "month": "July 2024", "employeesRegistered": 322, "amountDepositedRs": 1700160.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "August 2024", "employeesRegistered": 326, "amountDepositedRs": 1721280.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "September 2024", "employeesRegistered": 330, "amountDepositedRs": 1742400.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "October 2024", "employeesRegistered": 333, "amountDepositedRs": 1758240.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "November 2024", "employeesRegistered": 337, "amountDepositedRs": 1779360.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "December 2024", "employeesRegistered": 340, "amountDepositedRs": 1795200.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "January 2025", "employeesRegistered": 344, "amountDepositedRs": 1816320.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "February 2025", "employeesRegistered": 347, "amountDepositedRs": 1832160.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "March 2025", "employeesRegistered": 351, "amountDepositedRs": 1853280.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "April 2025", "employeesRegistered": 356, "amountDepositedRs": 1879680.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "May 2025", "employeesRegistered": 361, "amountDepositedRs": 1906080.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "June 2025", "employeesRegistered": 366, "amountDepositedRs": 1932480.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "July 2025", "employeesRegistered": 371, "amountDepositedRs": 1958880.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "August 2025", "employeesRegistered": 376, "amountDepositedRs": 1985280.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "September 2025", "employeesRegistered": 382, "amountDepositedRs": 2016960.0, "delayInDays": 3},
+        {"period": "FY2026", "month": "October 2025", "employeesRegistered": 387, "amountDepositedRs": 2043360.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "November 2025", "employeesRegistered": 392, "amountDepositedRs": 2069760.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "December 2025", "employeesRegistered": 397, "amountDepositedRs": 2096160.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "January 2026", "employeesRegistered": 402, "amountDepositedRs": 2122560.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "February 2026", "employeesRegistered": 407, "amountDepositedRs": 2148960.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "March 2026", "employeesRegistered": 412, "amountDepositedRs": 2175360.0, "delayInDays": 0}
+      ],
+      "esicMonthlyData": [
+        {"period": "FY2024", "month": "April 2023", "employeesRegistered": 170, "amountDepositedRs": 122400.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "May 2023", "employeesRegistered": 172, "amountDepositedRs": 123840.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "June 2023", "employeesRegistered": 174, "amountDepositedRs": 125280.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "July 2023", "employeesRegistered": 176, "amountDepositedRs": 126720.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "August 2023", "employeesRegistered": 178, "amountDepositedRs": 128160.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "September 2023", "employeesRegistered": 180, "amountDepositedRs": 129600.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "October 2023", "employeesRegistered": 182, "amountDepositedRs": 131040.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "November 2023", "employeesRegistered": 184, "amountDepositedRs": 132480.0, "delayInDays": 4},
+        {"period": "FY2024", "month": "December 2023", "employeesRegistered": 185, "amountDepositedRs": 133200.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "January 2024", "employeesRegistered": 187, "amountDepositedRs": 134640.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "February 2024", "employeesRegistered": 189, "amountDepositedRs": 136080.0, "delayInDays": 0},
+        {"period": "FY2024", "month": "March 2024", "employeesRegistered": 191, "amountDepositedRs": 137520.0, "delayInDays": 2},
+        {"period": "FY2025", "month": "April 2024", "employeesRegistered": 193, "amountDepositedRs": 138960.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "May 2024", "employeesRegistered": 195, "amountDepositedRs": 140400.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "June 2024", "employeesRegistered": 198, "amountDepositedRs": 142560.0, "delayInDays": 6},
+        {"period": "FY2025", "month": "July 2024", "employeesRegistered": 200, "amountDepositedRs": 144000.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "August 2024", "employeesRegistered": 202, "amountDepositedRs": 145440.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "September 2024", "employeesRegistered": 205, "amountDepositedRs": 147600.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "October 2024", "employeesRegistered": 206, "amountDepositedRs": 148320.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "November 2024", "employeesRegistered": 209, "amountDepositedRs": 150480.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "December 2024", "employeesRegistered": 211, "amountDepositedRs": 151920.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "January 2025", "employeesRegistered": 213, "amountDepositedRs": 153360.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "February 2025", "employeesRegistered": 215, "amountDepositedRs": 154800.0, "delayInDays": 0},
+        {"period": "FY2025", "month": "March 2025", "employeesRegistered": 218, "amountDepositedRs": 156960.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "April 2025", "employeesRegistered": 221, "amountDepositedRs": 159120.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "May 2025", "employeesRegistered": 224, "amountDepositedRs": 161280.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "June 2025", "employeesRegistered": 227, "amountDepositedRs": 163440.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "July 2025", "employeesRegistered": 230, "amountDepositedRs": 165600.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "August 2025", "employeesRegistered": 233, "amountDepositedRs": 167760.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "September 2025", "employeesRegistered": 237, "amountDepositedRs": 170640.0, "delayInDays": 3},
+        {"period": "FY2026", "month": "October 2025", "employeesRegistered": 240, "amountDepositedRs": 172800.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "November 2025", "employeesRegistered": 243, "amountDepositedRs": 174960.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "December 2025", "employeesRegistered": 246, "amountDepositedRs": 177120.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "January 2026", "employeesRegistered": 249, "amountDepositedRs": 179280.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "February 2026", "employeesRegistered": 252, "amountDepositedRs": 181440.0, "delayInDays": 0},
+        {"period": "FY2026", "month": "March 2026", "employeesRegistered": 255, "amountDepositedRs": 183600.0, "delayInDays": 0}
+      ]
+    },
     "exports": {
       "byPeriod": {
         "FY2026": { "domesticMn": 1303.68, "exportMn": 119.88 },
@@ -165,7 +600,7 @@
     "gaap": "IndAS",
     "periods": [
       {
-        "periodId": "FY2026",
+        "periodId": "FY2026", "fcfeMn": 26.05,
         "label": "As at and for the Financial Year ended March 31, 2026",
         "shortLabel": "Fiscal 2026",
         "phraseLabel": "the Financial Year ended March 31, 2026",
@@ -189,7 +624,7 @@
         "sharesOutstandingEnd": 16500000
       },
       {
-        "periodId": "FY2025",
+        "periodId": "FY2025", "fcfeMn": 26.41,
         "label": "As at and for the Financial Year ended March 31, 2025",
         "shortLabel": "Fiscal 2025",
         "phraseLabel": "the Financial Year ended March 31, 2025",
@@ -213,7 +648,7 @@
         "sharesOutstandingEnd": 16000000
       },
       {
-        "periodId": "FY2024",
+        "periodId": "FY2024", "fcfeMn": 19.53,
         "label": "As at and for the Financial Year ended March 31, 2024",
         "shortLabel": "Fiscal 2024",
         "phraseLabel": "the Financial Year ended March 31, 2024",
@@ -251,21 +686,2311 @@
       { "name": "Debt to Equity Ratio", "unit": "times", "kind": "financial-nongaap", "byPeriod": { "FY2026": 0.52, "FY2025": 0.66, "FY2024": 0.75 }, "definition": "Total borrowings divided by Net Worth as at the end of the relevant Fiscal." }
     ],
     "kpiCertification": { "certDate": "2026-07-02", "auditCommitteeResolutionDate": "2026-06-30" },
-    "auditorQualifications": { "status": "none" }
+    "auditorQualifications": { "status": "none" },
+    "mdnaFactors": [
+      "the volume of platform programmes awarded by our principal customers and the rate at which those programmes are released",
+      "the price of steel and aluminium bar stock, and the extent to which price movements can be passed through under our customer contracts",
+      "capacity utilisation, which was 80.80%, 77.20% and 74.90% in Fiscals 2026, 2025 and 2024 respectively",
+      "the proportion of revenue derived from exports and the movement in the rupee against the currencies in which we invoice",
+      "the availability and cost of operators trained on computer-controlled machine tools",
+      "the cost and availability of working capital finance, given the working-capital intensity of our operations",
+      "changes in the regulatory and taxation regime applicable to the automotive component sector"
+    ],
+    "mdnaNotes": {
+      "Revenue from operations": "The increase was driven by higher volumes from existing platform programmes following the commissioning of additional machining capacity, together with a higher share of export orders.",
+      "Other income": "The movement reflects higher interest earned on fixed deposits and a larger net foreign exchange gain on export receivables.",
+      "Cost of materials consumed": "Materials cost moved broadly in line with volumes; steel and aluminium bar-stock prices were largely passed through under the price-adjustment provisions in our principal customer contracts.",
+      "Changes in inventories of finished goods and work-in-progress": "The build-up reflects higher work-in-progress held against confirmed order releases scheduled for delivery in the following quarter.",
+      "Employee benefits expense": "The increase reflects headcount growth from 351 to 412 and an annual wage revision, partly offset by improved output per operator.",
+      "Other expenses": "Power and fuel and consumption of stores and spares rose with machine hours run; job-work charges increased as certain secondary operations were outsourced during the capacity ramp.",
+      "Finance costs": "Finance costs rose with higher average utilisation of working capital facilities to fund the increase in inventories and receivables.",
+      "Depreciation and amortisation expense": "The charge increased on account of machines commissioned during the year, depreciated on a pro-rata basis from the date each was put to use.",
+      "Restated profit for the year": "The improvement reflects operating leverage on a higher revenue base, partly offset by higher finance and depreciation charges arising from the capacity addition."
+    },
+    "relatedParty": {
+      "armsLengthConfirmed": true,
+      "auditCommitteeApproved": true,
+      "byPeriod": {"FY2026": 23.4, "FY2025": 33.46, "FY2024": 23.02},
+      "transactions": [
+        {"party": "Directors and key managerial personnel", "relationship": "Director / Key managerial personnel", "nature": "Remuneration to Directors and key managerial personnel", "byPeriod": {"FY2026": 18.6, "FY2025": 15.4, "FY2024": 12.8}},
+        {"party": "Nilesh Vaghasiya and Bhavika Vaghasiya", "relationship": "Promoters", "nature": "Rent paid to Promoters for factory premises", "byPeriod": {"FY2026": 4.8, "FY2025": 4.8, "FY2024": 4.2}},
+        {"party": "Nilesh Vaghasiya", "relationship": "Promoter", "nature": "Interest paid on unsecured loans from Promoters", "byPeriod": {"FY2026": 0.0, "FY2025": 0.86, "FY2024": 1.42}},
+        {"party": "Nilesh Vaghasiya", "relationship": "Promoter", "nature": "Repayment of unsecured loans from Promoters", "byPeriod": {"FY2026": 0.0, "FY2025": 12.4, "FY2024": 4.6}}
+      ]
+    },
+    "statements": {
+      "balanceSheet": {
+        "note": "1",
+        "title": "Restated Statement of Assets and Liabilities",
+        "rows": [
+          {
+            "particulars": "EQUITY AND LIABILITIES",
+            "emphasis": true
+          },
+          {
+            "particulars": "Shareholders' funds",
+            "indent": 1
+          },
+          {
+            "particulars": "Equity share capital",
+            "indent": 2,
+            "values": {
+              "FY2026": 165.0,
+              "FY2025": 160.0,
+              "FY2024": 160.0
+            }
+          },
+          {
+            "particulars": "Other equity",
+            "indent": 2,
+            "values": {
+              "FY2026": 243.17,
+              "FY2025": 129.35,
+              "FY2024": 61.24
+            }
+          },
+          {
+            "particulars": "Total equity",
+            "indent": 1,
+            "emphasis": true,
+            "values": {
+              "FY2026": 408.17,
+              "FY2025": 289.35,
+              "FY2024": 221.24
+            }
+          },
+          {
+            "particulars": "Non-current liabilities",
+            "indent": 1
+          },
+          {
+            "particulars": "Long-term borrowings",
+            "indent": 2,
+            "values": {
+              "FY2026": 128.4,
+              "FY2025": 118.6,
+              "FY2024": 104.1
+            }
+          },
+          {
+            "particulars": "Deferred tax liabilities (net)",
+            "indent": 2,
+            "values": {
+              "FY2026": 14.62,
+              "FY2025": 12.85,
+              "FY2024": 11.03
+            }
+          },
+          {
+            "particulars": "Long-term provisions",
+            "indent": 2,
+            "values": {
+              "FY2026": 8.24,
+              "FY2025": 6.91,
+              "FY2024": 5.78
+            }
+          },
+          {
+            "particulars": "Total non-current liabilities",
+            "indent": 1,
+            "emphasis": true,
+            "values": {
+              "FY2026": 151.26,
+              "FY2025": 138.36,
+              "FY2024": 120.91
+            }
+          },
+          {
+            "particulars": "Current liabilities",
+            "indent": 1
+          },
+          {
+            "particulars": "Short-term borrowings",
+            "indent": 2,
+            "values": {
+              "FY2026": 81.94,
+              "FY2025": 71.12,
+              "FY2024": 61.2
+            }
+          },
+          {
+            "particulars": "Trade payables",
+            "indent": 2,
+            "values": {
+              "FY2026": 186.35,
+              "FY2025": 152.48,
+              "FY2024": 128.94
+            }
+          },
+          {
+            "particulars": "Other current liabilities",
+            "indent": 2,
+            "values": {
+              "FY2026": 42.18,
+              "FY2025": 35.6,
+              "FY2024": 29.44
+            }
+          },
+          {
+            "particulars": "Short-term provisions",
+            "indent": 2,
+            "values": {
+              "FY2026": 12.76,
+              "FY2025": 10.22,
+              "FY2024": 8.61
+            }
+          },
+          {
+            "particulars": "Total current liabilities",
+            "indent": 1,
+            "emphasis": true,
+            "values": {
+              "FY2026": 323.23,
+              "FY2025": 269.42,
+              "FY2024": 228.19
+            }
+          },
+          {
+            "particulars": "TOTAL EQUITY AND LIABILITIES",
+            "emphasis": true,
+            "values": {
+              "FY2026": 882.66,
+              "FY2025": 697.13,
+              "FY2024": 570.34
+            }
+          },
+          {
+            "particulars": "ASSETS",
+            "emphasis": true
+          },
+          {
+            "particulars": "Non-current assets",
+            "indent": 1
+          },
+          {
+            "particulars": "Property, plant and equipment",
+            "indent": 2,
+            "values": {
+              "FY2026": 322.18,
+              "FY2025": 274.9,
+              "FY2024": 251.44
+            }
+          },
+          {
+            "particulars": "Capital work-in-progress",
+            "indent": 2,
+            "values": {
+              "FY2026": 28.6,
+              "FY2025": 12.4,
+              "FY2024": 18.2
+            }
+          },
+          {
+            "particulars": "Other intangible assets",
+            "indent": 2,
+            "values": {
+              "FY2026": 4.86,
+              "FY2025": 5.92,
+              "FY2024": 6.98
+            }
+          },
+          {
+            "particulars": "Other non-current assets",
+            "indent": 2,
+            "values": {
+              "FY2026": 16.42,
+              "FY2025": 13.86,
+              "FY2024": 11.3
+            }
+          },
+          {
+            "particulars": "Total non-current assets",
+            "indent": 1,
+            "emphasis": true,
+            "values": {
+              "FY2026": 372.06,
+              "FY2025": 307.08,
+              "FY2024": 287.92
+            }
+          },
+          {
+            "particulars": "Current assets",
+            "indent": 1
+          },
+          {
+            "particulars": "Inventories",
+            "indent": 2,
+            "values": {
+              "FY2026": 144.4,
+              "FY2025": 112.45,
+              "FY2024": 60.6
+            }
+          },
+          {
+            "particulars": "Trade receivables",
+            "indent": 2,
+            "values": {
+              "FY2026": 312.4,
+              "FY2025": 246.75,
+              "FY2024": 198.6
+            }
+          },
+          {
+            "particulars": "Cash and cash equivalents",
+            "indent": 2,
+            "values": {
+              "FY2026": 24.18,
+              "FY2025": 17.69,
+              "FY2024": 9.16
+            }
+          },
+          {
+            "particulars": "Short-term loans and advances",
+            "indent": 2,
+            "values": {
+              "FY2026": 18.66,
+              "FY2025": 8.62,
+              "FY2024": 8.48
+            }
+          },
+          {
+            "particulars": "Other current assets",
+            "indent": 2,
+            "values": {
+              "FY2026": 10.96,
+              "FY2025": 4.54,
+              "FY2024": 5.58
+            }
+          },
+          {
+            "particulars": "Total current assets",
+            "indent": 1,
+            "emphasis": true,
+            "values": {
+              "FY2026": 510.6,
+              "FY2025": 390.05,
+              "FY2024": 282.42
+            }
+          },
+          {
+            "particulars": "TOTAL ASSETS",
+            "emphasis": true,
+            "values": {
+              "FY2026": 882.66,
+              "FY2025": 697.13,
+              "FY2024": 570.34
+            }
+          }
+        ],
+        "footnotes": [
+          "The accompanying notes form an integral part of this restated statement."
+        ]
+      },
+      "profitAndLoss": {
+        "note": "2",
+        "title": "Restated Statement of Profit and Loss",
+        "rows": [
+          {
+            "particulars": "Revenue from operations",
+            "values": {
+              "FY2026": 1423.56,
+              "FY2025": 1187.2,
+              "FY2024": 978.44
+            }
+          },
+          {
+            "particulars": "Other income",
+            "values": {
+              "FY2026": 12.48,
+              "FY2025": 8.34,
+              "FY2024": 6.12
+            }
+          },
+          {
+            "particulars": "Total income",
+            "emphasis": true,
+            "values": {
+              "FY2026": 1436.04,
+              "FY2025": 1195.54,
+              "FY2024": 984.56
+            }
+          },
+          {
+            "particulars": "Expenses",
+            "emphasis": true
+          },
+          {
+            "particulars": "Cost of materials consumed",
+            "indent": 1,
+            "values": {
+              "FY2026": 812.44,
+              "FY2025": 682.3,
+              "FY2024": 566.18
+            }
+          },
+          {
+            "particulars": "Changes in inventories of finished goods and work-in-progress",
+            "indent": 1,
+            "values": {
+              "FY2026": -18.62,
+              "FY2025": -12.4,
+              "FY2024": -6.85
+            }
+          },
+          {
+            "particulars": "Employee benefits expense",
+            "indent": 1,
+            "values": {
+              "FY2026": 214.86,
+              "FY2025": 182.44,
+              "FY2024": 152.3
+            }
+          },
+          {
+            "particulars": "Other expenses",
+            "indent": 1,
+            "values": {
+              "FY2026": 233.19,
+              "FY2025": 195.54,
+              "FY2024": 151.74
+            }
+          },
+          {
+            "particulars": "Total expenses (before finance costs and depreciation)",
+            "emphasis": true,
+            "values": {
+              "FY2026": 1241.87,
+              "FY2025": 1047.88,
+              "FY2024": 863.37
+            }
+          },
+          {
+            "particulars": "Earnings before interest, tax, depreciation and amortisation (EBITDA)",
+            "emphasis": true,
+            "values": {
+              "FY2026": 181.69,
+              "FY2025": 139.32,
+              "FY2024": 115.07
+            }
+          },
+          {
+            "particulars": "Finance costs",
+            "values": {
+              "FY2026": 24.18,
+              "FY2025": 21.06,
+              "FY2024": 18.44
+            }
+          },
+          {
+            "particulars": "Depreciation and amortisation expense",
+            "values": {
+              "FY2026": 38.92,
+              "FY2025": 34.15,
+              "FY2024": 30.87
+            }
+          },
+          {
+            "particulars": "Restated profit before tax",
+            "emphasis": true,
+            "values": {
+              "FY2026": 131.07,
+              "FY2025": 92.45,
+              "FY2024": 71.88
+            }
+          },
+          {
+            "particulars": "Tax expense",
+            "emphasis": true
+          },
+          {
+            "particulars": "Current tax",
+            "indent": 1,
+            "values": {
+              "FY2026": 36.52,
+              "FY2025": 25.86,
+              "FY2024": 19.74
+            }
+          },
+          {
+            "particulars": "Deferred tax",
+            "indent": 1,
+            "values": {
+              "FY2026": -1.77,
+              "FY2025": -1.52,
+              "FY2024": -1.22
+            }
+          },
+          {
+            "particulars": "Total tax expense",
+            "emphasis": true,
+            "values": {
+              "FY2026": 34.75,
+              "FY2025": 24.34,
+              "FY2024": 18.52
+            }
+          },
+          {
+            "particulars": "Restated profit for the year",
+            "emphasis": true,
+            "values": {
+              "FY2026": 96.32,
+              "FY2025": 68.11,
+              "FY2024": 53.36
+            }
+          },
+          {
+            "particulars": "Restated basic earnings per equity share (₹)",
+            "values": {
+              "FY2026": 5.95,
+              "FY2025": 4.26,
+              "FY2024": 3.34
+            }
+          },
+          {
+            "particulars": "Restated diluted earnings per equity share (₹)",
+            "values": {
+              "FY2026": 5.95,
+              "FY2025": 4.26,
+              "FY2024": 3.34
+            }
+          }
+        ]
+      },
+      "cashFlow": {
+        "note": "3",
+        "title": "Restated Statement of Cash Flows",
+        "rows": [
+          {
+            "particulars": "Restated profit before tax",
+            "values": {
+              "FY2026": 131.07,
+              "FY2025": 92.45,
+              "FY2024": 71.88
+            }
+          },
+          {
+            "particulars": "Adjustments for",
+            "emphasis": true
+          },
+          {
+            "particulars": "Depreciation and amortisation expense",
+            "indent": 1,
+            "values": {
+              "FY2026": 38.92,
+              "FY2025": 34.15,
+              "FY2024": 30.87
+            }
+          },
+          {
+            "particulars": "Finance costs",
+            "indent": 1,
+            "values": {
+              "FY2026": 24.18,
+              "FY2025": 21.06,
+              "FY2024": 18.44
+            }
+          },
+          {
+            "particulars": "Interest income",
+            "indent": 1,
+            "values": {
+              "FY2026": -4.62,
+              "FY2025": -3.18,
+              "FY2024": -2.4
+            }
+          },
+          {
+            "particulars": "Operating profit before working capital changes",
+            "emphasis": true,
+            "values": {
+              "FY2026": 189.55,
+              "FY2025": 144.48,
+              "FY2024": 118.79
+            }
+          },
+          {
+            "particulars": "Changes in working capital",
+            "emphasis": true
+          },
+          {
+            "particulars": "(Increase) in trade receivables",
+            "indent": 1,
+            "values": {
+              "FY2026": -65.65,
+              "FY2025": -48.15,
+              "FY2024": -34.2
+            }
+          },
+          {
+            "particulars": "(Increase) in inventories",
+            "indent": 1,
+            "values": {
+              "FY2026": -31.95,
+              "FY2025": -51.85,
+              "FY2024": -8.42
+            }
+          },
+          {
+            "particulars": "Increase in trade payables",
+            "indent": 1,
+            "values": {
+              "FY2026": 33.87,
+              "FY2025": 23.54,
+              "FY2024": 18.6
+            }
+          },
+          {
+            "particulars": "Increase in other liabilities and provisions",
+            "indent": 1,
+            "values": {
+              "FY2026": 11.86,
+              "FY2025": 9.66,
+              "FY2024": 7.34
+            }
+          },
+          {
+            "particulars": "Cash generated from operations",
+            "emphasis": true,
+            "values": {
+              "FY2026": 137.68,
+              "FY2025": 77.68,
+              "FY2024": 102.11
+            }
+          },
+          {
+            "particulars": "Income taxes paid",
+            "indent": 1,
+            "values": {
+              "FY2026": -53.47,
+              "FY2025": -16.66,
+              "FY2024": -53.34
+            }
+          },
+          {
+            "particulars": "Net cash generated from operating activities",
+            "emphasis": true,
+            "values": {
+              "FY2026": 84.21,
+              "FY2025": 61.02,
+              "FY2024": 48.77
+            }
+          },
+          {
+            "particulars": "Purchase of property, plant and equipment and CWIP",
+            "indent": 1,
+            "values": {
+              "FY2026": -101.07,
+              "FY2025": -47.56,
+              "FY2024": -54.53
+            }
+          },
+          {
+            "particulars": "Interest received",
+            "indent": 1,
+            "values": {
+              "FY2026": 4.62,
+              "FY2025": 3.18,
+              "FY2024": 2.4
+            }
+          },
+          {
+            "particulars": "Net cash used in investing activities",
+            "emphasis": true,
+            "values": {
+              "FY2026": -96.45,
+              "FY2025": -44.38,
+              "FY2024": -52.13
+            }
+          },
+          {
+            "particulars": "Proceeds from issue of equity share capital",
+            "indent": 1,
+            "values": {
+              "FY2026": 22.5,
+              "FY2025": 0.0,
+              "FY2024": 0.0
+            }
+          },
+          {
+            "particulars": "Net proceeds from / (repayment of) borrowings",
+            "indent": 1,
+            "values": {
+              "FY2026": 20.41,
+              "FY2025": 12.95,
+              "FY2024": 25.29
+            }
+          },
+          {
+            "particulars": "Finance costs paid",
+            "indent": 1,
+            "values": {
+              "FY2026": -24.18,
+              "FY2025": -21.06,
+              "FY2024": -18.44
+            }
+          },
+          {
+            "particulars": "Net cash generated from / (used in) financing activities",
+            "emphasis": true,
+            "values": {
+              "FY2026": 18.73,
+              "FY2025": -8.11,
+              "FY2024": 6.85
+            }
+          },
+          {
+            "particulars": "Net increase in cash and cash equivalents",
+            "emphasis": true,
+            "values": {
+              "FY2026": 6.49,
+              "FY2025": 8.53,
+              "FY2024": 3.49
+            }
+          },
+          {
+            "particulars": "Cash and cash equivalents at the beginning of the year",
+            "values": {
+              "FY2026": 17.69,
+              "FY2025": 9.16,
+              "FY2024": 5.67
+            }
+          },
+          {
+            "particulars": "Cash and cash equivalents at the end of the year",
+            "emphasis": true,
+            "values": {
+              "FY2026": 24.18,
+              "FY2025": 17.69,
+              "FY2024": 9.16
+            }
+          }
+        ]
+      }
+    },
+    "annexures": [
+      {
+        "note": "4",
+        "title": "Share Capital",
+        "rows": [
+          {
+            "particulars": "Authorised share capital",
+            "emphasis": true
+          },
+          {
+            "particulars": "25,000,000 equity shares of ₹10 each",
+            "indent": 1,
+            "values": {
+              "FY2026": 250.0,
+              "FY2025": 250.0,
+              "FY2024": 250.0
+            }
+          },
+          {
+            "particulars": "Issued, subscribed and fully paid-up",
+            "emphasis": true
+          },
+          {
+            "particulars": "16,500,000 (FY2025 and FY2024: 16,000,000) equity shares of ₹10 each",
+            "indent": 1,
+            "values": {
+              "FY2026": 165.0,
+              "FY2025": 160.0,
+              "FY2024": 160.0
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 165.0,
+              "FY2025": 160.0,
+              "FY2024": 160.0
+            }
+          }
+        ],
+        "footnotes": [
+          "During Fiscal 2026 our Company allotted 500,000 equity shares of ₹10 each at a premium of ₹35 per share pursuant to a preferential allotment, aggregating ₹22.50 million.",
+          "There are no shares reserved for issue under options or contracts as at March 31, 2026."
+        ]
+      },
+      {
+        "note": "5",
+        "title": "Reconciliation of the Number of Shares Outstanding",
+        "unit": "number of shares",
+        "rows": [
+          {
+            "particulars": "At the beginning of the year",
+            "values": {
+              "FY2026": 16000000,
+              "FY2025": 16000000,
+              "FY2024": 16000000
+            }
+          },
+          {
+            "particulars": "Add: shares issued during the year",
+            "indent": 1,
+            "values": {
+              "FY2026": 500000,
+              "FY2025": 0,
+              "FY2024": 0
+            }
+          },
+          {
+            "particulars": "At the end of the year",
+            "emphasis": true,
+            "values": {
+              "FY2026": 16500000,
+              "FY2025": 16000000,
+              "FY2024": 16000000
+            }
+          }
+        ]
+      },
+      {
+        "note": "6",
+        "title": "Shareholders Holding More Than 5% of the Equity Shares",
+        "unit": "%",
+        "rows": [
+          {
+            "particulars": "Nilesh Vaghasiya",
+            "values": {
+              "FY2026": 58.18,
+              "FY2025": 60.0,
+              "FY2024": 60.0
+            }
+          },
+          {
+            "particulars": "Bhavika Vaghasiya",
+            "values": {
+              "FY2026": 19.09,
+              "FY2025": 19.69,
+              "FY2024": 19.69
+            }
+          },
+          {
+            "particulars": "Vaghasiya Family Trust",
+            "values": {
+              "FY2026": 12.73,
+              "FY2025": 13.13,
+              "FY2024": 13.13
+            }
+          }
+        ]
+      },
+      {
+        "note": "7",
+        "title": "Other Equity",
+        "rows": [
+          {
+            "particulars": "Securities premium",
+            "emphasis": true
+          },
+          {
+            "particulars": "Opening balance",
+            "indent": 1,
+            "values": {
+              "FY2026": 0.0,
+              "FY2025": 0.0,
+              "FY2024": 0.0
+            }
+          },
+          {
+            "particulars": "Add: premium on shares issued during the year",
+            "indent": 1,
+            "values": {
+              "FY2026": 17.5,
+              "FY2025": 0.0,
+              "FY2024": 0.0
+            }
+          },
+          {
+            "particulars": "Closing balance",
+            "indent": 1,
+            "emphasis": true,
+            "values": {
+              "FY2026": 17.5,
+              "FY2025": 0.0,
+              "FY2024": 0.0
+            }
+          },
+          {
+            "particulars": "Retained earnings",
+            "emphasis": true
+          },
+          {
+            "particulars": "Opening balance",
+            "indent": 1,
+            "values": {
+              "FY2026": 129.35,
+              "FY2025": 61.24,
+              "FY2024": 7.88
+            }
+          },
+          {
+            "particulars": "Add: restated profit for the year",
+            "indent": 1,
+            "values": {
+              "FY2026": 96.32,
+              "FY2025": 68.11,
+              "FY2024": 53.36
+            }
+          },
+          {
+            "particulars": "Closing balance",
+            "indent": 1,
+            "emphasis": true,
+            "values": {
+              "FY2026": 225.67,
+              "FY2025": 129.35,
+              "FY2024": 61.24
+            }
+          },
+          {
+            "particulars": "Total other equity",
+            "emphasis": true,
+            "values": {
+              "FY2026": 243.17,
+              "FY2025": 129.35,
+              "FY2024": 61.24
+            }
+          }
+        ]
+      },
+      {
+        "note": "8",
+        "title": "Long-term Borrowings",
+        "rows": [
+          {
+            "particulars": "Secured",
+            "emphasis": true
+          },
+          {
+            "particulars": "Term loans from banks",
+            "indent": 1,
+            "values": {
+              "FY2026": 118.4,
+              "FY2025": 108.6,
+              "FY2024": 96.1
+            }
+          },
+          {
+            "particulars": "Vehicle and equipment loans",
+            "indent": 1,
+            "values": {
+              "FY2026": 10.0,
+              "FY2025": 10.0,
+              "FY2024": 8.0
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 128.4,
+              "FY2025": 118.6,
+              "FY2024": 104.1
+            }
+          }
+        ],
+        "footnotes": [
+          "Term loans from banks are secured by a first charge over the Company's movable and immovable fixed assets and by the personal guarantees of our Promoters, and carry interest at rates ranging from 8.65% to 10.20% per annum."
+        ]
+      },
+      {
+        "note": "9",
+        "title": "Short-term Borrowings",
+        "rows": [
+          {
+            "particulars": "Secured",
+            "emphasis": true
+          },
+          {
+            "particulars": "Cash credit and working capital demand loans from banks",
+            "indent": 1,
+            "values": {
+              "FY2026": 81.94,
+              "FY2025": 71.12,
+              "FY2024": 61.2
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 81.94,
+              "FY2025": 71.12,
+              "FY2024": 61.2
+            }
+          }
+        ],
+        "footnotes": [
+          "Working capital facilities are secured by hypothecation of inventories and book debts and are repayable on demand."
+        ]
+      },
+      {
+        "note": "10",
+        "title": "Deferred Tax Liabilities (Net)",
+        "rows": [
+          {
+            "particulars": "Deferred tax liability on depreciation and amortisation",
+            "values": {
+              "FY2026": 19.84,
+              "FY2025": 17.42,
+              "FY2024": 15.06
+            }
+          },
+          {
+            "particulars": "Less: deferred tax asset on employee benefits and provisions",
+            "indent": 1,
+            "values": {
+              "FY2026": -5.22,
+              "FY2025": -4.57,
+              "FY2024": -4.03
+            }
+          },
+          {
+            "particulars": "Deferred tax liabilities (net)",
+            "emphasis": true,
+            "values": {
+              "FY2026": 14.62,
+              "FY2025": 12.85,
+              "FY2024": 11.03
+            }
+          }
+        ]
+      },
+      {
+        "note": "11",
+        "title": "Provisions",
+        "rows": [
+          {
+            "particulars": "Long-term provisions",
+            "emphasis": true
+          },
+          {
+            "particulars": "Provision for gratuity",
+            "indent": 1,
+            "values": {
+              "FY2026": 6.48,
+              "FY2025": 5.42,
+              "FY2024": 4.55
+            }
+          },
+          {
+            "particulars": "Provision for leave encashment",
+            "indent": 1,
+            "values": {
+              "FY2026": 1.76,
+              "FY2025": 1.49,
+              "FY2024": 1.23
+            }
+          },
+          {
+            "particulars": "Total long-term provisions",
+            "emphasis": true,
+            "values": {
+              "FY2026": 8.24,
+              "FY2025": 6.91,
+              "FY2024": 5.78
+            }
+          },
+          {
+            "particulars": "Short-term provisions",
+            "emphasis": true
+          },
+          {
+            "particulars": "Provision for employee benefits",
+            "indent": 1,
+            "values": {
+              "FY2026": 4.92,
+              "FY2025": 3.86,
+              "FY2024": 3.24
+            }
+          },
+          {
+            "particulars": "Provision for taxation (net of advance tax)",
+            "indent": 1,
+            "values": {
+              "FY2026": 7.84,
+              "FY2025": 6.36,
+              "FY2024": 5.37
+            }
+          },
+          {
+            "particulars": "Total short-term provisions",
+            "emphasis": true,
+            "values": {
+              "FY2026": 12.76,
+              "FY2025": 10.22,
+              "FY2024": 8.61
+            }
+          }
+        ]
+      },
+      {
+        "note": "12",
+        "title": "Trade Payables",
+        "rows": [
+          {
+            "particulars": "Total outstanding dues of micro and small enterprises",
+            "values": {
+              "FY2026": 31.68,
+              "FY2025": 24.4,
+              "FY2024": 19.34
+            }
+          },
+          {
+            "particulars": "Total outstanding dues of creditors other than micro and small enterprises",
+            "values": {
+              "FY2026": 154.67,
+              "FY2025": 128.08,
+              "FY2024": 109.6
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 186.35,
+              "FY2025": 152.48,
+              "FY2024": 128.94
+            }
+          }
+        ]
+      },
+      {
+        "note": "13",
+        "title": "Trade Payables Ageing",
+        "rows": [
+          {
+            "particulars": "Less than 1 year",
+            "values": {
+              "FY2026": 171.44,
+              "FY2025": 141.86,
+              "FY2024": 120.12
+            }
+          },
+          {
+            "particulars": "1 to 2 years",
+            "values": {
+              "FY2026": 11.62,
+              "FY2025": 8.24,
+              "FY2024": 6.48
+            }
+          },
+          {
+            "particulars": "2 to 3 years",
+            "values": {
+              "FY2026": 2.48,
+              "FY2025": 1.86,
+              "FY2024": 1.54
+            }
+          },
+          {
+            "particulars": "More than 3 years",
+            "values": {
+              "FY2026": 0.81,
+              "FY2025": 0.52,
+              "FY2024": 0.8
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 186.35,
+              "FY2025": 152.48,
+              "FY2024": 128.94
+            }
+          }
+        ]
+      },
+      {
+        "note": "14",
+        "title": "Other Current Liabilities",
+        "rows": [
+          {
+            "particulars": "Current maturities of long-term borrowings",
+            "values": {
+              "FY2026": 26.42,
+              "FY2025": 22.18,
+              "FY2024": 18.4
+            }
+          },
+          {
+            "particulars": "Statutory dues payable",
+            "values": {
+              "FY2026": 9.86,
+              "FY2025": 8.24,
+              "FY2024": 6.92
+            }
+          },
+          {
+            "particulars": "Advances from customers",
+            "values": {
+              "FY2026": 5.9,
+              "FY2025": 5.18,
+              "FY2024": 4.12
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 42.18,
+              "FY2025": 35.6,
+              "FY2024": 29.44
+            }
+          }
+        ]
+      },
+      {
+        "note": "15",
+        "title": "Property, Plant and Equipment",
+        "rows": [
+          {
+            "particulars": "Gross block",
+            "emphasis": true
+          },
+          {
+            "particulars": "Freehold land",
+            "indent": 1,
+            "values": {
+              "FY2026": 42.6,
+              "FY2025": 42.6,
+              "FY2024": 42.6
+            }
+          },
+          {
+            "particulars": "Factory buildings",
+            "indent": 1,
+            "values": {
+              "FY2026": 118.44,
+              "FY2025": 104.2,
+              "FY2024": 98.6
+            }
+          },
+          {
+            "particulars": "Plant and machinery",
+            "indent": 1,
+            "values": {
+              "FY2026": 316.85,
+              "FY2025": 248.6,
+              "FY2024": 214.4
+            }
+          },
+          {
+            "particulars": "Furniture, fixtures and office equipment",
+            "indent": 1,
+            "values": {
+              "FY2026": 18.62,
+              "FY2025": 15.4,
+              "FY2024": 13.86
+            }
+          },
+          {
+            "particulars": "Vehicles",
+            "indent": 1,
+            "values": {
+              "FY2026": 22.4,
+              "FY2025": 19.8,
+              "FY2024": 16.2
+            }
+          },
+          {
+            "particulars": "Total gross block",
+            "emphasis": true,
+            "values": {
+              "FY2026": 518.91,
+              "FY2025": 430.6,
+              "FY2024": 385.66
+            }
+          },
+          {
+            "particulars": "Less: accumulated depreciation",
+            "values": {
+              "FY2026": -196.73,
+              "FY2025": -155.7,
+              "FY2024": -134.22
+            }
+          },
+          {
+            "particulars": "Net block",
+            "emphasis": true,
+            "values": {
+              "FY2026": 322.18,
+              "FY2025": 274.9,
+              "FY2024": 251.44
+            }
+          }
+        ]
+      },
+      {
+        "note": "16",
+        "title": "Other Intangible Assets",
+        "rows": [
+          {
+            "particulars": "Gross block — computer software and design licences",
+            "values": {
+              "FY2026": 12.84,
+              "FY2025": 12.84,
+              "FY2024": 12.84
+            }
+          },
+          {
+            "particulars": "Less: accumulated amortisation",
+            "indent": 1,
+            "values": {
+              "FY2026": -7.98,
+              "FY2025": -6.92,
+              "FY2024": -5.86
+            }
+          },
+          {
+            "particulars": "Net block",
+            "emphasis": true,
+            "values": {
+              "FY2026": 4.86,
+              "FY2025": 5.92,
+              "FY2024": 6.98
+            }
+          }
+        ]
+      },
+      {
+        "note": "17",
+        "title": "Inventories",
+        "rows": [
+          {
+            "particulars": "Raw materials and components",
+            "values": {
+              "FY2026": 62.4,
+              "FY2025": 48.86,
+              "FY2024": 26.44
+            }
+          },
+          {
+            "particulars": "Work-in-progress",
+            "values": {
+              "FY2026": 48.62,
+              "FY2025": 36.14,
+              "FY2024": 18.6
+            }
+          },
+          {
+            "particulars": "Finished goods",
+            "values": {
+              "FY2026": 28.44,
+              "FY2025": 22.3,
+              "FY2024": 12.42
+            }
+          },
+          {
+            "particulars": "Stores, spares and consumables",
+            "values": {
+              "FY2026": 4.94,
+              "FY2025": 5.15,
+              "FY2024": 3.14
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 144.4,
+              "FY2025": 112.45,
+              "FY2024": 60.6
+            }
+          }
+        ],
+        "footnotes": [
+          "Inventories are carried at the lower of cost and net realisable value."
+        ]
+      },
+      {
+        "note": "18",
+        "title": "Trade Receivables",
+        "rows": [
+          {
+            "particulars": "Undisputed — considered good",
+            "values": {
+              "FY2026": 308.92,
+              "FY2025": 243.86,
+              "FY2024": 196.14
+            }
+          },
+          {
+            "particulars": "Undisputed — considered doubtful",
+            "values": {
+              "FY2026": 6.84,
+              "FY2025": 4.62,
+              "FY2024": 3.48
+            }
+          },
+          {
+            "particulars": "Less: allowance for expected credit loss",
+            "indent": 1,
+            "values": {
+              "FY2026": -3.36,
+              "FY2025": -1.73,
+              "FY2024": -1.02
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 312.4,
+              "FY2025": 246.75,
+              "FY2024": 198.6
+            }
+          }
+        ]
+      },
+      {
+        "note": "19",
+        "title": "Trade Receivables Ageing",
+        "rows": [
+          {
+            "particulars": "Less than 6 months",
+            "values": {
+              "FY2026": 268.44,
+              "FY2025": 214.62,
+              "FY2024": 172.86
+            }
+          },
+          {
+            "particulars": "6 months to 1 year",
+            "values": {
+              "FY2026": 32.18,
+              "FY2025": 24.4,
+              "FY2024": 19.62
+            }
+          },
+          {
+            "particulars": "1 to 2 years",
+            "values": {
+              "FY2026": 10.42,
+              "FY2025": 6.18,
+              "FY2024": 4.62
+            }
+          },
+          {
+            "particulars": "2 to 3 years",
+            "values": {
+              "FY2026": 3.62,
+              "FY2025": 2.44,
+              "FY2024": 1.86
+            }
+          },
+          {
+            "particulars": "More than 3 years",
+            "values": {
+              "FY2026": 1.1,
+              "FY2025": 0.84,
+              "FY2024": 0.66
+            }
+          },
+          {
+            "particulars": "Less: allowance for expected credit loss",
+            "indent": 1,
+            "values": {
+              "FY2026": -3.36,
+              "FY2025": -1.73,
+              "FY2024": -1.02
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 312.4,
+              "FY2025": 246.75,
+              "FY2024": 198.6
+            }
+          }
+        ],
+        "footnotes": [
+          "Days of sales outstanding were 80 days, 76 days and 74 days for Fiscals 2026, 2025 and 2024 respectively, computed on closing trade receivables and revenue from operations."
+        ]
+      },
+      {
+        "note": "20",
+        "title": "Cash and Cash Equivalents",
+        "rows": [
+          {
+            "particulars": "Balances with banks in current accounts",
+            "values": {
+              "FY2026": 18.46,
+              "FY2025": 13.24,
+              "FY2024": 6.82
+            }
+          },
+          {
+            "particulars": "Fixed deposits with original maturity of less than 3 months",
+            "values": {
+              "FY2026": 5.2,
+              "FY2025": 4.1,
+              "FY2024": 2.1
+            }
+          },
+          {
+            "particulars": "Cash on hand",
+            "values": {
+              "FY2026": 0.52,
+              "FY2025": 0.35,
+              "FY2024": 0.24
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 24.18,
+              "FY2025": 17.69,
+              "FY2024": 9.16
+            }
+          }
+        ]
+      },
+      {
+        "note": "21",
+        "title": "Revenue from Operations",
+        "rows": [
+          {
+            "particulars": "Sale of manufactured goods",
+            "values": {
+              "FY2026": 1386.24,
+              "FY2025": 1156.4,
+              "FY2024": 952.86
+            }
+          },
+          {
+            "particulars": "Job-work and machining income",
+            "values": {
+              "FY2026": 31.42,
+              "FY2025": 26.6,
+              "FY2024": 22.18
+            }
+          },
+          {
+            "particulars": "Sale of scrap",
+            "values": {
+              "FY2026": 5.9,
+              "FY2025": 4.2,
+              "FY2024": 3.4
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 1423.56,
+              "FY2025": 1187.2,
+              "FY2024": 978.44
+            }
+          }
+        ]
+      },
+      {
+        "note": "22",
+        "title": "Revenue by Geography",
+        "rows": [
+          {
+            "particulars": "Within India",
+            "values": {
+              "FY2026": 1096.14,
+              "FY2025": 942.86,
+              "FY2024": 803.24
+            }
+          },
+          {
+            "particulars": "Outside India",
+            "values": {
+              "FY2026": 327.42,
+              "FY2025": 244.34,
+              "FY2024": 175.2
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 1423.56,
+              "FY2025": 1187.2,
+              "FY2024": 978.44
+            }
+          }
+        ]
+      },
+      {
+        "note": "23",
+        "title": "Other Income",
+        "rows": [
+          {
+            "particulars": "Interest income on fixed deposits",
+            "values": {
+              "FY2026": 4.62,
+              "FY2025": 3.18,
+              "FY2024": 2.4
+            }
+          },
+          {
+            "particulars": "Foreign exchange gain (net)",
+            "values": {
+              "FY2026": 5.86,
+              "FY2025": 3.42,
+              "FY2024": 2.44
+            }
+          },
+          {
+            "particulars": "Duty drawback and export incentives",
+            "values": {
+              "FY2026": 2.0,
+              "FY2025": 1.74,
+              "FY2024": 1.28
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 12.48,
+              "FY2025": 8.34,
+              "FY2024": 6.12
+            }
+          }
+        ]
+      },
+      {
+        "note": "24",
+        "title": "Cost of Materials Consumed",
+        "rows": [
+          {
+            "particulars": "Opening stock of raw materials",
+            "values": {
+              "FY2026": 48.86,
+              "FY2025": 26.44,
+              "FY2024": 21.6
+            }
+          },
+          {
+            "particulars": "Add: purchases during the year",
+            "values": {
+              "FY2026": 825.98,
+              "FY2025": 704.72,
+              "FY2024": 571.02
+            }
+          },
+          {
+            "particulars": "Less: closing stock of raw materials",
+            "indent": 1,
+            "values": {
+              "FY2026": -62.4,
+              "FY2025": -48.86,
+              "FY2024": -26.44
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 812.44,
+              "FY2025": 682.3,
+              "FY2024": 566.18
+            }
+          }
+        ]
+      },
+      {
+        "note": "25",
+        "title": "Employee Benefits Expense",
+        "rows": [
+          {
+            "particulars": "Salaries, wages and bonus",
+            "values": {
+              "FY2026": 186.42,
+              "FY2025": 158.6,
+              "FY2024": 132.44
+            }
+          },
+          {
+            "particulars": "Contribution to provident and other funds",
+            "values": {
+              "FY2026": 18.86,
+              "FY2025": 15.94,
+              "FY2024": 13.28
+            }
+          },
+          {
+            "particulars": "Gratuity and leave encashment",
+            "values": {
+              "FY2026": 4.36,
+              "FY2025": 3.62,
+              "FY2024": 2.98
+            }
+          },
+          {
+            "particulars": "Staff welfare expenses",
+            "values": {
+              "FY2026": 5.22,
+              "FY2025": 4.28,
+              "FY2024": 3.6
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 214.86,
+              "FY2025": 182.44,
+              "FY2024": 152.3
+            }
+          }
+        ]
+      },
+      {
+        "note": "26",
+        "title": "Other Expenses",
+        "rows": [
+          {
+            "particulars": "Power and fuel",
+            "values": {
+              "FY2026": 78.42,
+              "FY2025": 66.2,
+              "FY2024": 51.86
+            }
+          },
+          {
+            "particulars": "Consumption of stores and spares",
+            "values": {
+              "FY2026": 44.86,
+              "FY2025": 37.42,
+              "FY2024": 29.6
+            }
+          },
+          {
+            "particulars": "Job-work charges",
+            "values": {
+              "FY2026": 32.18,
+              "FY2025": 26.84,
+              "FY2024": 20.42
+            }
+          },
+          {
+            "particulars": "Repairs and maintenance",
+            "values": {
+              "FY2026": 21.44,
+              "FY2025": 18.62,
+              "FY2024": 14.86
+            }
+          },
+          {
+            "particulars": "Freight and forwarding",
+            "values": {
+              "FY2026": 18.86,
+              "FY2025": 15.4,
+              "FY2024": 12.18
+            }
+          },
+          {
+            "particulars": "Rent, rates and taxes",
+            "values": {
+              "FY2026": 9.62,
+              "FY2025": 8.24,
+              "FY2024": 6.86
+            }
+          },
+          {
+            "particulars": "Legal and professional fees",
+            "values": {
+              "FY2026": 8.44,
+              "FY2025": 6.92,
+              "FY2024": 5.44
+            }
+          },
+          {
+            "particulars": "Allowance for expected credit loss",
+            "values": {
+              "FY2026": 1.63,
+              "FY2025": 0.71,
+              "FY2024": 0.42
+            }
+          },
+          {
+            "particulars": "Payment to auditors",
+            "values": {
+              "FY2026": 1.2,
+              "FY2025": 1.0,
+              "FY2024": 0.85
+            }
+          },
+          {
+            "particulars": "Miscellaneous expenses",
+            "values": {
+              "FY2026": 16.54,
+              "FY2025": 14.19,
+              "FY2024": 9.25
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 233.19,
+              "FY2025": 195.54,
+              "FY2024": 151.74
+            }
+          }
+        ]
+      },
+      {
+        "note": "27",
+        "title": "Finance Costs",
+        "rows": [
+          {
+            "particulars": "Interest on term loans",
+            "values": {
+              "FY2026": 12.86,
+              "FY2025": 11.42,
+              "FY2024": 10.18
+            }
+          },
+          {
+            "particulars": "Interest on working capital facilities",
+            "values": {
+              "FY2026": 9.44,
+              "FY2025": 8.24,
+              "FY2024": 7.02
+            }
+          },
+          {
+            "particulars": "Other borrowing costs",
+            "values": {
+              "FY2026": 1.88,
+              "FY2025": 1.4,
+              "FY2024": 1.24
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 24.18,
+              "FY2025": 21.06,
+              "FY2024": 18.44
+            }
+          }
+        ]
+      },
+      {
+        "note": "28",
+        "title": "Earnings Per Equity Share",
+        "rows": [
+          {
+            "particulars": "Restated profit for the year (₹ million)",
+            "values": {
+              "FY2026": 96.32,
+              "FY2025": 68.11,
+              "FY2024": 53.36
+            }
+          },
+          {
+            "particulars": "Weighted average number of equity shares (number)",
+            "values": {
+              "FY2026": 16187671,
+              "FY2025": 16000000,
+              "FY2024": 16000000
+            }
+          },
+          {
+            "particulars": "Basic and diluted earnings per share (₹)",
+            "emphasis": true,
+            "values": {
+              "FY2026": 5.95,
+              "FY2025": 4.26,
+              "FY2024": 3.34
+            }
+          },
+          {
+            "particulars": "Face value per equity share (₹)",
+            "values": {
+              "FY2026": 10.0,
+              "FY2025": 10.0,
+              "FY2024": 10.0
+            }
+          }
+        ]
+      },
+      {
+        "note": "29",
+        "title": "Related Party Transactions",
+        "rows": [
+          {
+            "particulars": "Remuneration to Directors and key managerial personnel",
+            "values": {
+              "FY2026": 18.6,
+              "FY2025": 15.4,
+              "FY2024": 12.8
+            }
+          },
+          {
+            "particulars": "Rent paid to Promoters for factory premises",
+            "values": {
+              "FY2026": 4.8,
+              "FY2025": 4.8,
+              "FY2024": 4.2
+            }
+          },
+          {
+            "particulars": "Interest paid on unsecured loans from Promoters",
+            "values": {
+              "FY2026": 0.0,
+              "FY2025": 0.86,
+              "FY2024": 1.42
+            }
+          },
+          {
+            "particulars": "Repayment of unsecured loans from Promoters",
+            "values": {
+              "FY2026": 0.0,
+              "FY2025": 12.4,
+              "FY2024": 4.6
+            }
+          },
+          {
+            "particulars": "Total value of related party transactions",
+            "emphasis": true,
+            "values": {
+              "FY2026": 23.4,
+              "FY2025": 33.46,
+              "FY2024": 23.02
+            }
+          },
+          {
+            "particulars": "As a percentage of revenue from operations (%)",
+            "values": {
+              "FY2026": 1.64,
+              "FY2025": 2.82,
+              "FY2024": 2.35
+            }
+          }
+        ],
+        "footnotes": [
+          "All related party transactions were carried out on an arm's length basis and in the ordinary course of business, and were approved by the Audit Committee.",
+          "No loans from Promoters or members of the Promoter Group were outstanding as at March 31, 2026."
+        ]
+      },
+      {
+        "note": "30",
+        "title": "Contingent Liabilities and Commitments",
+        "rows": [
+          {
+            "particulars": "Contingent liabilities",
+            "emphasis": true
+          },
+          {
+            "particulars": "Disputed goods and services tax demands",
+            "indent": 1,
+            "values": {
+              "FY2026": 6.84,
+              "FY2025": 6.84,
+              "FY2024": 4.2
+            }
+          },
+          {
+            "particulars": "Disputed income tax demands",
+            "indent": 1,
+            "values": {
+              "FY2026": 3.42,
+              "FY2025": 3.42,
+              "FY2024": 3.42
+            }
+          },
+          {
+            "particulars": "Bank guarantees outstanding",
+            "indent": 1,
+            "values": {
+              "FY2026": 12.6,
+              "FY2025": 9.4,
+              "FY2024": 7.8
+            }
+          },
+          {
+            "particulars": "Total contingent liabilities",
+            "emphasis": true,
+            "values": {
+              "FY2026": 22.86,
+              "FY2025": 19.66,
+              "FY2024": 15.42
+            }
+          },
+          {
+            "particulars": "Commitments",
+            "emphasis": true
+          },
+          {
+            "particulars": "Estimated amount of contracts remaining to be executed on capital account",
+            "indent": 1,
+            "values": {
+              "FY2026": 64.2,
+              "FY2025": 18.4,
+              "FY2024": 26.8
+            }
+          }
+        ],
+        "footnotes": [
+          "Our Company has been advised that the disputed tax demands are not sustainable and no provision has been considered necessary."
+        ]
+      },
+      {
+        "note": "31",
+        "title": "Customer and Supplier Concentration",
+        "unit": "%",
+        "rows": [
+          {
+            "particulars": "Revenue from the largest customer",
+            "values": {
+              "FY2026": 18.4,
+              "FY2025": 21.6,
+              "FY2024": 24.2
+            }
+          },
+          {
+            "particulars": "Revenue from the top five customers",
+            "values": {
+              "FY2026": 52.6,
+              "FY2025": 58.4,
+              "FY2024": 63.8
+            }
+          },
+          {
+            "particulars": "Revenue from the top ten customers",
+            "values": {
+              "FY2026": 71.2,
+              "FY2025": 76.4,
+              "FY2024": 81.6
+            }
+          },
+          {
+            "particulars": "Purchases from the largest supplier",
+            "values": {
+              "FY2026": 14.2,
+              "FY2025": 16.8,
+              "FY2024": 18.4
+            }
+          },
+          {
+            "particulars": "Purchases from the top five suppliers",
+            "values": {
+              "FY2026": 41.6,
+              "FY2025": 46.2,
+              "FY2024": 51.4
+            }
+          }
+        ]
+      },
+      {
+        "note": "32",
+        "title": "Capacity Utilisation",
+        "rows": [
+          {
+            "particulars": "Installed capacity (machine hours)",
+            "values": {
+              "FY2026": 602000,
+              "FY2025": 497000,
+              "FY2024": 441000
+            }
+          },
+          {
+            "particulars": "Actual production (machine hours)",
+            "values": {
+              "FY2026": 486416,
+              "FY2025": 383690,
+              "FY2024": 330309
+            }
+          },
+          {
+            "particulars": "Capacity utilisation (%)",
+            "emphasis": true,
+            "values": {
+              "FY2026": 80.8,
+              "FY2025": 77.2,
+              "FY2024": 74.9
+            }
+          }
+        ]
+      },
+      {
+        "note": "33",
+        "title": "Accounting Ratios",
+        "rows": [
+          {
+            "particulars": "Current ratio (times)",
+            "values": {
+              "FY2026": 1.58,
+              "FY2025": 1.45,
+              "FY2024": 1.24
+            }
+          },
+          {
+            "particulars": "Debt-equity ratio (times)",
+            "values": {
+              "FY2026": 0.52,
+              "FY2025": 0.66,
+              "FY2024": 0.75
+            }
+          },
+          {
+            "particulars": "Debt service coverage ratio (times)",
+            "values": {
+              "FY2026": 2.86,
+              "FY2025": 2.42,
+              "FY2024": 2.18
+            }
+          },
+          {
+            "particulars": "Return on equity (%)",
+            "values": {
+              "FY2026": 23.6,
+              "FY2025": 23.54,
+              "FY2024": 24.12
+            }
+          },
+          {
+            "particulars": "Inventory turnover ratio (times)",
+            "values": {
+              "FY2026": 9.86,
+              "FY2025": 11.02,
+              "FY2024": 16.14
+            }
+          },
+          {
+            "particulars": "Trade receivables turnover ratio (times)",
+            "values": {
+              "FY2026": 4.56,
+              "FY2025": 4.81,
+              "FY2024": 4.93
+            }
+          },
+          {
+            "particulars": "Trade payables turnover ratio (times)",
+            "values": {
+              "FY2026": 4.36,
+              "FY2025": 4.47,
+              "FY2024": 4.39
+            }
+          },
+          {
+            "particulars": "Net capital turnover ratio (times)",
+            "values": {
+              "FY2026": 7.6,
+              "FY2025": 9.84,
+              "FY2024": 18.02
+            }
+          },
+          {
+            "particulars": "Net profit ratio (%)",
+            "values": {
+              "FY2026": 6.77,
+              "FY2025": 5.74,
+              "FY2024": 5.45
+            }
+          },
+          {
+            "particulars": "Return on capital employed (%)",
+            "values": {
+              "FY2026": 18.42,
+              "FY2025": 16.85,
+              "FY2024": 15.9
+            }
+          }
+        ]
+      },
+      {
+        "note": "34",
+        "title": "Statutory Dues — Employees' Provident Fund and State Insurance",
+        "rows": [
+          {
+            "particulars": "Employer contribution to provident fund",
+            "values": {
+              "FY2026": 14.86,
+              "FY2025": 12.62,
+              "FY2024": 10.48
+            }
+          },
+          {
+            "particulars": "Employer contribution to employees' state insurance",
+            "values": {
+              "FY2026": 4.0,
+              "FY2025": 3.32,
+              "FY2024": 2.8
+            }
+          },
+          {
+            "particulars": "Total",
+            "emphasis": true,
+            "values": {
+              "FY2026": 18.86,
+              "FY2025": 15.94,
+              "FY2024": 13.28
+            }
+          },
+          {
+            "particulars": "Number of months in which deposits were delayed (number)",
+            "values": {
+              "FY2026": 1,
+              "FY2025": 1,
+              "FY2024": 2
+            }
+          }
+        ],
+        "footnotes": [
+          "Month-wise details of contributions, including the number of days of delay, are set out in “Our Business — Details of Contributions to the Employees' Provident Fund (EPF) and the Employees' State Insurance Corporation (ESIC)”."
+        ]
+      },
+      {
+        "note": "35",
+        "title": "Segment Reporting",
+        "rows": [
+          {
+            "particulars": "Precision machined components — revenue",
+            "values": {
+              "FY2026": 1102.44,
+              "FY2025": 936.2,
+              "FY2024": 782.6
+            }
+          },
+          {
+            "particulars": "Precision machined components — segment result",
+            "indent": 1,
+            "values": {
+              "FY2026": 146.86,
+              "FY2025": 114.42,
+              "FY2024": 96.2
+            }
+          },
+          {
+            "particulars": "Tooling and fixtures — revenue",
+            "values": {
+              "FY2026": 321.12,
+              "FY2025": 251.0,
+              "FY2024": 195.84
+            }
+          },
+          {
+            "particulars": "Tooling and fixtures — segment result",
+            "indent": 1,
+            "values": {
+              "FY2026": 34.83,
+              "FY2025": 24.9,
+              "FY2024": 18.87
+            }
+          },
+          {
+            "particulars": "Total revenue",
+            "emphasis": true,
+            "values": {
+              "FY2026": 1423.56,
+              "FY2025": 1187.2,
+              "FY2024": 978.44
+            }
+          },
+          {
+            "particulars": "Total segment result (EBITDA)",
+            "emphasis": true,
+            "values": {
+              "FY2026": 181.69,
+              "FY2025": 139.32,
+              "FY2024": 115.07
+            }
+          }
+        ]
+      },
+      {"note": "36", "title": "Long-Term Loans and Advances", "rows": [{"particulars": "Security deposits with utilities and lessors", "values": {"FY2026": 9.03, "FY2025": 7.62, "FY2024": 6.22}}, {"particulars": "Capital advances to equipment suppliers", "values": {"FY2026": 4.93, "FY2025": 4.16, "FY2024": 3.39}}, {"particulars": "Advance income tax, net of provision", "values": {"FY2026": 2.46, "FY2025": 2.08, "FY2024": 1.69}}, {"particulars": "Total", "emphasis": true, "values": {"FY2026": 16.42, "FY2025": 13.86, "FY2024": 11.3}}]},
+      {"note": "37", "title": "Current Investments", "rows": [{"particulars": "Investments in mutual funds and other current investments", "values": {"FY2026": 0.0, "FY2025": 0.0, "FY2024": 0.0}}, {"particulars": "Total", "emphasis": true, "values": {"FY2026": 0.0, "FY2025": 0.0, "FY2024": 0.0}}], "footnotes": ["Our Company held no current investments as at the end of any period presented."]},
+      {"note": "38", "title": "Statement of Tax Shelter", "rows": [{"particulars": "Restated profit before tax", "values": {"FY2026": 131.07, "FY2025": 92.45, "FY2024": 71.88}}, {"particulars": "Statutory income tax rate applicable (%)", "values": {"FY2026": 25.168, "FY2025": 25.168, "FY2024": 25.168}}, {"particulars": "Tax at the statutory rate", "emphasis": true, "values": {"FY2026": 32.99, "FY2025": 23.27, "FY2024": 18.09}}, {"particulars": "Adjustments", "emphasis": true}, {"particulars": "Net effect of permanent differences, allowances and deductions", "indent": 1, "values": {"FY2026": 1.76, "FY2025": 1.07, "FY2024": 0.43}}, {"particulars": "Total tax expense as restated", "emphasis": true, "values": {"FY2026": 34.75, "FY2025": 24.34, "FY2024": 18.52}}, {"particulars": "Effective tax rate (%)", "emphasis": true, "values": {"FY2026": 26.51, "FY2025": 26.33, "FY2024": 25.77}}], "footnotes": ["The statutory rate is the rate applicable to a domestic company opting for the concessional regime, inclusive of surcharge and cess."]}
+    ]
   },
 
   "capitalStructure": {
     "authorizedCapitalMn": 250.0,
     "sharesOutstanding": 16500000,
+    "allConvertiblesConverted": true,
     "holders": [
-      { "name": "Nilesh Vaghasiya", "category": "promoter", "shares": 9600000, "isSellingShareholder": true, "waca": 2.86, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 2.86 },
-      { "name": "Bhavika Vaghasiya", "category": "promoter", "shares": 3150000, "isSellingShareholder": false, "waca": 1.95, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 1.95 },
+      {"name": "Nilesh Vaghasiya", "category": "promoter", "shares": 9600000, "isSellingShareholder": true, "waca": 2.86, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 2.86, "age": 51, "nationality": "Indian", "address": "12, Kalpataru Residency, University Road, Rajkot 360 005, Gujarat, India", "qualification": "Bachelor of Engineering (Mechanical), Saurashtra University", "experience": "Nilesh Vaghasiya founded our business in 2016 and has over 25 years of experience in precision machining and tooling. He is responsible for our overall strategy, our customer relationships and capital allocation, and has led the qualification of our manufacturing facility with tier-one automotive suppliers.", "dateOfAppointment": "2016-04-18", "otherDirectorships": ["Meridian Tooling Solutions Private Limited"], "shareholding": 9600000, "remunerationByPeriod": {"FY2026": 7.2, "FY2025": 6.0, "FY2024": 4.8}},
+      {"name": "Bhavika Vaghasiya", "category": "promoter", "shares": 3150000, "isSellingShareholder": false, "waca": 1.95, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 1.95, "age": 47, "nationality": "Indian", "address": "12, Kalpataru Residency, University Road, Rajkot 360 005, Gujarat, India", "qualification": "Master of Commerce, Saurashtra University", "experience": "Bhavika Vaghasiya oversees finance, procurement and administration. She has been associated with our Company since incorporation and is responsible for working capital management and supplier relationships.", "dateOfAppointment": "2016-04-18", "otherDirectorships": [], "shareholding": 3150000, "remunerationByPeriod": {"FY2026": 4.8, "FY2025": 4.2, "FY2024": 3.6}},
       { "name": "Vaghasiya Family Trust", "category": "promoter_group", "shares": 750000, "waca": 1.5 },
       { "name": "Ashwin Mehta", "category": "public", "shares": 900000, "waca": 12.4 },
       { "name": "Saurin Capital LLP", "category": "public", "shares": 600000, "waca": 18.75 },
       { "name": "Devanshi Patel", "category": "public", "shares": 500000, "waca": 12.4 },
       { "name": "Kalpesh Trivedi", "category": "public", "shares": 500000, "waca": 28.0 },
       { "name": "Riddhi Ventures Private Limited", "category": "public", "shares": 500000, "waca": 45.0, "sharesAcquiredLast1Yr": 500000, "wacaLast1Yr": 45.0 }
+    ],
+    "shareCapitalHistory": [
+      {
+        "date": "2016-04-18",
+        "shares": 100000,
+        "faceValue": 10.0,
+        "issuePrice": 10.0,
+        "nature": "Subscription to the Memorandum of Association",
+        "considerationKind": "cash",
+        "cumulativeShares": 100000
+      },
+      {
+        "date": "2017-09-22",
+        "shares": 900000,
+        "faceValue": 10.0,
+        "issuePrice": 10.0,
+        "nature": "Preferential allotment to the Promoters",
+        "considerationKind": "cash",
+        "cumulativeShares": 1000000
+      },
+      {
+        "date": "2019-03-14",
+        "shares": 1000000,
+        "faceValue": 10.0,
+        "issuePrice": 25.0,
+        "nature": "Preferential allotment",
+        "considerationKind": "cash",
+        "cumulativeShares": 2000000
+      },
+      {
+        "date": "2021-07-30",
+        "shares": 2000000,
+        "faceValue": 10.0,
+        "issuePrice": null,
+        "nature": "Bonus issue in the ratio 1:1",
+        "considerationKind": "bonus",
+        "cumulativeShares": 4000000
+      },
+      {
+        "date": "2023-06-12",
+        "shares": 4000000,
+        "faceValue": 10.0,
+        "issuePrice": null,
+        "nature": "Bonus issue in the ratio 1:1",
+        "considerationKind": "bonus",
+        "cumulativeShares": 8000000
+      },
+      {
+        "date": "2024-11-05",
+        "shares": 8000000,
+        "faceValue": 10.0,
+        "issuePrice": null,
+        "nature": "Bonus issue in the ratio 1:1",
+        "considerationKind": "bonus",
+        "cumulativeShares": 16000000
+      },
+      {
+        "date": "2025-11-14",
+        "shares": 500000,
+        "faceValue": 10.0,
+        "issuePrice": 45.0,
+        "nature": "Preferential allotment to Riddhi Ventures Private Limited",
+        "considerationKind": "cash",
+        "cumulativeShares": 16500000
+      }
     ],
     "corporateActions": [
       { "kind": "preferential", "date": "2025-11-14", "detail": "Preferential allotment of 500,000 Equity Shares of face value of ₹ 10 each at a price of ₹ 45 per Equity Share to Riddhi Ventures Private Limited" }
@@ -311,10 +3036,10 @@
     "directors": [
       { "name": "Nilesh Vaghasiya", "designation": "Chairman and Managing Director", "din": "07458213", "isKmp": true },
       { "name": "Bhavika Vaghasiya", "designation": "Whole-Time Director", "din": "07458227", "isKmp": true },
-      { "name": "Jayesh Dholakia", "designation": "Non-Executive Director", "din": "08114592" },
-      { "name": "Meera Shah", "designation": "Independent Director", "din": "09231184" },
-      { "name": "R. Krishnan", "designation": "Independent Director", "din": "06874451" },
-      { "name": "Paresh Gandhi", "designation": "Independent Director", "din": "08997263" }
+      {"name": "Jayesh Dholakia", "designation": "Non-Executive Director", "din": "08114592", "age": 58, "nationality": "Indian", "address": "7, Sardar Nagar, Rajkot 360 001, Gujarat, India", "qualification": "Bachelor of Commerce, Saurashtra University", "experience": "Jayesh Dholakia is a Non-Executive Director and has experience in industrial distribution in the Rajkot engineering cluster.", "dateOfAppointment": "2021-08-09", "otherDirectorships": [], "shareholding": 450000, "remunerationByPeriod": {}},
+      {"name": "Meera Shah", "designation": "Independent Director", "din": "09231184", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Chartered Accountant; Fellow member of the Institute of Chartered Accountants of India", "experience": "Meera Shah has over 20 years of experience in audit and financial reporting for manufacturing companies. She chairs our Audit Committee. She is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}},
+      {"name": "R. Krishnan", "designation": "Independent Director", "din": "06874451", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Master of Technology (Production Engineering), Indian Institute of Technology Madras", "experience": "R. Krishnan has over 30 years of experience in automotive component manufacturing and quality systems, including in supplier development for original equipment manufacturers. He is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}},
+      {"name": "Paresh Gandhi", "designation": "Independent Director", "din": "08997263", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Company Secretary; Bachelor of Laws, Gujarat University", "experience": "Paresh Gandhi advises listed companies on securities law and corporate governance and has served on the boards of two companies listed on the SME platform. He is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}}
     ],
     "kmp": [
       { "name": "Ketan Sanghvi", "designation": "Chief Financial Officer" },
@@ -326,6 +3051,11 @@
     "groupCompanies": [
       { "name": "Meridian Toolings LLP", "hasMaterialLitigation": false }
     ],
+    "committees": [
+      {"name": "Audit Committee", "constitutedOn": "2026-02-14", "members": [{"name": "Meera Shah", "role": "Chairperson"}, {"name": "R. Krishnan", "role": "Member"}, {"name": "Nilesh Vaghasiya", "role": "Member"}], "terms": "Oversight of the financial reporting process; recommendation of the appointment and remuneration of the statutory auditor; review of the Restated Financial Information; approval of related-party transactions; and review of the utilisation of the Net Proceeds."},
+      {"name": "Nomination and Remuneration Committee", "constitutedOn": "2026-02-14", "members": [{"name": "R. Krishnan", "role": "Chairperson"}, {"name": "Paresh Gandhi", "role": "Member"}, {"name": "Jayesh Dholakia", "role": "Member"}], "terms": "Formulation of the criteria for determining the qualifications, positive attributes and independence of a director, and recommendation of a policy on the remuneration of the directors, key managerial personnel and other employees."},
+      {"name": "Stakeholders' Relationship Committee", "constitutedOn": "2026-02-14", "members": [{"name": "Paresh Gandhi", "role": "Chairperson"}, {"name": "Bhavika Vaghasiya", "role": "Member"}], "terms": "Redressal of shareholder and investor complaints, including in relation to allotment of Equity Shares, transfer of shares and non-receipt of the allotment advice."}
+    ],
     "subsidiaries": []
   },
 
@@ -335,7 +3065,13 @@
         "kind": "capex",
         "particulars": "Funding capital expenditure towards purchase of additional CNC and VMC machines and construction of an additional manufacturing shed at our facility at Shapar-Veraval Industrial Area, Rajkot, Gujarat",
         "briefDescription": "In order to enhance our existing machining capacity and cater to committed platform programmes of our customers, we propose to install 24 additional CNC and VMC machines and construct an additional manufacturing shed of approximately 3,200 square metres at our existing facility.",
-        "amountMn": 212.4
+        "amountMn": 212.4,
+      "detail": {
+        "location": "Shapar-Veraval Industrial Area, Rajkot, Gujarat (existing owned premises)",
+        "capacityAdded": "24 additional CNC and VMC machines and approximately 3,200 square metres of additional covered manufacturing shed, taking installed capacity from 602,000 to approximately 890,000 machine hours per annum",
+        "basisOfEstimate": "Quotations dated May 12, 2026 obtained from three machine tool suppliers and a civil contractor estimate dated May 20, 2026; none of the quotations is from a related party",
+        "deploymentScheduleMn": { "FY2027": 148.68, "FY2028": 63.72 }
+      }
       },
       {
         "kind": "working_capital",
@@ -351,7 +3087,126 @@
       }
     ],
     "issueExpensesMn": null,
-    "monitoringAgencyRequired": false
+    "monitoringAgencyRequired": false,
+    "issueExpenses": [
+      {
+        "particulars": "Fees payable to the Book Running Lead Manager",
+        "amountMn": 13.85,
+        "pctOfTotalExpenses": 45.26,
+        "pctOfIssueSize": 3.08
+      },
+      {
+        "particulars": "Fees payable to the Registrar to the Issue",
+        "amountMn": 1.2,
+        "pctOfTotalExpenses": 3.92,
+        "pctOfIssueSize": 0.27
+      },
+      {
+        "particulars": "Fees payable to the legal counsel",
+        "amountMn": 2.4,
+        "pctOfTotalExpenses": 7.84,
+        "pctOfIssueSize": 0.53
+      },
+      {
+        "particulars": "Fees payable to the Statutory Auditor and the independent Chartered Accountant",
+        "amountMn": 3.1,
+        "pctOfTotalExpenses": 10.13,
+        "pctOfIssueSize": 0.69
+      },
+      {
+        "particulars": "Advertising, printing and stationery",
+        "amountMn": 2.85,
+        "pctOfTotalExpenses": 9.31,
+        "pctOfIssueSize": 0.63
+      },
+      {
+        "particulars": "Fees payable to the Market Maker (three-year obligation)",
+        "amountMn": 4.5,
+        "pctOfTotalExpenses": 14.71,
+        "pctOfIssueSize": 1.0
+      },
+      {
+        "particulars": "Regulatory, listing and depository fees",
+        "amountMn": 1.8,
+        "pctOfTotalExpenses": 5.88,
+        "pctOfIssueSize": 0.4
+      },
+      {
+        "particulars": "Miscellaneous expenses",
+        "amountMn": 0.9,
+        "pctOfTotalExpenses": 2.94,
+        "pctOfIssueSize": 0.2
+      }
+    ],
+    "appraisedBy": null,
+    "interimUse": "Pending utilisation for the purposes described above, our Company will deposit the Net Proceeds only in scheduled commercial banks included in the Second Schedule to the Reserve Bank of India Act, 1934. Our Company confirms that it shall not use the Net Proceeds for any investment in the equity markets, for the purchase of land, or for any speculative purpose.",
+    "bridgeFinancing": null,
+    "bankSanctionLetterDisclosed": null,
+    "merchantBankerFees": {
+      "fixedFeeMn": 8.50,
+      "successFeeMn": 4.25,
+      "otherFeeMn": 1.10,
+      "totalFeeMn": 13.85,
+      "feeDescription": "Payable to the Book Running Lead Manager under the engagement letter dated June 20, 2026, inclusive of advisory, due-diligence and documentation fees and exclusive of applicable taxes and out-of-pocket expenses."
+    }
+  },
+
+  "evidence": {
+    "certificates": [
+      {"id": "cert.peer-review", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/certificate/peer-review.pdf"},
+      {"id": "cert.restated-examination", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/certificate/restated-examination.pdf"},
+      {"id": "cert.share-capital-buildup", "status": "received", "dateOfIssue": "2026-07-02", "udin": "263506235342AMKQZR56", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/share-capital-buildup.pdf"},
+      {"id": "cert.waca", "status": "received", "dateOfIssue": "2026-07-02", "udin": "261957338191AMKQZR32", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/waca.pdf"},
+      {"id": "cert.promoter-contribution", "status": "received", "dateOfIssue": "2026-07-02", "udin": "261617669328AMKQZR69", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/promoter-contribution.pdf"},
+      {"id": "cert.basis-offer-price", "status": "received", "dateOfIssue": "2026-07-02", "udin": "262045300256AMKQZR04", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/basis-offer-price.pdf"},
+      {"id": "cert.financial-kpi", "status": "received", "dateOfIssue": "2026-07-02", "udin": "268266417797AMKQZR24", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/financial-kpi.pdf"},
+      {"id": "cert.operational-kpi", "status": "received", "dateOfIssue": "2026-07-02", "udin": "261034631895AMKQZR76", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/operational-kpi.pdf"},
+      {"id": "cert.related-party", "status": "received", "dateOfIssue": "2026-07-02", "udin": "266374597868AMKQZR82", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/certificate/related-party.pdf"},
+      {"id": "cert.no-material-developments", "status": "received", "dateOfIssue": "2026-07-02", "udin": "264394073330AMKQZR66", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/certificate/no-material-developments.pdf"},
+      {"id": "cert.indebtedness", "status": "received", "dateOfIssue": "2026-07-02", "udin": "264616427634AMKQZR71", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/certificate/indebtedness.pdf"},
+      {"id": "cert.msme-creditors", "status": "received", "dateOfIssue": "2026-07-02", "udin": "262903209590AMKQZR38", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/certificate/msme-creditors.pdf"},
+      {"id": "cert.accounting-policy-changes", "status": "received", "dateOfIssue": "2026-07-02", "udin": "262282207941AMKQZR66", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/certificate/accounting-policy-changes.pdf"},
+      {"id": "cert.issue-expenses", "status": "received", "dateOfIssue": "2026-07-02", "udin": "263735483380AMKQZR73", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/issue-expenses.pdf"},
+      {"id": "cert.source-deployment", "status": "received", "dateOfIssue": "2026-07-02", "udin": "263959727019AMKQZR35", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/source-deployment.pdf"},
+      {"id": "cert.working-capital", "status": "received", "dateOfIssue": "2026-07-02", "udin": "262491309537AMKQZR30", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/working-capital.pdf"},
+      {"id": "cert.group-companies", "status": "received", "dateOfIssue": "2026-07-02", "udin": "260678927964AMKQZR23", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/group-companies.pdf"},
+      {"id": "cert.insurance", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "M/s. Shah Mehta & Associates, Chartered Accountants", "reference": "VDR/certificate/insurance.pdf"},
+      {"id": "cert.tax-benefits", "status": "received", "dateOfIssue": "2026-07-02", "udin": "260729014360AMKQZR40", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/certificate/tax-benefits.pdf"},
+      {"id": "cert.eligibility", "status": "received", "dateOfIssue": "2026-07-02", "udin": "261611487261AMKQZR09", "issuedByName": "CS Ritu Bhansali, Practising Company Secretary", "reference": "VDR/certificate/eligibility.pdf"},
+      {"id": "cert.corporate-governance", "status": "received", "dateOfIssue": "2026-07-02", "udin": "266253455672AMKQZR64", "issuedByName": "CS Ritu Bhansali, Practising Company Secretary", "reference": "VDR/certificate/corporate-governance.pdf"},
+      {"id": "cert.independent-director-eligibility", "status": "received", "dateOfIssue": "2026-07-02", "udin": "262721781380AMKQZR53", "issuedByName": "CS Ritu Bhansali, Practising Company Secretary", "reference": "VDR/certificate/independent-director-eligibility.pdf"},
+      {"id": "cert.search-report", "status": "requested"},
+      {"id": "cert.litigation", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "CS Ritu Bhansali, Practising Company Secretary", "reference": "VDR/certificate/litigation.pdf"},
+      {"id": "cert.approvals", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "CS Ritu Bhansali, Practising Company Secretary", "reference": "VDR/certificate/approvals.pdf"},
+      {"id": "cert.due-diligence", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Anchor Capital Advisors Private Limited", "reference": "VDR/certificate/due-diligence.pdf"}
+    ],
+    "consents": [
+      {"id": "consent.auditor", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "M/s. Kothari & Vyas, Chartered Accountants", "reference": "VDR/consent/auditor.pdf"},
+      {"id": "consent.directors-promoters", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/consent/directors-promoters.pdf"},
+      {"id": "consent.intermediaries", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Anchor Capital Advisors Private Limited", "reference": "VDR/consent/intermediaries.pdf"},
+      {"id": "consent.industry-expert", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Third party", "reference": "VDR/consent/industry-expert.pdf"},
+      {"id": "consent.lenders", "status": "requested"}
+    ],
+    "agreements": [
+      {"id": "agr.issue", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Anchor Capital Advisors Private Limited", "reference": "VDR/agreement/issue.pdf"},
+      {"id": "agr.registrar", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Bigshare Services Private Limited", "reference": "VDR/agreement/registrar.pdf"},
+      {"id": "agr.market-making", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Anchor Capital Advisors Private Limited", "reference": "VDR/agreement/market-making.pdf"},
+      {"id": "agr.underwriting", "status": "not_started"},
+      {"id": "agr.banker", "status": "not_started"},
+      {"id": "agr.tripartite-nsdl", "status": "not_started"},
+      {"id": "agr.tripartite-cdsl", "status": "not_started"}
+    ],
+    "documents": [
+      {"id": "doc.coi", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/document/coi.pdf"},
+      {"id": "doc.moa-aoa", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/document/moa-aoa.pdf"},
+      {"id": "doc.board-resolution", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/document/board-resolution.pdf"},
+      {"id": "doc.shareholder-resolution", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/document/shareholder-resolution.pdf"},
+      {"id": "doc.audited-financials", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/document/audited-financials.pdf"},
+      {"id": "doc.industry-report", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Third party", "reference": "VDR/document/industry-report.pdf"},
+      {"id": "doc.shareholder-register", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/document/shareholder-register.pdf"},
+      {"id": "doc.property-title", "status": "received", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/document/property-title.pdf"},
+      {"id": "doc.statutory-dues", "status": "received", "dateOfIssue": "2026-07-02", "issuedByName": "Meridian Precision Components Limited", "reference": "VDR/document/statutory-dues.pdf"}
+    ]
   },
 
   "legal": {
@@ -369,13 +3224,288 @@
       "debarredBySebi": false,
       "wilfulDefaulter": false,
       "fugitiveEconomicOffender": false,
+      "promoterGroupWilfulDefaulter": false,
+      "promoterGroupFugitiveEO": false,
+      "promoterGroupDebarredBySebi": false,
+      "promoterDirectorOfDebarredCompany": false,
       "promoterChangeLastYear": false,
+      "promoterChangeDate": null,
       "insolvencyProceedings": false,
       "bifrReferred": false
     },
+    "litigationDetails": [
+      {
+        "entityClass": "company",
+        "direction": "against",
+        "category": "tax",
+        "caseNumber": "OIO/GST/RJT/114/2024",
+        "forum": "Office of the Commissioner (Appeals), CGST, Rajkot",
+        "parties": "Union of India v. our Company",
+        "filedOn": "2024-08-19",
+        "amountMn": 6.84,
+        "brief": "A show cause notice was issued alleging short payment of goods and services tax on account of an alleged mismatch between input tax credit availed and the credit reflected in the auto-populated return for the financial year 2022-23. Our Company has filed a reply contesting the demand on the ground that the credit was validly availed against tax invoices held on record.",
+        "status": "Pending for hearing"
+      },
+      {
+        "entityClass": "company",
+        "direction": "against",
+        "category": "tax",
+        "caseNumber": "ITBA/AST/2023-24/8841",
+        "forum": "Commissioner of Income Tax (Appeals), Rajkot",
+        "parties": "Deputy Commissioner of Income Tax v. our Company",
+        "filedOn": "2023-12-04",
+        "amountMn": 3.42,
+        "brief": "An assessment order disallowed a portion of the depreciation claimed on plant and machinery on the ground that the assets were put to use for less than 180 days in the relevant previous year. Our Company has preferred an appeal contending that the assets were installed and commissioned within the period claimed.",
+        "status": "Appeal admitted; pending adjudication"
+      },
+      {
+        "entityClass": "company",
+        "direction": "by",
+        "category": "material_civil",
+        "caseNumber": "Comm. Suit 62/2025",
+        "forum": "Commercial Court, Rajkot",
+        "parties": "Our Company v. Ashirwad Autocomp Private Limited",
+        "filedOn": "2025-02-27",
+        "amountMn": 4.15,
+        "brief": "Our Company has filed a recovery suit against a customer in respect of unpaid invoices for components supplied between April 2024 and September 2024, together with interest at the contractual rate.",
+        "status": "Written statement filed; matter listed for framing of issues"
+      },
+      {
+        "entityClass": "promoters",
+        "direction": "against",
+        "category": "statutory_regulatory",
+        "caseNumber": "EPFO/GJ/RJT/Enq/2024/207",
+        "forum": "Regional Provident Fund Commissioner, Rajkot",
+        "parties": "Employees' Provident Fund Organisation v. Nilesh Vaghasiya",
+        "filedOn": "2024-05-16",
+        "amountMn": "Not Quantifiable",
+        "brief": "An enquiry was initiated in respect of the delayed remittance of provident fund contributions for two months during the financial year 2023-24. The contributions, together with interest, have since been deposited.",
+        "status": "Enquiry pending; no demand quantified"
+      }
+    ],
+    "keyRegulations": [
+      {
+        "name": "The Factories Act, 1948",
+        "description": "Regulates labour in factories, including health, safety, welfare, working hours and leave, and requires registration and licensing of the factory premises.",
+        "applicability": "Our manufacturing facility at Metoda GIDC is a factory within the meaning of the Act and holds a factory licence."
+      },
+      {
+        "name": "The Environment (Protection) Act, 1986, the Water (Prevention and Control of Pollution) Act, 1974 and the Air (Prevention and Control of Pollution) Act, 1981",
+        "description": "Provide for the protection and improvement of the environment and require consents to establish and to operate from the relevant State Pollution Control Board.",
+        "applicability": "Our machining operations generate metal waste and used cutting fluids, and we hold a Consent to Operate from the Gujarat Pollution Control Board."
+      },
+      {
+        "name": "The Employees Provident Funds and Miscellaneous Provisions Act, 1952 and the Employees State Insurance Act, 1948",
+        "description": "Require registration and monthly contributions in respect of eligible employees to the provident fund and to the employees state insurance scheme.",
+        "applicability": "We are registered under both statutes; month-wise contribution details are set out in “Our Business”."
+      },
+      {
+        "name": "The Code on Wages, 2019 and the Industrial Relations Code, 2020",
+        "description": "Consolidate the law on wages, bonus, industrial disputes, standing orders and trade unions. Provisions are being brought into force in stages.",
+        "applicability": "As an employer of a substantial workforce we will be required to comply with the standing-orders provisions when they are notified."
+      },
+      {
+        "name": "The Legal Metrology Act, 2009",
+        "description": "Regulates weights and measures used in trade and requires periodic verification and stamping of weighing and measuring instruments.",
+        "applicability": "The measuring instruments used in our inspection processes are subject to verification under the Act."
+      },
+      {
+        "name": "The Micro, Small and Medium Enterprises Development Act, 2006",
+        "description": "Provides for the classification of enterprises and requires payment to registered micro and small suppliers within the prescribed period, failing which interest is payable.",
+        "applicability": "A portion of our trade payables is owed to registered micro and small enterprises; see the notes to the Restated Financial Information."
+      },
+      {
+        "name": "The Foreign Trade (Development and Regulation) Act, 1992 and the Customs Act, 1962",
+        "description": "Regulate the import and export of goods, require an importer-exporter code, and govern duty drawback and export incentive schemes.",
+        "applicability": "We export a portion of our production and claim duty drawback, and accordingly hold an importer-exporter code."
+      },
+      {
+        "name": "The Companies Act, 2013 and the SEBI Listing Regulations",
+        "description": "Govern the constitution and functioning of the Company, its board and committees, related-party transactions and, upon listing, its continuous disclosure obligations.",
+        "applicability": "Our Board and its committees have been constituted to comply with these requirements ahead of listing."
+      }
+    ],
+    "articlesProvisions": [
+      {
+        "articleNumber": "3",
+        "heading": "Share capital",
+        "text": "The authorised share capital of the Company shall be as stated in Clause V of the Memorandum of Association, with power to increase or reduce the capital and to divide the shares into several classes, and to attach thereto respectively such preferential, deferred, qualified or special rights, privileges or conditions as may be determined by or in accordance with these Articles."
+      },
+      {
+        "articleNumber": "7",
+        "heading": "Further issue of capital",
+        "text": "Where at any time the Company proposes to increase its subscribed capital by the issue of further shares, such shares shall be offered in the manner provided in Section 62 of the Act, and the Board may dispose of any shares not accepted in such manner as it thinks most beneficial to the Company."
+      },
+      {
+        "articleNumber": "14",
+        "heading": "Lien on shares",
+        "text": "The Company shall have a first and paramount lien upon every share not being a fully paid share, and upon all shares standing registered in the name of a single person, for all monies presently payable by that person to the Company; provided that the Board may at any time declare any share to be wholly or in part exempt from this Article."
+      },
+      {
+        "articleNumber": "22",
+        "heading": "Transfer and transmission of shares",
+        "text": "The instrument of transfer of any share shall be in writing and executed by or on behalf of both the transferor and the transferee. The Board may, subject to the right of appeal conferred by Section 58 of the Act, decline to register the transfer of a share not being a fully paid share to a person of whom it does not approve."
+      },
+      {
+        "articleNumber": "31",
+        "heading": "Alteration of capital",
+        "text": "The Company may, by ordinary resolution, increase the share capital, consolidate and divide all or any of its share capital into shares of larger amount, convert all or any of its fully paid shares into stock, sub-divide its shares, or cancel any shares which have not been taken."
+      },
+      {
+        "articleNumber": "38",
+        "heading": "General meetings",
+        "text": "The Board may, whenever it thinks fit, call an extraordinary general meeting, and shall do so upon a requisition made in accordance with Section 100 of the Act. Not less than clear twenty-one days notice shall be given of every general meeting, unless consent to shorter notice is obtained as provided in the Act."
+      },
+      {
+        "articleNumber": "45",
+        "heading": "Voting rights",
+        "text": "Subject to any rights or restrictions for the time being attached to any class of shares, on a show of hands every member present in person shall have one vote, and on a poll the voting rights of members shall be in proportion to their share of the paid-up equity share capital of the Company."
+      },
+      {
+        "articleNumber": "52",
+        "heading": "Board of Directors",
+        "text": "Unless otherwise determined by the Company in general meeting, the number of Directors shall not be less than three and not more than fifteen. The Board shall have power to appoint any person as an additional director, who shall hold office up to the date of the next annual general meeting."
+      },
+      {
+        "articleNumber": "61",
+        "heading": "Powers of the Board",
+        "text": "The business of the Company shall be managed by the Board, which may exercise all such powers of the Company and do all such acts and things as are not, by the Act or by these Articles, required to be exercised or done by the Company in general meeting."
+      },
+      {
+        "articleNumber": "74",
+        "heading": "Dividends and reserves",
+        "text": "The Company in general meeting may declare dividends, but no dividend shall exceed the amount recommended by the Board. The Board may from time to time pay to the members such interim dividends as appear to it to be justified by the profits of the Company."
+      },
+      {
+        "articleNumber": "83",
+        "heading": "Capitalisation of profits",
+        "text": "The Company in general meeting may, upon the recommendation of the Board, resolve that any part of the amount standing to the credit of the reserves or the securities premium account be capitalised and distributed amongst the members who would have been entitled thereto if distributed by way of dividend."
+      },
+      {
+        "articleNumber": "91",
+        "heading": "Accounts and audit",
+        "text": "The Board shall from time to time determine whether, to what extent, at what times and places and under what conditions the accounts and books of the Company shall be open to the inspection of members not being Directors. The auditors shall be appointed and their rights and duties regulated in accordance with the Act."
+      },
+      {
+        "articleNumber": "97",
+        "heading": "Winding up",
+        "text": "Subject to the provisions of Chapter XX of the Act, if the Company shall be wound up, the liquidator may, with the sanction of a special resolution, divide amongst the members in specie or kind the whole or any part of the assets of the Company."
+      },
+      {
+        "articleNumber": "101",
+        "heading": "Indemnity",
+        "text": "Every officer of the Company shall be indemnified out of the assets of the Company against any liability incurred by him in defending any proceedings, whether civil or criminal, in which judgment is given in his favour or in which he is acquitted, or in connection with any application under Section 463 of the Act in which relief is granted to him by the court."
+      }
+    ],
     "governmentApprovals": [
-      { "approval": "Consent to Operate under the Air and Water Acts from the Gujarat Pollution Control Board", "status": "obtained" },
-      { "approval": "Factory licence for the Metoda GIDC unit", "status": "obtained" }
+      {
+        "approval": "Certificate of Incorporation",
+        "category": "incorporation",
+        "authority": "Registrar of Companies, Ahmedabad",
+        "registrationNumber": "U29253GJ2016PLC091847",
+        "issuedOn": "2016-04-18",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Fresh Certificate of Incorporation consequent upon conversion to a public limited company",
+        "category": "incorporation",
+        "authority": "Registrar of Companies, Ahmedabad",
+        "registrationNumber": "U29253GJ2016PLC091847",
+        "issuedOn": "2025-09-12",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Permanent Account Number",
+        "category": "tax",
+        "authority": "Income Tax Department",
+        "registrationNumber": "AAGCM4471K",
+        "issuedOn": "2016-05-02",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Goods and Services Tax registration",
+        "category": "tax",
+        "authority": "Government of Gujarat",
+        "registrationNumber": "24AAGCM4471K1ZP",
+        "issuedOn": "2017-07-01",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Importer-Exporter Code",
+        "category": "business_specific",
+        "authority": "Directorate General of Foreign Trade",
+        "registrationNumber": "2416008841",
+        "issuedOn": "2018-02-14",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Factory licence for the Metoda GIDC unit",
+        "category": "labour",
+        "authority": "Directorate of Industrial Safety and Health, Gujarat",
+        "registrationNumber": "RJT/F/2017/2214",
+        "issuedOn": "2017-05-09",
+        "validUntil": "2027-12-31",
+        "status": "obtained"
+      },
+      {
+        "approval": "Registration under the Employees Provident Funds and Miscellaneous Provisions Act, 1952",
+        "category": "labour",
+        "authority": "Employees Provident Fund Organisation",
+        "registrationNumber": "GJRJT2214470000",
+        "issuedOn": "2017-06-01",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Registration under the Employees State Insurance Act, 1948",
+        "category": "labour",
+        "authority": "Employees State Insurance Corporation",
+        "registrationNumber": "37000884410000104",
+        "issuedOn": "2017-06-01",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Consent to Operate under the Air and Water Acts",
+        "category": "environment",
+        "authority": "Gujarat Pollution Control Board",
+        "registrationNumber": "AWH-84412",
+        "issuedOn": "2023-04-11",
+        "validUntil": "2028-03-31",
+        "status": "obtained"
+      },
+      {
+        "approval": "Registration under the Micro, Small and Medium Enterprises Development Act, 2006",
+        "category": "business_specific",
+        "authority": "Ministry of MSME",
+        "registrationNumber": "UDYAM-GJ-20-0044718",
+        "issuedOn": "2020-08-19",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Trade mark registration for the device mark MERIDIAN",
+        "category": "intellectual_property",
+        "authority": "Trade Marks Registry, Ahmedabad",
+        "registrationNumber": "4471902",
+        "issuedOn": "2021-03-26",
+        "validUntil": "2031-03-25",
+        "status": "obtained"
+      },
+      {
+        "approval": "Legal metrology verification of weighing instruments",
+        "category": "business_specific",
+        "authority": "Controller of Legal Metrology, Gujarat",
+        "registrationNumber": "LM/RJT/2026/1184",
+        "issuedOn": "2026-01-08",
+        "validUntil": "2027-01-07",
+        "status": "obtained"
+      }
     ]
   },
 
@@ -407,7 +3537,7 @@
       { "text": "Our business is working-capital intensive. Our trade receivables were ₹ 312.40 million, ₹ 246.75 million and ₹ 198.60 million as at March 31, 2026, 2025 and 2024, respectively. Any inability to collect receivables in a timely manner, or at all, or to fund our working capital requirements, may adversely affect our business, results of operations, financial condition and cash flows.", "archetype": "working_capital", "approved": true },
       { "text": "We do not have long-term purchase agreements with most of our customers, who typically place purchase orders on a rolling schedule basis. Any reduction, modification or cancellation of orders may adversely affect our business, results of operations and cash flows.", "archetype": "no_longterm_contracts", "approved": true },
       { "text": "Our export revenues, which constituted 8.42% of our revenue from operations for Fiscal 2026, expose us to foreign exchange rate fluctuations, and any adverse movements may affect our results of operations.", "archetype": "forex", "approved": true },
-      { "text": "The objects of the Offer include capital expenditure for the purchase of additional machines and construction of an additional manufacturing shed, which is subject to risks of time and cost overruns, delays in delivery and installation of machinery, and our inability to achieve the intended capacity utilisation, any of which may adversely affect our growth prospects and results of operations.", "archetype": "capex_execution", "approved": true },
+      { "text": "The objects of the Issue include capital expenditure for the purchase of additional machines and construction of an additional manufacturing shed, which is subject to risks of time and cost overruns, delays in delivery and installation of machinery, and our inability to achieve the intended capacity utilisation, any of which may adversely affect our growth prospects and results of operations.", "archetype": "capex_execution", "approved": true },
       { "text": "Our Company, Promoters and Directors are involved in certain outstanding legal proceedings, and any adverse outcome in such proceedings may adversely affect our business, reputation, financial condition and cash flows.", "archetype": "litigation", "approved": true },
       { "text": "We are dependent on our Promoters and Key Managerial Personnel, and the loss of, or our inability to attract and retain, such persons may adversely affect our business, results of operations and growth prospects.", "archetype": "key_person", "approved": true }
     ]

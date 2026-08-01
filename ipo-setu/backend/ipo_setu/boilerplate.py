@@ -105,8 +105,10 @@ def eligibility_cell(iss: Issuer) -> str:
     w = iss.offer_word
     if iss.is_sme:
         reg = "Regulation 229(2)" if iss.is_book_built else "Regulation 229(1)"
-        cats = ("Qualified Institutional Buyers (“QIBs”), Non-Institutional Investors (“NIIs”) and Retail "
-                "Individual Investors (“RIIs”)") if iss.is_book_built else "Retail Individual Investors and other investors"
+        # From 1 July 2025 the SME platforms replaced the Retail Individual Investor category
+        # with an Individual Investor category, whose minimum bid is two lots.
+        cats = ("Qualified Institutional Buyers (“QIBs”), Non-Institutional Investors (“NIIs”) and "
+                "Individual Investors (“IIs”)") if iss.is_book_built else "Individual Investors and other investors"
         return (
             f"This {w} is being made pursuant to {reg} of Chapter IX of the Securities and Exchange Board of India "
             f"(Issue of Capital and Disclosure Requirements) Regulations, 2018, as amended (“SEBI ICDR "

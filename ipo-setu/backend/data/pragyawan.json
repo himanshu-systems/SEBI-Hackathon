@@ -1,6 +1,8 @@
 {
   "identity": {
     "legalName": "Pragyawan Technologies Limited",
+    "priorEntityType": "none",
+    "conversionFromPriorEntityDate": null,
     "formerNames": [],
     "cin": "U29292DL2011PLC222502",
     "incorporationDate": "2011-07-01",
@@ -465,6 +467,7 @@
   "capitalStructure": {
     "authorizedCapitalMn": 500.0,
     "sharesOutstanding": 237975000,
+    "allConvertiblesConverted": true,
     "holders": [
       {
         "name": "Puneet Jain",
@@ -693,7 +696,12 @@
       "debarredBySebi": false,
       "wilfulDefaulter": false,
       "fugitiveEconomicOffender": false,
+      "promoterGroupWilfulDefaulter": false,
+      "promoterGroupFugitiveEO": false,
+      "promoterGroupDebarredBySebi": false,
+      "promoterDirectorOfDebarredCompany": false,
       "promoterChangeLastYear": false,
+      "promoterChangeDate": null,
       "insolvencyProceedings": false,
       "bifrReferred": false
     },

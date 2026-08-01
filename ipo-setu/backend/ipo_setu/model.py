@@ -184,8 +184,16 @@ class Issuer:
 
     @property
     def offer_word(self) -> str:
-        """Samples use 'Offer' for book-built and 'Issue' for fixed price (common convention)."""
-        return "Offer" if self.is_book_built else "Issue"
+        """'Issue' for SME, 'Offer' for a book-built mainboard issue.
+
+        This previously branched on mechanism alone, generalising from three MAINBOARD samples
+        (Pragyawan, REIL, SWARA — all Reg 6(1), all book-built, all 'Offer'). Checked against three
+        real SME DRHPs, that generalisation is wrong: SaiPrimus, Shree Krishna and RFL are all SME
+        *and* book-built, and all use 'Issue' — 'Issue Price' 81/101/120 times against 'Offer Price'
+        0/1/1, and 'Objects of the Issue' 19/24/19 against 'Objects of the Offer' never. A fixed
+        price issue is an 'Issue' on either platform.
+        """
+        return "Offer" if (self.is_book_built and not self.is_sme) else "Issue"
 
     # -- derived financial metrics ------------------------------------------
     def periods(self) -> list[dict]:

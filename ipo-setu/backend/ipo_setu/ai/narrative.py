@@ -19,6 +19,7 @@ no API key required.
 """
 from __future__ import annotations
 
+import json
 import re
 
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
@@ -331,9 +332,46 @@ def draft_business_overview(iss: Issuer, llm: LLM | None = None,
             "(3) operations, capacity and customers; (4) markets, geography and exports; "
             "(5) the offer and use of proceeds. Every figure must be a {{token}}."
         )
-        data = llm.complete_json(_SYSTEM, ctx, _BO_SCHEMA, max_tokens=4000)
+        data = llm.complete_json(_SYSTEM, ctx, _BO_SCHEMA, max_tokens=8000)
         paras = data["paragraphs"]
     return _assemble("business-overview", "Summary of our Business", paras, facts,
+                     llm.info(), adversarial)
+
+
+def draft_industry_overview(iss: Issuer, llm: LLM | None = None,
+                            adversarial: bool = False) -> dict:
+    """Industry Overview commentary.
+
+    A filed Industry Overview reproduces a commissioned market-research report, which we cannot
+    author. What we can draft is the issuer-specific commentary that positions the company within
+    the industry data it has supplied — under the same no-invented-digits guarantee, and with the
+    commissioned-report attribution left to the chapter template.
+    """
+    llm = llm or LLM()
+    facts = build_fact_sheet(iss)
+    if llm.provider == "mock":
+        paras = _mock_industry_overview(iss, facts, adversarial)
+    else:
+        b, ind = iss.business, iss.industry
+        ctx = (
+            f"COMPANY: {iss.identity['legalName']} — {b.get('overview', '')}\n"
+            f"INDUSTRIES SERVED: {b.get('industriesServed', '')}\n"
+            f"INDUSTRY REPORT: {ind.get('reportSource', '')} by {ind.get('reportProvider', '')}\n"
+            f"INDUSTRY DATA ALREADY PRINTED ABOVE YOUR TEXT (context only — do NOT restate these "
+            f"statistics or any digit from them; the offer document renders them verbatim from the "
+            f"commissioned report immediately before your commentary):\n"
+            + "\n".join(f"  - {s}" for s in (ind.get('summaryParagraphs') or [])) + "\n\n"
+            f"FACT SHEET (use these tokens for every number):\n{fact_sheet_lines(facts)}\n\n"
+            "Draft 5–7 paragraphs of Industry Overview commentary: (1) the industry we address and "
+            "its structure; (2) demand drivers; (3) the segments we serve and how they are evolving; "
+            "(4) the competitive landscape and basis of competition; (5) supply-side factors "
+            "including raw material and skilled labour availability; (6) regulatory and policy "
+            "factors; (7) how our Company is positioned. Do NOT state market share, ranking or "
+            "superlatives for our Company. Every figure must be a {{token}} from the fact sheet."
+        )
+        data = llm.complete_json(_SYSTEM, ctx, _BO_SCHEMA, max_tokens=8000)
+        paras = data["paragraphs"]
+    return _assemble("industry-overview", "Industry Overview", paras, facts,
                      llm.info(), adversarial)
 
 
@@ -354,7 +392,7 @@ def draft_risk_factors(iss: Issuer, llm: LLM | None = None,
             "with {{tokens}} wherever a fact exists (customer concentration, receivables, exports, "
             "borrowings, object outlays). Cover distinct risk archetypes; do not repeat."
         )
-        data = llm.complete_json(_SYSTEM, ctx, _RF_SCHEMA, max_tokens=4000)
+        data = llm.complete_json(_SYSTEM, ctx, _RF_SCHEMA, max_tokens=8000)
         paras = [{"topic": r.get("archetype", ""), "text": r["text"]} for r in data["risks"]]
     return _assemble("risk-factors", "Risk Factors", paras, facts, llm.info(), adversarial)
 
@@ -369,6 +407,7 @@ def draft(iss: Issuer, llm: LLM | None = None, adversarial: bool = False) -> dic
         "sections": [
             draft_business_overview(iss, llm, adversarial),
             draft_risk_factors(iss, llm, adversarial),
+            draft_industry_overview(iss, llm, adversarial),
         ],
     }
 
@@ -390,6 +429,57 @@ def _join(items: list[str]) -> str:
 
 CLAUSE = ("may adversely affect our business, results of operations, financial condition "
           "and cash flows")
+
+
+def _mock_industry_overview(iss: Issuer, facts: dict, adversarial: bool) -> list[dict]:
+    """Deterministic Industry Overview commentary — positions the issuer against the industry
+    data it supplied. Keeps the demo honest offline: no statistic appears that is not either in
+    the commissioned report or a fact token."""
+    has = facts.__contains__
+    b, ind = iss.business, iss.industry
+    fisc = [p for p in iss.periods() if p.get("kind") == "fiscal"] or iss.periods()
+    latest = fisc[0]["periodId"]
+    src = ind.get("reportSource") or "the commissioned industry report"
+    out: list[dict] = []
+
+    if b.get("industriesServed"):
+        out.append({"topic": "addressable industry",
+                    "text": f"Our Company operates as a supplier to the {b['industriesServed']}. "
+                            f"The industry data set out above is derived from {src}; the commentary "
+                            f"that follows relates our own operations to that data."})
+    seg = []
+    if has(f"cnc-machines.{latest}"):
+        seg.append("we operated " + _tok(f"cnc-machines.{latest}") + " CNC and VMC machines")
+    if has(f"capacity-utilisation.{latest}"):
+        seg.append("at a capacity utilisation of " + _tok(f"capacity-utilisation.{latest}") + "%")
+    if seg:
+        out.append({"topic": "our position in the industry",
+                    "text": "Within this industry our Company addresses the precision machining "
+                            "segment. As at " + (_tok(f"enddate.{latest}") if has(f"enddate.{latest}")
+                                                 else "the date of this document") + ", "
+                            + _join(seg) + ". Competition in this segment is on the basis of process "
+                            "capability, dimensional tolerance, quality approvals, delivery "
+                            "reliability and price, rather than on brand."})
+    dem = []
+    if has(f"active-customers.{latest}"):
+        dem.append("we supplied " + _tok(f"active-customers.{latest}") + " active customers")
+    if has(f"export-share.{latest}"):
+        dem.append("exports represented " + _tok(f"export-share.{latest}")
+                   + "% of our revenue from operations")
+    if dem:
+        out.append({"topic": "demand drivers",
+                    "text": "Demand for the components we machine is driven by vehicle and "
+                            "equipment production volumes, the localisation of higher-precision "
+                            "parts and the diversification of global sourcing. In "
+                            + latest.replace("FY", "Fiscal ") + ", " + _join(dem) + "."})
+    out.append({"topic": "supply-side and regulatory factors",
+                "text": "Supply-side considerations for our segment include the availability and "
+                        "price of steel and alloy raw materials, the availability of operators "
+                        "trained on computer-controlled machine tools, and the reliability and cost "
+                        "of industrial power. Our operations are subject to environmental consents, "
+                        "factory licences and labour legislation, and the compliance standards "
+                        "applicable to our segment have been progressively tightened."})
+    return out
 
 
 def _mock_business_overview(iss: Issuer, facts: dict, adversarial: bool) -> list[dict]:
