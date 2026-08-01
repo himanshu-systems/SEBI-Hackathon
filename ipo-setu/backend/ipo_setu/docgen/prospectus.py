@@ -1318,9 +1318,10 @@ def _ch_terms_of_offer(doc, iss: Issuer):
 def _ch_offer_structure(doc, iss: Issuer):
     _chapter(doc, "Offer Structure", 29)
     w = iss.offer_word
+    cat, _ = pbp.individual_category(iss)
     if iss.is_book_built:
         from .docx_helpers import _fill_cell
-        t = table(doc, ["Particulars", "QIBs", "Non-Institutional Investors", "Retail Individual Investors"], [],
+        t = table(doc, ["Particulars", "QIBs", "Non-Institutional Investors", cat], [],
                   widths_in=[1.9, 1.7, 1.9, 1.9], size=BODY_PT - 0.5)
         rows = [
             ["Number of Equity Shares available for allocation*", "Not more than " + PLACEHOLDER,
@@ -1329,17 +1330,22 @@ def _ch_offer_structure(doc, iss: Issuer):
              "Not less than 15%", "Not less than 35%"],
             ["Mode of Bidding", "ASBA (mandatory)", "ASBA (mandatory)", "ASBA including UPI"],
         ]
+        if iss.is_sme:
+            rows.append(["Minimum Bid", "Such number of Equity Shares exceeding two Lots",
+                         "Such number of Equity Shares exceeding two Lots", "Two Lots"])
         for r in rows:
             cells = t.add_row().cells
             for j, v in enumerate(r):
                 _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
         footnote(doc, "* Subject to valid Bids being received at or above the Offer Price. Allocation to all "
                       "categories shall be made in accordance with the SEBI ICDR Regulations.", italic=True)
+        if iss.is_sme:
+            footnote(doc, "Bids at the Cut-off Price are not available to any category, and a Bid once "
+                          "submitted may not be modified or cancelled. See “Offer Procedure”.", italic=True)
     else:
         para(doc, f"This being a Fixed Price {w}, allocation in the net {w} to the public category shall be "
                   f"made in accordance with Regulation 253 of the SEBI ICDR Regulations. At least 50% of the "
-                  f"net {w} shall be available for allocation to Retail Individual Investors and the remainder "
-                  f"to other investors.")
+                  f"net {w} shall be available for allocation to {cat} and the remainder to other investors.")
     if iss.is_sme and iss.intermediaries.get("marketMaker"):
         _sub(doc, "Market Making")
         para(doc, f"The Equity Shares of our Company are proposed to be listed on {pbp._exchange_short(iss)}, "
@@ -1350,8 +1356,10 @@ def _ch_offer_structure(doc, iss: Issuer):
 
 def _ch_offer_procedure(doc, iss: Issuer):
     _chapter(doc, "Offer Procedure", 30)
-    for p in pbp.offer_procedure(iss):
-        para(doc, p)
+    for sub, paras in pbp.offer_procedure(iss):
+        _sub(doc, sub)
+        for p in paras:
+            para(doc, p)
 
 
 # ==================================================================== SECTION IX

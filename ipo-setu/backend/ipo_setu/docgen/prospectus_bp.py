@@ -37,13 +37,16 @@ def cover_nature(iss: Issuer) -> list[str]:
         f"RESULT IN AN OFFER OR SALE OF THE EQUITY SHARES.",
     ]
     if iss.is_book_built:
+        # The SME platforms replaced Retail Individual Investors with an Individual Investor
+        # category from 1 July 2025; mainboard is unchanged.
+        cat = "Individual Investors" if iss.is_sme else "Retail Individual Investors"
         lines.append(
             f"This {w} is being made in accordance with Regulation "
             f"{'229(2)' if iss.is_sme else '6(1)'} of the SEBI ICDR Regulations through the "
             f"Book Building Process wherein not more than 50% of the Net {w} shall be available "
             f"for allocation to Qualified Institutional Buyers, not less than 15% shall be "
             f"available for allocation to Non-Institutional Investors and not less than 35% "
-            f"shall be available for allocation to Retail Individual Investors.")
+            f"shall be available for allocation to {cat}.")
     else:
         lines.append(
             f"This {w} is being made in accordance with Regulation "
@@ -321,25 +324,155 @@ def terms_of_offer(iss: Issuer) -> list[tuple[str, list[str]]]:
     ]
 
 
-def offer_procedure(iss: Issuer) -> list[str]:
+def individual_category(iss: Issuer) -> tuple[str, str]:
+    """Name of the individual-bidder category, and its abbreviation.
+
+    With effect from 1 July 2025 the SME platforms replaced the Retail Individual Investor
+    category with an Individual Investor category, whose minimum bid is two lots. Mainboard
+    issues are unaffected, so this branches on platform rather than being renamed everywhere.
+    """
+    return ("Individual Investors", "IIs") if iss.is_sme else ("Retail Individual Investors", "RIIs")
+
+
+def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
+    """The Offer Procedure chapter, as (sub-heading, paragraphs).
+
+    The SME bidding rules that took effect on 1 July 2025 are encoded here: no cut-off price
+    bidding in any category, no modification or cancellation of bids, a two-lot minimum for
+    Individual Investors and a 4:00 p.m. close on the final day. These are conditions of the
+    bidding platform, not of pricing, so they are stated even at draft stage.
+    """
     w = iss.offer_word
-    return [
-        f"All Bidders are required to make their Bids only through the Application Supported by "
-        f"Blocked Amount (“ASBA”) process, including through the UPI Mechanism for UPI Bidders, by "
-        f"providing details of their respective bank account (including UPI ID, as applicable) in "
-        f"which the corresponding Bid Amount will be blocked by the SCSBs or the Sponsor Banks, as "
-        f"the case may be. Anchor Investors are not permitted to participate in the {w} through the "
-        f"ASBA process.",
-        f"The Offer Procedure is subject to change in accordance with the SEBI ICDR Regulations and "
-        f"the SEBI Master Circular. Bidders are advised to make their own judgment about an "
-        f"investment through this process prior to submitting a Bid. For details of the Offer "
-        f"Procedure, please see the General Information Document for Investing in Public Issues, "
-        f"available on the websites of the {iss.lm_abbrev} and the Stock Exchange(s).",
-        "The Equity Shares have not been and will not be registered under the U.S. Securities Act "
-        "and may not be offered or sold within the United States except pursuant to an exemption "
-        "from, or in a transaction not subject to, the registration requirements of the U.S. "
-        "Securities Act.",
-    ]
+    cat, abbr = individual_category(iss)
+    sme = iss.is_sme
+    blocks: list[tuple[str, list[str]]] = []
+
+    blocks.append(("General", [
+        f"All Bidders are required to make their Bids only through the Application Supported by Blocked "
+        f"Amount (“ASBA”) process, by providing details of the bank account in which the corresponding Bid "
+        f"Amount will be blocked by the Self-Certified Syndicate Banks (“SCSBs”) or, in the case of UPI "
+        f"Bidders, by the Sponsor Bank under the UPI Mechanism. The Bid Amount is blocked in the Bidder's "
+        f"own account and is debited only upon Allotment; it is not transferred to our Company at the time "
+        f"of bidding."
+        + ("" if not sme else " Anchor Investors, where applicable, are not permitted to participate through "
+                             "the ASBA process."),
+        f"The {w} Procedure is subject to change in accordance with the SEBI ICDR Regulations, the SEBI "
+        f"Master Circular for Issue of Capital and Disclosure Requirements and the operating instructions "
+        f"issued by the Stock Exchange. Bidders are advised to read the General Information Document for "
+        f"Investing in Public Issues, available on the websites of the {iss.lm_abbrev}, the Registrar and "
+        f"the Stock Exchange, and to make their own judgement before submitting a Bid.",
+    ]))
+
+    if sme:
+        blocks.append(("Revised Bidding Process for SME Issues", [
+            f"With effect from 1 July 2025 the SME platforms of the Stock Exchanges revised the bidding "
+            f"process applicable to issues on those platforms. The following apply to this {w} and Bidders "
+            f"should note them before submitting a Bid:",
+            f"(a) the Retail Individual Investor category has been replaced by the Individual Investor "
+            f"category, and a Bid by an Individual Investor must be for a minimum of two Lots;",
+            f"(b) Bids at the Cut-off Price are not available to any category of Bidder;",
+            f"(c) once submitted, a Bid may not be modified or cancelled by any category of Bidder;",
+            f"(d) on the {w} Closing Date the bidding window closes at 4:00 p.m. for all categories; and",
+            f"(e) a UPI mandate must be accepted by the Bidder within the time specified by the Sponsor "
+            f"Bank, failing which the Bid will not be considered.",
+            f"Because a Bid may not be modified or cancelled and the Cut-off Price is unavailable, a Bidder "
+            f"must decide the price and quantity before submitting the Bid.",
+        ]))
+
+    blocks.append(("Who Can Bid", [
+        f"Bids may be made by {cat} (“{abbr}”), Non-Institutional Investors (“NIIs”) and Qualified "
+        f"Institutional Buyers (“QIBs”) as defined in the SEBI ICDR Regulations, in each case who are "
+        f"eligible to invest under all applicable laws, rules, regulations and guidelines.",
+        f"Bidders are advised to ensure that any Bid is within the investment limits or maximum number of "
+        f"Equity Shares that can be held by them under applicable law. Our Company, the {iss.lm_abbrev} and "
+        f"the Registrar are not liable for any amendment, modification or change in applicable law "
+        f"occurring after the date of the {iss.doc_name}.",
+    ]))
+
+    blocks.append(("Method of Bidding and the UPI Mechanism", [
+        f"A Bidder must submit a duly completed Bid cum Application Form to a Designated Intermediary, "
+        f"specifying the price and the number of Equity Shares bid for, together with the details of the "
+        f"bank account or UPI ID in which the Bid Amount is to be blocked. The Designated Intermediary "
+        f"uploads the Bid on the electronic bidding platform of the Stock Exchange.",
+        f"An individual Bidder applying through the UPI Mechanism must use a UPI ID created with a bank "
+        f"that appears on the list of Self-Certified Syndicate Banks eligible to act as an issuer bank for "
+        f"the UPI Mechanism, published on the website of SEBI. The Sponsor Bank initiates a mandate request "
+        f"on the Bidder, who must accept it in the UPI application in order to authorise the blocking of "
+        f"funds. The UPI Mechanism is available for applications up to ₹ 500,000; an application exceeding "
+        f"that amount must be made through ASBA otherwise than through the UPI Mechanism.",
+        f"It is the Bidder's responsibility to ensure that sufficient funds are available in the account at "
+        f"the time of blocking, and that the mandate is accepted within the time specified. A Bid in "
+        f"respect of which the Bid Amount is not blocked is liable to be rejected.",
+    ]))
+
+    lot_note = (f"A Bid by an Individual Investor must be for a minimum of two Lots. Bids by NIIs and QIBs "
+                f"may be for more than two Lots, in multiples of one Lot."
+                if sme else
+                f"Bids must be for a minimum of one Lot and in multiples of one Lot thereafter.")
+    blocks.append(("Bid Lot and Bid Amount", [
+        f"The Bid Lot and the price band or the {'Offer' if not iss.is_book_built else 'Floor'} Price will "
+        f"be decided by our Company in consultation with the {iss.lm_abbrev} and advertised in the "
+        f"newspapers in which the pre-{w} advertisement is published, at least two Working Days before the "
+        f"{w} Opening Date. {lot_note}",
+        f"The Bid Amount is the number of Equity Shares bid for multiplied by the price bid, and is the "
+        f"amount blocked in the Bidder's account. Where a Bidder revises a Bid upwards, the incremental Bid "
+        f"Amount is blocked; a downward revision does not release the amount already blocked until "
+        f"finalisation of the Basis of Allotment."
+        + (" Bids in this Offer may not be revised." if sme else ""),
+    ]))
+
+    blocks.append(("Grounds for Technical Rejection", [
+        f"A Bid is liable to be rejected on technical grounds, including where: the Bid cum Application "
+        f"Form is incomplete or not signed; the PAN is not provided or does not match depository records; "
+        f"the demat account details do not match, or the account is inactive or closed; the Bid Amount is "
+        f"not blocked, or the UPI mandate is not accepted within the time specified; the Bid is submitted "
+        f"without a valid bank account or UPI ID; the Bid is for less than the minimum Bid Lot; or the Bid "
+        f"is made by a person not eligible to invest under applicable law."
+        + (" A Bid at the Cut-off Price will be rejected, that facility not being available in this Offer."
+           if sme else ""),
+        f"Bidders are advised to retain the acknowledgement slip issued by the Designated Intermediary; it "
+        f"is the only evidence of submission of the Bid.",
+    ]))
+
+    blocks.append(("Basis of Allotment", [
+        f"The Basis of Allotment will be finalised by our Company and the Registrar in consultation with "
+        f"the Designated Stock Exchange, in accordance with the SEBI ICDR Regulations. Allotment will be "
+        f"made in dematerialised form only.",
+        f"In the event of over-subscription, Allotment will be made on a proportionate basis within each "
+        f"category, subject to the minimum Allotment being not less than the minimum Bid Lot. Where the "
+        f"number of Equity Shares available in a category is less than the minimum Allotment, Allotment "
+        f"within that category will be made by draw of lots, in the presence of a representative of the "
+        f"Designated Stock Exchange."
+        + (f" Allotment is further subject to Allotment being made to not less than 200 Allottees, failing "
+           f"which the entire application money will be refunded." if sme else ""),
+    ]))
+
+    blocks.append(("Unblocking, Refunds and Listing", [
+        f"Upon finalisation of the Basis of Allotment, the Registrar will instruct the SCSBs and the "
+        f"Sponsor Bank to unblock the Bid Amount to the extent Equity Shares are not Allotted, and to "
+        f"transfer the amount corresponding to the Equity Shares Allotted to the public issue account. "
+        f"Where no Allotment is made, the entire Bid Amount is unblocked.",
+        f"Our Company will procure the listing and commencement of trading of the Equity Shares on the "
+        f"Stock Exchange within the timeline prescribed by SEBI, being three Working Days from the {w} "
+        f"Closing Date. If our Company fails to make Allotment, unblock the Bid Amounts or list the Equity "
+        f"Shares within the prescribed period, our Company shall be liable to pay interest at the rate "
+        f"prescribed under applicable law.",
+        f"Bidders may contact the Registrar or our Company Secretary and Compliance Officer in the event of "
+        f"any pre-{w} or post-{w} related grievance, including non-Allotment, non-unblocking of the Bid "
+        f"Amount or non-receipt of the Allotment advice.",
+    ]))
+
+    blocks.append(("Restrictions on Transfer and Offers Outside India", [
+        "The Equity Shares have not been and will not be registered under the U.S. Securities Act of 1933, "
+        "as amended, or any state securities laws in the United States, and may not be offered or sold "
+        "within the United States except pursuant to an exemption from, or in a transaction not subject "
+        "to, the registration requirements of the U.S. Securities Act and applicable state securities laws.",
+        "The Equity Shares are being offered and sold only outside the United States in offshore "
+        "transactions in reliance on Regulation S under the U.S. Securities Act and in accordance with the "
+        "applicable laws of the jurisdiction in which those offers and sales occur.",
+    ]))
+
+    return blocks
 
 
 # ============================================================ regulatory disclosures

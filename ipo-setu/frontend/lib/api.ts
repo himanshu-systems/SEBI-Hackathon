@@ -96,6 +96,7 @@ async function j<T>(path: string, opts?: RequestInit): Promise<T> {
 export const api = {
   aiStatus: () => j<AiStatus>("/api/ai/status"),
   demo: () => j<any>("/api/demo"),
+  blank: () => j<any>("/api/blank"),
   validate: (issuer: any) => j<ValidationResult>("/api/validate", { method: "POST", body: JSON.stringify(issuer) }),
   evidence: (issuer: any) => j<EvidenceResult>("/api/evidence", { method: "POST", body: JSON.stringify(issuer) }),
   extractFinancials: (text: string) =>

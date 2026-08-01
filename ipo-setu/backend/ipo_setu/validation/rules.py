@@ -1407,3 +1407,89 @@ def xd_approvals(iss):
     if not out:
         return make(meta, "GREEN", f"All {len(approvals)} recorded approvals are obtained.")
     return out
+
+
+@rule("XD-10", "EXCHANGE_REVIEW", _XD_CITE,
+      "Related-party transactions are proportionate and at arm's length")
+def xd_related_party(iss):
+    meta = xd_related_party._meta
+    rp = iss.financials.get("relatedParty") or {}
+    fiscals = _fiscals(iss)
+    if not rp:
+        return make(meta, "NEEDS_INPUT",
+                    "Related-party transactions are not on record as structured data, so they could not be "
+                    "measured against revenue. The exchanges test the proportion and ask whether the "
+                    "transactions were at arm's length and approved by the Audit Committee.",
+                    ["financials.relatedParty"])
+    by_period = rp.get("byPeriod") or {}
+    out = []
+
+    # Proportion — a large related-party share of revenue is a published ground for observations.
+    worst = None
+    for p in fiscals:
+        pid = p["periodId"]
+        total, rev = by_period.get(pid), p.get("revenueFromOperationsMn")
+        if total is None or not rev:
+            continue
+        pct = total / rev
+        if worst is None or pct > worst[1]:
+            worst = (pid, pct, total, rev)
+    if worst is None:
+        out.append(make(meta, "NEEDS_INPUT",
+                        "Related-party totals are not recorded for the years presented, so the proportion of "
+                        "revenue could not be computed.", ["financials.relatedParty.byPeriod"]))
+    else:
+        pid, pct, total, rev = worst
+        detail = (f"Related-party transactions peak at ₹ {fmt_mn(total)} mn in {pid}, being {pct:.2%} of "
+                  f"revenue from operations of ₹ {fmt_mn(rev)} mn.")
+        if pct >= 0.25:
+            out.append(make(meta, "RED", f"{detail} At this level the exchanges ordinarily question whether the "
+                                         f"reported revenue is arm's length third-party business."))
+        elif pct >= 0.10:
+            out.append(make(meta, "AMBER", f"{detail} Above roughly 10% the exchanges ask for the commercial "
+                                           f"rationale and the basis on which the pricing was determined."))
+        else:
+            out.append(make(meta, "GREEN", f"{detail} A proportion the exchanges ordinarily accept."))
+
+    # Arm's length and Audit Committee approval are assertions, so they must be on record as such.
+    ASSERTIONS = (
+        ("armsLengthConfirmed",
+         "Confirmation that every related-party transaction in the periods presented was on an arm's "
+         "length basis is not on record.",
+         "It is recorded that one or more related-party transactions were NOT on an arm's length basis. "
+         "This must be disclosed with the commercial rationale and the basis of pricing; the exchanges "
+         "treat a non-arm's-length transaction as material."),
+        ("auditCommitteeApproved",
+         "Confirmation that the related-party transactions were approved by the Audit Committee is not "
+         "on record.",
+         "It is recorded that the related-party transactions were NOT approved by the Audit Committee. "
+         "Approval is required under the Listing Regulations and its absence will attract observations."),
+    )
+    for key, missing_msg, negative_msg in ASSERTIONS:
+        v = rp.get(key)
+        if v is None:
+            out.append(make(meta, "NEEDS_INPUT", missing_msg, [f"financials.relatedParty.{key}"]))
+        elif not v:
+            out.append(make(meta, "RED", negative_msg))
+    return out
+
+
+@rule("CS-11", "CONSISTENCY", "Internal arithmetic tie",
+      "Related-party totals tie to the itemised transactions")
+def cs_related_party_tie(iss):
+    meta = cs_related_party_tie._meta
+    rp = iss.financials.get("relatedParty") or {}
+    stated, txns = rp.get("byPeriod") or {}, rp.get("transactions") or []
+    if not stated or not txns:
+        return None
+    bad = []
+    for pid, total in stated.items():
+        derived = sum((t.get("byPeriod") or {}).get(pid, 0.0) for t in txns)
+        if abs(derived - total) > TOL:
+            bad.append(f"{pid}: itemised ₹ {fmt_mn(derived)} mn vs stated ₹ {fmt_mn(total)} mn")
+    if bad:
+        return make(meta, "RED", f"The related-party totals do not tie to the itemised transactions — "
+                                 f"{'; '.join(bad)}.",
+                    ["financials.relatedParty.byPeriod", "financials.relatedParty.transactions"])
+    return make(meta, "GREEN", f"Related-party totals tie to the {len(txns)} itemised transactions across "
+                               f"{len(stated)} period(s).")

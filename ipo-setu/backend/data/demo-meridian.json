@@ -566,7 +566,7 @@
     "gaap": "IndAS",
     "periods": [
       {
-        "periodId": "FY2026",
+        "periodId": "FY2026", "fcfeMn": 26.05,
         "label": "As at and for the Financial Year ended March 31, 2026",
         "shortLabel": "Fiscal 2026",
         "phraseLabel": "the Financial Year ended March 31, 2026",
@@ -590,7 +590,7 @@
         "sharesOutstandingEnd": 16500000
       },
       {
-        "periodId": "FY2025",
+        "periodId": "FY2025", "fcfeMn": 26.41,
         "label": "As at and for the Financial Year ended March 31, 2025",
         "shortLabel": "Fiscal 2025",
         "phraseLabel": "the Financial Year ended March 31, 2025",
@@ -614,7 +614,7 @@
         "sharesOutstandingEnd": 16000000
       },
       {
-        "periodId": "FY2024",
+        "periodId": "FY2024", "fcfeMn": 19.53,
         "label": "As at and for the Financial Year ended March 31, 2024",
         "shortLabel": "Fiscal 2024",
         "phraseLabel": "the Financial Year ended March 31, 2024",
@@ -653,6 +653,17 @@
     ],
     "kpiCertification": { "certDate": "2026-07-02", "auditCommitteeResolutionDate": "2026-06-30" },
     "auditorQualifications": { "status": "none" },
+    "relatedParty": {
+      "armsLengthConfirmed": true,
+      "auditCommitteeApproved": true,
+      "byPeriod": {"FY2026": 23.4, "FY2025": 33.46, "FY2024": 23.02},
+      "transactions": [
+        {"party": "Directors and key managerial personnel", "relationship": "Director / Key managerial personnel", "nature": "Remuneration to Directors and key managerial personnel", "byPeriod": {"FY2026": 18.6, "FY2025": 15.4, "FY2024": 12.8}},
+        {"party": "Nilesh Vaghasiya and Bhavika Vaghasiya", "relationship": "Promoters", "nature": "Rent paid to Promoters for factory premises", "byPeriod": {"FY2026": 4.8, "FY2025": 4.8, "FY2024": 4.2}},
+        {"party": "Nilesh Vaghasiya", "relationship": "Promoter", "nature": "Interest paid on unsecured loans from Promoters", "byPeriod": {"FY2026": 0.0, "FY2025": 0.86, "FY2024": 1.42}},
+        {"party": "Nilesh Vaghasiya", "relationship": "Promoter", "nature": "Repayment of unsecured loans from Promoters", "byPeriod": {"FY2026": 0.0, "FY2025": 12.4, "FY2024": 4.6}}
+      ]
+    },
     "statements": {
       "balanceSheet": {
         "note": "1",

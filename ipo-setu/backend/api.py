@@ -147,6 +147,51 @@ def _extractor_text(payload: dict, what: str) -> str:
     return text
 
 
+@app.get("/api/extract/kinds")
+def extract_kinds():
+    """What a promoter can upload, and which model group each populates."""
+    return {"kinds": [{"kind": k, "group": v["group"], "label": v["label"],
+                       "evidenceId": v["evidenceId"]}
+                      for k, v in extract_mod.EXTRACTORS.items()]}
+
+
+@app.post("/api/extract/{kind}")
+def extract_any(kind: str, payload: dict):
+    """Body: {text} or {pdfBase64}. Dispatches to the named extractor and returns the model
+    fragment, its provenance and rule-based checks. Deterministic mock when no key is set."""
+    spec = extract_mod.EXTRACTORS.get(kind)
+    if spec is None:
+        raise HTTPException(404, detail=f"Unknown extractor '{kind}'. "
+                                        f"Available: {', '.join(extract_mod.EXTRACTORS)}.")
+    text = _extractor_text(payload, spec["label"])
+    try:
+        return {"kind": kind, "group": spec["group"], **spec["fn"](text)}
+    except LLMUnavailable as e:
+        raise HTTPException(503, detail=str(e))
+
+
+@app.get("/api/blank")
+def get_blank():
+    """A structurally-valid but empty issuer, so a first-time promoter can start from their own
+    company rather than editing a demo one. Every disclosure renders as a placeholder and the
+    validator reports it as an answer needed — which is the honest starting state."""
+    return {
+        "identity": {"legalName": "", "cin": "", "registeredOffice": {}, "website": "",
+                     "complianceOfficer": {"name": ""}, "priorEntityType": "none"},
+        "offer": {"platform": "BSE_SME", "mechanism": "BOOK_BUILT", "faceValue": 10,
+                  "components": {"freshIssue": {"amountMn": None, "shares": None},
+                                 "offerForSale": []},
+                  "documentDates": {}},
+        "business": {"overview": "", "verticals": [], "strengths": [], "strategies": []},
+        "financials": {"basis": "standalone", "periods": []},
+        "capitalStructure": {"sharesOutstanding": None, "holders": []},
+        "people": {"directors": [], "kmp": []},
+        "objects": {"items": []},
+        "legal": {"regulatoryDeclarations": {}},
+        "meta": {"modelVersion": "1", "fieldProvenance": {}},
+    }
+
+
 @app.post("/api/extract/financials")
 def extract_financials(payload: dict):
     """Body: {text} or {pdfBase64}. Returns structured periods + provenance + rule-based

@@ -191,6 +191,24 @@
         "kpiCertification": { "type": "object", "properties": { "certDate": { "type": "string", "format": "date" }, "auditCommitteeResolutionDate": { "type": "string", "format": "date" } } },
         "auditorQualifications": { "type": "object", "properties": { "status": { "enum": ["none", "emphasis_of_matter", "qualifications_not_given_effect"] }, "detail": { "type": "string" }, "crossRefs": { "type": "array", "items": { "type": "string" } } }, "description": "Drives §11 variant" },
         "restatementAdjustments": { "type": "string", "description": "Summary of material restatement adjustments, acquisitions/common-control notes (SWARA-style note under KPI table)" },
+        "relatedParty": {
+          "type": "object",
+          "properties": {
+            "armsLengthConfirmed": { "type": ["boolean", "null"], "description": "Whether every related-party transaction in the periods presented was on an arm's length basis" },
+            "auditCommitteeApproved": { "type": ["boolean", "null"], "description": "Whether the transactions were approved by the Audit Committee" },
+            "byPeriod": { "type": "object", "additionalProperties": { "type": "number" }, "description": "periodId → aggregate value of related-party transactions, ₹ mn. Must tie to the sum of transactions[]" },
+            "transactions": {
+              "type": "array",
+              "items": { "type": "object", "required": ["party", "nature"], "properties": {
+                "party": { "type": "string" },
+                "relationship": { "type": "string", "description": "e.g. Promoter, Director, Entity controlled by a Promoter" },
+                "nature": { "type": "string", "description": "e.g. Remuneration, Rent paid, Unsecured loan taken" },
+                "byPeriod": { "type": "object", "additionalProperties": { "type": "number" } }
+              } }
+            }
+          },
+          "description": "Related-party transactions. The exchanges test these as a percentage of revenue and ask whether they were at arm's length — a published ground for observations (XD-10)."
+        },
         "statements": {
           "type": "object",
           "properties": {

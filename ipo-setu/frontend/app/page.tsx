@@ -93,10 +93,16 @@ export default function Page() {
 }
 
 function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<null | "demo" | "blank">(null);
   const load = () => guard(async () => {
-    setLoading(true);
-    try { setIssuer(await api.demo()); } finally { setLoading(false); }
+    setLoading("demo");
+    try { setIssuer(await api.demo()); } finally { setLoading(null); }
+  });
+  // Starting from the demo means every disclosure you do not edit is inherited from a company
+  // that does not exist. This is the path that starts from yours.
+  const startBlank = () => guard(async () => {
+    setLoading("blank");
+    try { setIssuer(await api.blank()); } finally { setLoading(null); }
   });
   // Creates missing intermediate objects, so newly-added disclosure groups can be edited on an
   // issuer payload that predates them (the demo data need not already carry every key).
@@ -115,10 +121,20 @@ function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
       <div className="sub">Load the demo issuer to explore, or start from it and edit. In the full product this
         is a plain-language wizard; uploaded documents auto-fill these fields.</div>
       {!issuer ? (
-        <div className="btnrow">
-          <button className="btn" disabled={loading} onClick={load}>
-            {loading ? "Loading…" : "Load demo issuer (Meridian Precision Components)"}</button>
-        </div>
+        <>
+          <div className="btnrow">
+            <button className="btn" disabled={!!loading} onClick={startBlank}>
+              {loading === "blank" ? "Starting…" : "Start a new company"}</button>
+            <button className="btn ghost" disabled={!!loading} onClick={load}>
+              {loading === "demo" ? "Loading…" : "Load demo issuer (Meridian Precision Components)"}</button>
+          </div>
+          <div className="note">
+            Starting new gives you an empty issuer: nothing is asserted about your company, every
+            disclosure renders as <code>[●]</code>, and the diligence dashboard lists exactly what is
+            still needed. The demo is a fictional issuer for exploring the output — anything you do
+            not edit stays Meridian&apos;s.
+          </div>
+        </>
       ) : (
         <>
           <div className="row">
