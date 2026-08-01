@@ -18,6 +18,7 @@ from docx.shared import Inches, Pt
 from .. import boilerplate as dap_bp
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pct,
                      fmt_rupees, fmt_shares, join_names)
+from ..validation.rules import MONITORING_THRESHOLD_MN
 from . import prospectus_bp as pbp
 from .docx_helpers import (BODY_PT, CONTENT_W_IN, HEAD_PT, SMALL_PT, add_group_row,
                            footnote, heading, new_document, page_break, para, qr_image,
@@ -56,7 +57,7 @@ def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = Fal
     _ch_tax_benefits(doc, iss)
 
     _section(doc, "SECTION V: ABOUT THE COMPANY")
-    _ch_industry(doc, iss)
+    _ch_industry(doc, iss, ctx)
     _ch_business(doc, iss, ctx)
     _ch_key_regulations(doc, iss)
     _ch_history(doc, iss)
@@ -298,20 +299,63 @@ def _ch_risk_factors(doc, iss: Issuer, ctx: dict):
               f"occur, our business, results of operations, financial condition and cash flows could suffer, "
               f"the trading price of the Equity Shares could decline, and investors may lose all or part of "
               f"their investment.")
-    _sub(doc, "Internal Risk Factors")
+    n = 1
     if ctx.get("ai") and ctx.get("narr"):
+        _sub(doc, "Internal Risk Factors")
         rf = ctx["narr"]["sections"][1]  # risk-factors
-        for i, p in enumerate(rf["paragraphs"], 1):
-            para(doc, f"{i}. {p['text']}", space_after=4)
+        for p in rf["paragraphs"]:
+            para(doc, f"{n}. {p['text']}", space_after=4)
+            n += 1
         _audit_note(doc, rf)
-    else:
+    # The register carries the issuer's own filed risk factors and continues the same numbering,
+    # so an AI-drafted opening set and the recorded register cannot double-number.
+    n = _risk_register(doc, iss, n)
+    if n == 1:
         top10 = ((iss.d.get("riskFactors") or {}).get("top10")) or []
         if top10:
+            _sub(doc, "Internal Risk Factors")
             for i, rf in enumerate(top10, 1):
                 para(doc, f"{i}. {rf.get('text', PLACEHOLDER)}", space_after=4)
         else:
             para(doc, f"For the top internal risk factors, see the summary at “Summary of the Offer Document”. "
                       f"[Risk factors to be finalised in the {iss.doc_name_final}.]")
+
+
+RISK_CATEGORY_HEADS = [
+    ("internal_business", "Risks Relating to our Business and Operations"),
+    ("internal_financial", "Risks Relating to our Financial Condition"),
+    ("internal_legal", "Risks Relating to Litigation, Regulation and Approvals"),
+    ("internal_management", "Risks Relating to our Promoters, Management and Group"),
+    ("external_industry", "Risks Relating to our Industry"),
+    ("external_macro", "External Risks Relating to India and the Macroeconomic Environment"),
+    ("offer_related", "Risks Relating to the Offer and the Equity Shares"),
+]
+
+
+def _risk_register(doc, iss: Issuer, start: int = 1) -> int:
+    """Render the numbered risk-factor register, grouped as filings group it. Returns the next number."""
+    items = iss.business.get("riskFactors") or []
+    if not items:
+        return start
+    n = start
+    by_cat: dict[str, list[dict]] = {}
+    for rf in items:
+        by_cat.setdefault(rf.get("category") or "internal_business", []).append(rf)
+    for cat, head in RISK_CATEGORY_HEADS:
+        group = by_cat.get(cat)
+        if not group:
+            continue
+        _sub(doc, head)
+        for rf in group:
+            para(doc, f"{n}. {rf.get('title', PLACEHOLDER)}", bold=True, align="left", space_before=5,
+                 space_after=2)
+            for body in (rf.get("body") or []):
+                para(doc, body, space_after=2)
+            if rf.get("quantification"):
+                # Exchanges reject risk factors that are not sized; keep the figure adjacent to the risk.
+                para(doc, rf["quantification"], italic=True, size=BODY_PT - 0.5, space_after=3)
+            n += 1
+    return n
 
 
 def _audit_note(doc, section: dict):
@@ -437,13 +481,24 @@ def _ch_general_information(doc, iss: Issuer):
     para(doc, f"{sa.get('firmName', PLACEHOLDER)}, Chartered Accountants (Firm Registration No.: "
               f"{sa.get('frn', PLACEHOLDER)}; Peer Review Certificate No.: {sa.get('peerReviewCertNo', PLACEHOLDER)}).")
     _sub(doc, "Monitoring Agency")
-    req = (iss.objects.get("monitoringAgencyRequired"))
-    para(doc, ("A monitoring agency will be appointed prior to the filing of the offer document with the RoC, "
-               "in accordance with Regulation 262 of the SEBI ICDR Regulations."
-               if req else
-               "As the Fresh Issue size is not more than ₹ 1,000 million, the appointment of a monitoring "
-               "agency is not required under Regulation 262 of the SEBI ICDR Regulations. The Audit Committee "
-               "of our Company will monitor the utilisation of the Net Proceeds."))
+    # Reg 262 threshold — reduced from ₹100 cr to ₹50 cr by the 2025 amendment. Kept in step with
+    # validation.rules.MONITORING_THRESHOLD_MN so the document and the diligence report cannot disagree.
+    fresh_issue = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
+    req = iss.objects.get("monitoringAgencyRequired")
+    if req is None and fresh_issue is not None:
+        req = fresh_issue > MONITORING_THRESHOLD_MN
+    if req:
+        para(doc, "A monitoring agency will be appointed prior to the filing of the offer document with the RoC, "
+                  "in accordance with Regulation 262 of the SEBI ICDR Regulations.")
+    elif req is None:
+        para(doc, f"The requirement to appoint a monitoring agency under Regulation 262 of the SEBI ICDR "
+                  f"Regulations is {PLACEHOLDER}, pending determination of the Fresh Issue size.")
+    else:
+        para(doc, f"As the Fresh Issue size does not exceed ₹ {MONITORING_THRESHOLD_MN:,.2f} million, the appointment "
+                  f"of a monitoring agency is not required under Regulation 262 of the SEBI ICDR Regulations. The "
+                  f"Audit Committee of our Company will monitor the utilisation of the Net Proceeds, and a statutory "
+                  f"auditor's certificate on such utilisation will be submitted to the Stock Exchange along with each "
+                  f"half-yearly financial result until the Net Proceeds are fully utilised.")
     _sub(doc, "Credit Rating, IPO Grading and Debenture Trustee")
     para(doc, f"As the {iss.offer_word} is of Equity Shares, credit rating, IPO grading and the appointment of "
               f"a debenture trustee are not required.")
@@ -501,8 +556,9 @@ def _ch_capital_structure(doc, iss: Issuer):
     para(doc, f"Pursuant to Regulations 236 and 238 of the SEBI ICDR Regulations, an aggregate of 20% of the "
               f"fully diluted post-{iss.offer_word} Equity Share capital of our Company held by our Promoters "
               f"shall be locked in for a period of {lockin} from the date of Allotment, and the Promoters' "
-              f"shareholding in excess of 20% shall be locked in for a period of one year. The specific Equity "
-              f"Shares proposed to be locked in and the exact number will be finalised prior to filing of the "
+              f"shareholding in excess of 20% shall be locked in on a phased basis: 50% of such excess shall be "
+              f"released after one year and the remaining 50% shall be released after two years from the date of Allotment. "
+              f"The specific Equity Shares proposed to be locked in and the exact number will be finalised prior to filing of the "
               f"{iss.doc_name_final} with the RoC.")
 
 
@@ -570,6 +626,27 @@ def _ch_objects(doc, iss: Issuer):
                else "25% of the Gross Proceeds")
     para(doc, f"The amount to be utilised for general corporate purposes shall not exceed {gcp_cap}, in "
               f"compliance with the SEBI ICDR Regulations.")
+    if iss.is_sme:
+        para(doc, "Further, the amount deployed towards general corporate purposes together with any amount "
+                  "deployed towards acquisitions or strategic investments for which the target remains "
+                  "unidentified as on the date of this offer document shall not, in the aggregate, exceed 25% of "
+                  "the Gross Proceeds, in compliance with the SEBI ICDR Regulations.")
+
+
+    _sub(doc, f"Details of Fees Paid to the {iss.lm_title}")
+    mb_fees = iss.objects.get("merchantBankerFees", {})
+    if mb_fees:
+        para(doc, (
+            f"The total fees payable to the {iss.lm_title.lower()} in connection with this {iss.offer_word} "
+            f"amount to ₹ {fmt_mn(mb_fees.get('totalFeeMn'))} million, comprising: "
+            f"fixed fee of ₹ {fmt_mn(mb_fees.get('fixedFeeMn'))} million, "
+            f"success fee of ₹ {fmt_mn(mb_fees.get('successFeeMn'))} million"
+            f"{', and other fees of ₹ ' + fmt_mn(mb_fees.get('otherFeeMn')) + ' million' if mb_fees.get('otherFeeMn') else ''}. "
+            f"{mb_fees.get('feeDescription', '')}"
+        ))
+    else:
+        para(doc, f"The details of fees payable to the {iss.lm_title.lower()} are {PLACEHOLDER}.")
+
     _sub(doc, "Monitoring of Utilisation of Funds")
     para(doc, "The Audit Committee of our Company will monitor the utilisation of the Net Proceeds and our "
               "Company will disclose the utilisation of the Net Proceeds under a separate head in its balance "
@@ -676,13 +753,28 @@ def _ch_tax_benefits(doc, iss: Issuer):
 
 # ==================================================================== SECTION V
 
-def _ch_industry(doc, iss: Issuer):
+def _ch_industry(doc, iss: Issuer, ctx: dict):
     _chapter(doc, "Industry Overview", 12)
     ind = iss.industry
     para(doc, f"(Source: {ind.get('reportSource', PLACEHOLDER)} prepared by "
               f"{ind.get('reportProvider', PLACEHOLDER)})", italic=True, size=BODY_PT - 0.5)
+    para(doc, f"The information in this section is derived from "
+              f"{ind.get('reportSource', PLACEHOLDER)}, a report commissioned and paid for by our "
+              f"Company for the purposes of the {iss.offer_word}. Neither our Company nor the "
+              f"{iss.lm_title} has independently verified that information, and it should not be "
+              f"relied upon as independent advice. See “Risk Factors”.")
+    # The commissioned report's own text is quoted source material and always renders verbatim —
+    # it is deliberately kept outside the AI numeric audit, whose job is to police figures the
+    # drafter produced, not figures the report supplied.
     for p in ind.get("summaryParagraphs", []):
         para(doc, p)
+    narr = (ctx or {}).get("narr")
+    if (ctx or {}).get("ai") and narr and len(narr.get("sections") or []) > 2:
+        io_sec = narr["sections"][2]
+        _sub(doc, "Our Position within the Industry")
+        for p in io_sec["paragraphs"]:
+            para(doc, p["text"] if isinstance(p, dict) else str(p))
+        _audit_note(doc, io_sec)
 
 
 def _ch_business(doc, iss: Issuer, ctx: dict):
@@ -716,6 +808,28 @@ def _ch_business(doc, iss: Issuer, ctx: dict):
         _sub(doc, "Human Resources")
         para(doc, f"As on {fmt_date_long(iss.latest_period().get('endDate'))}, we had "
                   f"{fmt_shares(emp.get(latest))} employees.")
+        
+    epf_esic = b.get("epfEsicDetails") or {}
+    if epf_esic.get("epfMonthlyData") or epf_esic.get("esicMonthlyData"):
+        _sub(doc, "Details of Contributions to the Employees' Provident Fund (EPF) and the Employees' State "
+                  "Insurance Corporation (ESIC)")
+        from .docx_helpers import _fill_cell
+        if epf_esic.get("epfMonthlyData"):
+            _sub(doc, "EPF Details")
+            t = table(doc, ["Month", "No. of Employees Registered", "Total Amount Deposited (₹)", "Delay (days)"], [], widths_in=[1.8, 1.8, 1.8, CONTENT_W_IN - 5.4], size=BODY_PT - 0.5)
+            for r in epf_esic["epfMonthlyData"]:
+                cells = t.add_row().cells
+                vals = [r.get("month", PLACEHOLDER), fmt_num(r.get("employeesRegistered")), fmt_num(r.get("amountDepositedRs")), fmt_num(r.get("delayInDays"))]
+                for j, v in enumerate(vals):
+                    _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
+        if epf_esic.get("esicMonthlyData"):
+            _sub(doc, "ESIC Details")
+            t = table(doc, ["Month", "No. of Employees Registered", "Total Amount Deposited (₹)", "Delay (days)"], [], widths_in=[1.8, 1.8, 1.8, CONTENT_W_IN - 5.4], size=BODY_PT - 0.5)
+            for r in epf_esic["esicMonthlyData"]:
+                cells = t.add_row().cells
+                vals = [r.get("month", PLACEHOLDER), fmt_num(r.get("employeesRegistered")), fmt_num(r.get("amountDepositedRs")), fmt_num(r.get("delayInDays"))]
+                for j, v in enumerate(vals):
+                    _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
 
 
 def _ch_key_regulations(doc, iss: Issuer):
@@ -746,6 +860,18 @@ def _ch_history(doc, iss: Issuer):
               "carry on our current business. For details, see our Memorandum of Association filed as a "
               "material document for inspection.")
     subs = iss.people.get("subsidiaries") or []
+    prior_type = iss.identity.get("priorEntityType")
+    if prior_type and prior_type != "none":
+        _sub(doc, "Conversion from a Prior Entity")
+        conv_date = iss.identity.get("conversionFromPriorEntityDate")
+        # State the facts and the applicable test; whether the test is met is a finding of the diligence
+        # report (EL-10), not something this document may assert on the issuer's behalf.
+        para(doc, f"Our Company was originally constituted as a {prior_type} and was converted into a company "
+                  f"on {fmt_date_long(conv_date)}. Under Regulation 229(4) of the SEBI ICDR Regulations, an "
+                  f"issuer converted from a proprietorship, partnership or limited liability partnership must "
+                  f"have completed at least one full financial year as a company before filing the draft offer "
+                  f"document, and the operational track record of the prior entity may be taken into account "
+                  f"for the purposes of the track-record requirement.")
     _sub(doc, "Subsidiaries")
     para(doc, f"As on the date of this offer document, our Company has "
               f"{('the following ' + str(len(subs)) + ' subsidiaries.') if subs else 'no subsidiaries.'}")
@@ -845,6 +971,40 @@ def _fin_summary_table(doc, iss: Issuer):
           size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
 
 
+INDENT_PREFIX = ("", "    ", "        ")
+
+
+def _schedule(doc, sched: dict, iss: Issuer):
+    """Render one restated statement or note: particulars × period columns.
+
+    Values are looked up by periodId, so a schedule need not carry every period — a missing
+    cell renders ``[●]`` exactly as a price-dependent value does, never as a zero.
+    """
+    periods = iss.periods()
+    note = sched.get("note")
+    _sub(doc, f"Annexure {note} — {sched['title']}" if note else sched["title"])
+    unit = sched.get("unit") or "₹ mn"
+    para(doc, f"({unit}, unless otherwise stated)", italic=True, align="right", size=SMALL_PT + 0.5,
+         space_after=1)
+    headers = ["Particulars"] + [_pshort(p) for p in periods]
+    rows = []
+    for r in (sched.get("rows") or []):
+        vals = r.get("values") or {}
+        indent = max(0, min(2, int(r.get("indent") or 0)))
+        cells = [INDENT_PREFIX[indent] + str(r.get("particulars", ""))]
+        for p in periods:
+            v = vals.get(p.get("periodId"))
+            cells.append(fmt_mn(v) if isinstance(v, (int, float)) else (str(v) if v else PLACEHOLDER))
+        if r.get("emphasis"):
+            cells = [(c, {"bold": True}) for c in cells]
+        rows.append(cells)
+    n = len(headers)
+    table(doc, headers, rows, widths_in=[2.9] + [(CONTENT_W_IN - 2.9) / max(n - 1, 1)] * (n - 1),
+          size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * (n - 1))
+    for fn in (sched.get("footnotes") or []):
+        footnote(doc, fn)
+
+
 def _ch_restated_financials(doc, iss: Issuer):
     _chapter(doc, "Restated Financial Information", 20)
     basis = "Consolidated " if iss.financials.get("basis") == "consolidated" else ""
@@ -863,6 +1023,30 @@ def _ch_restated_financials(doc, iss: Issuer):
                if aq.get("status") == "none" else
                f"Except as stated in {aq.get('detail', PLACEHOLDER)}, there are no audit qualifications which "
                f"have not been given effect to in the Restated Financial Information."), space_before=3)
+
+    # The restated primary statements and their notes, where supplied. These are the bulk of a real
+    # offer document; each renders from data, so nothing here is drafted or inferred.
+    stmts = iss.financials.get("statements") or {}
+    for key, label in (("balanceSheet", "Restated Statement of Assets and Liabilities"),
+                       ("profitAndLoss", "Restated Statement of Profit and Loss"),
+                       ("cashFlow", "Restated Statement of Cash Flows")):
+        sched = stmts.get(key)
+        if sched and sched.get("rows"):
+            page_break(doc)
+            sched = {**sched, "title": sched.get("title") or label}
+            _schedule(doc, sched, iss)
+
+    annexures = iss.financials.get("annexures") or []
+    if annexures:
+        page_break(doc)
+        _sub(doc, "Notes to the Restated Financial Information")
+        para(doc, f"The notes below form an integral part of the Restated Financial Information and have been "
+                  f"examined by our Statutory Auditor. Where a note is not applicable to a period, the "
+                  f"corresponding cell is shown as {PLACEHOLDER}.")
+        for i, sched in enumerate(annexures):
+            if i:
+                para(doc, "", space_after=2)
+            _schedule(doc, sched, iss)
 
 
 def _ch_other_financial(doc, iss: Issuer):
@@ -1073,6 +1257,52 @@ def _ch_regulatory_disclosures(doc, iss: Issuer):
         _sub(doc, sub)
         for p in paras:
             para(doc, p)
+            
+    _sub(doc, "Wilful Defaulters, Fraudulent Borrowers and Fugitive Economic Offenders")
+    _regulatory_negative_declarations(doc, iss)
+
+
+# Each statement below is a representation the issuer makes to the exchange and to investors, so it is
+# rendered only where the corresponding declaration is affirmatively on record. Where a declaration has
+# not been given, the sentence renders as [●] rather than asserting a clean record by default.
+_NEGATIVE_DECLARATIONS = (
+    (("wilfulDefaulter", "promoterGroupWilfulDefaulter"),
+     "has been declared a ‘wilful defaulter’ or a ‘fraudulent borrower’ by any bank or financial institution "
+     "or consortium thereof, in accordance with the guidelines issued by the Reserve Bank of India"),
+    (("fugitiveEconomicOffender", "promoterGroupFugitiveEO"),
+     "has been declared a ‘fugitive economic offender’ under Section 12 of the Fugitive Economic Offenders "
+     "Act, 2018"),
+    (("debarredBySebi", "promoterGroupDebarredBySebi"),
+     "is debarred from accessing the capital market by the Securities and Exchange Board of India or any "
+     "other regulatory authority"),
+)
+
+
+def _regulatory_negative_declarations(doc, iss: Issuer):
+    decl = iss.legal.get("regulatoryDeclarations") or {}
+    subject = ("our Company, our Promoters, our Directors and the members of our Promoter Group")
+    for keys, predicate in _NEGATIVE_DECLARATIONS:
+        values = [decl.get(k) for k in keys]
+        if any(v is None for v in values):
+            para(doc, f"The declaration as to whether any of {subject} {predicate} is {PLACEHOLDER}.")
+        elif any(values):
+            # An affirmative disclosure is itself a required disclosure — never suppress it.
+            para(doc, f"One or more of {subject} {predicate}. For details of the consequent eligibility "
+                      f"implications, see “Risk Factors” and “Our Promoters and Promoter Group”.")
+        else:
+            para(doc, f"None of {subject} {predicate}.")
+    # Regulation 228 separately reaches promoters/directors who hold those offices in a debarred company.
+    assoc = decl.get("promoterDirectorOfDebarredCompany")
+    if assoc is None:
+        para(doc, f"The declaration as to whether any of our Promoters or Directors is a promoter or director "
+                  f"of any other company which is debarred from accessing the capital market by the Securities "
+                  f"and Exchange Board of India is {PLACEHOLDER}.")
+    elif assoc:
+        para(doc, "One or more of our Promoters or Directors is a promoter or director of another company which "
+                  "is debarred from accessing the capital market by the Securities and Exchange Board of India.")
+    else:
+        para(doc, "None of our Promoters or Directors is a promoter or director of any other company which is "
+                  "debarred from accessing the capital market by the Securities and Exchange Board of India.")
 
 
 # ==================================================================== SECTION VIII
@@ -1145,21 +1375,36 @@ def _ch_material_contracts(doc, iss: Issuer):
               "by our Company. Copies of these contracts and the documents for inspection referred to below "
               "may be inspected at the Registered Office between 10:00 a.m. and 5:00 p.m. on all Working Days "
               "from the date of the offer document until the Bid/Offer Closing Date.")
-    _sub(doc, "Material Contracts to the Offer")
-    for c in ["Engagement letter and the Offer Agreement with the Lead Manager.",
-              "Agreement with the Registrar to the Offer.",
-              "Underwriting Agreement (to be executed).",
-              "Banker to the Offer / Sponsor Bank Agreement (to be executed)."]:
-        _bullet(doc, c)
-    _sub(doc, "Material Documents for Inspection")
-    for d in ["Certified copies of the Memorandum and Articles of Association, as amended.",
-              "Certificate of Incorporation and the fresh certificate of incorporation on conversion to a "
-              "public limited company.",
-              "Resolutions of the Board and the shareholders authorising the Offer.",
-              "The examination report of the Statutory Auditor on the Restated Financial Information.",
-              "Consents of the Directors, the Statutory Auditor, the Lead Manager, the Registrar and other "
-              "intermediaries."]:
-        _bullet(doc, d)
+    # Composed from the evidence register, so this chapter lists what the issuer actually holds and
+    # marks what is still to be executed — rather than asserting a standard list regardless.
+    from .. import evidence as ev
+    states = [s for s in ev.assess(iss) if s.status != "not_applicable"]
+
+    def _emit(kinds: tuple[str, ...], heading: str, empty: str):
+        items = [s for s in states if s.spec.kind in kinds]
+        _sub(doc, heading)
+        if not items:
+            para(doc, empty)
+            return
+        for s in items:
+            text = s.spec.title.rstrip(".") + "."
+            if s.status != "received":
+                text += " (To be executed prior to filing.)" if s.spec.kind == "agreement" \
+                    else " (To be obtained prior to filing.)"
+            elif s.record.get("dateOfIssue"):
+                text += f" Dated {fmt_date_long(s.record['dateOfIssue'])}."
+            _bullet(doc, text)
+
+    _emit(("agreement",), "Material Contracts to the Offer",
+          f"The material contracts to the {iss.offer_word} are {PLACEHOLDER}.")
+    _emit(("document", "consent"), "Material Documents for Inspection",
+          f"The material documents for inspection are {PLACEHOLDER}.")
+    _emit(("certificate",), "Certificates and Reports Relied Upon",
+          f"The certificates and reports relied upon are {PLACEHOLDER}.")
+    para(doc, "Any of the contracts or documents listed above may be amended or modified at any time if so "
+              "required in the interest of our Company, or if required by the other parties, without "
+              "reference to the shareholders, subject to compliance with the Companies Act, 2013 and other "
+              "applicable law.", space_before=4)
 
 
 def _ch_declaration(doc, iss: Issuer):

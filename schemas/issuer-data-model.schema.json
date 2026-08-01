@@ -17,6 +17,8 @@
         "incorporationDate": { "type": "string", "format": "date" },
         "rocOffice": { "type": "string", "description": "e.g. RoC, Mumbai" },
         "conversionToPublicDate": { "type": "string", "format": "date", "description": "Date of conversion from private to public limited, if applicable" },
+        "priorEntityType": { "enum": ["none", "proprietorship", "partnership", "llp"], "description": "Entity form before conversion to a company — drives the Reg 229(4) one-full-FY test (EL-10)" },
+        "conversionFromPriorEntityDate": { "type": ["string", "null"], "format": "date", "description": "Date of conversion from priorEntityType to a company; required when priorEntityType is not 'none'" },
         "registeredOffice": { "$ref": "#/$defs/address" },
         "corporateOffice": { "oneOf": [{ "$ref": "#/$defs/address" }, { "type": "null" }], "description": "null → render 'NA' or merge header cell as 'REGISTERED AND CORPORATE OFFICE'" },
         "website": { "type": "string", "format": "uri", "description": "Functional website is an eligibility condition" },
@@ -34,6 +36,7 @@
         "platform": { "enum": ["BSE_SME", "NSE_EMERGE", "BOTH_SME", "MAINBOARD"], "description": "SME platform choice drives listing legend, eligibility ruleset, designated stock exchange" },
         "mechanism": { "enum": ["FIXED_PRICE", "BOOK_BUILT"], "description": "Drives BRLM-vs-Lead-Manager vocabulary, price-band vs offer-price wording, bid/offer table variant, §5/§9 column variants" },
         "faceValue": { "type": "number", "description": "₹ per share (absolute ₹, not million)" },
+        "minimumApplicationLots": { "type": "integer", "minimum": 2, "description": "Minimum lots per application — the SME minimum moved from one lot to two lots" },
         "components": {
           "type": "object",
           "properties": {
@@ -100,7 +103,27 @@
         "supplierConcentration": { "type": "object", "properties": { "top10PctByPeriod": { "type": "object", "additionalProperties": { "type": "number" } } }, "description": "Feeds risk factor archetype" },
         "strengths": { "type": "array", "items": { "type": "object", "properties": { "text": { "type": "string" }, "sourcedClaim": { "type": "boolean", "description": "true → must carry industry-report attribution" } } }, "minItems": 0 },
         "strategies": { "type": "array", "items": { "type": "string" }, "minItems": 0 },
+        "riskFactors": {
+          "type": "array",
+          "items": { "type": "object", "required": ["title", "body"], "properties": {
+            "category": { "enum": ["internal_business", "internal_financial", "internal_legal", "internal_management", "external_industry", "external_macro", "offer_related"] },
+            "title": { "type": "string", "description": "The bold lead-in sentence, as filed" },
+            "body": { "type": "array", "items": { "type": "string" }, "description": "One or more paragraphs elaborating the risk" },
+            "quantification": { "type": "string", "description": "The figure that sizes the risk — exchanges reject unquantified risk factors" }
+          } },
+          "description": "The numbered risk-factor register. Real filings carry 40–70; they are ordered internal-then-external and each must be specific and quantified."
+        },
         "employees": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "periodId → headcount" },
+        "epfEsicDetails": {
+          "type": "object",
+          "properties": {
+            "epfRegistered": { "type": "boolean" },
+            "esicRegistered": { "type": "boolean" },
+            "epfMonthlyData": { "type": "array", "items": { "$ref": "#/$defs/statutoryDuesMonth" }, "description": "Month-wise EPF contributions, typically for the 3 preceding FYs" },
+            "esicMonthlyData": { "type": "array", "items": { "$ref": "#/$defs/statutoryDuesMonth" }, "description": "Month-wise ESIC contributions, typically for the 3 preceding FYs" }
+          },
+          "description": "Employee statutory-dues compliance — rendered as month-wise tables in Our Business; exchange due-diligence item"
+        },
         "orderBook": { "type": "object", "additionalProperties": { "type": "number" }, "description": "periodId → ₹mn (project businesses; feeds KPI + risk archetype)" },
         "exports": { "type": "object", "properties": { "byPeriod": { "type": "object", "additionalProperties": { "type": "object", "properties": { "domesticMn": { "type": "number" }, "exportMn": { "type": "number" } } } }, "markets": { "type": "string" } } }
       }
@@ -167,7 +190,21 @@
         },
         "kpiCertification": { "type": "object", "properties": { "certDate": { "type": "string", "format": "date" }, "auditCommitteeResolutionDate": { "type": "string", "format": "date" } } },
         "auditorQualifications": { "type": "object", "properties": { "status": { "enum": ["none", "emphasis_of_matter", "qualifications_not_given_effect"] }, "detail": { "type": "string" }, "crossRefs": { "type": "array", "items": { "type": "string" } } }, "description": "Drives §11 variant" },
-        "restatementAdjustments": { "type": "string", "description": "Summary of material restatement adjustments, acquisitions/common-control notes (SWARA-style note under KPI table)" }
+        "restatementAdjustments": { "type": "string", "description": "Summary of material restatement adjustments, acquisitions/common-control notes (SWARA-style note under KPI table)" },
+        "statements": {
+          "type": "object",
+          "properties": {
+            "balanceSheet": { "$ref": "#/$defs/financialSchedule" },
+            "profitAndLoss": { "$ref": "#/$defs/financialSchedule" },
+            "cashFlow": { "$ref": "#/$defs/financialSchedule" }
+          },
+          "description": "The restated primary statements in full line-item detail. Omitted → the chapter renders the summary table only."
+        },
+        "annexures": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/financialSchedule" },
+          "description": "Notes to the restated financial information (share capital, reserves, PPE, receivables ageing, related-party transactions, contingent liabilities, ratios …). A real filing carries 35–45 of these and they account for most of its page count."
+        }
       }
     },
 
@@ -177,6 +214,7 @@
       "properties": {
         "authorizedCapitalMn": { "type": "number" },
         "sharesOutstanding": { "type": "integer" },
+        "allConvertiblesConverted": { "type": ["boolean", "null"], "description": "Whether all outstanding convertible securities (ESOPs excepted) have been converted before filing — Reg 5(2) read with Ch.IX (EL-12)" },
         "holders": {
           "type": "array",
           "items": { "type": "object", "required": ["name", "category", "shares"], "properties": {
@@ -263,7 +301,19 @@
           "description": "Validation: SME GCP cap; no promoter-loan repayment; unidentified-acquisition caps; deployment schedule required per object"
         },
         "issueExpensesMn": { "type": ["number", "null"] },
-        "monitoringAgencyRequired": { "type": "boolean" }
+        "monitoringAgencyRequired": { "type": "boolean" },
+        "bankSanctionLetterDisclosed": { "type": ["boolean", "null"], "description": "Where an object is part-funded by a bank/FI, whether the sanction-letter details are disclosed in the offer document" },
+        "merchantBankerFees": {
+          "type": "object",
+          "properties": {
+            "fixedFeeMn": { "type": ["number", "null"] },
+            "successFeeMn": { "type": ["number", "null"] },
+            "otherFeeMn": { "type": ["number", "null"] },
+            "totalFeeMn": { "type": ["number", "null"] },
+            "feeDescription": { "type": "string" }
+          },
+          "description": "All fees payable to the merchant banker(s) in any form, name or purpose — disclosed in Objects of the Offer"
+        }
       }
     },
 
@@ -291,7 +341,12 @@
             "debarredBySebi": { "type": "boolean" },
             "wilfulDefaulter": { "type": "boolean" },
             "fugitiveEconomicOffender": { "type": "boolean" },
+            "promoterGroupWilfulDefaulter": { "type": ["boolean", "null"], "description": "Whether any promoter GROUP member is a wilful defaulter or fraudulent borrower — Reg 228 reaches the group, not only the promoters" },
+            "promoterGroupFugitiveEO": { "type": ["boolean", "null"], "description": "Whether any promoter group member is a fugitive economic offender (s.12, FEO Act 2018)" },
+            "promoterGroupDebarredBySebi": { "type": ["boolean", "null"], "description": "Whether any promoter group member is debarred from the capital market by SEBI" },
+            "promoterDirectorOfDebarredCompany": { "type": ["boolean", "null"], "description": "Whether any promoter or director is a promoter/director of another company debarred from the capital market by SEBI" },
             "promoterChangeLastYear": { "type": "boolean" },
+            "promoterChangeDate": { "type": ["string", "null"], "format": "date", "description": "Date of the last complete change of promoters, or of a new promoter acquiring >50% — drives the 1-year exchange cooling-off (EL-11)" },
             "insolvencyProceedings": { "type": "boolean" },
             "bifrReferred": { "type": "boolean" }
           },
@@ -322,11 +377,22 @@
       }
     },
 
+    "evidence": {
+      "type": "object",
+      "description": "What backs the disclosures. A draft offer document is an assembly in which every disclosure should trace to a certificate, a consent, an executed agreement or a source document; the exchange's observations are largely about disclosures that do not. The catalogue (ipo_setu/evidence.py) supplies titles, issuing parties, citations and applicability — this records only what has actually been obtained.",
+      "properties": {
+        "certificates": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } },
+        "consents": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } },
+        "agreements": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } },
+        "documents": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } }
+      }
+    },
+
     "meta": {
       "type": "object",
       "properties": {
         "modelVersion": { "type": "string" },
-        "fieldProvenance": { "type": "object", "description": "fieldPath → {source: wizard|upload|derived|reviewer, documentRef, confidence, approvedBy, approvedAt}", "additionalProperties": true }
+        "fieldProvenance": { "type": "object", "additionalProperties": { "$ref": "#/$defs/provenanceEntry" }, "description": "fieldPath → where this value came from. Lets the reviewer trace any figure back to the document it was read from and the person who approved it." }
       }
     }
   },
@@ -336,6 +402,57 @@
       "type": "object",
       "required": ["line1", "city", "state", "pincode"],
       "properties": { "line1": { "type": "string" }, "line2": { "type": "string" }, "city": { "type": "string" }, "state": { "type": "string" }, "pincode": { "type": "string" }, "country": { "type": "string", "default": "India" } }
+    },
+    "provenanceEntry": {
+      "type": "object",
+      "properties": {
+        "source": { "enum": ["wizard", "upload", "derived", "reviewer", "demo"] },
+        "documentRef": { "type": "string", "description": "Evidence catalogue id or data-room reference the value was read from" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Extraction confidence; absent for hand-entered values" },
+        "approvedBy": { "type": "string" },
+        "approvedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "evidenceItem": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "description": "Catalogue id from ipo_setu/evidence.py, e.g. 'cert.waca'" },
+        "status": { "enum": ["not_started", "requested", "received", "not_applicable"], "default": "not_started" },
+        "dateOfIssue": { "type": ["string", "null"], "format": "date" },
+        "udin": { "type": "string", "description": "UDIN of the issuing CA/CS — traceable to the ICAI/ICSI portal" },
+        "issuedByName": { "type": "string", "description": "Firm or individual who signed" },
+        "reference": { "type": "string", "description": "Data-room path, file name or document reference" },
+        "note": { "type": "string" }
+      },
+      "description": "One item of backing evidence. The catalogue supplies the title, issuing party, citation and applicability; this records only what the issuer has actually obtained."
+    },
+    "scheduleRow": {
+      "type": "object",
+      "required": ["particulars"],
+      "properties": {
+        "particulars": { "type": "string" },
+        "indent": { "type": "integer", "default": 0, "description": "0-2 — nesting depth within the schedule" },
+        "emphasis": { "type": "boolean", "description": "true → subtotal/total row, rendered bold" },
+        "values": { "type": "object", "additionalProperties": { "type": ["number", "string", "null"] }, "description": "periodId → amount; null → [●]; strings pass through (e.g. 'Nil')" }
+      }
+    },
+    "financialSchedule": {
+      "type": "object",
+      "required": ["title", "rows"],
+      "properties": {
+        "note": { "type": "string", "description": "Annexure/note number as it appears in the restated financials, e.g. '2.14'" },
+        "title": { "type": "string" },
+        "unit": { "type": "string", "default": "₹ mn" },
+        "rows": { "type": "array", "items": { "$ref": "#/$defs/scheduleRow" } },
+        "footnotes": { "type": "array", "items": { "type": "string" } }
+      },
+      "description": "One restated statement or note — particulars × period columns. The generator renders any number of these, which is where the bulk of a real offer document's financial section lives."
+    },
+    "statutoryDuesMonth": {
+      "type": "object",
+      "required": ["month"],
+      "properties": { "period": { "type": "string", "description": "periodId the month falls in, e.g. FY2026" }, "month": { "type": "string", "description": "e.g. April 2025" }, "employeesRegistered": { "type": "integer" }, "amountDepositedRs": { "type": "number", "description": "absolute ₹, not million" }, "delayInDays": { "type": "integer", "description": "0 → deposited on or before the due date" } }
     },
     "intermediary": {
       "type": "object",

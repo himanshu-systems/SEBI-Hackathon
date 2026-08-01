@@ -361,15 +361,14 @@ def other_regulatory_disclosures(iss: Issuer) -> list[tuple[str, list[str]]]:
     else:
         elig = (f"Our Company is eligible for the {w} in accordance with Regulation 6(1) of the "
                 f"SEBI ICDR Regulations.")
+    # The Regulation 228 negative declarations are rendered once, from the recorded declarations, under
+    # "Wilful Defaulters, Fraudulent Borrowers and Fugitive Economic Offenders" below — they are not
+    # restated here, so the document cannot assert a clean record that the data does not support.
     blocks.append(("Eligibility for the " + w, [
         elig,
-        "Our Company, our Promoters, the members of our Promoter Group and our Directors are not "
-        "debarred from accessing the capital markets by SEBI. None of our Promoters or Directors "
-        "is a promoter or director of any company which is debarred from accessing the capital "
-        "markets by SEBI. Our Company, our Promoters and our Directors have not been declared as "
-        "wilful defaulters or fraudulent borrowers by any bank or financial institution or "
-        "consortium thereof, and none of our Promoters or Directors is a fugitive economic "
-        "offender."]))
+        f"For the confirmations required under Regulation 228 of the SEBI ICDR Regulations in respect of "
+        f"our Company, our Promoters, the members of our Promoter Group and our Directors, see "
+        f"“Wilful Defaulters, Fraudulent Borrowers and Fugitive Economic Offenders” below."]))
 
     if iss.is_sme:
         # An SME draft offer document is filed with the STOCK EXCHANGE for in-principle approval,

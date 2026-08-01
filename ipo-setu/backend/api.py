@@ -23,6 +23,7 @@ from ipo_setu.ai.llm import LLM, LLMUnavailable
 from ipo_setu.ai import extract as extract_mod
 from ipo_setu.ai import narrative as narrative_mod
 from ipo_setu.review import workspace as review_ws
+from ipo_setu import evidence as evidence_mod
 
 app = FastAPI(title="IPO Setu API", version="0.1.0",
               description="SME IPO offer-document generation and compliance validation")
@@ -57,6 +58,22 @@ def get_schema():
 @app.get("/api/demo")
 def get_demo():
     return json.loads((DATA_DIR / "demo-meridian.json").read_text(encoding="utf-8"))
+
+
+@app.post("/api/evidence")
+def evidence(payload: dict):
+    """The evidence register for an issuer: every certificate, consent, agreement and source
+    document the draft depends on, with applicability resolved and current status."""
+    iss = _issuer(payload)
+    return {"summary": evidence_mod.summary(iss),
+            "parties": evidence_mod.PARTIES,
+            "items": evidence_mod.catalogue_for(iss)}
+
+
+@app.get("/api/evidence/catalogue")
+def evidence_catalogue():
+    """The catalogue alone — what any SME issue needs, before an issuer exists."""
+    return {"parties": evidence_mod.PARTIES, "items": evidence_mod.catalogue_for(None)}
 
 
 @app.post("/api/validate")

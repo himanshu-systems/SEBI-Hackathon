@@ -14,6 +14,7 @@ CATEGORY_LABEL = {
     "OFFER_STRUCTURE": "Offer structure",
     "CONSISTENCY": "Consistency (arithmetic ties)",
     "COMPLETENESS": "Completeness (disclosure slots)",
+    "EVIDENCE": "Evidence (certificates, consents, agreements backing the disclosures)",
     "ADVISORY": "Advisory",
 }
 

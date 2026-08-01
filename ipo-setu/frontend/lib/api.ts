@@ -62,6 +62,25 @@ export interface ReviewSession {
   audit: AuditEntry[]; gate: ReviewGate; certifiedBy?: string; certifiedAt?: string;
 }
 
+export type EvidenceKind = "certificate" | "consent" | "agreement" | "document";
+export type EvidenceStatus = "not_started" | "requested" | "received" | "not_applicable";
+export interface EvidenceRecord {
+  status?: EvidenceStatus; dateOfIssue?: string | null; udin?: string;
+  issuedByName?: string; reference?: string; note?: string;
+}
+export interface EvidenceItem {
+  id: string; kind: EvidenceKind; title: string; party: string; partyLabel: string;
+  citation: string; backs: string[]; udinRequired: boolean; note: string;
+  applicable: boolean; status: EvidenceStatus; record: EvidenceRecord;
+}
+export interface EvidenceSummary {
+  total: number; applicable: number; received: number; requested: number;
+  outstanding: number; pctComplete: number;
+}
+export interface EvidenceResult {
+  summary: EvidenceSummary; parties: Record<string, string>; items: EvidenceItem[];
+}
+
 async function j<T>(path: string, opts?: RequestInit): Promise<T> {
   const r = await fetch(BASE + path, {
     headers: { "Content-Type": "application/json" }, ...opts,
@@ -78,6 +97,7 @@ export const api = {
   aiStatus: () => j<AiStatus>("/api/ai/status"),
   demo: () => j<any>("/api/demo"),
   validate: (issuer: any) => j<ValidationResult>("/api/validate", { method: "POST", body: JSON.stringify(issuer) }),
+  evidence: (issuer: any) => j<EvidenceResult>("/api/evidence", { method: "POST", body: JSON.stringify(issuer) }),
   extractFinancials: (text: string) =>
     j<ExtractionResult>("/api/extract/financials", { method: "POST", body: JSON.stringify({ text }) }),
   extractFinancialsPdf: (pdfBase64: string) =>

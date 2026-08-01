@@ -80,6 +80,21 @@ table.data th, table.data td { border: 1px solid var(--line); padding: 7px 9px; 
 table.data th:first-child, table.data td:first-child { text-align: left; }
 table.data th { background: var(--panel2); color: var(--muted); font-weight: 600; }
 .ok { color: var(--green); } .bad { color: var(--red); }
+
+/* compact controls — used by the reviewer rows and the SEBI disclosure editors */
+.btn.tiny { padding: 5px 11px; font-size: 12px; font-weight: 600; }
+.subcard { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px 16px; margin: 10px 0 4px; }
+.subcard .catrow:first-child { margin-top: 4px; }
+.scrollbox { max-height: 320px; overflow: auto; border: 1px solid var(--line);
+  border-radius: 8px; margin-top: 8px; }
+.scrollbox table.data { margin-top: 0; }
+.scrollbox thead th { position: sticky; top: 0; z-index: 1; }
+input.cell { width: 100%; background: transparent; border: none; color: var(--ink);
+  font-family: inherit; font-size: 12.5px; padding: 2px 4px; text-align: right; }
+input.cell:focus { outline: 1px solid var(--accent); border-radius: 4px; }
+table.data td:first-child input.cell, table.data td:nth-child(2) input.cell { text-align: left; }
+.scrollbox table.data th:nth-child(2) { text-align: left; }
 .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
 .err { color: var(--red); font-size: 13px; margin-top: 8px; }
 kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px;

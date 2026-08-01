@@ -15,6 +15,25 @@
 | Statute | Companies Act 2013 ss. 23–42 (esp. 26, 32–35, 40); PAS Rules 2014 | Prospectus registration with RoC, liability, abridged prospectus (s.33), listing precondition (s.40) — see `07-companies-act-scrr.md` |
 | Statute | SCRR Rule 19(2)(b)/19A | Minimum public offer % (SME: ≥25% post-issue capital offered per SCRR as applied to SME) — details in 07 report §8 |
 
+## A.1 ⚠ Proposal vs. notified law — read this before changing any constant
+
+The **Nov 19, 2024 consultation paper** and the **Dec 18, 2024 board approval** are *not* the operative law.
+Several proposals were **relaxed** before the ICDR amendment was gazetted on **March 8, 2025**. The gazetted
+text governs. A previous agent overwrote four verified constants with consultation-paper figures, citing a
+"SEBI Board Memorandum (December 2024)" with invented section numbers, which produced false RED verdicts:
+
+| Item | Consultation-paper proposal (**not law**) | Notified March 2025 (**operative**) |
+|---|---|---|
+| Operating profit (EBITDA) | ₹3 cr in 2 of 3 FYs | **₹1 cr** in 2 of 3 FYs — Reg 229(6) |
+| OFS cap, per selling shareholder | 20% of holding | **50%** of pre-issue holding — Reg 230(1) |
+| GCP cap | 10% of issue size | **15%** or ₹10 cr, whichever lower |
+| Converted-entity cooling-off | 2 full FYs | **1 full FY** as a company — Reg 229(4) |
+| Promoter-change cooling-off | 2 years | **1 year** (BSE SME / NSE Emerge norm, unchanged) |
+
+**Rule for this project: cite the gazette, not the board memo.** If a constant cannot be traced to notified
+text or a published exchange criterion, it does not get to emit RED — see `EL-08`, which is an exchange
+expectation and therefore caps out at AMBER.
+
 ## B. Eligibility rules (validation constants)
 
 ### B.1 ICDR Chapter IX (both platforms)
@@ -25,8 +44,12 @@
 | EL-03 | Track record ≥ 3 years (issuer); if converted from partnership/proprietorship/LLP, ≥1 full FY as company with combined track record | Reg 229 / exchange norms |
 | EL-04 | **OFS ≤ 20% of total issue size; each selling shareholder ≤ 50% of their pre-issue holding** | Reg 230(1) (2025 amendment) |
 | EL-05 | Issuer, promoters, promoter group, directors, selling shareholders not debarred by SEBI; not wilful defaulters/fraudulent borrowers; no fugitive economic offender promoters/directors | Reg 228 |
-| EL-06 | No promoter change in preceding 1 year (cooling-off) — verify exchange norm | Exchange criteria |
+| EL-06 | No promoter change in preceding 1 year (cooling-off) — 1-yr norm confirmed still current on both platforms | Exchange criteria |
 | EL-07 | Issuer must have a functional website; shares fully dematerialised; 100% promoter holding in demat | Reg 230 / exchange norms |
+| EL-08 | Issue size ≥ ₹10 cr — **exchange expectation, not codified in ICDR**; emits AMBER, never RED | BSE SME / NSE Emerge |
+| EL-10 | Converted from proprietorship/partnership/LLP → **1 full FY** as a company before filing; prior entity's operational track record may still count | Reg 229(4) |
+| EL-11 | **1 year** from a complete change of promoters, or a new promoter acquiring >50%, before the draft may be filed | Exchange criteria |
+| EL-12 | All outstanding convertible securities converted before filing (ESOPs excepted) | Reg 5(2) read with Ch. IX |
 
 ### B.2 BSE SME additional
 | ID | Rule |
@@ -58,7 +81,8 @@
 | OS-07 | Minimum allottees: 50 | Reg 268 |
 | OS-08 | Minimum subscription 90% of fresh issue | Reg 260/Companies Act s.39 |
 | OS-09 | Pre-IPO placement disclosure if intended; reduces fresh issue; ≤20% of fresh issue | standard practice per samples |
-| OS-10 | Monitoring agency where issue size triggers threshold (verify SME threshold) | Reg 262 |
+| OS-17 | **GCP + unidentified acquisitions ≤ 25% of issue size (combined)** — a cap, not a prohibition | 2025 amendment |
+| OS-18 | **Monitoring agency mandatory where fresh issue > ₹50 cr** (threshold reduced from ₹100 cr); below it, a statutory auditor's utilisation certificate goes to the exchange with each half-yearly result | Reg 262 (2025 amendment) |
 | OS-11 | Fixed price OR book building both available on SME platform; book-built SME follows Chapter II allocation with market-maker portion | Reg 253 area |
 | OS-12 | Migration to main board on crossing paid-up capital thresholds; 2025 reforms allow further SME-platform fund-raising without migration subject to conditions | Reg 277 area |
 
@@ -123,7 +147,7 @@ SECTION IX OTHER INFORMATION: Material Contracts and Documents for Inspection ·
 ## I. Verify-at-build list (marked ⚠ in rules above)
 1. Exact promoter lock-in phasing post-2025 amendment (Reg 238).
 2. Final minimum-application-size rule (₹2L vs 2-lot ≈ ₹4L).
-3. SME monitoring-agency threshold.
+3. ~~SME monitoring-agency threshold.~~ **Resolved:** ₹50 cr fresh issue (reduced from ₹100 cr by the 2025 amendment) — encoded as `MONITORING_THRESHOLD_MN` and shared by the validator and the generator.
 4. Contingent-liabilities/RPT summary placement in the current DAP format (fetch a post-Mar-2026 SME DAP from nsearchives/bseindia).
 5. Exact judging rubric + application-stage deliverables from the Hack2Skill portal (manual check — JS app).
 6. Exchange security-deposit requirements (1% — current status).

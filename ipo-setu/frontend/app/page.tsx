@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { api, download, fileToBase64, AiStatus, ValidationResult, ExtractionResult, Severity,
   NarrativeResult, NarrativeSection, Segment, ReviewSession, ReviewSectionItem,
-  ReviewStatus, ChecklistItem } from "@/lib/api";
+  ReviewStatus, ChecklistItem, EvidenceResult, EvidenceItem, EvidenceKind,
+  EvidenceRecord, EvidenceStatus } from "@/lib/api";
 
 const SEV_COLOR: Record<Severity, string> = {
   RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
@@ -11,9 +12,26 @@ const SEV_COLOR: Record<Severity, string> = {
 const CAT_LABEL: Record<string, string> = {
   ELIGIBILITY: "Eligibility (ICDR Chapter IX + exchange criteria)",
   OFFER_STRUCTURE: "Offer structure", CONSISTENCY: "Consistency (arithmetic ties)",
-  COMPLETENESS: "Completeness (disclosure slots)", ADVISORY: "Advisory",
+  COMPLETENESS: "Completeness (disclosure slots)",
+  EVIDENCE: "Evidence (certificates, consents & agreements backing the disclosures)",
+  ADVISORY: "Advisory",
 };
-const STEPS = ["Issuer", "Financials", "Diligence", "AI Draft", "Generate", "Review"];
+const STEPS = ["Issuer", "Financials", "Documents", "Diligence", "AI Draft", "Generate", "Review"];
+
+const EV_KIND_LABEL: Record<string, string> = {
+  document: "Documents you already have",
+  certificate: "Certificates from your professionals",
+  consent: "Consents to be named in the document",
+  agreement: "Agreements to be executed for the offer",
+};
+const EV_STATUS_LABEL: Record<string, string> = {
+  not_started: "Not started", requested: "Requested", received: "Received",
+  not_applicable: "Not applicable",
+};
+const EV_STATUS_COLOR: Record<string, string> = {
+  not_started: "var(--needs)", requested: "var(--amber)",
+  received: "var(--green)", not_applicable: "var(--muted)",
+};
 
 export default function Page() {
   const [ai, setAi] = useState<AiStatus | null>(null);
@@ -61,12 +79,14 @@ export default function Page() {
         onNext={() => { markDone(0); setStep(1); }} />}
       {step === 1 && <FinancialsStep issuer={issuer} setIssuer={setIssuer} guard={guard} ai={ai}
         onNext={() => { markDone(1); setStep(2); }} />}
-      {step === 2 && <DiligenceStep issuer={issuer} guard={guard}
+      {step === 2 && <DocumentsStep issuer={issuer} setIssuer={setIssuer} guard={guard}
         onNext={() => { markDone(2); setStep(3); }} />}
-      {step === 3 && <NarrativeStep issuer={issuer} guard={guard} ai={ai}
+      {step === 3 && <DiligenceStep issuer={issuer} guard={guard}
         onNext={() => { markDone(3); setStep(4); }} />}
-      {step === 4 && <GenerateStep issuer={issuer} guard={guard} onDone={() => markDone(4)} />}
-      {step === 5 && <ReviewStep issuer={issuer} guard={guard} onCertified={() => markDone(5)} />}
+      {step === 4 && <NarrativeStep issuer={issuer} guard={guard} ai={ai}
+        onNext={() => { markDone(4); setStep(5); }} />}
+      {step === 5 && <GenerateStep issuer={issuer} guard={guard} onDone={() => markDone(5)} />}
+      {step === 6 && <ReviewStep issuer={issuer} guard={guard} onCertified={() => markDone(6)} />}
     </div>
   );
 }
@@ -77,9 +97,15 @@ function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
     setLoading(true);
     try { setIssuer(await api.demo()); } finally { setLoading(false); }
   });
+  // Creates missing intermediate objects, so newly-added disclosure groups can be edited on an
+  // issuer payload that predates them (the demo data need not already carry every key).
   const set = (path: string[], val: any) => {
     const next = structuredClone(issuer);
-    let o = next; for (let i = 0; i < path.length - 1; i++) o = o[path[i]];
+    let o = next;
+    for (let i = 0; i < path.length - 1; i++) {
+      if (o[path[i]] === null || typeof o[path[i]] !== "object") o[path[i]] = {};
+      o = o[path[i]];
+    }
     o[path[path.length - 1]] = val; setIssuer(next);
   };
   return (
@@ -122,6 +148,20 @@ function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
               <input type="number" value={issuer.offer.faceValue}
                 onChange={(e) => set(["offer", "faceValue"], Number(e.target.value))} /></div>
           </div>
+          <div className="row">
+            <div className="field"><label>Prior entity type</label>
+              <select value={issuer.identity.priorEntityType || "none"} onChange={(e) => set(["identity", "priorEntityType"], e.target.value)}>
+                <option value="none">None</option>
+                <option value="proprietorship">Proprietorship</option>
+                <option value="partnership">Partnership</option>
+                <option value="llp">LLP</option>
+              </select></div>
+            <div className="field"><label>Conversion Date</label>
+              <input type="date" value={issuer.identity.conversionFromPriorEntityDate || ""}
+                onChange={(e) => set(["identity", "conversionFromPriorEntityDate"], e.target.value || null)} /></div>
+          </div>
+          <SebiDisclosures issuer={issuer} set={set} setIssuer={setIssuer} />
+
           <div className="btnrow">
             <button className="btn ghost" onClick={load}>Reset to demo</button>
             <span className="spacer" />
@@ -130,6 +170,204 @@ function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
         </>
       )}
     </div>
+  );
+}
+
+/* ── Tri-state control ────────────────────────────────────────────────────────
+   A withheld declaration is a *question*, not a "no". Keeping "Not answered yet"
+   representable is what lets the validator say NEEDS_INPUT instead of GREEN, and
+   the generated document render [●] instead of asserting a clean record.        */
+function Tri({ label, value, onChange, id }: {
+  label: string; value: boolean | null | undefined;
+  onChange: (v: boolean | null) => void; id?: string;
+}) {
+  const v = value === null || value === undefined ? "" : value ? "yes" : "no";
+  const fid = id || "tri-" + label.replace(/\W+/g, "-").toLowerCase();
+  return (
+    <div className="field">
+      <label htmlFor={fid}>{label}</label>
+      <select id={fid} value={v} onChange={(e) =>
+        onChange(e.target.value === "" ? null : e.target.value === "yes")}>
+        <option value="">Not answered yet</option>
+        <option value="no">No</option>
+        <option value="yes">Yes</option>
+      </select>
+    </div>
+  );
+}
+
+const DECLARATIONS: [string, string][] = [
+  ["promoterGroupWilfulDefaulter", "Any promoter group member a wilful defaulter / fraudulent borrower?"],
+  ["promoterGroupFugitiveEO", "Any promoter group member a fugitive economic offender?"],
+  ["promoterGroupDebarredBySebi", "Any promoter group member debarred by SEBI?"],
+  ["promoterDirectorOfDebarredCompany", "Any promoter/director also of a debarred company?"],
+];
+
+function SebiDisclosures({ issuer, set, setIssuer }: any) {
+  const [open, setOpen] = useState(false);
+  const decl = issuer.legal?.regulatoryDeclarations || {};
+  const fees = issuer.objects?.merchantBankerFees || {};
+  const parts = ["fixedFeeMn", "successFeeMn", "otherFeeMn"]
+    .map((k) => Number(fees[k] ?? 0)).reduce((a, b) => a + b, 0);
+  const stated = fees.totalFeeMn;
+  const feeMismatch = stated != null && Math.abs(Number(stated) - parts) > 0.005;
+
+  return (
+    <>
+      <div className="btnrow" style={{ marginTop: 4 }}>
+        <button className="btn ghost tiny" onClick={() => setOpen((o: boolean) => !o)}>
+          {open ? "▾" : "▸"} SEBI 2025 disclosures — declarations, banker fees, EPF/ESIC
+        </button>
+        <span className="note" style={{ marginTop: 0 }}>
+          Leave anything unknown as “Not answered yet” — the diligence dashboard will ask for it rather
+          than pass it silently.
+        </span>
+      </div>
+
+      {open && (
+        <div className="subcard">
+          <div className="catrow">Regulation 228 declarations — promoter group</div>
+          <div className="row">
+            {DECLARATIONS.map(([key, label]) => (
+              <Tri key={key} id={"decl-" + key} label={label} value={decl[key]}
+                onChange={(v) => set(["legal", "regulatoryDeclarations", key], v)} />
+            ))}
+          </div>
+          <div className="row">
+            <Tri label="All convertible securities converted before filing? (ESOPs excepted)"
+              value={issuer.capitalStructure?.allConvertiblesConverted}
+              onChange={(v) => set(["capitalStructure", "allConvertiblesConverted"], v)} />
+            <div className="field"><label>Date of last complete promoter change / &gt;50% acquisition</label>
+              <input type="date" value={decl.promoterChangeDate || ""}
+                onChange={(e) => set(["legal", "regulatoryDeclarations", "promoterChangeDate"],
+                  e.target.value || null)} /></div>
+            <div className="field"><label>Minimum application lots</label>
+              <input type="number" min={2} value={issuer.offer?.minimumApplicationLots ?? ""}
+                onChange={(e) => set(["offer", "minimumApplicationLots"],
+                  e.target.value === "" ? null : Number(e.target.value))} /></div>
+          </div>
+
+          <div className="catrow">Merchant banker fees — disclosed in Objects of the Offer</div>
+          <div className="row">
+            {[["fixedFeeMn", "Fixed fee (₹ mn)"], ["successFeeMn", "Success fee (₹ mn)"],
+              ["otherFeeMn", "Other fees (₹ mn)"], ["totalFeeMn", "Total fee (₹ mn)"]].map(([k, lbl]) => (
+              <div className="field" key={k}><label htmlFor={"fee-" + k}>{lbl}</label>
+                <input id={"fee-" + k} type="number" step="0.01" value={fees[k] ?? ""}
+                  onChange={(e) => set(["objects", "merchantBankerFees", k],
+                    e.target.value === "" ? null : Number(e.target.value))} /></div>
+            ))}
+          </div>
+          <div className="field">
+            <label htmlFor="fee-basis">Basis of the fee (engagement letter reference, inclusions/exclusions)</label>
+            <input id="fee-basis" value={fees.feeDescription || ""}
+              onChange={(e) => set(["objects", "merchantBankerFees", "feeDescription"], e.target.value)} />
+          </div>
+          <div className="note" style={{ marginTop: 0 }}>
+            {feeMismatch
+              ? <span className="bad">⚠ Components sum to ₹ {parts.toFixed(2)} mn but the stated total is
+                  ₹ {Number(stated).toFixed(2)} mn — these must tie before filing.</span>
+              : <>Components sum to <b>₹ {parts.toFixed(2)} mn</b>
+                  {stated != null && <span className="ok"> ✓ ties to the stated total</span>}.</>}
+          </div>
+
+          <MonthlyDuesEditor issuer={issuer} setIssuer={setIssuer} set={set} />
+        </div>
+      )}
+    </>
+  );
+}
+
+const MONTH_NAMES = ["April", "May", "June", "July", "August", "September",
+  "October", "November", "December", "January", "February", "March"];
+
+/* Month-by-month EPF/ESIC contributions. Rendered as tables in "Our Business" and
+   reviewed by the exchange, so the editor has to make a 36-row year cheap to enter. */
+function MonthlyDuesEditor({ issuer, setIssuer, set }: any) {
+  const [fy, setFy] = useState("FY2026");
+  const details = issuer.business?.epfEsicDetails || {};
+
+  const rows = (key: string): any[] => details[key] || [];
+
+  const write = (key: string, next: any[]) =>
+    set(["business", "epfEsicDetails", key], next);
+
+  const addYear = (key: string) => {
+    const year = Number(fy.replace(/\D/g, ""));
+    if (!year) return;
+    const made = MONTH_NAMES.map((m, i) => ({
+      period: fy, month: `${m} ${i < 9 ? year - 1 : year}`,
+      employeesRegistered: null, amountDepositedRs: null, delayInDays: 0,
+    }));
+    write(key, [...rows(key), ...made]);
+  };
+
+  const editCell = (key: string, i: number, field: string, raw: string) => {
+    const next = structuredClone(rows(key));
+    next[i][field] = field === "month" || field === "period"
+      ? raw : raw === "" ? null : Number(raw);
+    write(key, next);
+  };
+
+  const removeRow = (key: string, i: number) =>
+    write(key, rows(key).filter((_: any, j: number) => j !== i));
+
+  return (
+    <>
+      <div className="catrow">EPF &amp; ESIC — month-wise contributions</div>
+      <div className="row">
+        <Tri label="Registered under the EPF Act?" value={details.epfRegistered}
+          onChange={(v) => set(["business", "epfEsicDetails", "epfRegistered"], v)} />
+        <Tri label="Registered under the ESI Act?" value={details.esicRegistered}
+          onChange={(v) => set(["business", "epfEsicDetails", "esicRegistered"], v)} />
+        <div className="field"><label>Financial year to add</label>
+          <input value={fy} onChange={(e) => setFy(e.target.value)} placeholder="FY2026" /></div>
+      </div>
+
+      {([["epfMonthlyData", "EPF"], ["esicMonthlyData", "ESIC"]] as [string, string][]).map(([key, lbl]) => (
+        <div key={key}>
+          <div className="btnrow">
+            <b style={{ fontSize: 13 }}>{lbl}</b>
+            <span className="note" style={{ marginTop: 0 }}>{rows(key).length} month(s) recorded</span>
+            <span className="spacer" />
+            <button className="btn ghost tiny" onClick={() => addYear(key)}>+ Add 12 months for {fy}</button>
+            <button className="btn ghost tiny" onClick={() => write(key, [...rows(key),
+              { period: fy, month: "", employeesRegistered: null, amountDepositedRs: null, delayInDays: 0 }])}>
+              + Add one month</button>
+            {rows(key).length > 0 &&
+              <button className="btn ghost tiny" onClick={() => write(key, [])}>Clear</button>}
+          </div>
+          {rows(key).length > 0 && (
+            <div className="scrollbox">
+              <table className="data">
+                <thead><tr><th>Month</th><th>FY</th><th>Employees</th>
+                  <th>Amount deposited (₹)</th><th>Delay (days)</th><th /></tr></thead>
+                <tbody>
+                  {rows(key).map((r: any, i: number) => (
+                    <tr key={i}>
+                      <td><input className="cell" value={r.month || ""}
+                        onChange={(e) => editCell(key, i, "month", e.target.value)} /></td>
+                      <td><input className="cell" value={r.period || ""}
+                        onChange={(e) => editCell(key, i, "period", e.target.value)} /></td>
+                      <td><input className="cell" type="number" value={r.employeesRegistered ?? ""}
+                        onChange={(e) => editCell(key, i, "employeesRegistered", e.target.value)} /></td>
+                      <td><input className="cell" type="number" step="0.01" value={r.amountDepositedRs ?? ""}
+                        onChange={(e) => editCell(key, i, "amountDepositedRs", e.target.value)} /></td>
+                      <td><input className="cell" type="number" value={r.delayInDays ?? ""}
+                        onChange={(e) => editCell(key, i, "delayInDays", e.target.value)} /></td>
+                      <td><button className="btn ghost tiny" onClick={() => removeRow(key, i)}>✕</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ))}
+      <div className="note">
+        Any month left blank renders as <code>[●]</code> in the offer document rather than as a zero
+        contribution. Late deposits are disclosed, not hidden — record the delay in days.
+      </div>
+    </>
   );
 }
 
@@ -209,6 +447,143 @@ function FinancialsStep({ issuer, setIssuer, guard, ai, onNext }: any) {
   );
 }
 
+/* ── Document-first intake ────────────────────────────────────────────────────
+   A draft offer document is an assembly: every disclosure is expected to trace to a
+   certificate, a consent, an executed agreement or a source document. This step shows
+   the promoter that register — what they already hold, what a professional must sign,
+   and which chapter each item supports — so the missing evidence is visible as work,
+   not discovered as an exchange observation.                                        */
+function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
+  const [res, setRes] = useState<EvidenceResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<"all" | "outstanding">("outstanding");
+
+  const load = () => guard(async () => {
+    setBusy(true);
+    try { setRes(await api.evidence(issuer)); } finally { setBusy(false); }
+  });
+  useEffect(() => { if (issuer && !res) load(); /* eslint-disable-next-line */ }, []);
+
+  if (!issuer) return <div className="card"><h2>3 · Documents &amp; evidence</h2>
+    <div className="sub">Load an issuer in step 1 first.</div></div>;
+
+  // Writes into issuer.evidence.<bucket>[], creating the entry if this is its first record.
+  const setItem = (item: EvidenceItem, patch: EvidenceRecord) => {
+    const next = structuredClone(issuer);
+    next.evidence = next.evidence || {};
+    const bucket = item.kind + "s";
+    next.evidence[bucket] = next.evidence[bucket] || [];
+    const arr = next.evidence[bucket];
+    const i = arr.findIndex((r: any) => r?.id === item.id);
+    if (i === -1) arr.push({ id: item.id, ...patch });
+    else arr[i] = { ...arr[i], ...patch };
+    setIssuer(next);
+    guard(async () => setRes(await api.evidence(next)));
+  };
+
+  const s = res?.summary;
+  const items = (res?.items || []).filter((i) => i.applicable);
+  const shown = filter === "all" ? items : items.filter((i) => i.status !== "received");
+
+  return (
+    <div className="card">
+      <h2>3 · Documents &amp; evidence</h2>
+      <div className="sub">Every figure and statement in the offer document has to be backed by
+        something — a certificate, a consent, an executed agreement, or a document you already hold.
+        The exchange&apos;s observations are largely about disclosures that are not. Start from what you
+        have; the rest is a list of requests to named professionals.</div>
+
+      {s && (
+        <>
+          <div className="tiles">
+            <div className="tile"><div className="n">{s.pctComplete}%</div><div className="l">EVIDENCE COVERAGE</div></div>
+            <div className="tile"><div className="n" style={{ color: "var(--green)" }}>{s.received}</div><div className="l">RECEIVED</div></div>
+            <div className="tile"><div className="n" style={{ color: "var(--amber)" }}>{s.requested}</div><div className="l">REQUESTED</div></div>
+            <div className="tile"><div className="n" style={{ color: "var(--needs)" }}>{s.outstanding}</div><div className="l">NOT STARTED</div></div>
+            <div className="tile"><div className="n">{s.total - s.applicable}</div><div className="l">NOT APPLICABLE</div></div>
+          </div>
+          <div className="btnrow">
+            <button className={"btn" + (filter === "outstanding" ? "" : " ghost")}
+              onClick={() => setFilter("outstanding")}>Outstanding only</button>
+            <button className={"btn" + (filter === "all" ? "" : " ghost")}
+              onClick={() => setFilter("all")}>Show all {items.length}</button>
+            <button className="btn ghost" disabled={busy} onClick={load}>{busy ? "Checking…" : "Re-check"}</button>
+          </div>
+        </>
+      )}
+
+      {(["document", "certificate", "consent", "agreement"] as EvidenceKind[]).map((kind) => {
+        const group = shown.filter((i) => i.kind === kind);
+        if (!group.length) return null;
+        return (
+          <div key={kind}>
+            <div className="catrow">{EV_KIND_LABEL[kind]} — {group.length}</div>
+            {group.map((it) => <EvidenceRow key={it.id} it={it} onSet={setItem} />)}
+          </div>
+        );
+      })}
+
+      {res && shown.length === 0 && (
+        <div className="note">Every applicable item is recorded as received. Switch to
+          “Show all” to review them.</div>
+      )}
+
+      <div className="btnrow"><span className="spacer" />
+        <button className="btn" onClick={onNext}>Continue to diligence →</button></div>
+    </div>
+  );
+}
+
+function EvidenceRow({ it, onSet }: {
+  it: EvidenceItem; onSet: (i: EvidenceItem, p: EvidenceRecord) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const r = it.record || {};
+  const needsUdin = it.udinRequired && it.status === "received" && !r.udin;
+  const needsDate = it.status === "received" && !r.dateOfIssue;
+  return (
+    <div className="secrow">
+      <div className="secmain" onClick={() => setOpen((o) => !o)}>
+        <span className="statuschip" style={{
+          color: EV_STATUS_COLOR[it.status], borderColor: EV_STATUS_COLOR[it.status] + "66",
+        }}>{EV_STATUS_LABEL[it.status]}</span>
+        <span className="sectitle">{it.title}</span>
+        {(needsUdin || needsDate) && <span className="statuschip" style={{
+          color: "var(--amber)", borderColor: "var(--amber)66",
+        }}>{needsUdin ? "no UDIN" : "undated"}</span>}
+      </div>
+      {open && (
+        <div className="secbody">
+          <div className="note" style={{ marginTop: 0 }}>
+            Signed by <b>{it.partyLabel}</b> · <span className="ddcite">{it.citation}</span>
+            {it.backs.length > 0 && <><br />Supports: {it.backs.join(" · ")}</>}
+            {it.note && <><br />{it.note}</>}
+          </div>
+          <div className="row" style={{ marginTop: 10 }}>
+            <div className="field"><label htmlFor={`st-${it.id}`}>Status</label>
+              <select id={`st-${it.id}`} value={it.status}
+                onChange={(e) => onSet(it, { status: e.target.value as EvidenceStatus })}>
+                {(["not_started", "requested", "received", "not_applicable"] as EvidenceStatus[])
+                  .map((v) => <option key={v} value={v}>{EV_STATUS_LABEL[v]}</option>)}
+              </select></div>
+            <div className="field"><label htmlFor={`dt-${it.id}`}>Date of issue</label>
+              <input id={`dt-${it.id}`} type="date" value={r.dateOfIssue || ""}
+                onChange={(e) => onSet(it, { dateOfIssue: e.target.value || null })} /></div>
+            {it.udinRequired && (
+              <div className="field"><label htmlFor={`ud-${it.id}`}>UDIN</label>
+                <input id={`ud-${it.id}`} value={r.udin || ""} placeholder="verifiable on the ICAI/ICSI portal"
+                  onChange={(e) => onSet(it, { udin: e.target.value })} /></div>
+            )}
+            <div className="field"><label htmlFor={`rf-${it.id}`}>Reference / file</label>
+              <input id={`rf-${it.id}`} value={r.reference || ""} placeholder="data-room path or file name"
+                onChange={(e) => onSet(it, { reference: e.target.value })} /></div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DiligenceStep({ issuer, guard, onNext }: any) {
   const [res, setRes] = useState<ValidationResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -217,13 +592,18 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
     try { setRes(await api.validate(issuer)); } finally { setBusy(false); }
   });
   useEffect(() => { if (issuer && !res) run(); /* eslint-disable-next-line */ }, []);
-  const cats = ["ELIGIBILITY", "OFFER_STRUCTURE", "CONSISTENCY", "COMPLETENESS", "ADVISORY"];
+  // Ordered for display, then any category the backend adds that this list does not yet know about —
+  // a new rule family must never be silently invisible in the dashboard.
+  const ORDER = ["ELIGIBILITY", "OFFER_STRUCTURE", "EVIDENCE", "CONSISTENCY", "COMPLETENESS", "ADVISORY"];
+  const present = Array.from(new Set((res?.findings || []).map((f) => f.category)));
+  const cats = [...ORDER.filter((c) => present.includes(c)),
+                ...present.filter((c) => !ORDER.includes(c))];
   const grouped = (c: string) => (res?.findings || []).filter((f) => f.category === c);
   const vColor = res && (res.summary.counts.RED ? "var(--red)" : res.summary.counts.NEEDS_INPUT ? "var(--needs)"
     : res.summary.counts.AMBER ? "var(--amber)" : "var(--green)");
   return (
     <div className="card">
-      <h2>3 · Diligence dashboard</h2>
+      <h2>4 · Diligence dashboard</h2>
       <div className="sub">Every check cites its regulation. RED = blocking, NEEDS_INPUT = you still need to
         provide this, AMBER = confirm before filing, GREEN = passed. This is the review surface the merchant
         banker signs off on.</div>
@@ -245,7 +625,7 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
           </div>
           {cats.map((c) => grouped(c).length > 0 && (
             <div key={c}>
-              <div className="catrow">{CAT_LABEL[c]}</div>
+              <div className="catrow">{CAT_LABEL[c] ?? c}</div>
               {grouped(c).filter((f) => f.severity !== "GREEN").map((f, i) => (
                 <div className="finding" key={i}>
                   <div className="top">
@@ -280,7 +660,7 @@ function NarrativeStep({ issuer, guard, ai, onNext }: any) {
   });
   return (
     <div className="card">
-      <h2>4 · AI narrative — with a zero-hallucinated-numbers guarantee</h2>
+      <h2>5 · AI narrative — with a zero-hallucinated-numbers guarantee</h2>
       <div className="sub">The AI drafts the Business Overview and Risk Factors from your data. Every figure is
         rendered from a source field and shown <span className="src-inline">in green</span> — click one to trace it.
         A numeric audit then flags any number that does <i>not</i> tie back to your data
@@ -373,7 +753,7 @@ function GenerateStep({ issuer, guard, onDone }: any) {
   });
   return (
     <div className="card">
-      <h2>5 · Generate the offer documents</h2>
+      <h2>6 · Generate the offer documents</h2>
       <div className="sub">Every number is recomputed from your data — never invented — and every price- or
         allotment-dependent value renders as <code>[●]</code>, exactly as in a live draft filing.</div>
 
@@ -438,9 +818,9 @@ function ReviewStep({ issuer, guard, onCertified }: any) {
     finally { setBusy(false); }
   });
 
-  if (!issuer) return <div className="card"><h2>6 · Reviewer workspace</h2>
+  if (!issuer) return <div className="card"><h2>7 · Reviewer workspace</h2>
     <div className="sub">Load an issuer in step 1 first.</div></div>;
-  if (!sess) return <div className="card"><h2>6 · Reviewer workspace</h2>
+  if (!sess) return <div className="card"><h2>7 · Reviewer workspace</h2>
     <div className="sub">{busy ? "Opening review session…" : "Loading…"}</div></div>;
 
   const g = sess.gate;
@@ -449,7 +829,7 @@ function ReviewStep({ issuer, guard, onCertified }: any) {
 
   return (
     <div className="card">
-      <h2>6 · Merchant-banker reviewer workspace</h2>
+      <h2>7 · Merchant-banker reviewer workspace</h2>
       <div className="sub">The tool prepares and checks; the banker reviews, signs off each chapter against the
         ICDR Schedule V due-diligence checklist, and certifies. Every action is written to an immutable audit
         trail — the accountability layer SEBI&apos;s problem statement explicitly preserves.</div>

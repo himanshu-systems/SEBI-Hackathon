@@ -11,11 +11,15 @@ from .engine import make, rule
 
 # --- constants (₹ mn) -------------------------------------------------------
 MAX_POST_ISSUE_PAIDUP = 250.0          # ₹25 cr — Reg 229 ICDR
-MIN_OPERATING_PROFIT = 10.0            # ₹1 cr in 2 of 3 preceding FYs — Mar 2025 amendment
-OFS_MAX_PCT_OF_ISSUE = 0.20            # Reg 230(1)
-OFS_MAX_PCT_OF_HOLDING = 0.50          # Reg 230(1)
-GCP_MAX_PCT = 0.15                     # SME GCP cap — 2025 amendment
+MIN_OPERATING_PROFIT = 10.0            # ₹1 cr in 2 of 3 preceding FYs — Reg 229(6), gazette Mar 8, 2025
+OFS_MAX_PCT_OF_ISSUE = 0.20            # Reg 230(1) — OFS ≤ 20% of total issue size
+OFS_MAX_PCT_OF_HOLDING = 0.50          # Reg 230(1) — each seller ≤ 50% of pre-issue holding
+GCP_MAX_PCT = 0.15                     # SME GCP cap — 2025 amendment (15% or ₹10 cr, lower)
 GCP_MAX_ABS = 100.0                    # ₹10 cr
+MONITORING_THRESHOLD_MN = 500.0        # ₹50 cr fresh issue — Reg 262, reduced from ₹100 cr by 2025 amendment
+MIN_ISSUE_SIZE_MN = 100.0              # ₹10 cr — exchange norm (BSE SME / NSE Emerge), not an ICDR mandate
+CONVERSION_MIN_FULL_FYS = 1            # Reg 229(4) — 1 full FY as a company after conversion
+PROMOTER_CHANGE_COOLOFF_YEARS = 1      # exchange norm — 1 yr from complete promoter change / >50% acquisition
 PRE_IPO_MAX_PCT_OF_FI = 0.20
 MIN_TRACK_RECORD_YEARS = 3
 BSE_MIN_NET_WORTH = 10.0               # ₹1 cr in each of preceding 2 FYs
@@ -59,7 +63,7 @@ def el_paidup(iss, ):
                 f"₹ {fmt_mn(fi.get('amountMn'))} mn ÷ floor price × face value ₹ {fv:g} adds to capital).")
 
 
-@rule("EL-02", "ELIGIBILITY", "Reg 229 ICDR (as amended w.e.f. March 8, 2025)",
+@rule("EL-02", "ELIGIBILITY", "Reg 229(6) ICDR (as amended w.e.f. March 8, 2025)",
       "Operating profit ≥ ₹1 crore in 2 of 3 preceding financial years")
 def el_operating_profit(iss):
     meta = el_operating_profit._meta
@@ -89,7 +93,7 @@ def el_operating_profit(iss):
                     ["financials.periods[*].operatingProfitMn", "financials.periods[*].pbtMn",
                      "financials.periods[*].financeCostsMn", "financials.periods[*].depreciationAmortisationMn",
                      "financials.periods[*].otherIncomeMn"])
-    return make(meta, "RED", f"Operating profit (EBITDA) ≥ ₹ 10.00 mn achieved in only {len(passing)} of the 3 "
+    return make(meta, "RED", f"Operating profit (EBITDA) ≥ ₹ {MIN_OPERATING_PROFIT:.2f} mn achieved in only {len(passing)} of the 3 "
                              f"preceding financial years ({detail}). The issuer is not currently eligible.")
 
 
@@ -132,7 +136,8 @@ def el_ofs_caps(iss):
             pct = s["shares"] / h["shares"]
             sev = "GREEN" if pct <= OFS_MAX_PCT_OF_HOLDING else "RED"
             out.append(make(meta, sev, f"{s['sellerName']} offers {fmt_shares(s['shares'])} of "
-                                       f"{fmt_shares(h['shares'])} shares held ({pct:.2%}; limit 50%)."))
+                                       f"{fmt_shares(h['shares'])} shares held ({pct:.2%}; limit "
+                                       f"{OFS_MAX_PCT_OF_HOLDING:.0%})."))
     fi_amt = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
     ofs_amt = sum(s.get("amountMn") or 0 for s in ofs)
     if ofs_amt and fi_amt:
@@ -153,18 +158,43 @@ def el_declarations(iss):
     needed = ["debarredBySebi", "wilfulDefaulter", "fugitiveEconomicOffender",
               "insolvencyProceedings", "bifrReferred"]
     missing = [k for k in needed if k not in decl]
+    out = []
     if missing:
-        return make(meta, "NEEDS_INPUT", f"Regulation 228 negative declarations are not yet on record. Confirm true/false "
+        out.append(make(meta, "NEEDS_INPUT", f"Regulation 228 negative declarations are not yet on record. Confirm true/false "
                     f"for each of: {', '.join(missing)} (legal.regulatoryDeclarations) — for the issuer, its promoters "
-                    f"and its directors.", [f"legal.regulatoryDeclarations.{k}" for k in missing])
+                    f"and its directors.", [f"legal.regulatoryDeclarations.{k}" for k in missing]))
     bad = [k for k in needed if decl.get(k)]
     if bad:
-        return make(meta, "RED", f"Disqualifying declaration(s) true: {', '.join(bad)} — issuer is ineligible "
-                                 f"until resolved.")
-    return make(meta, "GREEN", "All Regulation 228 negative declarations confirmed false.")
+        out.append(make(meta, "RED", f"Disqualifying declaration(s) true: {', '.join(bad)} — issuer is ineligible "
+                                 f"until resolved."))
+
+    # Regulation 228 reaches the promoter GROUP as well as the promoters and directors, so those members are
+    # declared separately. Collapsed into one finding per severity to keep the report readable.
+    pg_labels = {
+        "promoterGroupWilfulDefaulter": "a wilful defaulter or fraudulent borrower",
+        "promoterGroupFugitiveEO": "a fugitive economic offender",
+        "promoterGroupDebarredBySebi": "debarred from accessing the capital market by SEBI",
+    }
+    pg_missing = [k for k in pg_labels if decl.get(k) is None]
+    pg_bad = [k for k in pg_labels if decl.get(k)]
+    if pg_missing:
+        out.append(make(meta, "NEEDS_INPUT",
+                        f"Regulation 228 also reaches members of the promoter group. Confirm true/false for each of: "
+                        f"{', '.join(pg_missing)} — i.e. whether any promoter group member is "
+                        f"{', or '.join(pg_labels[k] for k in pg_missing)}.",
+                        [f"legal.regulatoryDeclarations.{k}" for k in pg_missing]))
+    if pg_bad:
+        out.append(make(meta, "RED",
+                        f"A member of the promoter group is declared to be "
+                        f"{', and '.join(pg_labels[k] for k in pg_bad)} — the issuer is ineligible until resolved."))
+
+    if not out:
+        return make(meta, "GREEN", "All Regulation 228 negative declarations confirmed false for the issuer, its "
+                                   "promoters, its promoter group and its directors.")
+    return out
 
 
-@rule("EL-06", "ELIGIBILITY", "Exchange listing criteria (promoter stability)",
+@rule("EL-06", "ELIGIBILITY", "BSE SME / NSE Emerge listing criteria (promoter stability, 1-year norm)",
       "No change in promoters in the preceding year")
 def el_promoter_change(iss):
     meta = el_promoter_change._meta
@@ -185,6 +215,119 @@ def el_website(iss):
         return make(meta, "NEEDS_INPUT", "Issuer website address not yet provided — a functional website is required "
                     "before filing. Provide identity.website.", ["identity.website"])
     return make(meta, "GREEN", f"Website provided: {iss.identity.get("website", "")}.")
+
+
+@rule("EL-08", "ELIGIBILITY",
+      citation="BSE SME / NSE Emerge issue-size norm (exchange criterion — confirm with the designated exchange)",
+      title="Minimum issue size of ₹10 crore")
+def el_min_issue_size(iss):
+    meta = el_min_issue_size._meta
+    if not iss.is_sme:
+        return make(meta, "INFO", "Not applicable to mainboard issues.")
+    comp = iss.offer.get("components") or {}
+    fi = ((comp.get("freshIssue") or {}).get("amountMn") or 0)
+    ofs_amt = sum((s.get("amountMn") or 0) for s in (comp.get("offerForSale") or []))
+    total = fi + ofs_amt
+    if not total:
+        return make(meta, "NEEDS_INPUT", "Issue size is not yet on record, so the minimum-size norm could not be "
+                    "tested. Provide the fresh issue amount and any Offer for Sale amounts under offer.components.",
+                    ["offer.components"])
+    if total >= MIN_ISSUE_SIZE_MN:
+        return make(meta, "GREEN", f"Issue size ₹ {fmt_mn(total)} mn meets the ₹ {fmt_mn(MIN_ISSUE_SIZE_MN)} mn "
+                                   f"(₹10 crore) indicative exchange minimum.")
+    # Exchange practice rather than a codified ICDR threshold — flag, do not hard-block.
+    return make(meta, "AMBER", f"Issue size ₹ {fmt_mn(total)} mn is below the ₹ {fmt_mn(MIN_ISSUE_SIZE_MN)} mn "
+                               f"(₹10 crore) size at or above which SME issues are ordinarily accepted. This is an "
+                               f"exchange expectation rather than a codified ICDR threshold — confirm the current "
+                               f"minimum with the designated stock exchange before filing.")
+
+
+@rule("EL-10", "ELIGIBILITY", "Reg 229(4) ICDR — converted entity must complete 1 full FY as a company",
+      "Cooling-off for entity converted from proprietorship/partnership/LLP")
+def el_conversion_cooloff(iss):
+    meta = el_conversion_cooloff._meta
+    if "priorEntityType" not in iss.identity:
+        return make(meta, "NEEDS_INPUT", "Confirm whether the issuer was converted from a proprietorship, "
+                    "partnership or LLP. A converted entity must have completed at least one full financial year "
+                    "as a company before filing (Reg 229(4)); its earlier operational track record may still count "
+                    "towards the 3-year test.", ["identity.priorEntityType"])
+    prior = iss.identity.get("priorEntityType") or "none"
+    if prior == "none":
+        return make(meta, "GREEN", "Issuer was not converted from a proprietorship, partnership or LLP.")
+    conv_date = iss.identity.get("conversionFromPriorEntityDate")
+    if not conv_date:
+        return make(meta, "NEEDS_INPUT", f"Issuer was converted from a {prior}, but the date of conversion is not on "
+                    f"record, so the Reg 229(4) one-full-financial-year test could not be run. Provide "
+                    f"identity.conversionFromPriorEntityDate (per the fresh Certificate of Incorporation).",
+                    ["identity.conversionFromPriorEntityDate"])
+    conv = dt.date.fromisoformat(conv_date)
+    # The Indian FY runs 1 April – 31 March. A mid-year conversion means the FY already in progress is not a
+    # *full* financial year as a company, so the count starts from the next FY to begin.
+    fy_start = dt.date(conv.year if conv.month >= 4 else conv.year - 1, 4, 1)
+    first_full_fy_start = fy_start if conv <= fy_start else dt.date(fy_start.year + 1, 4, 1)
+    eligible_after = dt.date(first_full_fy_start.year + CONVERSION_MIN_FULL_FYS, 3, 31)
+    draft = (iss.offer.get("documentDates") or {}).get("draftDate")
+    if not draft:
+        return make(meta, "AMBER", f"Issuer was converted from a {prior} on {conv_date}; the first full financial "
+                    f"year as a company ends {eligible_after:%d %B %Y}. The draft filing date is not on record, so "
+                    f"elapsed time could not be measured — ensure filing occurs on or after that date.",
+                    ["offer.documentDates.draftDate"])
+    ref_date = dt.date.fromisoformat(draft)
+    if ref_date >= eligible_after:
+        return make(meta, "GREEN", f"Converted from a {prior} on {conv_date}; one full financial year as a company "
+                                   f"completed on {eligible_after:%d %B %Y}, before the draft filing date.")
+    return make(meta, "RED", f"Converted from a {prior} on {conv_date}. One full financial year as a company is "
+                             f"not completed until {eligible_after:%d %B %Y}, which is after the draft filing date "
+                             f"of {ref_date:%d %B %Y} — the issuer is not yet eligible under Reg 229(4).")
+
+
+@rule("EL-11", "ELIGIBILITY",
+      citation="BSE SME / NSE Emerge norm — 1 year from a complete promoter change or >50% acquisition",
+      title="Cooling-off after complete change of promoters or >50% acquisition")
+def el_promoter_change_cooloff(iss):
+    meta = el_promoter_change_cooloff._meta
+    decl = iss.legal.get("regulatoryDeclarations") or {}
+    change_date = decl.get("promoterChangeDate")
+    if not change_date:
+        # EL-06 already asks whether a change occurred; only add a finding once a date is on record,
+        # or where the issuer has affirmed a change but withheld the date.
+        if decl.get("promoterChangeLastYear"):
+            return make(meta, "NEEDS_INPUT", "A change of promoters in the preceding year has been affirmed, but the "
+                        "date of that change is not on record, so the one-year cooling-off could not be measured. "
+                        "Provide legal.regulatoryDeclarations.promoterChangeDate.",
+                        ["legal.regulatoryDeclarations.promoterChangeDate"])
+        return None
+    changed = dt.date.fromisoformat(change_date)
+    draft = (iss.offer.get("documentDates") or {}).get("draftDate")
+    if not draft:
+        return make(meta, "AMBER", f"Promoters changed on {change_date}; the draft filing date is not on record, so "
+                    f"the one-year cooling-off could not be measured.", ["offer.documentDates.draftDate"])
+    ref = dt.date.fromisoformat(draft)
+    years = (ref - changed).days / 365.25
+    if years >= PROMOTER_CHANGE_COOLOFF_YEARS:
+        return make(meta, "GREEN", f"Promoters changed on {change_date}; {years:.1f} years elapsed by the draft "
+                                   f"filing date ({PROMOTER_CHANGE_COOLOFF_YEARS} required).")
+    return make(meta, "RED", f"Promoters changed on {change_date}; only {years:.1f} years elapsed by the draft "
+                             f"filing date. A complete change of promoters, or an acquisition of more than 50% of "
+                             f"the shareholding, requires one year to elapse before the draft may be filed.")
+
+
+@rule("EL-12", "ELIGIBILITY",
+      citation="Reg 5(2) ICDR read with Chapter IX — outstanding convertibles converted before filing",
+      title="All outstanding convertible securities converted before DRHP (except ESOPs)")
+def el_convertibles(iss):
+    meta = el_convertibles._meta
+    if not iss.is_sme:
+        return make(meta, "INFO", "Already required for mainboard under Reg 5(2).")
+    status = iss.capital.get("allConvertiblesConverted")
+    if status is None:
+        return make(meta, "NEEDS_INPUT",
+                     "Confirm whether all convertible securities have been converted.",
+                     ["capitalStructure.allConvertiblesConverted"])
+    if status:
+        return make(meta, "GREEN", "All convertible securities confirmed converted.")
+    return make(meta, "RED",
+                 "Outstanding convertible securities exist. Must be converted before DRHP filing (ESOPs excepted).")
 
 
 @rule("BSE-01", "ELIGIBILITY", "BSE SME listing criteria", "BSE SME: net worth and NTA thresholds")
@@ -416,6 +559,79 @@ def os_objects_fit(iss):
                     + f", which is fixed at the Prospectus stage.")
     return make(meta, "GREEN", f"Quantified objects ₹ {fmt_mn(known)} mn leave ₹ {fmt_mn(headroom)} mn headroom "
                                f"for GCP and issue expenses within the ₹ {fmt_mn(fi_amt)} mn fresh issue.")
+
+
+def _obj_text(obj: dict) -> str:
+    """All free text on an object, lower-cased — objects carry 'particulars', 'briefDescription' and 'detail'."""
+    return " ".join(str(obj.get(k) or "") for k in ("particulars", "briefDescription", "detail")).lower()
+
+
+def _is_unidentified_acquisition(obj: dict) -> bool:
+    return obj.get("kind") == "inorganic_growth" and any(
+        phrase in _obj_text(obj) for phrase in ("unidentified", "to be identified", "yet to be identified"))
+
+
+@rule("OS-17", "OFFER_STRUCTURE", "SEBI ICDR (Amendment) Regulations, 2025 — combined GCP + unidentified acquisitions",
+      "General corporate purposes plus unidentified acquisitions ≤ 25% of issue size")
+def os_gcp_plus_unidentified(iss):
+    meta = os_gcp_plus_unidentified._meta
+    items = iss.objects.get("items") or []
+    unidentified = [o for o in items if _is_unidentified_acquisition(o)]
+    gcp_items = [o for o in items if o.get("kind") == "general_corporate"]
+    if not unidentified:
+        return make(meta, "INFO", "No object is stated as an unidentified acquisition, so only the standalone GCP cap "
+                                  "(OS-01) applies. Any acquisition target that remains unidentified at the "
+                                  "Prospectus stage brings this combined 25% cap into play.")
+    comp = iss.offer.get("components") or {}
+    fi_amt = ((comp.get("freshIssue") or {}).get("amountMn") or 0)
+    ofs_amt = sum(s.get("amountMn") or 0 for s in (comp.get("offerForSale") or []))
+    issue_size = fi_amt + ofs_amt
+    if not issue_size:
+        return make(meta, "NEEDS_INPUT", "Issue size is not on record, so the combined 25% cap could not be tested.",
+                    ["offer.components"])
+    named = ", ".join(o.get("particulars") or o.get("kind") or "unnamed object" for o in unidentified)
+    amounts = [o.get("amountMn") for o in unidentified + gcp_items]
+    if any(a is None for a in amounts):
+        return make(meta, "AMBER", f"Object(s) stated as an unidentified acquisition ({named}) are present alongside "
+                    f"general corporate purposes, but not every amount is quantified at draft stage. Their combined "
+                    f"total must not exceed ₹ {fmt_mn(0.25 * issue_size)} mn (25% of the ₹ {fmt_mn(issue_size)} mn "
+                    f"issue size) at the Prospectus stage.")
+    combined = sum(amounts)
+    cap = 0.25 * issue_size
+    if combined <= cap:
+        return make(meta, "GREEN", f"General corporate purposes plus unidentified acquisitions total "
+                                   f"₹ {fmt_mn(combined)} mn against a cap of ₹ {fmt_mn(cap)} mn (25% of issue size).")
+    return make(meta, "RED", f"General corporate purposes plus unidentified acquisitions ({named}) total "
+                             f"₹ {fmt_mn(combined)} mn, exceeding the ₹ {fmt_mn(cap)} mn cap (25% of the "
+                             f"₹ {fmt_mn(issue_size)} mn issue size).")
+
+
+@rule("OS-18", "OFFER_STRUCTURE", "Reg 262 ICDR (threshold reduced to ₹50 crore by the 2025 amendment)",
+      "Monitoring agency where fresh issue exceeds ₹50 crore")
+def os_monitoring_agency(iss):
+    meta = os_monitoring_agency._meta
+    fi_amt = (((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn"))
+    req = iss.objects.get("monitoringAgencyRequired")
+    if fi_amt is None:
+        return make(meta, "NEEDS_INPUT", "Fresh issue size is not on record, so the Regulation 262 monitoring-agency "
+                    "threshold could not be tested.", ["offer.components.freshIssue.amountMn"])
+    over = fi_amt > MONITORING_THRESHOLD_MN
+    if over and not req:
+        return make(meta, "RED", f"The fresh issue of ₹ {fmt_mn(fi_amt)} mn exceeds ₹ {fmt_mn(MONITORING_THRESHOLD_MN)} mn "
+                    f"(₹50 crore), so a credit rating agency must be appointed to monitor the use of proceeds under "
+                    f"Regulation 262, but objects.monitoringAgencyRequired is not set. Appoint a monitoring agency "
+                    f"and record it.", ["objects.monitoringAgencyRequired"])
+    if over:
+        return make(meta, "GREEN", f"Fresh issue of ₹ {fmt_mn(fi_amt)} mn exceeds ₹ {fmt_mn(MONITORING_THRESHOLD_MN)} mn "
+                                   f"and a monitoring agency is recorded as required.")
+    if req:
+        return make(meta, "GREEN", f"Fresh issue of ₹ {fmt_mn(fi_amt)} mn is within the ₹ {fmt_mn(MONITORING_THRESHOLD_MN)} mn "
+                                   f"threshold; a monitoring agency is being appointed voluntarily.")
+    return make(meta, "INFO", f"Fresh issue of ₹ {fmt_mn(fi_amt)} mn is within the ₹ {fmt_mn(MONITORING_THRESHOLD_MN)} mn "
+                              f"(₹50 crore) Regulation 262 threshold, so a monitoring agency is not required. A "
+                              f"statutory auditor's certificate on the utilisation of proceeds must instead be "
+                              f"submitted to the exchange with each half-yearly result until the proceeds are fully "
+                              f"utilised.")
 
 
 # ============================================================== CONSISTENCY
@@ -811,3 +1027,98 @@ def ad_board(iss):
     else:
         out.append(make(meta, "GREEN", f"Board of {len(dirs)} includes {len(indep)} independent directors."))
     return out
+
+
+# ============================================================== EVIDENCE
+# A disclosure the issuer cannot back is where the exchange's observations come from. These rules
+# read the evidence catalogue (ipo_setu/evidence.py) against what the issuer has actually obtained.
+# Outstanding items are grouped by the party who has to sign, because that is how the work is
+# actually chased — one request per professional, not one per line.
+
+@rule("EV-01", "EVIDENCE", "ICDR Schedule V/VI — disclosures must be supported",
+      "Certificates, consents and agreements backing the disclosures")
+def ev_outstanding(iss):
+    meta = ev_outstanding._meta
+    from .. import evidence as ev
+    states = ev.assess(iss)
+    applicable = [s for s in states if s.status != "not_applicable"]
+    if not applicable:
+        return None
+    outstanding = [s for s in applicable if s.status in ("not_started", "requested")]
+    if not outstanding:
+        return make(meta, "GREEN", f"All {len(applicable)} applicable certificates, consents, agreements and "
+                                   f"source documents are recorded as received.")
+    by_party: dict[str, list] = {}
+    for s in outstanding:
+        by_party.setdefault(s.spec.party, []).append(s)
+    out = []
+    for party, items in sorted(by_party.items(), key=lambda kv: -len(kv[1])):
+        titles = "; ".join(f"{s.spec.title}" + (" (requested)" if s.status == "requested" else "")
+                           for s in items)
+        chapters = sorted({c for s in items for c in s.spec.backs})
+        out.append(make(meta, "NEEDS_INPUT",
+                        f"{len(items)} item(s) outstanding from the {ev.PARTIES.get(party, party)}: {titles}. "
+                        f"These support: {', '.join(chapters) if chapters else 'the offer document generally'}.",
+                        [f"evidence.{s.spec.kind}s[{s.spec.id}]" for s in items]))
+    return out
+
+
+@rule("EV-02", "EVIDENCE", "ICAI / ICSI UDIN requirement",
+      "UDIN recorded for each professional certificate")
+def ev_udin(iss):
+    meta = ev_udin._meta
+    from .. import evidence as ev
+    bad = [s for s in ev.assess(iss) if s.missing_udin]
+    if not bad:
+        return None
+    return make(meta, "AMBER",
+                f"{len(bad)} certificate(s) are recorded as received but carry no UDIN: "
+                f"{'; '.join(s.spec.title for s in bad)}. A UDIN is what makes a professional "
+                f"certificate verifiable on the ICAI/ICSI portal — record it before filing.",
+                [f"evidence.certificates[{s.spec.id}].udin" for s in bad])
+
+
+@rule("EV-03", "EVIDENCE", "ICDR Schedule VI — dated supporting documents",
+      "Date of issue recorded for each item of evidence")
+def ev_dates(iss):
+    meta = ev_dates._meta
+    from .. import evidence as ev
+    bad = [s for s in ev.assess(iss) if s.missing_date]
+    if not bad:
+        return None
+    return make(meta, "AMBER",
+                f"{len(bad)} item(s) are recorded as received but undated: "
+                f"{'; '.join(s.spec.title for s in bad)}. Several certificates must be current as at "
+                f"the filing date, so the date is part of the evidence.",
+                [f"evidence.certificates[{s.spec.id}].dateOfIssue" for s in bad])
+
+
+@rule("EV-04", "EVIDENCE", "ICDR Schedule V; Reg 246(3)",
+      "Schedule V due diligence certificate accompanies the draft")
+def ev_due_diligence(iss):
+    meta = ev_due_diligence._meta
+    from .. import evidence as ev
+    st = {s.spec.id: s for s in ev.assess(iss)}.get("cert.due-diligence")
+    if st is None:
+        return None
+    if st.status == "received":
+        return make(meta, "GREEN", "The Schedule V due diligence certificate is recorded as issued by the "
+                                   "Lead Manager.")
+    return make(meta, "NEEDS_INPUT",
+                "The due diligence certificate in the Schedule V format is not yet on record. It is filed "
+                "with the draft offer document and the draft is not a valid filing without it — this is the "
+                "Lead Manager's own deliverable and cannot be prepared by the issuer.",
+                ["evidence.certificates[cert.due-diligence]"])
+
+
+@rule("EV-05", "EVIDENCE", "Diligence prompt", "Evidence coverage")
+def ev_coverage(iss):
+    meta = ev_coverage._meta
+    from .. import evidence as ev
+    s = ev.summary(iss)
+    if not s["applicable"]:
+        return None
+    return make(meta, "INFO",
+                f"Evidence coverage {s['pctComplete']:.0f}% — {s['received']} of {s['applicable']} applicable "
+                f"items received, {s['requested']} requested, {s['outstanding']} not yet started. "
+                f"({s['total'] - s['applicable']} catalogue items are not applicable to this offer.)")
