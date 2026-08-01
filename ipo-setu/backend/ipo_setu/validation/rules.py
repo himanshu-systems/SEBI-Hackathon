@@ -1196,3 +1196,214 @@ def ev_coverage(iss):
                 f"Evidence coverage {s['pctComplete']:.0f}% — {s['received']} of {s['applicable']} applicable "
                 f"items received, {s['requested']} requested, {s['outstanding']} not yet started. "
                 f"({s['total'] - s['applicable']} catalogue items are not applicable to this offer.)")
+
+
+# ======================================================= EXCHANGE REVIEW (XD-*)
+# BSE publishes the defects it sends observations on, and rejection carries a six-month
+# cooling-off. These rules check what the exchange actually rejects filings for, rather than
+# what the regulation says — which is the difference between passing the law and passing review.
+# Source: BSE guidance to merchant bankers on preparation of offer documents.
+
+_XD_CITE = "BSE guidance to merchant bankers — published defects in offer documents"
+
+
+def _amount(v) -> float | None:
+    """Litigation amounts may be a number or one of 'Nil' / 'Not Quantifiable' / 'NA'."""
+    if isinstance(v, (int, float)):
+        return float(v)
+    return 0.0 if str(v).strip().lower() == "nil" else None
+
+
+@rule("XD-01", "EXCHANGE_REVIEW", _XD_CITE,
+      "Aggregate litigation against the issuer measured against net worth")
+def xd_litigation_vs_networth(iss):
+    meta = xd_litigation_vs_networth._meta
+    lit = iss.legal.get("litigation") or []
+    if not lit:
+        return make(meta, "NEEDS_INPUT", "No litigation schedule is on record, so exposure could not be measured "
+                    "against net worth. A nil return is itself a disclosure — record it explicitly.",
+                    ["legal.litigation"])
+    fiscals = _fiscals(iss)
+    nw = fiscals[0].get("netWorthMn") if fiscals else None
+    if nw is None:
+        return make(meta, "NEEDS_INPUT", "Net worth is not on record, so aggregate litigation could not be "
+                    "measured against it.", ["financials.periods[*].netWorthMn"])
+    against = [x for x in lit if x.get("direction") == "against"]
+    amounts = [_amount(x.get("amountMn")) for x in against]
+    unquantified = [x for x, a in zip(against, amounts) if a is None]
+    total = sum(a for a in amounts if a is not None)
+    note = ""
+    if unquantified:
+        note = (f" A further {len(unquantified)} matter(s) are not quantified and are excluded from this total — "
+                f"the exchange treats unquantified exposure as a disclosure gap in its own right.")
+    if nw <= 0:
+        return make(meta, "RED", f"Net worth is ₹ {fmt_mn(nw)} mn, so any litigation exposure exceeds it.{note}")
+    pct = total / nw
+    detail = (f"Aggregate litigation against the issuer, its promoters and directors is ₹ {fmt_mn(total)} mn "
+              f"against net worth of ₹ {fmt_mn(nw)} mn ({pct:.0%}).")
+    if pct >= 1.0:
+        return make(meta, "RED", f"{detail} Litigation exceeding net worth is a published ground for exchange "
+                                 f"observations. Disclose a specific action plan and the basis on which no "
+                                 f"provision has been made.{note}")
+    if pct >= 0.5:
+        return make(meta, "AMBER", f"{detail} At more than half of net worth this ordinarily attracts a request "
+                                   f"for an action plan and the basis for non-provision.{note}")
+    return make(meta, "GREEN", f"{detail} Within the range the exchanges ordinarily accept without a specific "
+                               f"action plan.{note}")
+
+
+@rule("XD-02", "EXCHANGE_REVIEW", _XD_CITE,
+      "Sudden spurt in revenue before filing is explained")
+def xd_revenue_spurt(iss):
+    meta = xd_revenue_spurt._meta
+    fiscals = _fiscals(iss)
+    if len(fiscals) < 2:
+        return None
+    rows = [(p["periodId"], p.get("revenueFromOperationsMn")) for p in fiscals]
+    if any(v is None for _, v in rows):
+        return make(meta, "NEEDS_INPUT", "Revenue from operations is not on record for every year presented, so "
+                    "year-on-year growth could not be tested.",
+                    ["financials.periods[*].revenueFromOperationsMn"])
+    spurts = []
+    for (cur_id, cur), (prev_id, prev) in zip(rows, rows[1:]):
+        if prev and prev > 0 and (cur - prev) / prev > 1.0:
+            g = (cur - prev) / prev
+            spurts.append(f"{prev_id} to {cur_id}: ₹ {fmt_mn(prev)} mn to ₹ {fmt_mn(cur)} mn ({g:.0%})")
+    if not spurts:
+        return make(meta, "GREEN", "No year-on-year revenue growth above 100% in the years presented.")
+    return make(meta, "AMBER",
+                f"Revenue more than doubled in the period(s) preceding the filing — {'; '.join(spurts)}. A sudden "
+                f"spurt in business before an issue is a published ground for exchange observations. Explain the "
+                f"drivers specifically (new customers, new capacity, orders won) in “Management's Discussion and "
+                f"Analysis”, and be prepared to evidence them.")
+
+
+@rule("XD-03", "EXCHANGE_REVIEW", _XD_CITE,
+      "Trade receivables are supported by a collection strategy")
+def xd_receivables(iss):
+    meta = xd_receivables._meta
+    fiscals = _fiscals(iss)
+    if not fiscals:
+        return None
+    p = fiscals[0]
+    tr, rev = p.get("tradeReceivablesMn"), p.get("revenueFromOperationsMn")
+    if tr is None or not rev:
+        return make(meta, "NEEDS_INPUT", "Trade receivables and/or revenue are not on record, so days of sales "
+                    "outstanding could not be computed.",
+                    ["financials.periods[*].tradeReceivablesMn", "financials.periods[*].revenueFromOperationsMn"])
+    dso = tr / rev * 365
+    detail = (f"Trade receivables of ₹ {fmt_mn(tr)} mn on revenue of ₹ {fmt_mn(rev)} mn as at {p['periodId']} — "
+              f"{dso:.0f} days of sales outstanding.")
+    if dso > 180:
+        return make(meta, "RED", f"{detail} Receivables at this level are a published ground for exchange "
+                                 f"observations. Disclose the ageing, the collection strategy and the basis for "
+                                 f"the expected credit loss allowance.")
+    if dso > 120:
+        return make(meta, "AMBER", f"{detail} Above roughly 120 days the exchanges ordinarily ask for the ageing "
+                                   f"profile and a collection strategy.")
+    return make(meta, "GREEN", f"{detail} Within the range the exchanges ordinarily accept.")
+
+
+@rule("XD-04", "EXCHANGE_REVIEW", _XD_CITE,
+      "Working capital object is proportionate to historical requirement")
+def xd_working_capital(iss):
+    meta = xd_working_capital._meta
+    wc = [o for o in (iss.objects.get("items") or []) if o.get("kind") == "working_capital"]
+    if not wc:
+        return None
+    amt = sum(o.get("amountMn") or 0 for o in wc)
+    if not amt:
+        return make(meta, "AMBER", "A working capital object is included but not quantified at draft stage. The "
+                    "estimate must be supported by a chartered accountant's working showing the holding periods "
+                    "assumed for each element.")
+    fiscals = _fiscals(iss)
+    tr = [p.get("tradeReceivablesMn") for p in fiscals]
+    if len(tr) < 2 or any(v is None for v in tr):
+        return make(meta, "NEEDS_INPUT", "Trade receivables are not on record for consecutive years, so the "
+                    "working capital object could not be compared with the historical requirement.",
+                    ["financials.periods[*].tradeReceivablesMn"])
+    # The largest annual increase in receivables is a conservative proxy for the incremental
+    # working capital the business has actually consumed in a year.
+    steps = [a - b for a, b in zip(tr, tr[1:])]
+    biggest = max(steps) if steps else 0
+    if biggest <= 0:
+        return make(meta, "AMBER", f"A working capital object of ₹ {fmt_mn(amt)} mn is proposed, but receivables "
+                    f"did not grow in the years presented, so the incremental requirement is not evident from the "
+                    f"historical figures. Set out the basis of the estimate.")
+    ratio = amt / biggest
+    detail = (f"Working capital object of ₹ {fmt_mn(amt)} mn against the largest historical annual increase in "
+              f"receivables of ₹ {fmt_mn(biggest)} mn ({ratio:.1f}x).")
+    if ratio > 3.0:
+        return make(meta, "AMBER", f"{detail} A working capital estimate implying growth well beyond the "
+                                   f"historical trend is a published ground for exchange observations. Support it "
+                                   f"with the assumed holding periods and the order book underpinning it.")
+    return make(meta, "GREEN", f"{detail} Proportionate to the historical requirement.")
+
+
+@rule("XD-05", "EXCHANGE_REVIEW", _XD_CITE, "Each object states a specific purpose")
+def xd_vague_objects(iss):
+    meta = xd_vague_objects._meta
+    items = iss.objects.get("items") or []
+    if not items:
+        return None
+    vague = []
+    for o in items:
+        # These two are defined by regulation rather than by narrative, and are capped elsewhere.
+        if o.get("kind") in ("general_corporate", "issue_expenses"):
+            continue
+        if len(str(o.get("briefDescription") or "").strip()) < 80:
+            vague.append(o.get("particulars") or o.get("kind") or "unnamed object")
+    if not vague:
+        return make(meta, "GREEN", f"All {len(items)} objects state a specific purpose.")
+    return make(meta, "AMBER",
+                f"{len(vague)} object(s) are stated without a specific description of purpose — "
+                f"{'; '.join(vague)}. Objects expressed in general terms are a published ground for exchange "
+                f"observations; state what will be bought or built, where, and to what capacity.",
+                ["objects.items[*].briefDescription"])
+
+
+@rule("XD-06", "EXCHANGE_REVIEW", _XD_CITE,
+      "Capital expenditure objects set out concrete implementation steps")
+def xd_capex_detail(iss):
+    meta = xd_capex_detail._meta
+    capex = [o for o in (iss.objects.get("items") or []) if o.get("kind") == "capex"]
+    if not capex:
+        return None
+    thin = [o for o in capex if not (o.get("detail") or {})]
+    if not thin:
+        return make(meta, "GREEN", f"All {len(capex)} capital expenditure object(s) carry implementation detail.")
+    names = "; ".join(str(o.get("particulars") or o.get("kind")) for o in thin)
+    return make(meta, "AMBER",
+                f"{len(thin)} of {len(capex)} capital expenditure object(s) carry no implementation detail — "
+                f"{names}. The exchanges ask for the location, the capacity being added, the quotations relied on "
+                f"and the deployment schedule; capex objects without concrete steps are a published defect.",
+                ["objects.items[*].detail"])
+
+
+@rule("XD-07", "EXCHANGE_REVIEW", _XD_CITE,
+      "Approvals required for the proposed activities are in place")
+def xd_approvals(iss):
+    meta = xd_approvals._meta
+    approvals = iss.legal.get("governmentApprovals") or []
+    expanding = any(o.get("kind") in ("capex", "inorganic_growth") for o in (iss.objects.get("items") or []))
+    if not approvals:
+        return make(meta, "NEEDS_INPUT", "No government or statutory approvals are on record. The exchanges check "
+                    "that every licence and clearance needed for the existing and the proposed activities is held "
+                    "or applied for.", ["legal.governmentApprovals"])
+    pending = [a for a in approvals if a.get("status") == "applied"]
+    missing = [a for a in approvals if a.get("status") == "not_yet_applied"]
+    out = []
+    if missing:
+        out.append(make(meta, "RED",
+                        f"{len(missing)} approval(s) have not yet been applied for — "
+                        f"{'; '.join(str(a.get('approval', '')) for a in missing)}. Missing licences or clearances "
+                        f"for the proposed activities are a published ground for exchange observations."))
+    if pending:
+        tail = (" The objects include capital expenditure or an acquisition, so the exchange will ask whether the "
+                "proposed activity can lawfully commence on the timeline disclosed." if expanding else "")
+        out.append(make(meta, "AMBER" if expanding else "INFO",
+                        f"{len(pending)} approval(s) are applied for but not yet obtained — "
+                        f"{'; '.join(str(a.get('approval', '')) for a in pending)}.{tail}"))
+    if not out:
+        return make(meta, "GREEN", f"All {len(approvals)} recorded approvals are obtained.")
+    return out

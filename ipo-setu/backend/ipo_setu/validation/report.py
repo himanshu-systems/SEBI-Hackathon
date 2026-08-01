@@ -15,6 +15,7 @@ CATEGORY_LABEL = {
     "CONSISTENCY": "Consistency (arithmetic ties)",
     "COMPLETENESS": "Completeness (disclosure slots)",
     "EVIDENCE": "Evidence (certificates, consents, agreements backing the disclosures)",
+    "EXCHANGE_REVIEW": "Exchange review (what BSE/NSE actually send observations on)",
     "ADVISORY": "Advisory",
 }
 

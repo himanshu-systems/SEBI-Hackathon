@@ -14,6 +14,7 @@ const CAT_LABEL: Record<string, string> = {
   OFFER_STRUCTURE: "Offer structure", CONSISTENCY: "Consistency (arithmetic ties)",
   COMPLETENESS: "Completeness (disclosure slots)",
   EVIDENCE: "Evidence (certificates, consents & agreements backing the disclosures)",
+  EXCHANGE_REVIEW: "Exchange review — what BSE/NSE actually send observations on",
   ADVISORY: "Advisory",
 };
 const STEPS = ["Issuer", "Financials", "Documents", "Diligence", "AI Draft", "Generate", "Review"];
@@ -594,7 +595,8 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
   useEffect(() => { if (issuer && !res) run(); /* eslint-disable-next-line */ }, []);
   // Ordered for display, then any category the backend adds that this list does not yet know about —
   // a new rule family must never be silently invisible in the dashboard.
-  const ORDER = ["ELIGIBILITY", "OFFER_STRUCTURE", "EVIDENCE", "CONSISTENCY", "COMPLETENESS", "ADVISORY"];
+  const ORDER = ["ELIGIBILITY", "OFFER_STRUCTURE", "EXCHANGE_REVIEW", "EVIDENCE",
+                 "CONSISTENCY", "COMPLETENESS", "ADVISORY"];
   const present = Array.from(new Set((res?.findings || []).map((f) => f.category)));
   const cats = [...ORDER.filter((c) => present.includes(c)),
                 ...present.filter((c) => !ORDER.includes(c))];

@@ -2927,7 +2927,13 @@
         "kind": "capex",
         "particulars": "Funding capital expenditure towards purchase of additional CNC and VMC machines and construction of an additional manufacturing shed at our facility at Shapar-Veraval Industrial Area, Rajkot, Gujarat",
         "briefDescription": "In order to enhance our existing machining capacity and cater to committed platform programmes of our customers, we propose to install 24 additional CNC and VMC machines and construct an additional manufacturing shed of approximately 3,200 square metres at our existing facility.",
-        "amountMn": 212.4
+        "amountMn": 212.4,
+      "detail": {
+        "location": "Shapar-Veraval Industrial Area, Rajkot, Gujarat (existing owned premises)",
+        "capacityAdded": "24 additional CNC and VMC machines and approximately 3,200 square metres of additional covered manufacturing shed, taking installed capacity from 602,000 to approximately 890,000 machine hours per annum",
+        "basisOfEstimate": "Quotations dated May 12, 2026 obtained from three machine tool suppliers and a civil contractor estimate dated May 20, 2026; none of the quotations is from a related party",
+        "deploymentScheduleMn": { "FY2027": 148.68, "FY2028": 63.72 }
+      }
       },
       {
         "kind": "working_capital",
