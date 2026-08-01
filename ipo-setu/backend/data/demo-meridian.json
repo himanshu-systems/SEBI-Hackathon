@@ -2861,14 +2861,79 @@
     "sharesOutstanding": 16500000,
     "allConvertiblesConverted": true,
     "holders": [
-      { "name": "Nilesh Vaghasiya", "category": "promoter", "shares": 9600000, "isSellingShareholder": true, "waca": 2.86, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 2.86 },
-      { "name": "Bhavika Vaghasiya", "category": "promoter", "shares": 3150000, "isSellingShareholder": false, "waca": 1.95, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 1.95 },
+      {"name": "Nilesh Vaghasiya", "category": "promoter", "shares": 9600000, "isSellingShareholder": true, "waca": 2.86, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 2.86, "age": 51, "nationality": "Indian", "address": "12, Kalpataru Residency, University Road, Rajkot 360 005, Gujarat, India", "qualification": "Bachelor of Engineering (Mechanical), Saurashtra University", "experience": "Nilesh Vaghasiya founded our business in 2016 and has over 25 years of experience in precision machining and tooling. He is responsible for our overall strategy, our customer relationships and capital allocation, and has led the qualification of our manufacturing facility with tier-one automotive suppliers.", "dateOfAppointment": "2016-04-18", "otherDirectorships": ["Meridian Tooling Solutions Private Limited"], "shareholding": 9600000, "remunerationByPeriod": {"FY2026": 7.2, "FY2025": 6.0, "FY2024": 4.8}},
+      {"name": "Bhavika Vaghasiya", "category": "promoter", "shares": 3150000, "isSellingShareholder": false, "waca": 1.95, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 1.95, "age": 47, "nationality": "Indian", "address": "12, Kalpataru Residency, University Road, Rajkot 360 005, Gujarat, India", "qualification": "Master of Commerce, Saurashtra University", "experience": "Bhavika Vaghasiya oversees finance, procurement and administration. She has been associated with our Company since incorporation and is responsible for working capital management and supplier relationships.", "dateOfAppointment": "2016-04-18", "otherDirectorships": [], "shareholding": 3150000, "remunerationByPeriod": {"FY2026": 4.8, "FY2025": 4.2, "FY2024": 3.6}},
       { "name": "Vaghasiya Family Trust", "category": "promoter_group", "shares": 750000, "waca": 1.5 },
       { "name": "Ashwin Mehta", "category": "public", "shares": 900000, "waca": 12.4 },
       { "name": "Saurin Capital LLP", "category": "public", "shares": 600000, "waca": 18.75 },
       { "name": "Devanshi Patel", "category": "public", "shares": 500000, "waca": 12.4 },
       { "name": "Kalpesh Trivedi", "category": "public", "shares": 500000, "waca": 28.0 },
       { "name": "Riddhi Ventures Private Limited", "category": "public", "shares": 500000, "waca": 45.0, "sharesAcquiredLast1Yr": 500000, "wacaLast1Yr": 45.0 }
+    ],
+    "shareCapitalHistory": [
+      {
+        "date": "2016-04-18",
+        "shares": 100000,
+        "faceValue": 10.0,
+        "issuePrice": 10.0,
+        "nature": "Subscription to the Memorandum of Association",
+        "considerationKind": "cash",
+        "cumulativeShares": 100000
+      },
+      {
+        "date": "2017-09-22",
+        "shares": 900000,
+        "faceValue": 10.0,
+        "issuePrice": 10.0,
+        "nature": "Preferential allotment to the Promoters",
+        "considerationKind": "cash",
+        "cumulativeShares": 1000000
+      },
+      {
+        "date": "2019-03-14",
+        "shares": 1000000,
+        "faceValue": 10.0,
+        "issuePrice": 25.0,
+        "nature": "Preferential allotment",
+        "considerationKind": "cash",
+        "cumulativeShares": 2000000
+      },
+      {
+        "date": "2021-07-30",
+        "shares": 2000000,
+        "faceValue": 10.0,
+        "issuePrice": null,
+        "nature": "Bonus issue in the ratio 1:1",
+        "considerationKind": "bonus",
+        "cumulativeShares": 4000000
+      },
+      {
+        "date": "2023-06-12",
+        "shares": 4000000,
+        "faceValue": 10.0,
+        "issuePrice": null,
+        "nature": "Bonus issue in the ratio 1:1",
+        "considerationKind": "bonus",
+        "cumulativeShares": 8000000
+      },
+      {
+        "date": "2024-11-05",
+        "shares": 8000000,
+        "faceValue": 10.0,
+        "issuePrice": null,
+        "nature": "Bonus issue in the ratio 1:1",
+        "considerationKind": "bonus",
+        "cumulativeShares": 16000000
+      },
+      {
+        "date": "2025-11-14",
+        "shares": 500000,
+        "faceValue": 10.0,
+        "issuePrice": 45.0,
+        "nature": "Preferential allotment to Riddhi Ventures Private Limited",
+        "considerationKind": "cash",
+        "cumulativeShares": 16500000
+      }
     ],
     "corporateActions": [
       { "kind": "preferential", "date": "2025-11-14", "detail": "Preferential allotment of 500,000 Equity Shares of face value of ₹ 10 each at a price of ₹ 45 per Equity Share to Riddhi Ventures Private Limited" }
@@ -2914,10 +2979,10 @@
     "directors": [
       { "name": "Nilesh Vaghasiya", "designation": "Chairman and Managing Director", "din": "07458213", "isKmp": true },
       { "name": "Bhavika Vaghasiya", "designation": "Whole-Time Director", "din": "07458227", "isKmp": true },
-      { "name": "Jayesh Dholakia", "designation": "Non-Executive Director", "din": "08114592" },
-      { "name": "Meera Shah", "designation": "Independent Director", "din": "09231184" },
-      { "name": "R. Krishnan", "designation": "Independent Director", "din": "06874451" },
-      { "name": "Paresh Gandhi", "designation": "Independent Director", "din": "08997263" }
+      {"name": "Jayesh Dholakia", "designation": "Non-Executive Director", "din": "08114592", "age": 58, "nationality": "Indian", "address": "7, Sardar Nagar, Rajkot 360 001, Gujarat, India", "qualification": "Bachelor of Commerce, Saurashtra University", "experience": "Jayesh Dholakia is a Non-Executive Director and has experience in industrial distribution in the Rajkot engineering cluster.", "dateOfAppointment": "2021-08-09", "otherDirectorships": [], "shareholding": 450000, "remunerationByPeriod": {}},
+      {"name": "Meera Shah", "designation": "Independent Director", "din": "09231184", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Chartered Accountant; Fellow member of the Institute of Chartered Accountants of India", "experience": "Meera Shah has over 20 years of experience in audit and financial reporting for manufacturing companies. She chairs our Audit Committee. She is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}},
+      {"name": "R. Krishnan", "designation": "Independent Director", "din": "06874451", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Master of Technology (Production Engineering), Indian Institute of Technology Madras", "experience": "R. Krishnan has over 30 years of experience in automotive component manufacturing and quality systems, including in supplier development for original equipment manufacturers. He is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}},
+      {"name": "Paresh Gandhi", "designation": "Independent Director", "din": "08997263", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Company Secretary; Bachelor of Laws, Gujarat University", "experience": "Paresh Gandhi advises listed companies on securities law and corporate governance and has served on the boards of two companies listed on the SME platform. He is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}}
     ],
     "kmp": [
       { "name": "Ketan Sanghvi", "designation": "Chief Financial Officer" },
@@ -2928,6 +2993,11 @@
     ],
     "groupCompanies": [
       { "name": "Meridian Toolings LLP", "hasMaterialLitigation": false }
+    ],
+    "committees": [
+      {"name": "Audit Committee", "constitutedOn": "2026-02-14", "members": [{"name": "Meera Shah", "role": "Chairperson"}, {"name": "R. Krishnan", "role": "Member"}, {"name": "Nilesh Vaghasiya", "role": "Member"}], "terms": "Oversight of the financial reporting process; recommendation of the appointment and remuneration of the statutory auditor; review of the Restated Financial Information; approval of related-party transactions; and review of the utilisation of the Net Proceeds."},
+      {"name": "Nomination and Remuneration Committee", "constitutedOn": "2026-02-14", "members": [{"name": "R. Krishnan", "role": "Chairperson"}, {"name": "Paresh Gandhi", "role": "Member"}, {"name": "Jayesh Dholakia", "role": "Member"}], "terms": "Formulation of the criteria for determining the qualifications, positive attributes and independence of a director, and recommendation of a policy on the remuneration of the directors, key managerial personnel and other employees."},
+      {"name": "Stakeholders' Relationship Committee", "constitutedOn": "2026-02-14", "members": [{"name": "Paresh Gandhi", "role": "Chairperson"}, {"name": "Bhavika Vaghasiya", "role": "Member"}], "terms": "Redressal of shareholder and investor complaints, including in relation to allotment of Equity Shares, transfer of shares and non-receipt of the allotment advice."}
     ],
     "subsidiaries": []
   },
@@ -3053,6 +3123,56 @@
       "insolvencyProceedings": false,
       "bifrReferred": false
     },
+    "litigationDetails": [
+      {
+        "entityClass": "company",
+        "direction": "against",
+        "category": "tax",
+        "caseNumber": "OIO/GST/RJT/114/2024",
+        "forum": "Office of the Commissioner (Appeals), CGST, Rajkot",
+        "parties": "Union of India v. our Company",
+        "filedOn": "2024-08-19",
+        "amountMn": 6.84,
+        "brief": "A show cause notice was issued alleging short payment of goods and services tax on account of an alleged mismatch between input tax credit availed and the credit reflected in the auto-populated return for the financial year 2022-23. Our Company has filed a reply contesting the demand on the ground that the credit was validly availed against tax invoices held on record.",
+        "status": "Pending for hearing"
+      },
+      {
+        "entityClass": "company",
+        "direction": "against",
+        "category": "tax",
+        "caseNumber": "ITBA/AST/2023-24/8841",
+        "forum": "Commissioner of Income Tax (Appeals), Rajkot",
+        "parties": "Deputy Commissioner of Income Tax v. our Company",
+        "filedOn": "2023-12-04",
+        "amountMn": 3.42,
+        "brief": "An assessment order disallowed a portion of the depreciation claimed on plant and machinery on the ground that the assets were put to use for less than 180 days in the relevant previous year. Our Company has preferred an appeal contending that the assets were installed and commissioned within the period claimed.",
+        "status": "Appeal admitted; pending adjudication"
+      },
+      {
+        "entityClass": "company",
+        "direction": "by",
+        "category": "material_civil",
+        "caseNumber": "Comm. Suit 62/2025",
+        "forum": "Commercial Court, Rajkot",
+        "parties": "Our Company v. Ashirwad Autocomp Private Limited",
+        "filedOn": "2025-02-27",
+        "amountMn": 4.15,
+        "brief": "Our Company has filed a recovery suit against a customer in respect of unpaid invoices for components supplied between April 2024 and September 2024, together with interest at the contractual rate.",
+        "status": "Written statement filed; matter listed for framing of issues"
+      },
+      {
+        "entityClass": "promoters",
+        "direction": "against",
+        "category": "statutory_regulatory",
+        "caseNumber": "EPFO/GJ/RJT/Enq/2024/207",
+        "forum": "Regional Provident Fund Commissioner, Rajkot",
+        "parties": "Employees' Provident Fund Organisation v. Nilesh Vaghasiya",
+        "filedOn": "2024-05-16",
+        "amountMn": "Not Quantifiable",
+        "brief": "An enquiry was initiated in respect of the delayed remittance of provident fund contributions for two months during the financial year 2023-24. The contributions, together with interest, have since been deposited.",
+        "status": "Enquiry pending; no demand quantified"
+      }
+    ],
     "governmentApprovals": [
       { "approval": "Consent to Operate under the Air and Water Acts from the Gujarat Pollution Control Board", "status": "obtained" },
       { "approval": "Factory licence for the Metoda GIDC unit", "status": "obtained" }

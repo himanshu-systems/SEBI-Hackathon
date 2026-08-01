@@ -579,6 +579,7 @@ def _ch_capital_structure(doc, iss: Issuer):
         for c in ca:
             para(doc, f"• {fmt_date_long(c.get('date'))}: {c.get('detail', '')}", align="left", space_after=1)
 
+    _share_capital_history(doc, iss)
     _sub(doc, f"Shareholding Pattern of our Company — Pre-{iss.offer_word} and Post-{iss.offer_word}")
     _shareholding_table(doc, iss)
 
@@ -920,11 +921,14 @@ def _ch_management(doc, iss: Issuer):
                 f"DIN: {d.get('din', PLACEHOLDER)}")
         for j, v in enumerate([f"{i}.", info, PLACEHOLDER, PLACEHOLDER]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 2) else "left")
+    _director_bios(doc, iss)
+    _director_remuneration(doc, iss)
     _sub(doc, "Corporate Governance")
     para(doc, "Our Company is in compliance with the corporate governance requirements, including with "
               "respect to the composition of the Board of Directors and the constitution of the Audit "
               "Committee, the Nomination and Remuneration Committee and the Stakeholders' Relationship "
               "Committee, as applicable under the Companies Act, 2013 and the SEBI Listing Regulations.")
+    _board_committees(doc, iss)
     _sub(doc, "Key Managerial Personnel and Senior Management")
     kmp = (iss.people.get("kmp") or []) + (iss.people.get("seniorManagement") or [])
     for k in kmp:
@@ -1260,6 +1264,7 @@ def _ch_litigation(doc, iss: Issuer):
             _fill_cell(cells[j], v, bold=(j == 0), size=BODY_PT - 0.5, align="left" if j == 0 else "center")
     footnote(doc, "* To the extent quantifiable. For details of each proceeding, see the detailed disclosures "
                   "in this section.", italic=True)
+    _litigation_detail(doc, iss)
     para(doc, "There are no material developments since the date of the last balance sheet included in the "
               "Restated Financial Information which are likely to materially and adversely affect the trading "
               "or profitability of our Company, or the value of our assets or our ability to pay our "
@@ -1560,3 +1565,179 @@ def _find_annexure(iss: Issuer, keyword: str):
         if keyword.lower() in str(a.get("title", "")).lower():
             return a
     return None
+
+
+# ---------------------------------------------------------------- deep renderers
+# These three chapters previously emitted a fixed template regardless of how much the issuer
+# supplied — 147, 394 and 146 words against real-filing weights of ~9,000, ~4,100 and ~3,700.
+# Each now expands with the data, which is what makes the document's length a function of the
+# issuer's own disclosure rather than of the generator.
+
+def _director_bios(doc, iss: Issuer):
+    """Biography, terms and other directorships for each director."""
+    dirs = iss.people.get("directors") or []
+    rich = [d for d in dirs if any(d.get(k) for k in
+                                   ("experience", "qualification", "otherDirectorships", "address"))]
+    if not rich:
+        return
+    _sub(doc, "Brief Profiles of our Directors")
+    for d in dirs:
+        name = d.get("name", PLACEHOLDER)
+        para(doc, f"{name}, {d.get('designation', PLACEHOLDER)}", bold=True, align="left",
+             space_before=5, space_after=1)
+        bits = []
+        if d.get("age") is not None:
+            bits.append(f"aged {d['age']} years")
+        if d.get("nationality"):
+            bits.append(f"{d['nationality']} national")
+        if d.get("din"):
+            bits.append(f"DIN {d['din']}")
+        if d.get("dateOfAppointment"):
+            bits.append(f"appointed to the Board on {fmt_date_long(d['dateOfAppointment'])}")
+        if d.get("termExpiry"):
+            bits.append(f"holding office until {fmt_date_long(d['termExpiry'])}")
+        if bits:
+            para(doc, f"{name} is {', '.join(bits)}.", space_after=1)
+        if d.get("address"):
+            para(doc, f"Address: {d['address']}", size=BODY_PT - 0.5, space_after=1)
+        if d.get("qualification"):
+            para(doc, f"Qualifications: {d['qualification']}", space_after=1)
+        if d.get("experience"):
+            para(doc, d["experience"], space_after=1)
+        od = d.get("otherDirectorships") or []
+        para(doc, ("Other directorships: " + "; ".join(od) + "."
+                   if od else "Other directorships: Nil."), space_after=2)
+
+
+def _director_remuneration(doc, iss: Issuer):
+    dirs = [d for d in (iss.people.get("directors") or []) if d.get("remunerationByPeriod")]
+    if not dirs:
+        return
+    from .docx_helpers import _fill_cell
+    _sub(doc, "Remuneration of our Directors")
+    periods = iss.periods()
+    headers = ["Name", "Designation"] + [_pshort(p) for p in periods]
+    n = len(headers)
+    t = table(doc, headers, [], widths_in=[2.0, 1.8] + [(CONTENT_W_IN - 3.8) / max(n - 2, 1)] * (n - 2),
+              size=BODY_PT - 0.5)
+    for d in dirs:
+        rem = d.get("remunerationByPeriod") or {}
+        cells = t.add_row().cells
+        vals = [d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER)] + [
+            fmt_mn(rem.get(p["periodId"])) if rem.get(p["periodId"]) is not None else PLACEHOLDER
+            for p in periods]
+        for j, v in enumerate(vals):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j < 2 else "center")
+    footnote(doc, "(₹ in million.) Remuneration is as approved by the Board and, where required, by "
+                  "the shareholders.")
+
+
+def _board_committees(doc, iss: Issuer):
+    committees = iss.people.get("committees") or []
+    if not committees:
+        return
+    from .docx_helpers import _fill_cell
+    _sub(doc, "Committees of the Board")
+    for c in committees:
+        para(doc, c.get("name", PLACEHOLDER), bold=True, align="left", space_before=4, space_after=1)
+        if c.get("constitutedOn"):
+            para(doc, f"Constituted on {fmt_date_long(c['constitutedOn'])}.", space_after=1)
+        members = c.get("members") or []
+        if members:
+            t = table(doc, ["Name", "Role"], [], widths_in=[CONTENT_W_IN - 2.0, 2.0],
+                      size=BODY_PT - 0.5)
+            for m in members:
+                cells = t.add_row().cells
+                for j, v in enumerate([m.get("name", PLACEHOLDER), m.get("role", PLACEHOLDER)]):
+                    _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left")
+        if c.get("terms"):
+            para(doc, f"Terms of reference: {c['terms']}", size=BODY_PT - 0.5, space_before=2)
+
+
+def _share_capital_history(doc, iss: Issuer):
+    """The build-up of equity share capital since incorporation."""
+    hist = iss.capital.get("shareCapitalHistory") or []
+    if not hist:
+        return
+    from .docx_helpers import _fill_cell
+    _sub(doc, "Share Capital History of our Company")
+    headers = ["Date of allotment", "No. of Equity Shares", "Face value (₹)", "Issue price (₹)",
+               "Nature of consideration", "Nature of allotment", "Cumulative No. of Equity Shares"]
+    t = table(doc, headers, [], widths_in=[1.0, 1.0, 0.7, 0.7, 1.1, 1.7, 1.0], size=BODY_PT - 1)
+    KIND = {"cash": "Cash", "other_than_cash": "Other than cash", "bonus": "Bonus"}
+    for h in hist:
+        cells = t.add_row().cells
+        vals = [fmt_date_long(h.get("date")) if h.get("date") else PLACEHOLDER,
+                fmt_shares(h.get("shares")) if h.get("shares") is not None else PLACEHOLDER,
+                fmt_num(h.get("faceValue")) if h.get("faceValue") is not None else PLACEHOLDER,
+                fmt_num(h.get("issuePrice")) if h.get("issuePrice") is not None else "NA",
+                KIND.get(h.get("considerationKind"), PLACEHOLDER),
+                h.get("nature", PLACEHOLDER),
+                fmt_shares(h.get("cumulativeShares")) if h.get("cumulativeShares") is not None
+                else PLACEHOLDER]
+        for j, v in enumerate(vals):
+            _fill_cell(cells[j], str(v), size=BODY_PT - 1, align="left" if j in (4, 5) else "center")
+    footnote(doc, "The above allotments have been certified by an independent chartered accountant. "
+                  "See “Material Contracts and Documents for Inspection”.")
+
+
+LIT_CATEGORY_LABEL = {
+    "criminal": "Criminal proceedings",
+    "tax": "Tax proceedings",
+    "statutory_regulatory": "Actions by statutory or regulatory authorities",
+    "sebi_exchange_disciplinary_5yr": "Disciplinary action by SEBI or a stock exchange",
+    "material_civil": "Other material civil litigation",
+}
+LIT_ENTITY_LABEL = {
+    "company": "Litigation involving our Company", "subsidiaries": "Litigation involving our Subsidiaries",
+    "directors": "Litigation involving our Directors", "promoters": "Litigation involving our Promoters",
+    "kmp": "Litigation involving our Key Managerial Personnel",
+    "senior_management": "Litigation involving our Senior Management",
+    "group_companies": "Litigation involving our Group Companies",
+}
+
+
+def _litigation_detail(doc, iss: Issuer):
+    """Case-by-case narrative — where a real filing spends five to nine pages."""
+    items = iss.legal.get("litigationDetails") or []
+    if not items:
+        return
+    _sub(doc, "Details of Outstanding Litigation")
+    by_entity: dict[str, list[dict]] = {}
+    for x in items:
+        by_entity.setdefault(x.get("entityClass") or "company", []).append(x)
+    n = 1
+    for entity, group in by_entity.items():
+        _sub(doc, LIT_ENTITY_LABEL.get(entity, entity.replace("_", " ").title()))
+        by_cat: dict[str, list[dict]] = {}
+        for x in group:
+            by_cat.setdefault(x.get("category") or "material_civil", []).append(x)
+        for cat, cases in by_cat.items():
+            direction = {x.get("direction") for x in cases}
+            head = LIT_CATEGORY_LABEL.get(cat, cat)
+            if direction == {"by"}:
+                head += " initiated by our Company"
+            elif direction == {"against"}:
+                head += " against our Company"
+            para(doc, head, bold=True, align="left", space_before=4, space_after=1)
+            for c in cases:
+                amt = c.get("amountMn")
+                amt_s = (f"₹ {fmt_mn(amt)} million" if isinstance(amt, (int, float))
+                         else (str(amt) if amt else "not quantifiable"))
+                lead = []
+                if c.get("caseNumber"):
+                    lead.append(c["caseNumber"])
+                if c.get("forum"):
+                    lead.append(f"pending before the {c['forum']}")
+                if c.get("filedOn"):
+                    lead.append(f"filed on {fmt_date_long(c['filedOn'])}")
+                para(doc, f"{n}. {c.get('parties', PLACEHOLDER)}"
+                          + (f" ({', '.join(lead)})" if lead else ""), bold=True, align="left",
+                     space_before=3, space_after=1)
+                if c.get("brief"):
+                    para(doc, c["brief"], space_after=1)
+                para(doc, f"Amount involved: {amt_s}. Status: {c.get('status', PLACEHOLDER)}.",
+                     size=BODY_PT - 0.5, space_after=2)
+                n += 1
+    footnote(doc, "Amounts stated are as claimed and are not an admission of liability. Matters that "
+                  "are not quantifiable are disclosed as such.")

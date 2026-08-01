@@ -248,6 +248,19 @@
           } },
           "description": "§5 renders promoters, promoter group, top-10 public from this; validation: Σ shares = sharesOutstanding"
         },
+        "shareCapitalHistory": {
+          "type": "array",
+          "items": { "type": "object", "required": ["date"], "properties": {
+            "date": { "type": "string", "format": "date" },
+            "shares": { "type": ["integer", "null"], "description": "Number of Equity Shares allotted" },
+            "faceValue": { "type": ["number", "null"] },
+            "issuePrice": { "type": ["number", "null"], "description": "₹ per share; null → allotted for consideration other than cash" },
+            "nature": { "type": "string", "description": "e.g. Subscription to the Memorandum, Bonus issue, Preferential allotment" },
+            "considerationKind": { "enum": ["cash", "other_than_cash", "bonus"] },
+            "cumulativeShares": { "type": ["integer", "null"] }
+          } },
+          "description": "Build-up of the equity share capital since incorporation. A real filing devotes several pages to this and it is certified by an independent CA (cert.share-capital-buildup)."
+        },
         "corporateActions": { "type": "array", "items": { "type": "object", "properties": { "kind": { "enum": ["bonus", "split", "rights", "preferential", "esop", "buyback"] }, "date": { "type": "string", "format": "date" }, "detail": { "type": "string" } } }, "description": "Drives 'after giving effect of bonus and split' footnotes; WACA adjustments" },
         "periodWaca": {
           "type": "object",
@@ -292,13 +305,33 @@
             "designation": { "type": "string", "description": "Controlled vocabulary: Chairman and Managing Director / Whole-Time Director / Executive Director / Non-Executive Director / Non-Executive Non-Independent Director / Independent Director" },
             "din": { "type": "string" },
             "isKmp": { "type": "boolean" },
-            "nomineeOf": { "type": ["string", "null"] }
+            "nomineeOf": { "type": ["string", "null"] },
+            "age": { "type": ["integer", "null"] },
+            "nationality": { "type": "string", "default": "Indian" },
+            "address": { "type": "string" },
+            "qualification": { "type": "string", "description": "Academic and professional qualifications, as disclosed" },
+            "experience": { "type": "string", "description": "Biography paragraph — the substance of the Our Management chapter" },
+            "dateOfAppointment": { "type": ["string", "null"], "format": "date" },
+            "termExpiry": { "type": ["string", "null"], "format": "date" },
+            "otherDirectorships": { "type": "array", "items": { "type": "string" } },
+            "shareholding": { "type": ["integer", "null"], "description": "Equity Shares held, pre-issue" },
+            "remunerationByPeriod": { "type": "object", "additionalProperties": { "type": "number" }, "description": "periodId → remuneration, ₹ mn" }
           } },
           "description": "Validation: board composition (independent directors requirement), at least one woman director where applicable"
         },
         "kmp": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "designation": { "type": "string" } } } },
         "seniorManagement": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "designation": { "type": "string" } } } },
         "groupCompanies": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "hasMaterialLitigation": { "type": "boolean" } } } },
+        "committees": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name"], "properties": {
+            "name": { "type": "string", "description": "e.g. Audit Committee" },
+            "constitutedOn": { "type": ["string", "null"], "format": "date" },
+            "members": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "role": { "type": "string", "description": "Chairperson or Member" } } } },
+            "terms": { "type": "string", "description": "Scope and terms of reference" }
+          } },
+          "description": "Board committees — composition is certified by a practising company secretary (cert.corporate-governance)."
+        },
         "subsidiaries": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "holdingPct": { "type": "number" } } }, "description": "Presence adds Subsidiaries rows to §12 litigation matrix and 'Consolidated' basis" }
       }
     },
@@ -369,6 +402,22 @@
             "bifrReferred": { "type": "boolean" }
           },
           "description": "All must be false for eligibility — hard validation gates (Reg 230 / Ch.IX)"
+        },
+        "litigationDetails": {
+          "type": "array",
+          "items": { "type": "object", "required": ["entityClass", "direction", "category"], "properties": {
+            "entityClass": { "enum": ["company", "subsidiaries", "directors", "promoters", "kmp", "senior_management", "group_companies"] },
+            "direction": { "enum": ["by", "against"] },
+            "category": { "enum": ["criminal", "tax", "statutory_regulatory", "sebi_exchange_disciplinary_5yr", "material_civil"] },
+            "caseNumber": { "type": "string" },
+            "forum": { "type": "string", "description": "Court, tribunal or authority before which the matter is pending" },
+            "parties": { "type": "string" },
+            "filedOn": { "type": ["string", "null"], "format": "date" },
+            "amountMn": { "oneOf": [{ "type": "number" }, { "type": "null" }, { "enum": ["Nil", "Not Quantifiable", "NA"] }] },
+            "brief": { "type": "string", "description": "Narrative of the matter, as disclosed in the filing" },
+            "status": { "type": "string", "description": "Current stage, e.g. pending for hearing" }
+          } },
+          "description": "Case-by-case litigation. The aggregate `litigation` matrix drives the summary table; this drives the narrative, which is where a real filing spends 5–9 pages."
         },
         "governmentApprovals": { "type": "array", "items": { "type": "object", "properties": { "approval": { "type": "string" }, "status": { "enum": ["obtained", "applied", "not_yet_applied"] } } } }
       }
