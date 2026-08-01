@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { api, download, fileToBase64, AiStatus, ValidationResult, ExtractionResult, Severity,
   NarrativeResult, NarrativeSection, Segment, ReviewSession, ReviewSectionItem,
   ReviewStatus, ChecklistItem, EvidenceResult, EvidenceItem, EvidenceKind,
-  EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment } from "@/lib/api";
+  EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment,
+  WorklistResult, WorkTask } from "@/lib/api";
 
 const SEV_COLOR: Record<Severity, string> = {
   RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
@@ -17,7 +18,13 @@ const CAT_LABEL: Record<string, string> = {
   EXCHANGE_REVIEW: "Exchange review — what BSE/NSE actually send observations on",
   ADVISORY: "Advisory",
 };
-const STEPS = ["Issuer", "Financials", "Documents", "Diligence", "AI Draft", "Generate", "Review"];
+const STEPS = ["Issuer", "Worklist", "Financials", "Documents", "Diligence", "AI Draft", "Generate", "Review"];
+
+const TASK_KIND: Record<string, { label: string; hint: string }> = {
+  collect: { label: "Fetch", hint: "A document that already exists somewhere" },
+  provide: { label: "Enter", hint: "Details to key in from your records" },
+  write: { label: "Write", hint: "Narrative only you can write" },
+};
 
 const EV_KIND_LABEL: Record<string, string> = {
   document: "Documents you already have",
@@ -78,16 +85,18 @@ export default function Page() {
 
       {step === 0 && <IssuerStep issuer={issuer} setIssuer={setIssuer} guard={guard}
         onNext={() => { markDone(0); setStep(1); }} />}
-      {step === 1 && <FinancialsStep issuer={issuer} setIssuer={setIssuer} guard={guard} ai={ai}
+      {step === 1 && <WorklistStep issuer={issuer} guard={guard}
         onNext={() => { markDone(1); setStep(2); }} />}
-      {step === 2 && <DocumentsStep issuer={issuer} setIssuer={setIssuer} guard={guard}
+      {step === 2 && <FinancialsStep issuer={issuer} setIssuer={setIssuer} guard={guard} ai={ai}
         onNext={() => { markDone(2); setStep(3); }} />}
-      {step === 3 && <DiligenceStep issuer={issuer} guard={guard}
+      {step === 3 && <DocumentsStep issuer={issuer} setIssuer={setIssuer} guard={guard}
         onNext={() => { markDone(3); setStep(4); }} />}
-      {step === 4 && <NarrativeStep issuer={issuer} guard={guard} ai={ai}
+      {step === 4 && <DiligenceStep issuer={issuer} guard={guard}
         onNext={() => { markDone(4); setStep(5); }} />}
-      {step === 5 && <GenerateStep issuer={issuer} guard={guard} onDone={() => markDone(5)} />}
-      {step === 6 && <ReviewStep issuer={issuer} guard={guard} onCertified={() => markDone(6)} />}
+      {step === 5 && <NarrativeStep issuer={issuer} guard={guard} ai={ai}
+        onNext={() => { markDone(5); setStep(6); }} />}
+      {step === 6 && <GenerateStep issuer={issuer} guard={guard} onDone={() => markDone(6)} />}
+      {step === 7 && <ReviewStep issuer={issuer} guard={guard} onCertified={() => markDone(7)} />}
     </div>
   );
 }
@@ -139,10 +148,10 @@ function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
         <>
           <div className="row">
             <div className="field"><label>Company name</label>
-              <input value={issuer.identity.legalName}
+              <input value={issuer.identity.legalName ?? ""}
                 onChange={(e) => set(["identity", "legalName"], e.target.value)} /></div>
             <div className="field"><label>CIN</label>
-              <input value={issuer.identity.cin}
+              <input value={issuer.identity.cin ?? ""}
                 onChange={(e) => set(["identity", "cin"], e.target.value)} /></div>
           </div>
           <div className="row">
@@ -162,7 +171,7 @@ function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
               <input type="number" value={issuer.offer.components.freshIssue?.amountMn ?? ""}
                 onChange={(e) => set(["offer", "components", "freshIssue", "amountMn"], Number(e.target.value))} /></div>
             <div className="field"><label>Face value (₹)</label>
-              <input type="number" value={issuer.offer.faceValue}
+              <input type="number" value={issuer.offer.faceValue ?? ""}
                 onChange={(e) => set(["offer", "faceValue"], Number(e.target.value))} /></div>
           </div>
           <div className="row">
@@ -388,6 +397,95 @@ function MonthlyDuesEditor({ issuer, setIssuer, set }: any) {
   );
 }
 
+/* ── Your worklist ────────────────────────────────────────────────────────────
+   The diligence report, turned around. Same findings, same evidence catalogue —
+   but grouped by who in the company actually holds each thing, naming the document
+   it comes out of, and separating "fetch a file" from "write something". Items not
+   yet due for the draft are excluded upstream, so nobody is chased early.        */
+function WorklistStep({ issuer, guard, onNext }: any) {
+  const [res, setRes] = useState<WorklistResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [only, setOnly] = useState<"all" | "internal">("all");
+
+  const load = () => guard(async () => {
+    setBusy(true);
+    try { setRes(await api.worklist(issuer)); } finally { setBusy(false); }
+  });
+  useEffect(() => { if (issuer && !res) load(); /* eslint-disable-next-line */ }, []);
+
+  if (!issuer) return <div className="card"><h2>2 · Your worklist</h2>
+    <div className="sub">Load or start an issuer in step 1 first.</div></div>;
+
+  const s = res?.summary;
+  const groups = (res?.groups || []).filter((g) => only === "all" || g.internal);
+
+  return (
+    <div className="card">
+      <h2>2 · Your worklist</h2>
+      <div className="sub">Everything still needed for the draft, addressed to whoever in your
+        company actually holds it. Most of it already exists as a document — you are fetching, not
+        authoring. Anything that only falls due later, with the RHP, is deliberately left off this
+        list. The count can rise as you supply detail — once your accounts are in, the checks can
+        ask specific questions they could not ask before.</div>
+
+      {s && (
+        <>
+          <div className="tiles">
+            <div className="tile"><div className="n" style={{ color: "var(--green)" }}>{s.done}</div><div className="l">ALREADY DONE</div></div>
+            <div className="tile"><div className="n">{s.total}</div><div className="l">STILL TO DO</div></div>
+            <div className="tile"><div className="n" style={{ color: "var(--info)" }}>{s.collect}</div><div className="l">FETCH A DOCUMENT</div></div>
+            <div className="tile"><div className="n" style={{ color: "var(--amber)" }}>{s.provide}</div><div className="l">ENTER DETAILS</div></div>
+            <div className="tile"><div className="n" style={{ color: "var(--needs)" }}>{s.write}</div><div className="l">WRITE</div></div>
+            <div className="tile"><div className="n">{s.yourTeam}</div><div className="l">YOUR TEAM</div></div>
+            <div className="tile"><div className="n">{s.outsideParties}</div><div className="l">OUTSIDE PARTIES</div></div>
+          </div>
+          <div className="btnrow">
+            <button className={"btn" + (only === "all" ? "" : " ghost")} onClick={() => setOnly("all")}>
+              Everyone</button>
+            <button className={"btn" + (only === "internal" ? "" : " ghost")} onClick={() => setOnly("internal")}>
+              Only your team</button>
+            <button className="btn ghost" disabled={busy} onClick={load}>{busy ? "Checking…" : "Re-check"}</button>
+          </div>
+        </>
+      )}
+
+      {groups.map((g) => (
+        <div key={g.owner}>
+          <div className="catrow">{g.label} — {g.tasks.length}
+            {!g.internal && <span className="note" style={{ marginTop: 0 }}> · outside your company</span>}</div>
+          {g.tasks.map((t) => (
+            <div className="secrow" key={t.id}>
+              <div className="secmain" style={{ cursor: "default" }}>
+                <span className="statuschip" style={{
+                  color: t.kind === "write" ? "var(--needs)" : t.kind === "provide"
+                    ? "var(--amber)" : "var(--info)",
+                  borderColor: "var(--line)",
+                }} title={TASK_KIND[t.kind]?.hint}>{TASK_KIND[t.kind]?.label}</span>
+                <span className="sectitle">{t.title}</span>
+              </div>
+              <div className="secbody" style={{ paddingTop: 0 }}>
+                <div className="note" style={{ marginTop: 0 }}>
+                  {t.how}
+                  {t.supports && t.supports.length > 0 &&
+                    <> · Needed for: {t.supports.join(" · ")}</>}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      {res && res.summary.total === 0 && (
+        <div className="note">Nothing outstanding for the draft filing. Everything else falls due
+          later, with the RHP.</div>
+      )}
+
+      <div className="btnrow"><span className="spacer" />
+        <button className="btn" onClick={onNext}>Continue →</button></div>
+    </div>
+  );
+}
+
 function FinancialsStep({ issuer, setIssuer, guard, ai, onNext }: any) {
   const [text, setText] = useState("");
   const [res, setRes] = useState<ExtractionResult | null>(null);
@@ -413,7 +511,7 @@ function FinancialsStep({ issuer, setIssuer, guard, ai, onNext }: any) {
   };
   return (
     <div className="card">
-      <h2>2 · Financials — upload, don&apos;t type</h2>
+      <h2>3 · Financials — upload, don&apos;t type</h2>
       <div className="sub">Paste your restated financial statement text. The AI extracts a structured 3-year
         table in ₹ million and runs tie-checks. {ai && !ai.live &&
           <b> No API key set — using the mock extractor (returns clearly-labelled sample data).</b>}</div>
@@ -526,7 +624,7 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
     } finally { setBusy(false); }
   });
 
-  if (!issuer) return <div className="card"><h2>3 · Documents &amp; evidence</h2>
+  if (!issuer) return <div className="card"><h2>4 · Documents &amp; evidence</h2>
     <div className="sub">Load an issuer in step 1 first.</div></div>;
 
   // Writes into issuer.evidence.<bucket>[], creating the entry if this is its first record.
@@ -549,7 +647,7 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
 
   return (
     <div className="card">
-      <h2>3 · Documents &amp; evidence</h2>
+      <h2>4 · Documents &amp; evidence</h2>
       <div className="sub">Every figure and statement in the offer document has to be backed by
         something — a certificate, a consent, an executed agreement, or a document you already hold.
         The exchange&apos;s observations are largely about disclosures that are not. Start from what you
@@ -689,7 +787,7 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
     : res.summary.counts.AMBER ? "var(--amber)" : "var(--green)");
   return (
     <div className="card">
-      <h2>4 · Diligence dashboard</h2>
+      <h2>5 · Diligence dashboard</h2>
       <div className="sub">Every check cites its regulation. RED = blocking, NEEDS_INPUT = you still need to
         provide this, AMBER = confirm before filing, GREEN = passed. This is the review surface the merchant
         banker signs off on.</div>
@@ -746,7 +844,7 @@ function NarrativeStep({ issuer, guard, ai, onNext }: any) {
   });
   return (
     <div className="card">
-      <h2>5 · AI narrative — with a zero-hallucinated-numbers guarantee</h2>
+      <h2>6 · AI narrative — with a zero-hallucinated-numbers guarantee</h2>
       <div className="sub">The AI drafts the Business Overview and Risk Factors from your data. Every figure is
         rendered from a source field and shown <span className="src-inline">in green</span> — click one to trace it.
         A numeric audit then flags any number that does <i>not</i> tie back to your data
@@ -839,7 +937,7 @@ function GenerateStep({ issuer, guard, onDone }: any) {
   });
   return (
     <div className="card">
-      <h2>6 · Generate the offer documents</h2>
+      <h2>7 · Generate the offer documents</h2>
       <div className="sub">Every number is recomputed from your data — never invented — and every price- or
         allotment-dependent value renders as <code>[●]</code>, exactly as in a live draft filing.</div>
 
@@ -904,9 +1002,9 @@ function ReviewStep({ issuer, guard, onCertified }: any) {
     finally { setBusy(false); }
   });
 
-  if (!issuer) return <div className="card"><h2>7 · Reviewer workspace</h2>
+  if (!issuer) return <div className="card"><h2>8 · Reviewer workspace</h2>
     <div className="sub">Load an issuer in step 1 first.</div></div>;
-  if (!sess) return <div className="card"><h2>7 · Reviewer workspace</h2>
+  if (!sess) return <div className="card"><h2>8 · Reviewer workspace</h2>
     <div className="sub">{busy ? "Opening review session…" : "Loading…"}</div></div>;
 
   const g = sess.gate;
@@ -915,7 +1013,7 @@ function ReviewStep({ issuer, guard, onCertified }: any) {
 
   return (
     <div className="card">
-      <h2>7 · Merchant-banker reviewer workspace</h2>
+      <h2>8 · Merchant-banker reviewer workspace</h2>
       <div className="sub">The tool prepares and checks; the banker reviews, signs off each chapter against the
         ICDR Schedule V due-diligence checklist, and certifies. Every action is written to an immutable audit
         trail — the accountability layer SEBI&apos;s problem statement explicitly preserves.</div>

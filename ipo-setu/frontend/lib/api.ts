@@ -87,6 +87,17 @@ export interface ExtractionFragment {
   checks?: ExtractionCheck[];
   [k: string]: any;
 }
+export interface WorkTask {
+  id: string; kind: "collect" | "provide" | "write"; owner: string; title: string;
+  how: string; source: string; supports?: string[]; rules?: string[];
+  priority: number; evidenceId?: string; field?: string; status?: string;
+}
+export interface WorkGroup { owner: string; label: string; internal: boolean; tasks: WorkTask[] }
+export interface WorklistResult {
+  summary: { done: number; total: number; collect: number; provide: number; write: number;
+             yourTeam: number; outsideParties: number };
+  groups: WorkGroup[];
+}
 export interface EvidenceResult {
   summary: EvidenceSummary; parties: Record<string, string>; items: EvidenceItem[];
 }
@@ -108,6 +119,7 @@ export const api = {
   demo: () => j<any>("/api/demo"),
   blank: () => j<any>("/api/blank"),
   validate: (issuer: any) => j<ValidationResult>("/api/validate", { method: "POST", body: JSON.stringify(issuer) }),
+  worklist: (issuer: any) => j<WorklistResult>("/api/worklist", { method: "POST", body: JSON.stringify(issuer) }),
   evidence: (issuer: any) => j<EvidenceResult>("/api/evidence", { method: "POST", body: JSON.stringify(issuer) }),
   extractKinds: () => j<{ kinds: ExtractorKind[] }>("/api/extract/kinds"),
   extract: (kind: string, body: { text?: string; pdfBase64?: string }) =>

@@ -24,6 +24,7 @@ from ipo_setu.ai import extract as extract_mod
 from ipo_setu.ai import narrative as narrative_mod
 from ipo_setu.review import workspace as review_ws
 from ipo_setu import evidence as evidence_mod
+from ipo_setu import worklist as worklist_mod
 
 app = FastAPI(title="IPO Setu API", version="0.1.0",
               description="SME IPO offer-document generation and compliance validation")
@@ -168,6 +169,14 @@ def extract_any(kind: str, payload: dict):
         return {"kind": kind, "group": spec["group"], **spec["fn"](text)}
     except LLMUnavailable as e:
         raise HTTPException(503, detail=str(e))
+
+
+@app.post("/api/worklist")
+def get_worklist(payload: dict):
+    """The diligence report turned around to face the company: what is still needed, grouped by
+    who inside (or around) the company actually holds it, in their language rather than the
+    offer document's."""
+    return worklist_mod.build(_issuer(payload))
 
 
 @app.get("/api/blank")
