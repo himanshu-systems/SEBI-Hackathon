@@ -77,6 +77,16 @@ export interface EvidenceSummary {
   total: number; applicable: number; received: number; requested: number;
   outstanding: number; pctComplete: number;
 }
+export interface ExtractorKind {
+  kind: string; group: string; label: string; evidenceId: string | null;
+}
+export interface ExtractionCheck { check: string; ok: boolean; detail?: string; period?: string }
+export interface ExtractionFragment {
+  kind: string; group: string;
+  provenance: { source: string; extractedBy: { provider: string; live: boolean; model?: string } };
+  checks?: ExtractionCheck[];
+  [k: string]: any;
+}
 export interface EvidenceResult {
   summary: EvidenceSummary; parties: Record<string, string>; items: EvidenceItem[];
 }
@@ -99,6 +109,9 @@ export const api = {
   blank: () => j<any>("/api/blank"),
   validate: (issuer: any) => j<ValidationResult>("/api/validate", { method: "POST", body: JSON.stringify(issuer) }),
   evidence: (issuer: any) => j<EvidenceResult>("/api/evidence", { method: "POST", body: JSON.stringify(issuer) }),
+  extractKinds: () => j<{ kinds: ExtractorKind[] }>("/api/extract/kinds"),
+  extract: (kind: string, body: { text?: string; pdfBase64?: string }) =>
+    j<ExtractionFragment>(`/api/extract/${kind}`, { method: "POST", body: JSON.stringify(body) }),
   extractFinancials: (text: string) =>
     j<ExtractionResult>("/api/extract/financials", { method: "POST", body: JSON.stringify({ text }) }),
   extractFinancialsPdf: (pdfBase64: string) =>

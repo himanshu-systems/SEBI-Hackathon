@@ -9,11 +9,11 @@
 
     "identity": {
       "type": "object",
-      "required": ["legalName", "cin", "registeredOffice", "website", "complianceOfficer"],
+      "required": ["legalName"],
       "properties": {
         "legalName": { "type": "string", "description": "Full legal name incl. 'Limited' (must be public limited before filing)" },
         "formerNames": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "changedOn": { "type": "string", "format": "date" }, "reason": { "type": "string" } } }, "description": "Name changes — cooling-off/eligibility disclosure under ICDR" },
-        "cin": { "type": "string", "pattern": "^[UL][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$" },
+        "cin": { "type": "string", "pattern": "^$|^[UL][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$", "description": "Empty is permitted at draft stage — a promoter clearing the field must not be rejected at the API boundary; CP-05 reports it as an answer needed." },
         "incorporationDate": { "type": "string", "format": "date" },
         "rocOffice": { "type": "string", "description": "e.g. RoC, Mumbai" },
         "conversionToPublicDate": { "type": "string", "format": "date", "description": "Date of conversion from private to public limited, if applicable" },
@@ -25,7 +25,7 @@
         "email": { "type": "string", "format": "email" },
         "telephone": { "type": "string" },
         "logoFile": { "type": "string", "description": "Path/URL to company logo asset" },
-        "complianceOfficer": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "designation": { "type": "string", "default": "Company Secretary and Compliance Officer" }, "email": { "type": "string" }, "telephone": { "type": "string" } } }
+        "complianceOfficer": { "type": "object", "properties": { "name": { "type": "string" }, "designation": { "type": "string", "default": "Company Secretary and Compliance Officer" }, "email": { "type": "string" }, "telephone": { "type": "string" } } }
       }
     },
 
@@ -246,7 +246,7 @@
 
     "capitalStructure": {
       "type": "object",
-      "required": ["sharesOutstanding", "holders"],
+      "_draftNote": "Nothing required: a cap table may legitimately be incomplete before filing. CS-01 checks the tie and CP-05 asks for what is missing.",
       "properties": {
         "authorizedCapitalMn": { "type": "number" },
         "sharesOutstanding": { "type": "integer" },
@@ -527,7 +527,7 @@
   "$defs": {
     "address": {
       "type": "object",
-      "required": ["line1", "city", "state", "pincode"],
+      "_draftNote": "No sub-field is required: a partly-known address is normal before filing and is reported by the completeness rules, not rejected at the API boundary.",
       "properties": { "line1": { "type": "string" }, "line2": { "type": "string" }, "city": { "type": "string" }, "state": { "type": "string" }, "pincode": { "type": "string" }, "country": { "type": "string", "default": "India" } }
     },
     "provenanceEntry": {

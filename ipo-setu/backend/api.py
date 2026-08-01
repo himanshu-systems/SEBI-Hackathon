@@ -175,19 +175,22 @@ def get_blank():
     """A structurally-valid but empty issuer, so a first-time promoter can start from their own
     company rather than editing a demo one. Every disclosure renders as a placeholder and the
     validator reports it as an answer needed — which is the honest starting state."""
+    # Unknown scalars are OMITTED rather than sent as null or "" — an absent field is an honest
+    # "not answered yet", whereas a null is a claim about the company. Containers are present but
+    # empty so the wizard has something to write into.
     return {
-        "identity": {"legalName": "", "cin": "", "registeredOffice": {}, "website": "",
-                     "complianceOfficer": {"name": ""}, "priorEntityType": "none"},
+        "identity": {"legalName": "", "registeredOffice": {}, "complianceOfficer": {},
+                     "priorEntityType": "none"},
         "offer": {"platform": "BSE_SME", "mechanism": "BOOK_BUILT", "faceValue": 10,
-                  "components": {"freshIssue": {"amountMn": None, "shares": None},
-                                 "offerForSale": []},
+                  "components": {"freshIssue": {}, "offerForSale": []},
                   "documentDates": {}},
         "business": {"overview": "", "verticals": [], "strengths": [], "strategies": []},
         "financials": {"basis": "standalone", "periods": []},
-        "capitalStructure": {"sharesOutstanding": None, "holders": []},
+        "capitalStructure": {"holders": []},
         "people": {"directors": [], "kmp": []},
         "objects": {"items": []},
         "legal": {"regulatoryDeclarations": {}},
+        "evidence": {"certificates": [], "consents": [], "agreements": [], "documents": []},
         "meta": {"modelVersion": "1", "fieldProvenance": {}},
     }
 

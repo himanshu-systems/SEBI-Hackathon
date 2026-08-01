@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, download, fileToBase64, AiStatus, ValidationResult, ExtractionResult, Severity,
   NarrativeResult, NarrativeSection, Segment, ReviewSession, ReviewSectionItem,
   ReviewStatus, ChecklistItem, EvidenceResult, EvidenceItem, EvidenceKind,
-  EvidenceRecord, EvidenceStatus } from "@/lib/api";
+  EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment } from "@/lib/api";
 
 const SEV_COLOR: Record<Severity, string> = {
   RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
@@ -474,12 +474,57 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
   const [res, setRes] = useState<EvidenceResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<"all" | "outstanding">("outstanding");
+  const [kinds, setKinds] = useState<ExtractorKind[]>([]);
+  const [note, setNote] = useState<string>("");
 
   const load = () => guard(async () => {
     setBusy(true);
     try { setRes(await api.evidence(issuer)); } finally { setBusy(false); }
   });
   useEffect(() => { if (issuer && !res) load(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { api.extractKinds().then((r) => setKinds(r.kinds)).catch(() => setKinds([])); }, []);
+
+  // evidence id -> the extractor that reads that document
+  const extractorFor = (id: string) => kinds.find((k) => k.evidenceId === id);
+
+  /* Upload a source document, read it, merge what it yields into the model, and mark the
+     evidence received in one action. Every merged key records where it came from in
+     meta.fieldProvenance, so the reviewer can trace any figure back to the document. */
+  const ingest = (item: EvidenceItem, file: File) => guard(async () => {
+    const k = extractorFor(item.id);
+    if (!k) return;
+    setBusy(true); setNote("");
+    try {
+      const frag: ExtractionFragment = await api.extract(k.kind, { pdfBase64: await fileToBase64(file) });
+      const next = structuredClone(issuer);
+      next[k.group] = next[k.group] || {};
+      next.meta = next.meta || {}; next.meta.fieldProvenance = next.meta.fieldProvenance || {};
+      const skip = new Set(["kind", "group", "provenance", "checks"]);
+      const merged: string[] = [];
+      for (const [key, val] of Object.entries(frag)) {
+        if (skip.has(key) || val === null || val === undefined) continue;
+        next[k.group][key] = val;
+        next.meta.fieldProvenance[`${k.group}.${key}`] = {
+          source: "upload", documentRef: item.id, approvedAt: new Date().toISOString(),
+        };
+        merged.push(key);
+      }
+      const bucket = item.kind + "s";
+      next.evidence = next.evidence || {}; next.evidence[bucket] = next.evidence[bucket] || [];
+      const arr = next.evidence[bucket];
+      const i = arr.findIndex((r: any) => r?.id === item.id);
+      const rec = { id: item.id, status: "received", reference: file.name };
+      if (i === -1) arr.push(rec); else arr[i] = { ...arr[i], ...rec };
+      setIssuer(next);
+      setRes(await api.evidence(next));
+      const bad = (frag.checks || []).filter((c) => !c.ok);
+      setNote(`Read ${file.name} → ${k.group}: ${merged.join(", ") || "nothing extracted"}. `
+        + (bad.length ? `${bad.length} check(s) need attention: ${bad.map((c) => c.check).join("; ")}.`
+                      : `${(frag.checks || []).length} check(s) passed.`)
+        + ` Extracted by ${frag.provenance.extractedBy.provider}`
+        + (frag.provenance.extractedBy.live ? "." : " (mock — no API key set)."));
+    } finally { setBusy(false); }
+  });
 
   if (!issuer) return <div className="card"><h2>3 · Documents &amp; evidence</h2>
     <div className="sub">Load an issuer in step 1 first.</div></div>;
@@ -535,10 +580,13 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
         return (
           <div key={kind}>
             <div className="catrow">{EV_KIND_LABEL[kind]} — {group.length}</div>
-            {group.map((it) => <EvidenceRow key={it.id} it={it} onSet={setItem} />)}
+            {group.map((it) => <EvidenceRow key={it.id} it={it} onSet={setItem}
+              extractor={extractorFor(it.id)} onUpload={ingest} />)}
           </div>
         );
       })}
+
+      {note && <div className="note"><b>Extraction:</b> {note}</div>}
 
       {res && shown.length === 0 && (
         <div className="note">Every applicable item is recorded as received. Switch to
@@ -551,8 +599,9 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
   );
 }
 
-function EvidenceRow({ it, onSet }: {
+function EvidenceRow({ it, onSet, extractor, onUpload }: {
   it: EvidenceItem; onSet: (i: EvidenceItem, p: EvidenceRecord) => void;
+  extractor?: ExtractorKind; onUpload?: (i: EvidenceItem, f: File) => void;
 }) {
   const [open, setOpen] = useState(false);
   const r = it.record || {};
@@ -568,6 +617,9 @@ function EvidenceRow({ it, onSet }: {
         {(needsUdin || needsDate) && <span className="statuschip" style={{
           color: "var(--amber)", borderColor: "var(--amber)66",
         }}>{needsUdin ? "no UDIN" : "undated"}</span>}
+        {extractor && <span className="statuschip" style={{
+          color: "var(--accent)", borderColor: "var(--accent)66",
+        }}>readable</span>}
       </div>
       {open && (
         <div className="secbody">
@@ -576,6 +628,22 @@ function EvidenceRow({ it, onSet }: {
             {it.backs.length > 0 && <><br />Supports: {it.backs.join(" · ")}</>}
             {it.note && <><br />{it.note}</>}
           </div>
+          {extractor && onUpload && (
+            <div className="btnrow" style={{ marginTop: 8 }}>
+              <label className="btn ghost tiny filelabel">
+                ⬆ Upload &amp; read this document
+                <input type="file" accept="application/pdf" style={{ display: "none" }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) onUpload(it, f);
+                    e.target.value = "";
+                  }} />
+              </label>
+              <span className="note" style={{ marginTop: 0 }}>
+                Fills <code>{extractor.group}</code> and marks this received. Text-layer PDFs only.
+              </span>
+            </div>
+          )}
           <div className="row" style={{ marginTop: 10 }}>
             <div className="field"><label htmlFor={`st-${it.id}`}>Status</label>
               <select id={`st-${it.id}`} value={it.status}

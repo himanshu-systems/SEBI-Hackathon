@@ -1531,3 +1531,36 @@ def xd_undefined_terms(iss):
                 f"{', '.join(undefined)}. Technical terms left undefined in the Definitions chapter "
                 f"are a published ground for exchange observations. Add them to business.glossary.",
                 ["business.glossary"])
+
+
+@rule("CP-05", "COMPLETENESS", "Companies Act 2013 s.26; ICDR Schedule VI (cover page and General Information)",
+      "Core issuer particulars are on record")
+def cp_identity_particulars(iss):
+    meta = cp_identity_particulars._meta
+    idn = iss.identity or {}
+    addr = idn.get("registeredOffice") or {}
+    co = idn.get("complianceOfficer") or {}
+    missing = []
+    if not str(idn.get("cin") or "").strip():
+        missing.append(("identity.cin", "the Corporate Identity Number"))
+    if not str(idn.get("incorporationDate") or "").strip():
+        missing.append(("identity.incorporationDate", "the date of incorporation"))
+    if not str(idn.get("rocOffice") or "").strip():
+        missing.append(("identity.rocOffice", "the Registrar of Companies with which the issuer is registered"))
+    # The registered office appears on the cover page, so a partial address is itself a defect.
+    addr_gaps = [k for k in ("line1", "city", "state", "pincode") if not str(addr.get(k) or "").strip()]
+    if addr_gaps:
+        missing.append(("identity.registeredOffice",
+                        f"the registered office address (missing {', '.join(addr_gaps)}), which is "
+                        f"printed on the cover page"))
+    if not str(co.get("name") or "").strip():
+        missing.append(("identity.complianceOfficer.name",
+                        "the name of the Company Secretary and Compliance Officer, who is the "
+                        "contact for investor grievances"))
+    if not missing:
+        return make(meta, "GREEN", "Core issuer particulars — CIN, date of incorporation, RoC, registered "
+                                   "office and compliance officer — are all on record.")
+    return make(meta, "NEEDS_INPUT",
+                "The following core particulars are not yet on record: "
+                + "; ".join(d for _, d in missing) + ".",
+                [f for f, _ in missing])
