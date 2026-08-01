@@ -48,6 +48,8 @@ def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = Fal
     _section(doc, "SECTION III: INTRODUCTION")
     _ch_the_offer(doc, iss)
     _ch_summary(doc, iss)
+    _ch_summary_contingent(doc, iss)
+    _ch_summary_related_party(doc, iss)
     _ch_general_information(doc, iss)
     _ch_capital_structure(doc, iss)
 
@@ -82,6 +84,7 @@ def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = Fal
     _ch_terms_of_offer(doc, iss)
     _ch_offer_structure(doc, iss)
     _ch_offer_procedure(doc, iss)
+    _ch_foreign_ownership(doc, iss)
 
     _section(doc, "SECTION IX: MAIN PROVISIONS OF THE ARTICLES OF ASSOCIATION")
     _ch_articles(doc, iss)
@@ -101,7 +104,9 @@ TOC = [
     ("Forward-Looking Statements", 3),
     ("SECTION II: RISK FACTORS", None), ("Risk Factors", 4),
     ("SECTION III: INTRODUCTION", None),
-    ("The Offer", 5), ("Summary of the Offer Document", 6), ("General Information", 7), ("Capital Structure", 8),
+    ("The Offer", 5), ("Summary of the Offer Document", 6),
+    ("Summary of Contingent Liabilities", 7), ("Summary of Related Party Transactions", 8),
+    ("General Information", 9), ("Capital Structure", 10),
     ("SECTION IV: PARTICULARS OF THE OFFER", None),
     ("Objects of the Offer", 9), ("Basis for Offer Price", 10), ("Statement of Special Tax Benefits", 11),
     ("SECTION V: ABOUT THE COMPANY", None),
@@ -117,6 +122,7 @@ TOC = [
     ("Other Regulatory and Statutory Disclosures", 27),
     ("SECTION VIII: OFFER RELATED INFORMATION", None),
     ("Terms of the Offer", 28), ("Offer Structure", 29), ("Offer Procedure", 30),
+    ("Restrictions on Foreign Ownership of Indian Securities", 31),
     ("SECTION IX: MAIN PROVISIONS OF THE ARTICLES OF ASSOCIATION", None),
     ("Main Provisions of the Articles of Association", 31),
     ("SECTION X: OTHER INFORMATION", None),
@@ -131,10 +137,35 @@ def _section(doc, text: str):
     para(doc, text, size=13, bold=True, align="center", space_before=6, space_after=6)
 
 
-def _chapter(doc, title: str, num: int):
+#: Headings that carry the offer word. "Offer for Sale" is deliberately absent — OFS is the
+#: standard term on both platforms and must not be rewritten.
+_OFFER_HEADINGS = ("The Offer", "Objects of the Offer", "Basis for Offer Price",
+                   "Terms of the Offer", "Offer Structure", "Offer Procedure",
+                   "Summary of the Offer Document")
+
+
+def issue_title(iss: Issuer, title: str) -> str:
+    """Render a chapter title in the issuer's own vocabulary — SME filings say 'Issue'."""
+    w = iss.offer_word
+    if w == "Offer" or title not in _OFFER_HEADINGS:
+        return title
+    return title.replace("Offer", w)
+
+
+def toc_for(iss: Issuer):
+    return [(t if n is None else issue_title(iss, t), n) for t, n in TOC]
+
+
+#: title -> chapter number, derived from TOC order. Chapters are numbered by position, so
+#: inserting one cannot leave the body and the table of contents disagreeing.
+CHAPTER_NUM = {t: i for i, (t, n) in enumerate((x for x in TOC if x[1] is not None), start=1)}
+
+
+def _chapter(doc, iss: Issuer, title: str, num: int | None = None):
     page_break(doc)
-    para(doc, f"{num}. {title.upper()}", size=HEAD_PT + 1, bold=True, align="left",
-         space_before=2, space_after=6)
+    n = CHAPTER_NUM.get(title, num)
+    para(doc, f"{n}. {issue_title(iss, title).upper()}", size=HEAD_PT + 1, bold=True,
+         align="left", space_before=2, space_after=6)
 
 
 def _sub(doc, text: str):
@@ -248,7 +279,7 @@ def _toc(doc, iss: Issuer):
     para(doc, "TABLE OF CONTENTS", size=12, bold=True, align="center", space_after=6)
     t = table(doc, ["", "Page"], [], widths_in=[CONTENT_W_IN - 0.9, 0.9], size=BODY_PT)
     from .docx_helpers import _fill_cell
-    for title, num in TOC:
+    for title, num in toc_for(iss):
         if num is None:
             add_group_row(t, title)
         else:
@@ -260,7 +291,7 @@ def _toc(doc, iss: Issuer):
 # ==================================================================== SECTION I
 
 def _ch_definitions(doc, iss: Issuer):
-    _chapter(doc, "Definitions and Abbreviations", 1)
+    _chapter(doc, iss, "Definitions and Abbreviations", 1)
     para(doc, "Unless the context otherwise indicates, requires or implies, the following terms shall have "
               "the meanings ascribed to them below in this offer document, and references to any statute, "
               "regulation, rules or guidelines shall include amendments thereto, from time to time.")
@@ -275,7 +306,7 @@ def _ch_definitions(doc, iss: Issuer):
 
 
 def _ch_conventions(doc, iss: Issuer):
-    _chapter(doc, "Certain Conventions, Presentation of Financial, Industry and Market Data", 2)
+    _chapter(doc, iss, "Certain Conventions, Presentation of Financial, Industry and Market Data", 2)
     for sub, paras in pbp.conventions(iss):
         _sub(doc, sub)
         for p in paras:
@@ -283,7 +314,7 @@ def _ch_conventions(doc, iss: Issuer):
 
 
 def _ch_forward_looking(doc, iss: Issuer):
-    _chapter(doc, "Forward-Looking Statements", 3)
+    _chapter(doc, iss, "Forward-Looking Statements", 3)
     for p in pbp.forward_looking(iss):
         para(doc, p)
 
@@ -291,7 +322,7 @@ def _ch_forward_looking(doc, iss: Issuer):
 # ==================================================================== SECTION II
 
 def _ch_risk_factors(doc, iss: Issuer, ctx: dict):
-    _chapter(doc, "Risk Factors", 4)
+    _chapter(doc, iss, "Risk Factors", 4)
     para(doc, f"An investment in equity shares involves a high degree of risk. Investors should carefully "
               f"consider all the information in the {iss.doc_name}, including the risks and uncertainties "
               f"described below, together with the “Restated Financial Information”, before making an "
@@ -371,7 +402,7 @@ def _audit_note(doc, section: dict):
 # ==================================================================== SECTION III
 
 def _ch_the_offer(doc, iss: Issuer):
-    _chapter(doc, "The Offer", 5)
+    _chapter(doc, iss, "The Offer", 5)
     w = iss.offer_word
     fv = iss.face_value
     comp = iss.offer.get("components") or {}
@@ -415,7 +446,7 @@ def _ch_the_offer(doc, iss: Issuer):
 
 
 def _ch_summary(doc, iss: Issuer):
-    _chapter(doc, "Summary of the Offer Document", 6)
+    _chapter(doc, iss, "Summary of the Offer Document", 6)
     para(doc, "The following is a general summary of certain disclosures included in this offer document and "
               "is neither exhaustive, nor purports to contain a summary of all the disclosures in this offer "
               "document, nor all details relevant to prospective investors.")
@@ -454,7 +485,7 @@ def _fin_snapshot(doc, iss: Issuer):
 
 
 def _ch_general_information(doc, iss: Issuer):
-    _chapter(doc, "General Information", 7)
+    _chapter(doc, iss, "General Information", 7)
     idn = iss.identity
     _sub(doc, "Registered Office of our Company")
     para(doc, pbp.dap_addr(idn.get("registeredOffice") or {}))
@@ -511,7 +542,7 @@ def _ch_general_information(doc, iss: Issuer):
 
 
 def _ch_capital_structure(doc, iss: Issuer):
-    _chapter(doc, "Capital Structure", 8)
+    _chapter(doc, iss, "Capital Structure", 8)
     cap = iss.capital
     fv_num = iss.offer.get("faceValue")
     # Authorised share count and paid-up value are derived — each renders [●] until its inputs exist.
@@ -594,7 +625,7 @@ def _shareholding_table(doc, iss: Issuer):
 # ==================================================================== SECTION IV
 
 def _ch_objects(doc, iss: Issuer):
-    _chapter(doc, "Objects of the Offer", 9)
+    _chapter(doc, iss, "Objects of the Offer", 9)
     w = iss.offer_word
     para(doc, f"Our Company proposes to utilise the Net Proceeds of the Fresh Issue towards the following "
               f"objects: (i) funding the objects set out below; and (ii) general corporate purposes "
@@ -654,7 +685,7 @@ def _ch_objects(doc, iss: Issuer):
 
 
 def _ch_basis_for_price(doc, iss: Issuer):
-    _chapter(doc, "Basis for Offer Price", 10)
+    _chapter(doc, iss, "Basis for Offer Price", 10)
     w = iss.offer_word
     para(doc, f"The {w} Price will be determined by our Company in consultation with the {iss.lm_abbrev} on "
               f"the basis of the assessment of market demand for the Equity Shares "
@@ -746,7 +777,7 @@ def _weighted_avg(iss: Issuer, metric):
 
 
 def _ch_tax_benefits(doc, iss: Issuer):
-    _chapter(doc, "Statement of Special Tax Benefits", 11)
+    _chapter(doc, iss, "Statement of Special Tax Benefits", 11)
     for p in pbp.special_tax_benefits(iss):
         para(doc, p)
 
@@ -754,7 +785,7 @@ def _ch_tax_benefits(doc, iss: Issuer):
 # ==================================================================== SECTION V
 
 def _ch_industry(doc, iss: Issuer, ctx: dict):
-    _chapter(doc, "Industry Overview", 12)
+    _chapter(doc, iss, "Industry Overview", 12)
     ind = iss.industry
     para(doc, f"(Source: {ind.get('reportSource', PLACEHOLDER)} prepared by "
               f"{ind.get('reportProvider', PLACEHOLDER)})", italic=True, size=BODY_PT - 0.5)
@@ -778,7 +809,7 @@ def _ch_industry(doc, iss: Issuer, ctx: dict):
 
 
 def _ch_business(doc, iss: Issuer, ctx: dict):
-    _chapter(doc, "Our Business", 13)
+    _chapter(doc, iss, "Our Business", 13)
     b = iss.business
     _sub(doc, "Overview")
     if ctx.get("ai") and ctx.get("narr"):
@@ -833,7 +864,7 @@ def _ch_business(doc, iss: Issuer, ctx: dict):
 
 
 def _ch_key_regulations(doc, iss: Issuer):
-    _chapter(doc, "Key Regulations and Policies", 14)
+    _chapter(doc, iss, "Key Regulations and Policies", 14)
     intro, regs = pbp.key_regulations(iss)
     para(doc, intro)
     for name, desc in regs:
@@ -841,7 +872,7 @@ def _ch_key_regulations(doc, iss: Issuer):
 
 
 def _ch_history(doc, iss: Issuer):
-    _chapter(doc, "History and Certain Corporate Matters", 15)
+    _chapter(doc, iss, "History and Certain Corporate Matters", 15)
     idn = iss.identity
     _sub(doc, "Brief History of our Company")
     para(doc, f"Our Company was incorporated as "
@@ -878,7 +909,7 @@ def _ch_history(doc, iss: Issuer):
 
 
 def _ch_management(doc, iss: Issuer):
-    _chapter(doc, "Our Management", 16)
+    _chapter(doc, iss, "Our Management", 16)
     _sub(doc, "Board of Directors")
     from .docx_helpers import _fill_cell
     t = table(doc, ["S. No.", "Name, Designation and DIN", "Age", "Other Directorships"], [],
@@ -902,7 +933,7 @@ def _ch_management(doc, iss: Issuer):
 
 
 def _ch_promoters(doc, iss: Issuer):
-    _chapter(doc, "Our Promoters and Promoter Group", 17)
+    _chapter(doc, iss, "Our Promoters and Promoter Group", 17)
     para(doc, f"The Promoter{'s' if len(iss.promoter_names) > 1 else ''} of our Company "
               f"{'are' if len(iss.promoter_names) > 1 else 'is'} "
               f"{join_names(iss.promoter_names) or PLACEHOLDER}.")
@@ -923,7 +954,7 @@ def _ch_promoters(doc, iss: Issuer):
 
 
 def _ch_group_companies(doc, iss: Issuer):
-    _chapter(doc, "Our Group Companies", 18)
+    _chapter(doc, iss, "Our Group Companies", 18)
     gc = iss.people.get("groupCompanies") or []
     if not gc:
         para(doc, "As on the date of this offer document, our Company does not have any group companies.")
@@ -939,7 +970,7 @@ def _ch_group_companies(doc, iss: Issuer):
 
 
 def _ch_dividend(doc, iss: Issuer):
-    _chapter(doc, "Dividend Policy", 19)
+    _chapter(doc, iss, "Dividend Policy", 19)
     para(doc, "The declaration and payment of dividends, if any, will be recommended by our Board of "
               "Directors and approved by our shareholders, at their discretion, subject to the provisions of "
               "the Articles of Association and applicable law, including the Companies Act, 2013. Our Company "
@@ -1006,7 +1037,7 @@ def _schedule(doc, sched: dict, iss: Issuer):
 
 
 def _ch_restated_financials(doc, iss: Issuer):
-    _chapter(doc, "Restated Financial Information", 20)
+    _chapter(doc, iss, "Restated Financial Information", 20)
     basis = "Consolidated " if iss.financials.get("basis") == "consolidated" else ""
     para(doc, f"The Restated {basis}Financial Information of our Company as at and for "
               + _periods_phrase(iss.periods()) + f", together with the examination report of the Statutory "
@@ -1050,7 +1081,7 @@ def _ch_restated_financials(doc, iss: Issuer):
 
 
 def _ch_other_financial(doc, iss: Issuer):
-    _chapter(doc, "Other Financial Information", 21)
+    _chapter(doc, iss, "Other Financial Information", 21)
     _sub(doc, "Accounting Ratios")
     periods = iss.periods()
     rows_spec = [
@@ -1082,7 +1113,7 @@ def _ch_other_financial(doc, iss: Issuer):
 
 
 def _ch_mdna(doc, iss: Issuer):
-    _chapter(doc, "Management's Discussion and Analysis of Financial Position and Results of Operations", 22)
+    _chapter(doc, iss, "Management's Discussion and Analysis of Financial Position and Results of Operations", 22)
     para(doc, "The following discussion of our financial position and results of operations should be read "
               "together with the Restated Financial Information. This discussion contains forward-looking "
               "statements that involve risks and uncertainties, and reflects our current view with respect to "
@@ -1155,7 +1186,7 @@ def _mdna_compare(iss: Issuer, cur: dict, prev: dict) -> str:
 
 
 def _ch_capitalisation(doc, iss: Issuer):
-    _chapter(doc, "Capitalisation Statement", 23)
+    _chapter(doc, iss, "Capitalisation Statement", 23)
     latest = iss.latest_period()
     d = iss.derived(latest)
     para(doc, f"The following table sets forth our capitalisation as at {fmt_date_long(latest.get('endDate'))}, "
@@ -1189,7 +1220,7 @@ def _ch_capitalisation(doc, iss: Issuer):
 
 
 def _ch_indebtedness(doc, iss: Issuer):
-    _chapter(doc, "Financial Indebtedness", 24)
+    _chapter(doc, iss, "Financial Indebtedness", 24)
     latest = iss.latest_period()
     para(doc, f"As at {fmt_date_long(latest.get('endDate'))}, our total borrowings (comprising non-current and "
               f"current borrowings) were ₹ {fmt_mn(latest.get('totalBorrowingsMn'))} million, as per the "
@@ -1202,7 +1233,7 @@ def _ch_indebtedness(doc, iss: Issuer):
 # ==================================================================== SECTION VII
 
 def _ch_litigation(doc, iss: Issuer):
-    _chapter(doc, "Outstanding Litigation and Material Developments", 25)
+    _chapter(doc, iss, "Outstanding Litigation and Material Developments", 25)
     para(doc, f"A summary of outstanding litigation proceedings involving our Company, Directors, Promoters "
               f"and Key Managerial Personnel as on the date of the {iss.doc_name}, determined in accordance "
               f"with the SEBI ICDR Regulations and our Materiality Policy, is set out below.")
@@ -1236,7 +1267,7 @@ def _ch_litigation(doc, iss: Issuer):
 
 
 def _ch_approvals(doc, iss: Issuer):
-    _chapter(doc, "Government and Other Approvals", 26)
+    _chapter(doc, iss, "Government and Other Approvals", 26)
     para(doc, "Our Company has obtained the necessary consents, licences, permissions, registrations and "
               "approvals from the relevant governmental and statutory authorities that are material for "
               "carrying on our business. The following is an indicative list of material approvals:")
@@ -1252,7 +1283,7 @@ def _ch_approvals(doc, iss: Issuer):
 
 
 def _ch_regulatory_disclosures(doc, iss: Issuer):
-    _chapter(doc, "Other Regulatory and Statutory Disclosures", 27)
+    _chapter(doc, iss, "Other Regulatory and Statutory Disclosures", 27)
     for sub, paras in pbp.other_regulatory_disclosures(iss):
         _sub(doc, sub)
         for p in paras:
@@ -1308,7 +1339,7 @@ def _regulatory_negative_declarations(doc, iss: Issuer):
 # ==================================================================== SECTION VIII
 
 def _ch_terms_of_offer(doc, iss: Issuer):
-    _chapter(doc, "Terms of the Offer", 28)
+    _chapter(doc, iss, "Terms of the Offer", 28)
     for sub, paras in pbp.terms_of_offer(iss):
         _sub(doc, sub)
         for p in paras:
@@ -1316,7 +1347,7 @@ def _ch_terms_of_offer(doc, iss: Issuer):
 
 
 def _ch_offer_structure(doc, iss: Issuer):
-    _chapter(doc, "Offer Structure", 29)
+    _chapter(doc, iss, "Offer Structure", 29)
     w = iss.offer_word
     cat, _ = pbp.individual_category(iss)
     if iss.is_book_built:
@@ -1355,7 +1386,7 @@ def _ch_offer_structure(doc, iss: Issuer):
 
 
 def _ch_offer_procedure(doc, iss: Issuer):
-    _chapter(doc, "Offer Procedure", 30)
+    _chapter(doc, iss, "Offer Procedure", 30)
     for sub, paras in pbp.offer_procedure(iss):
         _sub(doc, sub)
         for p in paras:
@@ -1365,7 +1396,7 @@ def _ch_offer_procedure(doc, iss: Issuer):
 # ==================================================================== SECTION IX
 
 def _ch_articles(doc, iss: Issuer):
-    _chapter(doc, "Main Provisions of the Articles of Association", 31)
+    _chapter(doc, iss, "Main Provisions of the Articles of Association", 31)
     intro, arts = pbp.articles_of_association(iss)
     para(doc, intro)
     for name, desc in arts:
@@ -1376,7 +1407,7 @@ def _ch_articles(doc, iss: Issuer):
 # ==================================================================== SECTION X
 
 def _ch_material_contracts(doc, iss: Issuer):
-    _chapter(doc, "Material Contracts and Documents for Inspection", 32)
+    _chapter(doc, iss, "Material Contracts and Documents for Inspection", 32)
     para(doc, "The following contracts (not being contracts entered into in the ordinary course of business "
               "carried on by our Company or entered into more than two years before the date of this offer "
               "document) which are or may be deemed material have been entered into, or will be entered into, "
@@ -1416,7 +1447,7 @@ def _ch_material_contracts(doc, iss: Issuer):
 
 
 def _ch_declaration(doc, iss: Issuer):
-    _chapter(doc, "Declaration", 33)
+    _chapter(doc, iss, "Declaration", 33)
     for p in pbp.declaration(iss):
         para(doc, p)
     from .docx_helpers import _fill_cell
@@ -1431,3 +1462,101 @@ def _ch_declaration(doc, iss: Issuer):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left")
     para(doc, f"Place: {(iss.identity.get('registeredOffice') or {}).get('city', PLACEHOLDER)}    "
               f"Date: {pbp._draft(iss)}", space_before=6)
+
+
+# The three chapters the real SME filings carry in Section III / Section VIII and this
+# generator did not. Each is short in a real filing (1-3 pages) but its absence is structural.
+
+def _ch_summary_contingent(doc, iss: Issuer):
+    _chapter(doc, iss, "Summary of Contingent Liabilities")
+    para(doc, f"The following is a summary of our contingent liabilities as at "
+              f"{_latest_label(iss)}, as certified by our Statutory Auditor and derived from the "
+              f"Restated Financial Information. For details, see “Restated Financial Information”.")
+    sched = _find_annexure(iss, "contingent")
+    if sched and sched.get("rows"):
+        _schedule(doc, {**sched, "note": None}, iss)
+    else:
+        para(doc, f"The summary of contingent liabilities is {PLACEHOLDER}. Provide the "
+                  f"contingent-liability note under financials.annexures so it can be summarised here.")
+    para(doc, "Save as disclosed above, our Company does not have any other contingent liabilities "
+              "which have not been provided for.", space_before=3)
+
+
+def _ch_summary_related_party(doc, iss: Issuer):
+    _chapter(doc, iss, "Summary of Related Party Transactions")
+    rp = iss.financials.get("relatedParty") or {}
+    txns, by_period = rp.get("transactions") or [], rp.get("byPeriod") or {}
+    para(doc, f"The following is a summary of the related-party transactions entered into by our "
+              f"Company during the periods covered by the Restated Financial Information, as "
+              f"determined in accordance with Ind AS 24 — Related Party Disclosures.")
+    if txns:
+        periods = iss.periods()
+        headers = ["Party", "Relationship", "Nature of transaction"] + [_pshort(p) for p in periods]
+        rows = []
+        for x in txns:
+            vals = x.get("byPeriod") or {}
+            rows.append([x.get("party", PLACEHOLDER), x.get("relationship", PLACEHOLDER),
+                         x.get("nature", PLACEHOLDER)]
+                        + [fmt_mn(vals.get(p["periodId"])) if vals.get(p["periodId"]) is not None
+                           else PLACEHOLDER for p in periods])
+        if by_period:
+            rows.append([("Total", {"bold": True}), ("", {"bold": True}), ("", {"bold": True})]
+                        + [(fmt_mn(by_period.get(p["periodId"])), {"bold": True}) for p in periods])
+        n = len(headers)
+        w_first = 4.2
+        table(doc, headers, rows,
+              widths_in=[1.5, 1.3, 1.4] + [(CONTENT_W_IN - w_first) / max(n - 3, 1)] * (n - 3),
+              size=BODY_PT - 0.5,
+              align_cells=["left", "left", "left"] + ["center"] * (n - 3))
+        armslength = rp.get("armsLengthConfirmed")
+        if armslength:
+            para(doc, "All related-party transactions were entered into on an arm's length basis and "
+                      "in the ordinary course of business, and were approved by the Audit Committee.",
+                 space_before=3)
+        elif armslength is None:
+            para(doc, f"Confirmation that the transactions were on an arm's length basis is "
+                      f"{PLACEHOLDER}.", space_before=3)
+    else:
+        para(doc, f"The summary of related-party transactions is {PLACEHOLDER}. Provide "
+                  f"financials.relatedParty.transactions so this summary can be rendered.")
+
+
+def _ch_foreign_ownership(doc, iss: Issuer):
+    _chapter(doc, iss, "Restrictions on Foreign Ownership of Indian Securities")
+    w = iss.offer_word
+    para(doc, "Foreign investment in Indian securities is regulated by the Foreign Exchange "
+              "Management Act, 1999 and the rules and regulations made thereunder, and by the "
+              "consolidated foreign direct investment policy issued by the Department for Promotion "
+              "of Industry and Internal Trade. Under the present policy, foreign direct investment "
+              "in our Company is permitted up to 100% under the automatic route, subject to "
+              "compliance with the pricing guidelines and the reporting requirements prescribed by "
+              "the Reserve Bank of India.")
+    para(doc, "An entity of a country which shares a land border with India, or where the beneficial "
+              "owner of an investment into India is situated in or is a citizen of any such country, "
+              "may invest only under the Government route. A transfer of ownership of an existing or "
+              "future foreign direct investment which results in the beneficial ownership falling "
+              "within the above restriction also requires Government approval.")
+    para(doc, f"The Equity Shares have not been and will not be registered under the U.S. Securities "
+              f"Act of 1933, as amended, and may not be offered or sold within the United States "
+              f"except pursuant to an exemption from, or in a transaction not subject to, the "
+              f"registration requirements of the U.S. Securities Act. Accordingly, the Equity Shares "
+              f"in this {w} are being offered and sold only outside the United States in offshore "
+              f"transactions in reliance on Regulation S under the U.S. Securities Act.")
+    para(doc, f"Bidders are advised to ensure that any Bid is within the investment limits "
+              f"prescribed for them under applicable law. Our Company and the {iss.lm_title} do not "
+              f"accept any responsibility for compliance by a Bidder with the laws applicable to "
+              f"that Bidder.")
+
+
+def _latest_label(iss: Issuer) -> str:
+    ps = iss.periods()
+    return (ps[0].get("shortLabel") or ps[0].get("periodId")) if ps else PLACEHOLDER
+
+
+def _find_annexure(iss: Issuer, keyword: str):
+    """Locate an annexure by keyword in its title, so a summary chapter can reuse a filed note
+    rather than restating figures that would then be free to drift."""
+    for a in (iss.financials.get("annexures") or []):
+        if keyword.lower() in str(a.get("title", "")).lower():
+            return a
+    return None
