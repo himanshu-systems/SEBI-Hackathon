@@ -85,7 +85,7 @@ export default function Page() {
 
       {step === 0 && <IssuerStep issuer={issuer} setIssuer={setIssuer} guard={guard}
         onNext={() => { markDone(0); setStep(1); }} />}
-      {step === 1 && <WorklistStep issuer={issuer} guard={guard}
+      {step === 1 && <WorklistStep issuer={issuer} setIssuer={setIssuer} guard={guard}
         onNext={() => { markDone(1); setStep(2); }} />}
       {step === 2 && <FinancialsStep issuer={issuer} setIssuer={setIssuer} guard={guard} ai={ai}
         onNext={() => { markDone(2); setStep(3); }} />}
@@ -402,7 +402,7 @@ function MonthlyDuesEditor({ issuer, setIssuer, set }: any) {
    but grouped by who in the company actually holds each thing, naming the document
    it comes out of, and separating "fetch a file" from "write something". Items not
    yet due for the draft are excluded upstream, so nobody is chased early.        */
-function WorklistStep({ issuer, guard, onNext }: any) {
+function WorklistStep({ issuer, setIssuer, guard, onNext }: any) {
   const [res, setRes] = useState<WorklistResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [only, setOnly] = useState<"all" | "internal">("all");
@@ -454,23 +454,7 @@ function WorklistStep({ issuer, guard, onNext }: any) {
           <div className="catrow">{g.label} — {g.tasks.length}
             {!g.internal && <span className="note" style={{ marginTop: 0 }}> · outside your company</span>}</div>
           {g.tasks.map((t) => (
-            <div className="secrow" key={t.id}>
-              <div className="secmain" style={{ cursor: "default" }}>
-                <span className="statuschip" style={{
-                  color: t.kind === "write" ? "var(--needs)" : t.kind === "provide"
-                    ? "var(--amber)" : "var(--info)",
-                  borderColor: "var(--line)",
-                }} title={TASK_KIND[t.kind]?.hint}>{TASK_KIND[t.kind]?.label}</span>
-                <span className="sectitle">{t.title}</span>
-              </div>
-              <div className="secbody" style={{ paddingTop: 0 }}>
-                <div className="note" style={{ marginTop: 0 }}>
-                  {t.how}
-                  {t.supports && t.supports.length > 0 &&
-                    <> · Needed for: {t.supports.join(" · ")}</>}
-                </div>
-              </div>
-            </div>
+            <TaskRow key={t.id} t={t} issuer={issuer} setIssuer={setIssuer} onSaved={load} />
           ))}
         </div>
       ))}
@@ -482,6 +466,280 @@ function WorklistStep({ issuer, guard, onNext }: any) {
 
       <div className="btnrow"><span className="spacer" />
         <button className="btn" onClick={onNext}>Continue →</button></div>
+    </div>
+  );
+}
+
+/* ── Inline task editors ──────────────────────────────────────────────────────
+   A worklist that only lists work is half a tool. Each "Enter" or "Write" task
+   opens the actual inputs for the fields behind it, so the promoter answers where
+   they are told about it rather than hunting for a form. Fields with no editor yet
+   say plainly where they are handled instead of pretending to be fillable.        */
+
+type FieldSpec =
+  | { type: "text" | "textarea" | "date" | "number"; label: string; placeholder?: string }
+  | { type: "address"; label: string }
+  | { type: "strlist"; label: string; item: string }
+  | { type: "tri"; label: string }
+  | { type: "rows"; label: string; item: string; cols: { key: string; label: string; type?: string }[] }
+  | { type: "elsewhere"; label: string; where: string };
+
+const ADDRESS_PARTS = [
+  ["line1", "Address line 1"], ["line2", "Address line 2 (optional)"],
+  ["city", "City"], ["state", "State"], ["pincode", "PIN code"],
+];
+
+const FIELD_SPEC: Record<string, FieldSpec> = {
+  "identity.cin": { type: "text", label: "Corporate Identity Number (CIN)", placeholder: "U29253GJ2016PLC091847" },
+  "identity.incorporationDate": { type: "date", label: "Date of incorporation" },
+  "identity.rocOffice": { type: "text", label: "Registrar of Companies", placeholder: "RoC, Ahmedabad" },
+  "identity.website": { type: "text", label: "Company website", placeholder: "https://" },
+  "identity.registeredOffice": { type: "address", label: "Registered office" },
+  "identity.complianceOfficer.name": { type: "text", label: "Company Secretary & Compliance Officer" },
+  "business.overview": { type: "textarea", label: "What your company does, in plain language" },
+  "business.strengths": { type: "strlist", label: "Your competitive strengths", item: "strength" },
+  "business.strategies": { type: "strlist", label: "Your strategies", item: "strategy" },
+  "industry.summaryParagraphs": { type: "strlist", label: "Industry report extracts", item: "paragraph" },
+  "industry.reportSource": { type: "text", label: "Industry report title" },
+  "capitalStructure.sharesOutstanding": { type: "number", label: "Total equity shares outstanding" },
+  "offer.documentDates.draftDate": { type: "date", label: "Intended date of the draft filing" },
+  "offer.qrCodeUrl": { type: "text", label: "URL the QR code should point to", placeholder: "https://" },
+  "capitalStructure.holders": {
+    type: "rows", label: "Shareholders", item: "shareholder",
+    cols: [{ key: "name", label: "Name" },
+           { key: "category", label: "Category (promoter / promoter_group / public)" },
+           { key: "shares", label: "Shares held", type: "number" }],
+  },
+  "people.directors": {
+    type: "rows", label: "Directors", item: "director",
+    cols: [{ key: "name", label: "Name" }, { key: "designation", label: "Designation" },
+           { key: "din", label: "DIN" }, { key: "age", label: "Age", type: "number" }],
+  },
+  "legal.governmentApprovals": {
+    type: "rows", label: "Licences and approvals", item: "approval",
+    cols: [{ key: "approval", label: "Approval / licence" },
+           { key: "authority", label: "Issuing authority" },
+           { key: "registrationNumber", label: "Registration no." },
+           { key: "status", label: "Status (obtained / applied / not_yet_applied)" }],
+  },
+  "people.promoters": {
+    type: "rows", label: "Promoters", item: "promoter",
+    cols: [{ key: "name", label: "Name" }],
+  },
+  "financials.periods": { type: "elsewhere", label: "Financial figures", where: "the Financials step, or by uploading your audited accounts in Documents" },
+  "objects.items": { type: "elsewhere", label: "Objects of the issue", where: "your board resolution and project report — upload them in Documents" },
+  "legal.litigation": { type: "elsewhere", label: "Litigation", where: "your legal counsel's diligence report — upload it in Documents" },
+  "financials.kpis": { type: "elsewhere", label: "Key performance indicators", where: "your internal MIS, agreed with your auditor" },
+  "financials.relatedParty": { type: "elsewhere", label: "Related-party transactions", where: "the related-party schedule in your audited accounts" },
+  "intermediaries.leadManagers": { type: "elsewhere", label: "Merchant banker", where: "your appointment letters, once the intermediaries are engaged" },
+};
+
+function specFor(path: string): FieldSpec | null {
+  if (FIELD_SPEC[path]) return FIELD_SPEC[path];
+  if (path.startsWith("legal.regulatoryDeclarations."))
+    return { type: "tri", label: declLabel(path.split(".").pop() || "") };
+  if (path.startsWith("intermediaries."))
+    return { type: "elsewhere", label: path.split(".").pop() || path, where: "your appointment letters" };
+  return null;
+}
+
+function declLabel(key: string): string {
+  const m: Record<string, string> = {
+    debarredBySebi: "Is the company, any promoter or any director debarred by SEBI?",
+    wilfulDefaulter: "Has any of them been declared a wilful defaulter?",
+    fugitiveEconomicOffender: "Is any of them a fugitive economic offender?",
+    promoterGroupWilfulDefaulter: "Is any promoter GROUP member a wilful defaulter?",
+    promoterGroupFugitiveEO: "Is any promoter group member a fugitive economic offender?",
+    promoterGroupDebarredBySebi: "Is any promoter group member debarred by SEBI?",
+    promoterDirectorOfDebarredCompany: "Is any promoter or director also of a debarred company?",
+    promoterChangeLastYear: "Have the promoters changed in the last year?",
+    insolvencyProceedings: "Are insolvency proceedings pending against the company?",
+    bifrReferred: "Has the company been referred to the BIFR?",
+  };
+  return m[key] || key;
+}
+
+function getPath(obj: any, path: string) {
+  return path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
+}
+
+function TaskEditor({ issuer, setIssuer, task, onSaved }: {
+  issuer: any; setIssuer: (v: any) => void; task: WorkTask; onSaved: () => void;
+}) {
+  const fields = task.fields || [];
+  const editable = fields.filter((f) => specFor(f) && specFor(f)!.type !== "elsewhere");
+  const elsewhere = fields.filter((f) => specFor(f)?.type === "elsewhere");
+  const unknown = fields.filter((f) => !specFor(f));
+
+  const write = (path: string, val: any) => {
+    const next = structuredClone(issuer);
+    const parts = path.split(".");
+    let o = next;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (o[parts[i]] === null || typeof o[parts[i]] !== "object") o[parts[i]] = {};
+      o = o[parts[i]];
+    }
+    o[parts[parts.length - 1]] = val;
+    next.meta = next.meta || {}; next.meta.fieldProvenance = next.meta.fieldProvenance || {};
+    next.meta.fieldProvenance[path] = { source: "wizard", approvedAt: new Date().toISOString() };
+    setIssuer(next);
+  };
+
+  return (
+    <div className="secbody">
+      {editable.map((path) => {
+        const sp = specFor(path)!;
+        const cur = getPath(issuer, path);
+        if (sp.type === "address") {
+          const a = cur || {};
+          return (
+            <div key={path}>
+              <div className="catrow">{sp.label}</div>
+              <div className="row">
+                {ADDRESS_PARTS.map(([k, lbl]) => (
+                  <div className="field" key={k}>
+                    <label htmlFor={`${path}.${k}`}>{lbl}</label>
+                    <input id={`${path}.${k}`} value={a[k] ?? ""}
+                      onChange={(e) => write(`${path}.${k}`, e.target.value)} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+        if (sp.type === "tri") {
+          return <div className="row" key={path}>
+            <Tri id={`w-${path}`} label={sp.label} value={cur}
+              onChange={(v) => write(path, v)} /></div>;
+        }
+        if (sp.type === "strlist") {
+          const list: string[] = Array.isArray(cur) ? cur : [];
+          return (
+            <div key={path}>
+              <div className="catrow">{sp.label}</div>
+              {list.map((v, i) => (
+                <div className="btnrow" key={i} style={{ marginTop: 4 }}>
+                  <input className="cmtin" value={v} onChange={(e) => {
+                    const n = [...list]; n[i] = e.target.value; write(path, n);
+                  }} />
+                  <button className="btn ghost tiny"
+                    onClick={() => write(path, list.filter((_, j) => j !== i))}>✕</button>
+                </div>
+              ))}
+              <div className="btnrow">
+                <button className="btn ghost tiny" onClick={() => write(path, [...list, ""])}>
+                  + Add a {sp.item}</button>
+              </div>
+            </div>
+          );
+        }
+        if (sp.type === "rows") {
+          const rows: any[] = Array.isArray(cur) ? cur : [];
+          return (
+            <div key={path}>
+              <div className="catrow">{sp.label}</div>
+              {rows.length > 0 && (
+                <div className="scrollbox">
+                  <table className="data">
+                    <thead><tr>{sp.cols.map((c) => <th key={c.key}>{c.label}</th>)}<th /></tr></thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={i}>
+                          {sp.cols.map((c) => (
+                            <td key={c.key}>
+                              <input className="cell" type={c.type === "number" ? "number" : "text"}
+                                value={r[c.key] ?? ""} onChange={(e) => {
+                                  const n = structuredClone(rows);
+                                  n[i][c.key] = c.type === "number"
+                                    ? (e.target.value === "" ? null : Number(e.target.value))
+                                    : e.target.value;
+                                  write(path, n);
+                                }} />
+                            </td>
+                          ))}
+                          <td><button className="btn ghost tiny"
+                            onClick={() => write(path, rows.filter((_, j) => j !== i))}>✕</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="btnrow">
+                <button className="btn ghost tiny"
+                  onClick={() => write(path, [...rows, Object.fromEntries(
+                    // a numeric column must start as null, not "" — the schema types it as a number
+                    sp.cols.map((c) => [c.key, c.type === "number" ? null : ""]))])}>
+                  + Add a {sp.item}</button>
+              </div>
+            </div>
+          );
+        }
+        // text / textarea / date / number
+        return (
+          <div className="field" key={path} style={{ maxWidth: sp.type === "textarea" ? "100%" : 420 }}>
+            <label htmlFor={`w-${path}`}>{sp.label}</label>
+            {sp.type === "textarea"
+              ? <textarea id={`w-${path}`} value={cur ?? ""} onChange={(e) => write(path, e.target.value)} />
+              : <input id={`w-${path}`} type={sp.type === "date" ? "date" : sp.type === "number" ? "number" : "text"}
+                  placeholder={(sp as any).placeholder} value={cur ?? ""}
+                  onChange={(e) => write(path,
+                    sp.type === "number" ? (e.target.value === "" ? null : Number(e.target.value))
+                                         : e.target.value)} />}
+          </div>
+        );
+      })}
+
+      {elsewhere.map((path) => {
+        const sp = specFor(path) as { label: string; where: string };
+        return <div className="note" key={path} style={{ marginTop: 6 }}>
+          <b>{sp.label}</b> comes from {sp.where}.</div>;
+      })}
+      {unknown.length > 0 && (
+        <div className="note" style={{ marginTop: 6 }}>
+          No inline editor yet for: <code>{unknown.join(", ")}</code>. Provide these by uploading the
+          source document, or edit the issuer JSON directly.
+        </div>
+      )}
+
+      {editable.length > 0 && (
+        <div className="btnrow">
+          <button className="btn tiny" onClick={onSaved}>Done — re-check my worklist</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TaskRow({ t, issuer, setIssuer, onSaved }: {
+  t: WorkTask; issuer: any; setIssuer: (v: any) => void; onSaved: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const answerable = t.kind !== "collect" && (t.fields || []).some((f) => specFor(f));
+  return (
+    <div className="secrow">
+      <div className="secmain" onClick={() => answerable && setOpen((o) => !o)}
+           style={{ cursor: answerable ? "pointer" : "default" }}>
+        <span className="statuschip" style={{
+          color: t.kind === "write" ? "var(--needs)" : t.kind === "provide"
+            ? "var(--amber)" : "var(--info)",
+          borderColor: "var(--line)",
+        }} title={TASK_KIND[t.kind]?.hint}>{TASK_KIND[t.kind]?.label}</span>
+        <span className="sectitle">{t.title}</span>
+        {answerable && <span className="statuschip" style={{
+          color: "var(--accent)", borderColor: "var(--accent)66",
+        }}>{open ? "close" : "answer here"}</span>}
+      </div>
+      {!open && (
+        <div className="secbody" style={{ paddingTop: 0 }}>
+          <div className="note" style={{ marginTop: 0 }}>
+            {t.how}
+            {t.supports && t.supports.length > 0 && <> · Needed for: {t.supports.join(" · ")}</>}
+          </div>
+        </div>
+      )}
+      {open && <TaskEditor issuer={issuer} setIssuer={setIssuer} task={t}
+                           onSaved={() => { setOpen(false); onSaved(); }} />}
     </div>
   );
 }

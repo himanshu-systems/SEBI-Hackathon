@@ -90,7 +90,7 @@ export interface ExtractionFragment {
 export interface WorkTask {
   id: string; kind: "collect" | "provide" | "write"; owner: string; title: string;
   how: string; source: string; supports?: string[]; rules?: string[];
-  priority: number; evidenceId?: string; field?: string; status?: string;
+  priority: number; evidenceId?: string; fields?: string[]; status?: string;
 }
 export interface WorkGroup { owner: string; label: string; internal: boolean; tasks: WorkTask[] }
 export interface WorklistResult {
