@@ -346,9 +346,9 @@
       },
       {
         "category": "internal_management",
-        "title": "Our Promoters will continue to hold a substantial shareholding after the Offer and will be able to influence matters requiring shareholder approval.",
+        "title": "Our Promoters will continue to hold a substantial shareholding after the Issue and will be able to influence matters requiring shareholder approval.",
         "body": [
-          "Following the Offer our Promoters and members of our Promoter Group will continue to hold a significant proportion of our post-Offer equity share capital and will be in a position to influence the outcome of matters requiring shareholder approval, including the appointment of Directors and the approval of significant corporate transactions. Their interests may differ from those of our other shareholders."
+          "Following the Issue our Promoters and members of our Promoter Group will continue to hold a significant proportion of our post-Offer equity share capital and will be in a position to influence the outcome of matters requiring shareholder approval, including the appointment of Directors and the approval of significant corporate transactions. Their interests may differ from those of our other shareholders."
         ]
       },
       {
@@ -383,7 +383,7 @@
         "category": "external_industry",
         "title": "Industry information in this offer document is derived from a commissioned report and should not be relied upon as independent.",
         "body": [
-          "Industry and market data in “Industry Overview” is derived from a report commissioned and paid for by our Company for the purposes of the Offer. The report uses assumptions and methodologies which may prove inaccurate, has not been independently verified by us or by the Lead Manager, and its author is an interested party to that extent."
+          "Industry and market data in “Industry Overview” is derived from a report commissioned and paid for by our Company for the purposes of the Issue. The report uses assumptions and methodologies which may prove inaccurate, has not been independently verified by us or by the Lead Manager, and its author is an interested party to that extent."
         ]
       },
       {
@@ -418,21 +418,21 @@
         "category": "offer_related",
         "title": "The Offer Price is not indicative of the market price of the Equity Shares after listing.",
         "body": [
-          "The Offer Price will be determined by our Company in consultation with the Lead Manager on the basis of the Book Building Process and may not be indicative of the price at which the Equity Shares will trade after listing. The market price may be volatile and investors may be unable to resell their Equity Shares at or above the Offer Price."
+          "The Offer Price will be determined by our Company in consultation with the Lead Manager on the basis of the Book Building Process and may not be indicative of the price at which the Equity Shares will trade after listing. The market price may be volatile and investors may be unable to resell their Equity Shares at or above the Issue Price."
         ]
       },
       {
         "category": "offer_related",
         "title": "The Equity Shares have not previously been traded and an active market may not develop.",
         "body": [
-          "Prior to the Offer there has been no public market for the Equity Shares. Securities listed on the SME platform are typically less liquid than those listed on the main board, and the trading lot is larger. An active or liquid market in the Equity Shares may not develop or be sustained after listing."
+          "Prior to the Issue there has been no public market for the Equity Shares. Securities listed on the SME platform are typically less liquid than those listed on the main board, and the trading lot is larger. An active or liquid market in the Equity Shares may not develop or be sustained after listing."
         ]
       },
       {
         "category": "offer_related",
         "title": "The minimum application size on the SME platform is significantly higher than on the main board, which limits liquidity.",
         "body": [
-          "Applications in the Offer must be made for a minimum of two lots, which requires a materially larger investment than the minimum application in a main board issue. This restricts the pool of investors able to trade in the Equity Shares and may reduce liquidity and increase price volatility."
+          "Applications in the Issue must be made for a minimum of two lots, which requires a materially larger investment than the minimum application in a main board issue. This restricts the pool of investors able to trade in the Equity Shares and may reduce liquidity and increase price volatility."
         ]
       },
       {
@@ -453,14 +453,14 @@
         "category": "offer_related",
         "title": "Our funding requirements and the proposed deployment of the Net Proceeds have not been appraised by any independent agency.",
         "body": [
-          "The objects of the Offer have been estimated by our management on the basis of quotations and internal assessments and have not been appraised by a bank, financial institution or other independent agency. Our estimates may prove inaccurate and any variation may require us to reschedule deployment or to seek additional funding."
+          "The objects of the Issue have been estimated by our management on the basis of quotations and internal assessments and have not been appraised by a bank, financial institution or other independent agency. Our estimates may prove inaccurate and any variation may require us to reschedule deployment or to seek additional funding."
         ]
       },
       {
         "category": "offer_related",
-        "title": "We may be required to vary the objects of the Offer, which would require shareholder approval.",
+        "title": "We may be required to vary the objects of the Issue, which would require shareholder approval.",
         "body": [
-          "Any material variation in the objects of the Offer would require the approval of our shareholders by special resolution, and dissenting shareholders would have to be provided an exit opportunity on terms prescribed by SEBI. We may be unable to obtain that approval or to fund the exit opportunity."
+          "Any material variation in the objects of the Issue would require the approval of our shareholders by special resolution, and dissenting shareholders would have to be provided an exit opportunity on terms prescribed by SEBI. We may be unable to obtain that approval or to fund the exit opportunity."
         ]
       },
       {
@@ -3087,7 +3087,7 @@
       { "text": "Our business is working-capital intensive. Our trade receivables were ₹ 312.40 million, ₹ 246.75 million and ₹ 198.60 million as at March 31, 2026, 2025 and 2024, respectively. Any inability to collect receivables in a timely manner, or at all, or to fund our working capital requirements, may adversely affect our business, results of operations, financial condition and cash flows.", "archetype": "working_capital", "approved": true },
       { "text": "We do not have long-term purchase agreements with most of our customers, who typically place purchase orders on a rolling schedule basis. Any reduction, modification or cancellation of orders may adversely affect our business, results of operations and cash flows.", "archetype": "no_longterm_contracts", "approved": true },
       { "text": "Our export revenues, which constituted 8.42% of our revenue from operations for Fiscal 2026, expose us to foreign exchange rate fluctuations, and any adverse movements may affect our results of operations.", "archetype": "forex", "approved": true },
-      { "text": "The objects of the Offer include capital expenditure for the purchase of additional machines and construction of an additional manufacturing shed, which is subject to risks of time and cost overruns, delays in delivery and installation of machinery, and our inability to achieve the intended capacity utilisation, any of which may adversely affect our growth prospects and results of operations.", "archetype": "capex_execution", "approved": true },
+      { "text": "The objects of the Issue include capital expenditure for the purchase of additional machines and construction of an additional manufacturing shed, which is subject to risks of time and cost overruns, delays in delivery and installation of machinery, and our inability to achieve the intended capacity utilisation, any of which may adversely affect our growth prospects and results of operations.", "archetype": "capex_execution", "approved": true },
       { "text": "Our Company, Promoters and Directors are involved in certain outstanding legal proceedings, and any adverse outcome in such proceedings may adversely affect our business, reputation, financial condition and cash flows.", "archetype": "litigation", "approved": true },
       { "text": "We are dependent on our Promoters and Key Managerial Personnel, and the loss of, or our inability to attract and retain, such persons may adversely affect our business, results of operations and growth prospects.", "archetype": "key_person", "approved": true }
     ]

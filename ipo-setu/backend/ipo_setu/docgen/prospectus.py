@@ -359,7 +359,7 @@ RISK_CATEGORY_HEADS = [
     ("internal_management", "Risks Relating to our Promoters, Management and Group"),
     ("external_industry", "Risks Relating to our Industry"),
     ("external_macro", "External Risks Relating to India and the Macroeconomic Environment"),
-    ("offer_related", "Risks Relating to the Offer and the Equity Shares"),
+    ("offer_related", "Risks Relating to the {w} and the Equity Shares"),
 ]
 
 
@@ -376,7 +376,7 @@ def _risk_register(doc, iss: Issuer, start: int = 1) -> int:
         group = by_cat.get(cat)
         if not group:
             continue
-        _sub(doc, head)
+        _sub(doc, head.format(w=iss.offer_word))
         for rf in group:
             para(doc, f"{n}. {rf.get('title', PLACEHOLDER)}", bold=True, align="left", space_before=5,
                  space_after=2)
@@ -457,7 +457,7 @@ def _ch_summary(doc, iss: Issuer):
               f"{iss.industry.get('reportSource', PLACEHOLDER)}).")
     _sub(doc, "Promoters")
     para(doc, f"Our Promoters are {join_names(iss.promoter_names) or PLACEHOLDER}.")
-    _sub(doc, "Summary of the Offer")
+    _sub(doc, f"Summary of the {iss.offer_word}")
     para(doc, f"The {iss.offer_word} comprises a Fresh Issue aggregating up to "
               f"₹ {fmt_mn(((iss.offer.get('components') or {}).get('freshIssue') or {}).get('amountMn'))} million"
               + (" and an Offer for Sale." if iss.has_ofs else "."))
@@ -754,7 +754,7 @@ def _ch_basis_for_price(doc, iss: Issuer):
                                PLACEHOLDER, PLACEHOLDER, PLACEHOLDER]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
     footnote(doc, "Peer P/E, RoNW and NAV to be updated based on the latest audited financials of the peers "
-                  "and the Offer Price. Peers have been selected on the basis of comparability of business.", italic=True)
+                  f"and the {iss.offer_word} Price. Peers have been selected on the basis of comparability of business.", italic=True)
     _sub(doc, f"6. The {w} Price")
     para(doc, f"The {w} Price of ₹ {PLACEHOLDER} has been determined by our Company in consultation with the "
               f"{iss.lm_abbrev}, and is justified based on the above qualitative and quantitative factors. For "
@@ -1368,7 +1368,7 @@ def _ch_offer_structure(doc, iss: Issuer):
             cells = t.add_row().cells
             for j, v in enumerate(r):
                 _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
-        footnote(doc, "* Subject to valid Bids being received at or above the Offer Price. Allocation to all "
+        footnote(doc, f"* Subject to valid Bids being received at or above the {iss.offer_word} Price. Allocation to all "
                       "categories shall be made in accordance with the SEBI ICDR Regulations.", italic=True)
         if iss.is_sme:
             footnote(doc, "Bids at the Cut-off Price are not available to any category, and a Bid once "
@@ -1413,7 +1413,7 @@ def _ch_material_contracts(doc, iss: Issuer):
               "document) which are or may be deemed material have been entered into, or will be entered into, "
               "by our Company. Copies of these contracts and the documents for inspection referred to below "
               "may be inspected at the Registered Office between 10:00 a.m. and 5:00 p.m. on all Working Days "
-              "from the date of the offer document until the Bid/Offer Closing Date.")
+              f"from the date of the offer document until the Bid/{iss.offer_word} Closing Date.")
     # Composed from the evidence register, so this chapter lists what the issuer actually holds and
     # marks what is still to be executed — rather than asserting a standard list regardless.
     from .. import evidence as ev
@@ -1434,7 +1434,7 @@ def _ch_material_contracts(doc, iss: Issuer):
                 text += f" Dated {fmt_date_long(s.record['dateOfIssue'])}."
             _bullet(doc, text)
 
-    _emit(("agreement",), "Material Contracts to the Offer",
+    _emit(("agreement",), f"Material Contracts to the {iss.offer_word}",
           f"The material contracts to the {iss.offer_word} are {PLACEHOLDER}.")
     _emit(("document", "consent"), "Material Documents for Inspection",
           f"The material documents for inspection are {PLACEHOLDER}.")

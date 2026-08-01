@@ -109,17 +109,17 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
         (f"{lm} / Lead Manager",
          f"The {dap_bp._lm_long(iss)} to the {w}, namely "
          f"{', '.join(l.get('name', PLACEHOLDER) for l in (iss.intermediaries.get('leadManagers') or [])) or PLACEHOLDER}."),
-        ("Registrar / Registrar to the Offer",
+        (f"Registrar / Registrar to the {w}",
          f"{(iss.intermediaries.get('registrar') or {}).get('name', PLACEHOLDER)}."),
         ("Net Proceeds",
-         "The proceeds of the Fresh Issue less our Company's share of the Offer expenses. For "
-         "details, see “Objects of the Offer”."),
+         f"The proceeds of the Fresh Issue less our Company's share of the {w} expenses. For "
+         f"details, see “Objects of the {w}”."),
         (("Draft Red Herring Prospectus / DRHP" if iss.is_book_built else "Draft Prospectus"),
          f"This {iss.doc_name} dated {_draft(iss)} issued in accordance with the SEBI ICDR "
          f"Regulations, which does not contain complete particulars of the price at which the "
          f"Equity Shares will be " + ("Allotted." if not iss.is_book_built else
-         "offered and the size of the Offer.")),
-        ("Price Band" if iss.is_book_built else "Offer Price",
+         f"offered and the size of the {w}.")),
+        ("Price Band" if iss.is_book_built else f"{w} Price",
          (f"The price band of a minimum price of ₹ {PLACEHOLDER} per Equity Share (Floor Price) "
           f"and the maximum price of ₹ {PLACEHOLDER} per Equity Share (Cap Price)."
           if iss.is_book_built else
@@ -299,7 +299,7 @@ def terms_of_offer(iss: Issuer) -> list[tuple[str, list[str]]]:
             "transfer of Equity Shares) will be paid to the Allottees, in accordance with the "
             "provisions of the Companies Act, 2013, the SEBI Listing Regulations and the Articles "
             "of Association."]),
-        ("Face Value and Offer Price", [
+        (f"Face Value and {w} Price", [
             f"The face value of each Equity Share is ₹ {fv} and the {w} Price is ₹ {PLACEHOLDER} "
             f"per Equity Share. The {w} Price and the {'Price Band' if iss.is_book_built else 'Offer Price'} "
             f"shall be determined by our Company in consultation with the {iss.lm_abbrev} and "
