@@ -303,6 +303,7 @@ def _ch_definitions(doc, iss: Issuer):
             cells = t.add_row().cells
             _fill_cell(cells[0], term, bold=True, size=BODY_PT - 0.5, align="left")
             _fill_cell(cells[1], meaning, size=BODY_PT - 0.5, align="justify")
+    _glossary(doc, iss)
 
 
 def _ch_conventions(doc, iss: Issuer):
@@ -870,6 +871,18 @@ def _ch_business(doc, iss: Issuer, ctx: dict):
 
 def _ch_key_regulations(doc, iss: Issuer):
     _chapter(doc, iss, "Key Regulations and Policies", 14)
+    supplied = iss.legal.get("keyRegulations") or []
+    if supplied:
+        para(doc, f"The following is an overview of the material laws, regulations and policies "
+                  f"applicable to our business. The description is indicative and is not exhaustive, "
+                  f"and is based on the law in force as at the date of the {iss.doc_name}.")
+        for r in supplied:
+            _sub(doc, r.get("name", PLACEHOLDER))
+            if r.get("description"):
+                para(doc, r["description"], space_after=1)
+            if r.get("applicability"):
+                para(doc, f"Applicability to our Company: {r['applicability']}", space_after=2)
+        return
     intro, regs = pbp.key_regulations(iss)
     para(doc, intro)
     for name, desc in regs:
@@ -1282,13 +1295,7 @@ def _ch_approvals(doc, iss: Issuer):
     para(doc, "Our Company has obtained the necessary consents, licences, permissions, registrations and "
               "approvals from the relevant governmental and statutory authorities that are material for "
               "carrying on our business. The following is an indicative list of material approvals:")
-    approvals = iss.legal.get("governmentApprovals") or []
-    from .docx_helpers import _fill_cell
-    t = table(doc, ["S. No.", "Approval / Licence", "Status"], [], widths_in=[0.6, CONTENT_W_IN - 2.1, 1.5], size=BODY_PT - 0.5)
-    for i, a in enumerate(approvals, 1):
-        cells = t.add_row().cells
-        for j, v in enumerate([f"{i}.", a.get("approval", PLACEHOLDER), (a.get("status") or PLACEHOLDER).title()]):
-            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 2) else "left")
+    _approvals_tables(doc, iss)
     para(doc, "Certain approvals may have expired in the ordinary course and our Company has either made, or "
               "is in the process of making, applications for their renewal.", space_before=3)
 
@@ -1407,9 +1414,26 @@ def _ch_offer_procedure(doc, iss: Issuer):
 # ==================================================================== SECTION IX
 
 def _ch_articles(doc, iss: Issuer):
-    _chapter(doc, iss, "Main Provisions of the Articles of Association", 31)
+    _chapter(doc, iss, "Main Provisions of the Articles of Association")
+    provisions = iss.legal.get("articlesProvisions") or []
+    if provisions:
+        # Filings reproduce the articles as adopted rather than summarising them, so where the
+        # issuer has supplied its own text it is rendered verbatim and the generic summary is
+        # not used — a paraphrase of a company's articles would be a misstatement.
+        para(doc, f"The following are the main provisions of our Articles of Association, as adopted, "
+                  f"which are material to the {iss.offer_word}. Capitalised terms used in this section "
+                  f"have the meaning given to them in our Articles of Association. For the full text, "
+                  f"see “Material Contracts and Documents for Inspection”.")
+        for a in provisions:
+            num = str(a.get("articleNumber") or "").strip()
+            _sub(doc, f"Article {num} — {a.get('heading', PLACEHOLDER)}" if num
+                 else a.get("heading", PLACEHOLDER))
+            para(doc, a.get("text", PLACEHOLDER))
+        return
     intro, arts = pbp.articles_of_association(iss)
     para(doc, intro)
+    footnote(doc, "The following is a summary. Provide legal.articlesProvisions to reproduce the "
+                  "articles as adopted, which is what a filing carries.", italic=True)
     for name, desc in arts:
         _sub(doc, name)
         para(doc, desc)
@@ -1936,3 +1960,71 @@ def _objects_expenses(doc, iss: Issuer):
         _fill_cell(cells[j], v, bold=True, size=BODY_PT - 0.5, align="left" if j == 0 else "center")
     footnote(doc, "Expenses are exclusive of applicable taxes. The break-up has been certified by an "
                   "independent chartered accountant.")
+
+
+APPROVAL_CATEGORY_LABEL = {
+    "incorporation": "Approvals relating to incorporation and constitution",
+    "tax": "Tax-related approvals and registrations",
+    "labour": "Approvals and registrations under labour legislation",
+    "environment": "Environmental consents and clearances",
+    "business_specific": "Approvals specific to our business operations",
+    "intellectual_property": "Intellectual property registrations",
+}
+
+
+def _approvals_tables(doc, iss: Issuer):
+    """Approvals grouped by category, with the issuing authority, registration number and
+    validity — the detail an exchange checks against the activities actually carried on."""
+    approvals = iss.legal.get("governmentApprovals") or []
+    if not approvals:
+        para(doc, f"The material approvals held by our Company are {PLACEHOLDER}.")
+        return
+    from .docx_helpers import _fill_cell
+    grouped: dict[str, list[dict]] = {}
+    for a in approvals:
+        grouped.setdefault(a.get("category") or "business_specific", []).append(a)
+    rich = any(a.get("authority") or a.get("registrationNumber") for a in approvals)
+    n = 1
+    for cat, group in grouped.items():
+        _sub(doc, APPROVAL_CATEGORY_LABEL.get(cat, cat.replace("_", " ").capitalize()))
+        headers = (["S. No.", "Approval / Licence", "Issuing authority", "Registration no.",
+                    "Issued on", "Valid until", "Status"] if rich
+                   else ["S. No.", "Approval / Licence", "Status"])
+        widths = ([0.5, 1.9, 1.6, 1.2, 0.9, 0.9, 0.8] if rich
+                  else [0.6, CONTENT_W_IN - 2.1, 1.5])
+        t = table(doc, headers, [], widths_in=widths, size=BODY_PT - 1)
+        for a in group:
+            cells = t.add_row().cells
+            base = [f"{n}.", a.get("approval", PLACEHOLDER)]
+            if rich:
+                base += [a.get("authority", PLACEHOLDER), a.get("registrationNumber", PLACEHOLDER),
+                         fmt_date_long(a["issuedOn"]) if a.get("issuedOn") else PLACEHOLDER,
+                         fmt_date_long(a["validUntil"]) if a.get("validUntil")
+                         else "Valid until cancelled"]
+            base.append((a.get("status") or PLACEHOLDER).replace("_", " ").title())
+            for j, v in enumerate(base):
+                _fill_cell(cells[j], str(v), size=BODY_PT - 1,
+                           align="left" if j in (1, 2) else "center")
+            n += 1
+    pending = [a for a in approvals if a.get("status") in ("applied", "not_yet_applied")]
+    if pending:
+        _sub(doc, "Approvals Applied for but Not Yet Received")
+        for a in pending:
+            _bullet(doc, f"{a.get('approval', PLACEHOLDER)} — "
+                         f"{(a.get('status') or '').replace('_', ' ')}.")
+
+
+def _glossary(doc, iss: Issuer):
+    """Technical and industry terms. Undefined technical terms are a published ground for
+    exchange observations, so this renders as its own labelled block."""
+    terms = iss.business.get("glossary") or []
+    if not terms:
+        return
+    from .docx_helpers import _fill_cell
+    _sub(doc, "Technical and Industry Related Terms")
+    t = table(doc, ["Term", "Description"], [], widths_in=[1.9, CONTENT_W_IN - 1.9],
+              size=BODY_PT - 0.5)
+    for g in sorted(terms, key=lambda x: str(x.get("term", "")).lower()):
+        cells = t.add_row().cells
+        for j, v in enumerate([g.get("term", PLACEHOLDER), g.get("meaning", PLACEHOLDER)]):
+            _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="left")

@@ -5,6 +5,7 @@ Monetary constants are in ₹ million. Fiscal-only checks use periods with kind 
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 from ..model import Issuer, fmt_mn, fmt_shares
 from .engine import make, rule
@@ -1493,3 +1494,40 @@ def cs_related_party_tie(iss):
                     ["financials.relatedParty.byPeriod", "financials.relatedParty.transactions"])
     return make(meta, "GREEN", f"Related-party totals tie to the {len(txns)} itemised transactions across "
                                f"{len(stated)} period(s).")
+
+
+@rule("XD-12", "EXCHANGE_REVIEW", _XD_CITE,
+      "Technical terms used in the document are defined")
+def xd_undefined_terms(iss):
+    meta = xd_undefined_terms._meta
+    prose = " ".join(str(x) for x in [
+        iss.business.get("overview") or "",
+        iss.business.get("industriesServed") or "",
+        " ".join(str(v.get("name", "")) for v in (iss.business.get("verticals") or [])),
+        " ".join(str(s.get("text", s) if isinstance(s, dict) else s)
+                 for s in (iss.business.get("strengths") or [])),
+        " ".join(str(o.get("briefDescription") or "") for o in (iss.objects.get("items") or [])),
+    ])
+    if not prose.strip():
+        return None
+    defined = {str(g.get("term", "")).strip().lower()
+               for g in (iss.business.get("glossary") or [])}
+    # Acronyms and unit-like tokens are what the exchange picks up on: an all-caps run of 2-6
+    # letters, or a letter-digit machine designation. Common English and regulatory acronyms
+    # are excluded because they are defined in the Abbreviations block already.
+    COMMON = {"SEBI", "ICDR", "DRHP", "RHP", "IPO", "SME", "BSE", "NSE", "GST", "PAN", "CIN",
+              "MOA", "AOA", "ROC", "KMP", "QIB", "NII", "RII", "ASBA", "UPI", "EPF", "ESIC",
+              "MSME", "INR", "USD", "CEO", "CFO", "MD", "AND", "THE", "FOR", "OUR", "LLP",
+              "EBITDA", "PAT", "PBT", "NAV", "EPS", "ROCE", "RONW", "FY", "IT", "HR", "OEM"}
+    found = {m for m in re.findall(r"\b[A-Z]{2,6}\b", prose)} - COMMON
+    undefined = sorted(x for x in found if x.lower() not in defined)
+    if not undefined:
+        n = len(defined)
+        return make(meta, "GREEN", f"No undefined technical acronym found in the business and objects "
+                                   f"narrative" + (f"; {n} term(s) are defined in the glossary." if n
+                                                   else "."))
+    return make(meta, "AMBER",
+                f"{len(undefined)} technical term(s) appear in the narrative but are not defined: "
+                f"{', '.join(undefined)}. Technical terms left undefined in the Definitions chapter "
+                f"are a published ground for exchange observations. Add them to business.glossary.",
+                ["business.glossary"])

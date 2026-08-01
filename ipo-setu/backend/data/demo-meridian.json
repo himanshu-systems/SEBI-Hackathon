@@ -153,6 +153,40 @@
       "Pursue operational efficiencies through automation, in-process quality instrumentation and lean manufacturing initiatives"
     ],
     "employees": { "FY2026": 412, "FY2025": 351, "FY2024": 308 },
+    "glossary": [
+      {
+        "term": "CNC",
+        "meaning": "Computer numerical control — machining in which tool movement is directed by a programmed instruction set rather than by a manual operator."
+      },
+      {
+        "term": "VMC",
+        "meaning": "Vertical machining centre — a machining centre whose spindle axis is oriented vertically."
+      },
+      {
+        "term": "IATF",
+        "meaning": "International Automotive Task Force, which publishes the IATF 16949 quality management standard for automotive production part suppliers."
+      },
+      {
+        "term": "CAGR",
+        "meaning": "Compound annual growth rate."
+      },
+      {
+        "term": "Machine hour",
+        "meaning": "One hour of available productive time on a single machine, used as our measure of installed capacity."
+      },
+      {
+        "term": "Tolerance",
+        "meaning": "The permissible deviation of a machined dimension from its specified value, expressed in microns."
+      },
+      {
+        "term": "Tier-one supplier",
+        "meaning": "A supplier that sells components directly to an original equipment manufacturer."
+      },
+      {
+        "term": "Job work",
+        "meaning": "Machining carried out on material supplied by the customer, for which we charge a conversion fee."
+      }
+    ],
     "riskFactors": [
       {
         "category": "internal_business",
@@ -3246,9 +3280,229 @@
         "status": "Enquiry pending; no demand quantified"
       }
     ],
+    "keyRegulations": [
+      {
+        "name": "The Factories Act, 1948",
+        "description": "Regulates labour in factories, including health, safety, welfare, working hours and leave, and requires registration and licensing of the factory premises.",
+        "applicability": "Our manufacturing facility at Metoda GIDC is a factory within the meaning of the Act and holds a factory licence."
+      },
+      {
+        "name": "The Environment (Protection) Act, 1986, the Water (Prevention and Control of Pollution) Act, 1974 and the Air (Prevention and Control of Pollution) Act, 1981",
+        "description": "Provide for the protection and improvement of the environment and require consents to establish and to operate from the relevant State Pollution Control Board.",
+        "applicability": "Our machining operations generate metal waste and used cutting fluids, and we hold a Consent to Operate from the Gujarat Pollution Control Board."
+      },
+      {
+        "name": "The Employees Provident Funds and Miscellaneous Provisions Act, 1952 and the Employees State Insurance Act, 1948",
+        "description": "Require registration and monthly contributions in respect of eligible employees to the provident fund and to the employees state insurance scheme.",
+        "applicability": "We are registered under both statutes; month-wise contribution details are set out in “Our Business”."
+      },
+      {
+        "name": "The Code on Wages, 2019 and the Industrial Relations Code, 2020",
+        "description": "Consolidate the law on wages, bonus, industrial disputes, standing orders and trade unions. Provisions are being brought into force in stages.",
+        "applicability": "As an employer of a substantial workforce we will be required to comply with the standing-orders provisions when they are notified."
+      },
+      {
+        "name": "The Legal Metrology Act, 2009",
+        "description": "Regulates weights and measures used in trade and requires periodic verification and stamping of weighing and measuring instruments.",
+        "applicability": "The measuring instruments used in our inspection processes are subject to verification under the Act."
+      },
+      {
+        "name": "The Micro, Small and Medium Enterprises Development Act, 2006",
+        "description": "Provides for the classification of enterprises and requires payment to registered micro and small suppliers within the prescribed period, failing which interest is payable.",
+        "applicability": "A portion of our trade payables is owed to registered micro and small enterprises; see the notes to the Restated Financial Information."
+      },
+      {
+        "name": "The Foreign Trade (Development and Regulation) Act, 1992 and the Customs Act, 1962",
+        "description": "Regulate the import and export of goods, require an importer-exporter code, and govern duty drawback and export incentive schemes.",
+        "applicability": "We export a portion of our production and claim duty drawback, and accordingly hold an importer-exporter code."
+      },
+      {
+        "name": "The Companies Act, 2013 and the SEBI Listing Regulations",
+        "description": "Govern the constitution and functioning of the Company, its board and committees, related-party transactions and, upon listing, its continuous disclosure obligations.",
+        "applicability": "Our Board and its committees have been constituted to comply with these requirements ahead of listing."
+      }
+    ],
+    "articlesProvisions": [
+      {
+        "articleNumber": "3",
+        "heading": "Share capital",
+        "text": "The authorised share capital of the Company shall be as stated in Clause V of the Memorandum of Association, with power to increase or reduce the capital and to divide the shares into several classes, and to attach thereto respectively such preferential, deferred, qualified or special rights, privileges or conditions as may be determined by or in accordance with these Articles."
+      },
+      {
+        "articleNumber": "7",
+        "heading": "Further issue of capital",
+        "text": "Where at any time the Company proposes to increase its subscribed capital by the issue of further shares, such shares shall be offered in the manner provided in Section 62 of the Act, and the Board may dispose of any shares not accepted in such manner as it thinks most beneficial to the Company."
+      },
+      {
+        "articleNumber": "14",
+        "heading": "Lien on shares",
+        "text": "The Company shall have a first and paramount lien upon every share not being a fully paid share, and upon all shares standing registered in the name of a single person, for all monies presently payable by that person to the Company; provided that the Board may at any time declare any share to be wholly or in part exempt from this Article."
+      },
+      {
+        "articleNumber": "22",
+        "heading": "Transfer and transmission of shares",
+        "text": "The instrument of transfer of any share shall be in writing and executed by or on behalf of both the transferor and the transferee. The Board may, subject to the right of appeal conferred by Section 58 of the Act, decline to register the transfer of a share not being a fully paid share to a person of whom it does not approve."
+      },
+      {
+        "articleNumber": "31",
+        "heading": "Alteration of capital",
+        "text": "The Company may, by ordinary resolution, increase the share capital, consolidate and divide all or any of its share capital into shares of larger amount, convert all or any of its fully paid shares into stock, sub-divide its shares, or cancel any shares which have not been taken."
+      },
+      {
+        "articleNumber": "38",
+        "heading": "General meetings",
+        "text": "The Board may, whenever it thinks fit, call an extraordinary general meeting, and shall do so upon a requisition made in accordance with Section 100 of the Act. Not less than clear twenty-one days notice shall be given of every general meeting, unless consent to shorter notice is obtained as provided in the Act."
+      },
+      {
+        "articleNumber": "45",
+        "heading": "Voting rights",
+        "text": "Subject to any rights or restrictions for the time being attached to any class of shares, on a show of hands every member present in person shall have one vote, and on a poll the voting rights of members shall be in proportion to their share of the paid-up equity share capital of the Company."
+      },
+      {
+        "articleNumber": "52",
+        "heading": "Board of Directors",
+        "text": "Unless otherwise determined by the Company in general meeting, the number of Directors shall not be less than three and not more than fifteen. The Board shall have power to appoint any person as an additional director, who shall hold office up to the date of the next annual general meeting."
+      },
+      {
+        "articleNumber": "61",
+        "heading": "Powers of the Board",
+        "text": "The business of the Company shall be managed by the Board, which may exercise all such powers of the Company and do all such acts and things as are not, by the Act or by these Articles, required to be exercised or done by the Company in general meeting."
+      },
+      {
+        "articleNumber": "74",
+        "heading": "Dividends and reserves",
+        "text": "The Company in general meeting may declare dividends, but no dividend shall exceed the amount recommended by the Board. The Board may from time to time pay to the members such interim dividends as appear to it to be justified by the profits of the Company."
+      },
+      {
+        "articleNumber": "83",
+        "heading": "Capitalisation of profits",
+        "text": "The Company in general meeting may, upon the recommendation of the Board, resolve that any part of the amount standing to the credit of the reserves or the securities premium account be capitalised and distributed amongst the members who would have been entitled thereto if distributed by way of dividend."
+      },
+      {
+        "articleNumber": "91",
+        "heading": "Accounts and audit",
+        "text": "The Board shall from time to time determine whether, to what extent, at what times and places and under what conditions the accounts and books of the Company shall be open to the inspection of members not being Directors. The auditors shall be appointed and their rights and duties regulated in accordance with the Act."
+      },
+      {
+        "articleNumber": "97",
+        "heading": "Winding up",
+        "text": "Subject to the provisions of Chapter XX of the Act, if the Company shall be wound up, the liquidator may, with the sanction of a special resolution, divide amongst the members in specie or kind the whole or any part of the assets of the Company."
+      },
+      {
+        "articleNumber": "101",
+        "heading": "Indemnity",
+        "text": "Every officer of the Company shall be indemnified out of the assets of the Company against any liability incurred by him in defending any proceedings, whether civil or criminal, in which judgment is given in his favour or in which he is acquitted, or in connection with any application under Section 463 of the Act in which relief is granted to him by the court."
+      }
+    ],
     "governmentApprovals": [
-      { "approval": "Consent to Operate under the Air and Water Acts from the Gujarat Pollution Control Board", "status": "obtained" },
-      { "approval": "Factory licence for the Metoda GIDC unit", "status": "obtained" }
+      {
+        "approval": "Certificate of Incorporation",
+        "category": "incorporation",
+        "authority": "Registrar of Companies, Ahmedabad",
+        "registrationNumber": "U29253GJ2016PLC091847",
+        "issuedOn": "2016-04-18",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Fresh Certificate of Incorporation consequent upon conversion to a public limited company",
+        "category": "incorporation",
+        "authority": "Registrar of Companies, Ahmedabad",
+        "registrationNumber": "U29253GJ2016PLC091847",
+        "issuedOn": "2025-09-12",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Permanent Account Number",
+        "category": "tax",
+        "authority": "Income Tax Department",
+        "registrationNumber": "AAGCM4471K",
+        "issuedOn": "2016-05-02",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Goods and Services Tax registration",
+        "category": "tax",
+        "authority": "Government of Gujarat",
+        "registrationNumber": "24AAGCM4471K1ZP",
+        "issuedOn": "2017-07-01",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Importer-Exporter Code",
+        "category": "business_specific",
+        "authority": "Directorate General of Foreign Trade",
+        "registrationNumber": "2416008841",
+        "issuedOn": "2018-02-14",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Factory licence for the Metoda GIDC unit",
+        "category": "labour",
+        "authority": "Directorate of Industrial Safety and Health, Gujarat",
+        "registrationNumber": "RJT/F/2017/2214",
+        "issuedOn": "2017-05-09",
+        "validUntil": "2027-12-31",
+        "status": "obtained"
+      },
+      {
+        "approval": "Registration under the Employees Provident Funds and Miscellaneous Provisions Act, 1952",
+        "category": "labour",
+        "authority": "Employees Provident Fund Organisation",
+        "registrationNumber": "GJRJT2214470000",
+        "issuedOn": "2017-06-01",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Registration under the Employees State Insurance Act, 1948",
+        "category": "labour",
+        "authority": "Employees State Insurance Corporation",
+        "registrationNumber": "37000884410000104",
+        "issuedOn": "2017-06-01",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Consent to Operate under the Air and Water Acts",
+        "category": "environment",
+        "authority": "Gujarat Pollution Control Board",
+        "registrationNumber": "AWH-84412",
+        "issuedOn": "2023-04-11",
+        "validUntil": "2028-03-31",
+        "status": "obtained"
+      },
+      {
+        "approval": "Registration under the Micro, Small and Medium Enterprises Development Act, 2006",
+        "category": "business_specific",
+        "authority": "Ministry of MSME",
+        "registrationNumber": "UDYAM-GJ-20-0044718",
+        "issuedOn": "2020-08-19",
+        "validUntil": null,
+        "status": "obtained"
+      },
+      {
+        "approval": "Trade mark registration for the device mark MERIDIAN",
+        "category": "intellectual_property",
+        "authority": "Trade Marks Registry, Ahmedabad",
+        "registrationNumber": "4471902",
+        "issuedOn": "2021-03-26",
+        "validUntil": "2031-03-25",
+        "status": "obtained"
+      },
+      {
+        "approval": "Legal metrology verification of weighing instruments",
+        "category": "business_specific",
+        "authority": "Controller of Legal Metrology, Gujarat",
+        "registrationNumber": "LM/RJT/2026/1184",
+        "issuedOn": "2026-01-08",
+        "validUntil": "2027-01-07",
+        "status": "obtained"
+      }
     ]
   },
 

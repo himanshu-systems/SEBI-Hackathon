@@ -103,6 +103,14 @@
         "supplierConcentration": { "type": "object", "properties": { "top10PctByPeriod": { "type": "object", "additionalProperties": { "type": "number" } } }, "description": "Feeds risk factor archetype" },
         "strengths": { "type": "array", "items": { "type": "object", "properties": { "text": { "type": "string" }, "sourcedClaim": { "type": "boolean", "description": "true → must carry industry-report attribution" } } }, "minItems": 0 },
         "strategies": { "type": "array", "items": { "type": "string" }, "minItems": 0 },
+        "glossary": {
+          "type": "array",
+          "items": { "type": "object", "required": ["term", "meaning"], "properties": {
+            "term": { "type": "string" },
+            "meaning": { "type": "string" }
+          } },
+          "description": "Technical and industry terms used in the document. Undefined technical terms are a published ground for exchange observations (XD-12)."
+        },
         "riskFactors": {
           "type": "array",
           "items": { "type": "object", "required": ["title", "body"], "properties": {
@@ -442,7 +450,36 @@
           } },
           "description": "Case-by-case litigation. The aggregate `litigation` matrix drives the summary table; this drives the narrative, which is where a real filing spends 5–9 pages."
         },
-        "governmentApprovals": { "type": "array", "items": { "type": "object", "properties": { "approval": { "type": "string" }, "status": { "enum": ["obtained", "applied", "not_yet_applied"] } } } }
+        "governmentApprovals": {
+          "type": "array",
+          "items": { "type": "object", "required": ["approval"], "properties": {
+            "approval": { "type": "string" },
+            "status": { "enum": ["obtained", "applied", "not_yet_applied"] },
+            "category": { "enum": ["incorporation", "tax", "labour", "environment", "business_specific", "intellectual_property"], "description": "Groups the approval in the chapter, as filings do" },
+            "authority": { "type": "string", "description": "Issuing authority" },
+            "registrationNumber": { "type": "string" },
+            "issuedOn": { "type": ["string", "null"], "format": "date" },
+            "validUntil": { "type": ["string", "null"], "format": "date", "description": "null → valid until cancelled" }
+          } }
+        },
+        "keyRegulations": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name"], "properties": {
+            "name": { "type": "string", "description": "Short title of the statute, rule or policy" },
+            "description": { "type": "string", "description": "What it requires of the issuer" },
+            "applicability": { "type": "string", "description": "Why it applies to this issuer specifically" }
+          } },
+          "description": "Statutes and policies material to the business. Absent → the generator falls back to a generic list, which is the weaker disclosure."
+        },
+        "articlesProvisions": {
+          "type": "array",
+          "items": { "type": "object", "required": ["heading", "text"], "properties": {
+            "articleNumber": { "type": "string" },
+            "heading": { "type": "string" },
+            "text": { "type": "string", "description": "The article reproduced as adopted — filings quote these verbatim rather than summarising" }
+          } },
+          "description": "Main provisions of the Articles of Association, reproduced from the issuer's own AoA. This is the single largest chapter of a real filing that cannot be derived from any other data."
+        }
       }
     },
 
