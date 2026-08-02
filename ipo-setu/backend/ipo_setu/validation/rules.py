@@ -1574,3 +1574,92 @@ def cp_identity_particulars(iss):
                 "The following core particulars are not yet on record: "
                 + "; ".join(d for _, d in missing) + ".",
                 [f for f, _ in missing])
+
+
+# ---------------------------------------------------------------- sector licensing
+# The approvals chapter is the one place where "what is required" depends entirely on
+# what the company does. ipo_setu.sectors holds that map; these rules apply it.
+
+@rule("SEC-01", "EXCHANGE_REVIEW",
+      "Government approvals — ICDR Schedule VI (Part A) read with the sector's own statutes",
+      "Sector licences and approvals identified")
+def sec_licences(iss):
+    meta = sec_licences._meta
+    from .. import sectors as SEC
+
+    detected = SEC.detect(iss)
+    if not detected:
+        return make(meta, "NEEDS_INPUT",
+                    "We could not tell from your business description which licensing regime "
+                    "applies, so we cannot tell you which approvals the offer document must "
+                    "list. Describe what the company actually does — what it makes, or which "
+                    "service it provides — in the business overview.",
+                    ["business.overview", "business.verticals"])
+
+    required = SEC.required_approvals(iss)
+    declared = {str(a.get("id") or "").strip().lower()
+                for a in ((iss.d.get("legal") or {}).get("approvals") or [])
+                if isinstance(a, dict)}
+    missing = [(sec, ap) for sec, ap in required
+               if ap.mandatory and ap.id.lower() not in declared]
+    names = ", ".join(x.label for x in detected)
+
+    if not missing:
+        return make(meta, "GREEN",
+                    f"Every approval the {names} regime requires has been recorded.")
+
+    shown = "; ".join(f"{ap.title} ({ap.authority})" for _, ap in missing[:6])
+    more = f", and {len(missing) - 6} more" if len(missing) > 6 else ""
+    return make(meta, "NEEDS_INPUT",
+                f"Read as {names}. {len(missing)} approval(s) a filing in this sector is "
+                f"expected to list have not been recorded: {shown}{more}. Each needs its "
+                f"number, issuing authority, date of issue and validity.",
+                ["legal.approvals"])
+
+
+@rule("SEC-02", "ADVISORY",
+      "Risk factor adequacy (Schedule VI), read against the sector",
+      "Sector risk themes addressed in the risk factors")
+def sec_risks(iss):
+    meta = sec_risks._meta
+    from .. import sectors as SEC
+
+    detected = SEC.detect(iss)
+    if not detected:
+        return make(meta, "INFO",
+                    "Sector not identified, so sector-specific risk themes could not be "
+                    "checked.")
+
+    themes = {t for x in detected for t in x.risk_themes}
+    if not themes:
+        return None
+
+    def _texts(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ("title", "text", "body", "category") and isinstance(v, str):
+                    yield v
+                else:
+                    yield from _texts(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from _texts(v)
+
+    hay = " ".join(_texts(iss.d.get("riskFactors"))).lower()
+    hay += " " + " ".join(_texts((iss.d.get("business") or {}).get("riskFactors"))).lower()
+
+    def covered(theme):
+        words = [w for w in theme.lower().split() if len(w) > 4]
+        return bool(words) and any(w in hay for w in words)
+
+    absent = sorted(t for t in themes if not covered(t))
+    if not absent:
+        return make(meta, "GREEN",
+                    f"All {len(themes)} risk themes typical of this sector are touched by "
+                    f"the risk factors.")
+    return make(meta, "AMBER",
+                f"{len(absent)} risk theme(s) that filings in this sector normally address "
+                f"are not visible in your risk factors: {', '.join(absent[:8])}"
+                f"{'...' if len(absent) > 8 else ''}. These are prompts, not defects — omit "
+                f"any that genuinely does not apply to you.",
+                ["riskFactors"])

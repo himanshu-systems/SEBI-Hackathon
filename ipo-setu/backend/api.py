@@ -19,6 +19,7 @@ from ipo_setu.docgen.dap import build_dap
 from ipo_setu.docgen.prospectus import build_prospectus
 from ipo_setu.docgen import preview as preview_mod
 from ipo_setu import assets as assets_mod
+from ipo_setu import sectors as sectors_mod
 from ipo_setu import cache
 from ipo_setu.validation.engine import run_all, summary
 from ipo_setu.validation import report
@@ -120,6 +121,19 @@ def cache_stats():
     """Hit rate for the memoised pure derivations. Exposed so the speed-up can be
     measured rather than claimed."""
     return cache.stats()
+
+
+@app.post("/api/sectors")
+def sectors(payload: dict):
+    """Which licensing regime the issuer falls under, and every approval it implies.
+
+    The approvals chapter is the one part of a DRHP whose contents depend entirely on
+    what the company does. The registry maps 18 sectors to the licences, consents and
+    registrations each requires, with the issuing authority and the statute behind it,
+    plus the risk themes and operating metrics a filing in that sector is expected to
+    carry. Body = full issuer JSON."""
+    iss = _issuer(payload)
+    return cache.memo("sectors", payload, lambda: sectors_mod.to_dict(iss))
 
 
 @app.post("/api/assets")
