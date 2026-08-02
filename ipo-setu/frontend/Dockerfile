@@ -14,8 +14,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # NEXT_PUBLIC_* is inlined into the client bundle at build time. This is the URL the
 # user's BROWSER uses to reach the backend, so it must be the host-published address
-# (default http://localhost:8000), NOT the internal compose service name.
-ARG NEXT_PUBLIC_API_BASE=http://localhost:8000
+# (default http://localhost:8471), NOT the internal compose service name.
+ARG NEXT_PUBLIC_API_BASE=http://localhost:8471
 ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
