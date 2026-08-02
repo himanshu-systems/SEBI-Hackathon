@@ -141,6 +141,7 @@ export default function Landing() {
     <div className="lp">
       <div ref={sentinel} aria-hidden style={{ height: 1 }} />
 
+      <a className="skiplink" href="#main">Skip to content</a>
       <header className="lp-nav" data-stuck={stuck}>
         <nav className="lp-navin" aria-label="Primary">
           <Link href="/" className="lp-brand">
@@ -501,7 +502,7 @@ export default function Landing() {
               </p>
             </div>
             <div>
-              <h4>Product</h4>
+              <h3>Product</h3>
               <ul>
                 <li><Link href="/studio">The studio</Link></li>
                 <li><a href="#how">How it works</a></li>
@@ -510,7 +511,7 @@ export default function Landing() {
               </ul>
             </div>
             <div>
-              <h4>Compliance</h4>
+              <h3>Compliance</h3>
               <ul>
                 <li><a href="#compliance">Rules and citations</a></li>
                 <li><a href="#evidence">Measured against filings</a></li>
@@ -518,7 +519,7 @@ export default function Landing() {
               </ul>
             </div>
             <div>
-              <h4>Reference</h4>
+              <h3>Reference</h3>
               <ul>
                 <li><a href="https://www.sebi.gov.in" target="_blank" rel="noreferrer">SEBI</a></li>
                 <li><a href="https://www.nseindia.com/products-services/emerge-sme-about" target="_blank" rel="noreferrer">NSE Emerge</a></li>

@@ -85,7 +85,7 @@ export function Card({ title, subtitle, action, pad = true, className, children 
       {(title || action) && (
         <header className="ui-cardhead">
           <div>
-            {title && <h3 className="ui-cardtitle">{title}</h3>}
+            {title && <h2 className="ui-cardtitle">{title}</h2>}
             {subtitle && <p className="ui-cardsub">{subtitle}</p>}
           </div>
           {action}

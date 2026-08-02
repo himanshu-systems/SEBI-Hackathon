@@ -67,11 +67,11 @@
 [data-theme="light"] {
   --canvas: #ffffff;  --surface: #fbfcfd; --raised: #f4f6f8; --sunken: #eef1f5;
   --line: #e3e8ee;    --line-strong: #c9d2dc;
-  --ink: #0a1628;     --ink-2: #3c4a5c;   --muted: #64748b;
+  --ink: #0a1628;     --ink-2: #3c4a5c;   --muted: #5a6675;
 
   --accent: #2563eb;  --accent-hover: #1d4ed8; --accent-ink: #ffffff;
   --green: #067647;   --amber: #b45309;   --red: #b42318;  --needs: #175cd3;
-  --info: #64748b;   --violet: #6d3fe0;
+  --info: #5a6675;   --violet: #6d3fe0;
   --on-accent: #ffffff; --on-fill: #ffffff;
   --placeholder: #94a3b8; --hover-wash: rgb(10 22 40 / .035);
 
@@ -438,6 +438,17 @@ kbd, code {
 /* ============================================================================
    --- ui primitives ---   backing components/ui.tsx
    ========================================================================== */
+
+/* Visible only once focused — the first tab stop on every page, so a keyboard user
+   is not made to walk the whole nav before reaching the content. */
+.skiplink {
+  position: absolute; left: var(--s-4); top: -60px; z-index: 200;
+  padding: 10px var(--s-4); border-radius: var(--r-control);
+  background: var(--accent); color: var(--on-accent); font-size: var(--fs-sm);
+  font-weight: 550; text-decoration: none;
+  transition: top var(--t-std) var(--ease);
+}
+.skiplink:focus { top: var(--s-3); }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;

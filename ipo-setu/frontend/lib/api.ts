@@ -75,7 +75,11 @@ export interface EvidenceItem {
 }
 export interface EvidenceSummary {
   total: number; applicable: number; received: number; requested: number;
-  outstanding: number; pctComplete: number;
+  outstanding: number;
+  /** Due at this filing stage. `later` items (RHP-stage consents and the like) are
+   *  applicable but not yet owed, so `pctComplete` is received/dueNow — not
+   *  received/applicable. Reporting it against `applicable` understates readiness. */
+  dueNow: number; later: number; pctComplete: number;
 }
 export interface ExtractorKind {
   kind: string; group: string; label: string; evidenceId: string | null;
@@ -94,6 +98,8 @@ export interface WorkTask {
 }
 export interface WorkGroup { owner: string; label: string; internal: boolean; tasks: WorkTask[] }
 export interface WorklistResult {
+  /** `total` is what is STILL TO DO, not the grand total; `done` is what is already
+   *  answered. They are independent counts — do not subtract one from the other. */
   summary: { done: number; total: number; collect: number; provide: number; write: number;
              yourTeam: number; outsideParties: number };
   groups: WorkGroup[];

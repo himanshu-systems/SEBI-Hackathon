@@ -252,7 +252,7 @@
   display: grid; gap: var(--s-8);
   grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
 }
-.lp-foot h4 {
+.lp-foot h3 {
   margin: 0 0 var(--s-3); font-size: var(--fs-micro); font-weight: 600;
   letter-spacing: var(--tr-micro); text-transform: uppercase; color: var(--muted);
 }
@@ -273,6 +273,9 @@
 }
 @media (max-width: 767px) {
   .lp-navlinks { display: none; }
+  /* WCAG 2.5.8: a 16px-tall text link is not a touch target. */
+  .lp-foot a { display: inline-block; padding-block: 7px; }
+  .lp-foot ul { gap: 2px; }
   .lp-h1 { font-size: var(--fs-h1); line-height: var(--lh-h1); letter-spacing: var(--tr-h1); }
   .lp-sec { padding-block: var(--s-16); }
   .lp-hero { padding-block: var(--s-16) var(--s-12); }
