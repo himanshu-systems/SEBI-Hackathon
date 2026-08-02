@@ -23,6 +23,11 @@ ipo-setu/frontend/tsc-out.txt
 # --- Runtime state (reviewer sessions are recreated from an issuer) ---
 ipo-setu/backend/data/reviews/
 
+# --- Secrets: real API keys live in .env; .env.example is the committed template ---
+.env
+.env.*
+!.env.example
+
 # --- Local tooling / scratch ---
 .claude/
 or.txt

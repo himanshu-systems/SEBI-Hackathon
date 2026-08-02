@@ -16,5 +16,5 @@ docx2pdf>=0.1.8
 # --- Optional: live LLM (ANY ONE). The app runs fully without a key using a
 #     deterministic mock, so these are only needed for real AI extraction/drafting. ---
 # anthropic>=0.40
-# google-generativeai>=0.8
+google-genai>=2.0
 # openai>=1.30
