@@ -724,3 +724,14 @@ textarea.ui-input { height: auto; min-height: 92px; padding: var(--s-2) var(--s-
 .working-slow {
   width: 100%; font-size: var(--fs-caption); color: var(--muted);
 }
+
+/* The exact field path, kept for an auditor but demoted below the plain-English
+   line — a founder should never have to read a JSON path to trust a number. */
+.provpop-path {
+  margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+  font-size: var(--fs-micro); color: var(--muted);
+}
+.provpop-path code {
+  font-family: var(--font-code); font-size: var(--fs-micro);
+  background: none; border: 0; padding: 0; color: var(--muted);
+}

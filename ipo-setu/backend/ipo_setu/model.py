@@ -7,6 +7,7 @@ so every EPS/NAV/RoNW in the output provably ties to base data ("one number, ent
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 PLACEHOLDER = "[●]"  # [●] — value not determinable at draft stage
@@ -25,6 +26,51 @@ def fmt_mn(v, dp: int = 2) -> str:
     if v < 0:
         return f"({abs(v):,.{dp}f})"
     return f"{v:,.{dp}f}"
+
+
+def _indian_group(n: float, dp: int = 0) -> str:
+    """Indian digit grouping: 12,34,567 rather than 1,234,567.
+
+    The last three digits group together, everything above them in pairs. Used for
+    plain-rupee amounts, which are the only ones large enough for it to matter.
+    """
+    neg = n < 0
+    whole, _, frac = f"{abs(n):.{dp}f}".partition(".")
+    if len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        head = re.sub(r"(?<=\d)(?=(\d\d)+$)", ",", head)
+        whole = f"{head},{tail}"
+    out = whole + (f".{frac}" if frac else "")
+    return f"({out})" if neg else out
+
+
+def money(mn, *, dp: int = 2, unit: str | None = None) -> str:
+    """A rupee amount written the way an Indian reader says it out loud.
+
+    Input is ₹ million, the unit the data model stores. Output picks the natural
+    unit — crore at or above a crore, lakh at or above a lakh, plain rupees below
+    that — and carries exactly one ₹. Negatives are parenthesised, as in a filing.
+
+    Pass `unit="mn"` where the surrounding text or a table header already fixes the
+    unit and only the number is wanted.
+    """
+    if mn is None:
+        return PLACEHOLDER
+    if isinstance(mn, str):
+        return mn                      # 'Nil', 'Negligible', 'NA', '[●]'
+    if unit == "mn":
+        return f"₹{fmt_mn(mn, dp)} mn"
+    if mn == 0:
+        return "Nil"
+    a = abs(mn)
+    if a >= 10:                        # 1 crore = 10 million
+        v = mn / 10
+        return f"({abs(v):,.{dp}f} crore)" if v < 0 else f"₹{v:,.{dp}f} crore"
+    if a >= 0.1:                       # 1 lakh = 0.1 million
+        v = mn * 10
+        return f"({abs(v):,.{dp}f} lakh)" if v < 0 else f"₹{v:,.{dp}f} lakh"
+    v = mn * 1_000_000
+    return f"₹{_indian_group(v, 0)}"
 
 
 def fmt_shares(v) -> str:

@@ -6,6 +6,7 @@ import { api, download, fileToBase64, AiStatus, ValidationResult, ExtractionResu
   EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment,
   WorklistResult, WorkTask } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
+import { humanisePath, UNSOURCED_HINT } from "@/lib/humanise";
 import { FirstRun, Term, ReplayExplainers } from "@/components/Explain";
 
 const SEV_COLOR: Record<Severity, string> = {
@@ -1280,7 +1281,12 @@ function NarrativeStep({ issuer, guard, ai, onNext }: any) {
               <div className="provpop-hd">Provenance</div>
               <div className="provpop-v">{sel.text}</div>
               <div className="provpop-l">{sel.label}</div>
-              <div className="provpop-s">↳ {sel.source}</div>
+              <div className="provpop-s">{humanisePath(sel.source || "")}</div>
+              {/* The exact field path still matters to a banker checking the trail,
+                  so it stays — as a footnote, not as the headline. */}
+              <div className="provpop-path" title="The exact field this came from">
+                field: <code>{sel.source}</code>
+              </div>
             </div>
           )}
           <div className="btnrow"><span className="spacer" />
@@ -1309,7 +1315,8 @@ function NarrativeSectionView({ s, onPick }: { s: NarrativeSection; onPick: (seg
           {p.segments.map((seg, j) => seg.kind === "plain"
             ? <span key={j}>{seg.text}</span>
             : <span key={j} className={seg.kind === "sourced" ? "src" : "unsrc"}
-                title={seg.kind === "sourced" ? seg.source : "Unsourced — not found in your data"}
+                title={seg.kind === "sourced"
+                  ? humanisePath(seg.source || "") : UNSOURCED_HINT}
                 onClick={() => seg.kind === "sourced" && onPick(seg)}>{seg.text}</span>)}
         </p>
       ))}
