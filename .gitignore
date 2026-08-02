@@ -30,3 +30,8 @@ or.txt
 # --- OS ---
 .DS_Store
 Thumbs.db
+
+# --- Reference filings (large; kept locally, not in the repo) ---
+# Real SME DRHPs used for the format research in research/02 and research/03.
+# ~33 MB — deliberately not committed; see those documents for what was measured.
+OutputExamples/

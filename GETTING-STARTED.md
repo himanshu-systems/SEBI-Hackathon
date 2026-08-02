@@ -111,14 +111,32 @@ When it prints `Ready`, open **http://localhost:3000** in your browser.
 
 ## 5. Use the app
 
-Click **"Load demo issuer (Meridian Precision Components)"** in step 1, then walk the six steps:
+Step 1 offers two paths:
 
-1. **Issuer** — company & offer details
-2. **Financials** — upload a financials PDF or paste text; the AI structures it
-3. **Diligence** — the RED / AMBER / GREEN compliance dashboard, every check citing its regulation
-4. **AI Draft** — narrative with sourced numbers in green (click one to see its source); hit **⚠ Adversarial test** to watch the audit catch a planted fake number
-5. **Generate** — download the Draft Abridged Prospectus and the full Draft Red Herring Prospectus (`.docx`)
-6. **Review** — the merchant-banker workspace: sign off chapters, tick the Schedule V checklist, certify
+- **"Load demo issuer (Meridian Precision Components)"** — a fully populated fictional issuer, best
+  for seeing the finished output straight away.
+- **"Start a new company"** — an empty issuer, which is the real promoter journey. Nothing is
+  asserted about your company, every disclosure renders `[●]`, and the worklist tells you exactly
+  what is still needed.
+
+Then walk the eight steps:
+
+1. **Issuer** — company & offer details, plus the SEBI 2025 disclosures panel
+2. **Worklist** — everything still needed, grouped by *who holds it*: your Company Secretary, your
+   CFO, your plant head, your auditor, your merchant banker. Each item is labelled **Fetch** (a
+   document that already exists), **Enter** (details to key in) or **Write** (narrative only you can
+   write) — and the Enter/Write ones are answerable in place
+3. **Financials** — upload a financials PDF or paste text; the AI structures it
+4. **Documents & evidence** — the register of every certificate, consent, agreement and source
+   document the draft depends on. Rows marked *readable* can be uploaded and read directly, which
+   fills the model and marks the evidence received in one action
+5. **Diligence** — the RED / AMBER / GREEN dashboard, every check citing its regulation, including
+   the `XD-*` rules for what BSE actually sends observations on
+6. **AI Draft** — narrative with sourced numbers in green (click one to see its source); hit
+   **⚠ Adversarial test** to watch the audit catch a planted fake number
+7. **Generate** — download the Draft Abridged Prospectus and the full Draft Red Herring Prospectus
+8. **Review** — the merchant-banker workspace: sign off chapters, tick the Schedule V checklist,
+   certify
 
 A guided **6-minute walkthrough** is in [`ipo-setu/DEMO.md`](ipo-setu/DEMO.md).
 
