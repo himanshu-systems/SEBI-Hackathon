@@ -1,5 +1,6 @@
 // Typed client for the IPO Setu FastAPI backend.
-const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8471";
+// 127.0.0.1, not localhost: localhost resolves to ::1 first on Windows and uvicorn binds IPv4, so every call pays a ~2s IPv6 connect timeout first.
+const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8471";
 
 export type Severity = "RED" | "NEEDS_INPUT" | "AMBER" | "GREEN" | "INFO";
 export interface Finding {
@@ -112,9 +113,30 @@ export type PreviewBlock =
   | { kind: "para"; text: string; bold: boolean; italic: boolean; align: string; size: number }
   | { kind: "note"; text: string; italic: boolean }
   | { kind: "table"; headers: string[]; rows: string[][] }
+  | { kind: "asset"; label: string; owner: string }
+  | { kind: "assetimage"; caption: string }
   | { kind: "break" };
 export interface PreviewOutline { at: number; level: 0 | 1; num: number | null; title: string }
 export interface PreviewResult { blocks: PreviewBlock[]; chapters: PreviewOutline[] }
+
+export type AssetSource = "auto" | "company" | "intermediary" | "industry_report";
+export type AssetStatus = "supplied" | "partial" | "generated" | "outstanding" | "not_applicable";
+export interface AssetItem {
+  id: string; kind: string; title: string; chapter: string;
+  source: AssetSource; sourceLabel: string; owner: string | null;
+  required: boolean; typical: string; note: string;
+  applicable: boolean; supplied: number; expected: number | null; status: AssetStatus;
+}
+export interface AssetResult {
+  summary: {
+    total: number; applicable: number; generated: number; toCollect: number;
+    supplied: number; partial: number; outstanding: number; requiredMissing: number;
+    pctCollected: number; bySource: Record<string, number>;
+  };
+  sources: Record<string, string>;
+  kinds: Record<string, string>;
+  items: AssetItem[];
+}
 
 export interface EvidenceResult {
   summary: EvidenceSummary; parties: Record<string, string>; items: EvidenceItem[];
@@ -163,6 +185,9 @@ export const api = {
     if (!r.ok) throw new Error(await r.text());
     return r.blob();
   },
+  /** What images the document needs, and who actually supplies each one. */
+  assets: (issuer: any) => j<AssetResult>("/api/assets",
+    { method: "POST", body: JSON.stringify(issuer) }),
   /** The prospectus as structured blocks. Same chapter functions as
    *  generateProspectus, recorded instead of written — see backend
    *  tests/preview_matches_docx.py, which asserts the two agree string for string. */

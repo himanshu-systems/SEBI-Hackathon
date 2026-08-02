@@ -9,7 +9,9 @@
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr) 320px;
   gap: var(--s-4);
-  height: calc(100vh - 57px - var(--s-12));   /* topbar + body padding */
+  /* Fills the viewport below the chrome. The panel above it, when shown, is allowed
+     to push the split down rather than squeezing it — min-height holds the floor. */
+  height: calc(100vh - 57px - var(--s-12));
   min-height: 520px;
 }
 
@@ -108,6 +110,23 @@
   text-align: left; vertical-align: top; white-space: pre-line;
 }
 .pv-table th { background: var(--panel3); font-weight: 650; }
+
+/* A drawn, named hole where an image belongs. Deliberately not decorative: it should
+   read as unfinished, because it is. */
+.pv-assetframe {
+  margin: var(--s-4) 0; padding: var(--s-6) var(--s-4);
+  display: grid; place-items: center; gap: var(--s-2); text-align: center;
+  border: 1.5px dashed var(--needs-edge); border-radius: var(--r-control);
+  background: var(--needs-tint);
+}
+.pv-assetframe figcaption { display: grid; gap: 2px; font-family: var(--font-ui); }
+.pv-assetframe b { font-size: var(--fs-sm); color: var(--ink); }
+.pv-assetframe span { font-size: var(--fs-caption); color: var(--muted); font-style: italic; }
+.pv-assetimg {
+  margin: var(--s-4) 0; padding: var(--s-4); text-align: center;
+  border: 1px solid var(--line); border-radius: var(--r-control); background: var(--panel2);
+}
+.pv-assetimg figcaption { font-family: var(--font-ui); font-size: var(--fs-caption); color: var(--muted); }
 
 /* ---------------------------------------------------------------- inspector */
 .pv-inspect {

@@ -5,6 +5,8 @@ import { api, Severity, ValidationResult, WorklistResult, EvidenceResult, AiStat
   from "@/lib/api";
 import { Card, Stat, Badge, Button, Empty, Skeleton, Tone } from "@/components/ui";
 import { AppShell } from "@/components/AppShell";
+import { TilesSkeleton, RowsSkeleton, Working, STAGES } from "@/components/Loading";
+import { FirstRun } from "@/components/Explain";
 
 /* ---------------------------------------------------------------------------
    Every tile on this page is computed from a live backend response — the
@@ -126,7 +128,12 @@ export default function Dashboard() {
         </button>
       }>
       <>
-          <div className="sh-head">
+          <FirstRun id="dash-intro" title="Where your filing stands right now"
+                next="Open the studio and work down the worklist.">
+        <p>Everything here is computed from one pass over your company record — nothing is stored or stale. “Open questions” are things somebody has to answer; they are not mistakes.</p>
+      </FirstRun>
+
+      <div className="sh-head">
             <div>
               <h1>Filing readiness</h1>
               <p>
@@ -148,17 +155,12 @@ export default function Dashboard() {
 
           {loading && (
             <>
-              <div className="sh-tiles">
-                {[0, 1, 2, 3].map((i) => (
-                  <div className="ui-stat t-neutral" key={i}>
-                    <Skeleton w="60%" h={11} /><div style={{ height: 8 }} />
-                    <Skeleton w="40%" h={26} />
-                  </div>
-                ))}
-              </div>
-              <div className="sh-cols">
-                <Card title="Compliance by area"><Skeleton h={140} /></Card>
-                <Card title="Who owes what"><Skeleton h={140} /></Card>
+              <Working stages={[...STAGES.dashboard]} />
+              <div style={{ height: "var(--s-4)" }} />
+              <TilesSkeleton />
+              <div className="sh-cols wide">
+                <Card title="Compliance by area"><RowsSkeleton n={7} sev={false} /></Card>
+                <Card title="Who owes what"><RowsSkeleton n={5} sev={false} /></Card>
               </div>
             </>
           )}

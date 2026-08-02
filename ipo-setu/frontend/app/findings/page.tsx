@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ValidationResult, Finding, Severity } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
+import { RowsSkeleton, Working, STAGES } from "@/components/Loading";
+import { FirstRun } from "@/components/Explain";
 import { Badge, Button, Empty, Skeleton, Input } from "@/components/ui";
 import "./findings.css";
 
@@ -151,6 +153,11 @@ export default function FindingsPage() {
         {val.summary.counts.RED ? `${val.summary.counts.RED} blocking` : "no blockers"}
       </Badge>}>
 
+      <FirstRun id="findings-intro" title="Every check, and the rule behind it"
+                next="Filter to “Needs input” — those are the ones waiting on a person.">
+        <p>One row per check. Click any row to see the full detail, the exact regulation it comes from, and which fields of your record it looked at. Tick rows and copy them to paste into an email to your auditor or company secretary.</p>
+      </FirstRun>
+
       <div className="sh-head">
         <div>
           <h1>Findings</h1>
@@ -162,7 +169,12 @@ export default function FindingsPage() {
       </div>
 
       {err && <Empty icon="⚠" title="The backend did not answer" body={err} />}
-      {!val && !err && <Skeleton h={420} />}
+      {!val && !err && (
+        <div className="fd">
+          <div className="fd-bar"><Working stages={[...STAGES.validate]} /></div>
+          <div style={{ padding: "0 var(--s-4)" }}><RowsSkeleton n={7} /></div>
+        </div>
+      )}
 
       {val && (
         <div className="fd">

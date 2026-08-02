@@ -231,3 +231,61 @@ def qr_image(doc, url: str, caption: str, *, size_in: float = 1.1):
     pil.save(buf, format="PNG")
     buf.seek(0)
     return buf
+
+
+def asset_frame(doc, label: str, owner: str, *, height_in: float = 1.5):
+    """A labelled frame standing in for an image that has not been supplied.
+
+    The visual equivalent of [●]: an absent photograph is a hole in the filing, and a
+    hole that is drawn and named is reviewable where a silently omitted one is not.
+    Never fabricates or substitutes an image.
+    """
+    t_ = doc.add_table(rows=1, cols=1)
+    t_.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_borders(t_)
+    cell = t_.cell(0, 0)
+    cell.width = Inches(CONTENT_W_IN)
+    p = cell.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run(f"[\u25cf]  {label}")
+    r.font.bold = True
+    r.font.size = Pt(BODY_PT)
+    r.font.name = FONT
+    p2 = cell.add_paragraph()
+    p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r2 = p2.add_run(f"To be supplied by: {owner}")
+    r2.font.size = Pt(SMALL_PT)
+    r2.font.italic = True
+    r2.font.name = FONT
+    _shade(cell, "F2F2F2")
+    return t_
+
+
+def asset_image(doc, data, caption: str = "", *, width_in: float = 3.0):
+    """Insert a supplied image. `data` is a data: URL or raw bytes.
+
+    A file that cannot be decoded or read falls back to a frame rather than aborting
+    the build: one unreadable photograph must not cost the issuer the whole document.
+    """
+    import base64
+    import io
+
+    try:
+        if isinstance(data, str):
+            raw = base64.b64decode(data.split(",", 1)[-1])
+        else:
+            raw = bytes(data)
+        stream = io.BytesIO(raw)
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(stream, width=Inches(width_in))
+    except Exception:
+        return asset_frame(doc, caption or "Image could not be read", "the issuer")
+    if caption:
+        cp = doc.add_paragraph()
+        cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        cr = cp.add_run(caption)
+        cr.font.size = Pt(SMALL_PT)
+        cr.font.italic = True
+        cr.font.name = FONT
+    return None

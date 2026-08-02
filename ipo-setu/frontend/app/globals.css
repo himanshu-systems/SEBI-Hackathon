@@ -631,3 +631,96 @@ textarea.ui-input { height: auto; min-height: 92px; padding: var(--s-2) var(--s-
     transition-duration: .001ms !important; scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================================
+   --- orientation ---   backing components/Explain.tsx
+   ========================================================================== */
+
+.fr {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-4);
+  align-items: start; margin-bottom: var(--s-4);
+  padding: var(--s-4) var(--s-6);
+  border: 1px solid var(--accent-edge); border-left: 3px solid var(--accent);
+  border-radius: var(--r-card); background: var(--accent-tint);
+}
+.fr-eyebrow {
+  margin: 0; font-size: var(--fs-micro); font-weight: 600;
+  letter-spacing: var(--tr-micro); text-transform: uppercase; color: var(--accent);
+}
+.fr-title {
+  margin: 4px 0 0; font-size: var(--fs-lg); font-weight: 600;
+  letter-spacing: var(--tr-h3); color: var(--ink);
+}
+.fr-text {
+  margin-top: 6px; font-size: var(--fs-sm); line-height: var(--lh-body);
+  color: var(--ink-2); max-width: var(--measure);
+}
+.fr-text p { margin: 0 0 6px; }
+.fr-text p:last-child { margin-bottom: 0; }
+.fr-text ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.fr-next {
+  margin: var(--s-3) 0 0; font-size: var(--fs-sm); color: var(--ink);
+  max-width: var(--measure);
+}
+.fr-next b { color: var(--accent); }
+.fr-close {
+  flex: none; padding: 6px 12px; cursor: pointer; font: inherit;
+  font-size: var(--fs-caption); font-weight: 550;
+  border: 1px solid var(--accent-edge); border-radius: var(--r-control);
+  background: var(--panel); color: var(--accent);
+  transition: background var(--t-micro) var(--ease);
+}
+.fr-close:hover { background: var(--panel2); }
+
+.fr-replay {
+  padding: 0; border: 0; background: none; cursor: pointer; font: inherit;
+  font-size: var(--fs-caption); color: var(--muted); text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fr-replay:hover { color: var(--accent); }
+
+/* ------------------------------------------------------------------- term */
+.term-wrap { position: relative; display: inline; }
+.term {
+  padding: 0; border: 0; background: none; cursor: help; font: inherit;
+  color: inherit; border-bottom: 1px dotted var(--accent);
+}
+.term:hover { color: var(--accent); }
+.term-pop {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 40;
+  width: max-content; max-width: 320px;
+  padding: var(--s-3); border-radius: var(--r-control);
+  border: 1px solid var(--line-strong); background: var(--panel);
+  box-shadow: var(--e2);
+  font-size: var(--fs-caption); line-height: var(--lh-caption);
+  font-weight: 400; color: var(--ink-2); white-space: normal;
+}
+
+@media (max-width: 767px) {
+  /* WCAG 2.5.8 -- an inline gloss and a text link are still touch targets. */
+  .term { display: inline-block; min-height: 24px; padding-block: 2px; }
+  .fr-replay { display: inline-block; min-height: 24px; padding-block: 4px; }
+  .fr { grid-template-columns: minmax(0, 1fr); padding: var(--s-4); }
+  .fr-close { justify-self: start; }
+  .term-pop { max-width: min(320px, calc(100vw - 48px)); }
+}
+
+/* ============================================================================
+   --- described waits ---   backing components/Loading.tsx
+   ========================================================================== */
+
+.working {
+  display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap;
+  padding: var(--s-4); border-radius: var(--r-card);
+  border: 1px solid var(--line); background: var(--panel2);
+  font-size: var(--fs-sm); color: var(--ink-2);
+}
+.working-spin {
+  width: 14px; height: 14px; flex: none; border-radius: 50%;
+  border: 2px solid var(--accent); border-top-color: transparent;
+  animation: ui-spin .7s linear infinite;
+}
+.working-text { color: var(--ink); }
+.working-slow {
+  width: 100%; font-size: var(--fs-caption); color: var(--muted);
+}

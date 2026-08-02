@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, fileToBase64, ExtractorKind, ExtractionFragment, EvidenceResult } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
+import { Working, STAGES } from "@/components/Loading";
+import { FirstRun } from "@/components/Explain";
 import { Badge, Button, Card, Empty, Skeleton, Select } from "@/components/ui";
 import "./documents.css";
 
@@ -122,6 +124,11 @@ export default function DocumentsPage() {
         ? <Badge tone="accent" dot>{versions.length} uploaded this session</Badge>
         : undefined}>
 
+      <FirstRun id="documents-intro" title="Drop a document and we read it"
+                next="Pick what the file is in “Read this as”, then drop it in.">
+        <p>Upload an audited statement, a board resolution or a search report and the matching reader pulls the figures out. Nothing is written to your record here — you accept each value in the studio, where you can check it against the page it came from.</p>
+      </FirstRun>
+
       <div className="sh-head">
         <div>
           <h1>Documents</h1>
@@ -223,7 +230,7 @@ export default function DocumentsPage() {
               )}
 
               {open && open.state !== "done" && open.state !== "failed" && (
-                <div className="dc-working"><Skeleton h={16} /><Skeleton h={16} w="70%" /></div>
+                <Working stages={[...STAGES.extract]} />
               )}
 
               {open?.fragment && <Fragment f={open.fragment} />}

@@ -81,9 +81,24 @@ fs.mkdirSync(OUT, { recursive: true });
   await step("8b Review — approve + checklist round-trip", async () => {
     await page.locator(".secmain").first().click();
     await page.getByRole("button", { name: /^Approve/ }).first().click();
-    // controlled checkbox: click, then confirm the backend round-trip updated the tile to 1/12
+    // Controlled checkbox: click, then confirm the backend round-trip actually moved the
+    // tile. Asserted as a delta, not as "1/12" — review sessions live in the server
+    // process, so an absolute count only holds on a freshly started backend and a stale
+    // one would fail here for no real reason.
+    const ddCount = async () => {
+      const t = await page.locator(".tile", { hasText: "DD CHECKLIST" }).innerText();
+      return Number((t.match(/(\d+)\s*\/\s*\d+/) || [])[1]);
+    };
+    const before = await ddCount();
     await page.locator(".ddrow input").first().click();
-    await page.getByText(/1\/12/).first().waitFor({ timeout: 20000 });
+    await page.waitForFunction(
+      (n) => {
+        const el = [...document.querySelectorAll(".tile")]
+          .find((e) => /DD CHECKLIST/.test(e.textContent || ""));
+        const m = (el?.textContent || "").match(/(\d+)\s*\/\s*\d+/);
+        return m && Number(m[1]) !== n;
+      }, before, { timeout: 20000 });
+    console.log(`      DD checklist ${before} -> ${await ddCount()}`);
     await shot("8b_review_action");
   });
 

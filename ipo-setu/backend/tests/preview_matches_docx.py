@@ -55,6 +55,12 @@ def preview_stream(blocks):
             text = (b.get("text") or "").strip()
             if text:
                 yield text
+        elif kind == "asset":
+            # one table cell, two paragraphs — python-docx joins them with a newline
+            yield f"[\u25cf]  {b['label']}\nTo be supplied by: {b['owner']}"
+        elif kind == "assetimage":
+            if (b.get("caption") or "").strip():
+                yield b["caption"].strip()
         elif kind == "chapter":
             yield f"{b['num']}. {(b.get('text') or '').strip()}".upper()
         elif kind == "table":

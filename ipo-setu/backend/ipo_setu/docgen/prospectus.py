@@ -21,8 +21,8 @@ from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pc
 from ..validation.rules import MONITORING_THRESHOLD_MN
 from . import prospectus_bp as pbp
 from .docx_helpers import (BODY_PT, CONTENT_W_IN, HEAD_PT, SMALL_PT, add_group_row,
-                           footnote, heading, new_document, page_break, para, qr_image,
-                           table, title_bar)
+                           asset_frame, asset_image, footnote, heading, new_document,
+                           page_break, para, qr_image, table, title_bar)
 
 
 # ==================================================================== public API
@@ -132,6 +132,52 @@ TOC = [
 
 # ==================================================================== layout helpers
 
+# --------------------------------------------------------------------- assets
+#: Who to name on a placeholder frame, by asset source. Mirrors assets.SOURCES.
+_ASSET_OWNER_LABEL = {
+    "company": "the Company",
+    "intermediary": "the appointed intermediary",
+    "industry_report": "the industry research agency, with the report",
+    "auto": "generated from the data in this document",
+}
+
+
+def _assets_for(iss: Issuer, asset_id: str) -> list:
+    """Files the issuer has attached against one asset slot."""
+    raw = (iss.d.get("assets") or {}).get(asset_id)
+    if raw is None:
+        return []
+    return raw if isinstance(raw, list) else [raw]
+
+
+def _asset_block(doc, iss: Issuer, asset_id: str, *, width_in: float = 3.0,
+                 max_items: int | None = None):
+    """Render one asset slot: the supplied images, or a named frame if there are none.
+
+    Applicability and ownership come from ipo_setu.assets, so the document and the
+    asset register cannot disagree about what belongs where.
+    """
+    from .. import assets as A
+
+    spec = A.BY_ID.get(asset_id)
+    if spec is None or not spec.is_applicable(iss):
+        return
+    files = _assets_for(iss, asset_id)
+    if files:
+        for f in (files[:max_items] if max_items else files):
+            src = f.get("data") if isinstance(f, dict) else f
+            cap = f.get("caption", "") if isinstance(f, dict) else ""
+            asset_image(doc, src, cap, width_in=width_in)
+        return
+    if spec.source == "auto":
+        # Nothing to collect: the chart is drawn from data already in the document.
+        return
+    owner = _ASSET_OWNER_LABEL.get(spec.source, "the Company")
+    want = spec.expected_count(iss)
+    label = spec.title if not want else f"{spec.title} ({want} expected)"
+    asset_frame(doc, label, owner)
+
+
 def _section(doc, text: str):
     page_break(doc)
     para(doc, text, size=13, bold=True, align="center", space_before=6, space_after=6)
@@ -205,6 +251,9 @@ def _pshort(p: dict) -> str:
 
 def _cover(doc, iss: Issuer):
     idn = iss.identity
+    # Every reference filing opens with the issuer's mark; a cover without one reads
+    # as a draft even when the text is complete.
+    _asset_block(doc, iss, "logo.company", width_in=1.6)
     para(doc, iss.doc_name.upper(), size=12, bold=True, align="center", space_after=1)
     para(doc, f"Dated {pbp._draft(iss)}", size=BODY_PT, align="center", space_after=1)
     para(doc, f"(The {iss.doc_name} will be updated upon filing with the RoC)",
@@ -807,6 +856,9 @@ def _ch_industry(doc, iss: Issuer, ctx: dict):
     # drafter produced, not figures the report supplied.
     for p in ind.get("summaryParagraphs", []):
         para(doc, p)
+    # 26-66 exhibits in the reference filings. They arrive with the commissioned
+    # report, so the frame names the research agency rather than the Company.
+    _asset_block(doc, iss, "chart.industry", width_in=4.6)
     narr = (ctx or {}).get("narr")
     if (ctx or {}).get("ai") and narr and len(narr.get("sections") or []) > 2:
         io_sec = narr["sections"][2]
@@ -827,12 +879,18 @@ def _ch_business(doc, iss: Issuer, ctx: dict):
         _audit_note(doc, bo)
     else:
         para(doc, b.get("overview", PLACEHOLDER))
+    _asset_block(doc, iss, "photo.product", width_in=4.2)
     _sub(doc, "Our Competitive Strengths")
     for s in (b.get("strengths") or []):
         _bullet(doc, s.get("text", PLACEHOLDER) if isinstance(s, dict) else s)
     _sub(doc, "Our Strategies")
     for s in (b.get("strategies") or []):
         _bullet(doc, s.get("text", PLACEHOLDER) if isinstance(s, dict) else s)
+    _sub(doc, "Our Manufacturing Facilities")
+    _asset_block(doc, iss, "photo.facility", width_in=4.2)
+    _asset_block(doc, iss, "map.facilities", width_in=4.2)
+    _sub(doc, "Our Manufacturing Process")
+    _asset_block(doc, iss, "diagram.process", width_in=4.6)
     _sub(doc, "Our Products and Verticals")
     for v in (b.get("verticals") or []):
         if v.get("description"):
@@ -940,8 +998,11 @@ def _ch_management(doc, iss: Issuer):
                 f"DIN: {d.get('din', PLACEHOLDER)}")
         for j, v in enumerate([f"{i}.", info, PLACEHOLDER, PLACEHOLDER]):
             _fill_cell(cells[j], v, size=BODY_PT - 0.5, align="center" if j in (0, 2) else "left")
+    _asset_block(doc, iss, "photo.directors", width_in=1.3)
     _director_bios(doc, iss)
     _director_remuneration(doc, iss)
+    _sub(doc, "Organisation Structure")
+    _asset_block(doc, iss, "diagram.orgchart", width_in=4.6)
     _sub(doc, "Corporate Governance")
     para(doc, "Our Company is in compliance with the corporate governance requirements, including with "
               "respect to the composition of the Board of Directors and the constitution of the Audit "
@@ -960,6 +1021,7 @@ def _ch_promoters(doc, iss: Issuer):
     para(doc, f"The Promoter{'s' if len(iss.promoter_names) > 1 else ''} of our Company "
               f"{'are' if len(iss.promoter_names) > 1 else 'is'} "
               f"{join_names(iss.promoter_names) or PLACEHOLDER}.")
+    _asset_block(doc, iss, "photo.promoters", width_in=1.3)
     for p in (iss.people.get("promoters") or []):
         _sub(doc, p.get("name", PLACEHOLDER))
         bio = p.get("bio")

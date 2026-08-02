@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PreviewResult, PreviewBlock, ValidationResult, Severity } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
+import { SheetSkeleton, Working, STAGES } from "@/components/Loading";
+import { FirstRun } from "@/components/Explain";
 import { Badge, Button, Empty, Skeleton } from "@/components/ui";
 import "./preview.css";
 
@@ -156,12 +158,28 @@ export default function PreviewPage() {
         Document preview — {issuerName || "issuer"} draft red herring prospectus
       </h1>
 
+      <FirstRun id="preview-intro" title="Read the document before you download it"
+                next="Click a chapter with a blue number next to it to see what is missing.">
+        <p>
+          This is the actual prospectus, not a mock-up — it runs the same code that builds the
+          Word file. Blue <span className="ui-blank">[●]</span> marks are gaps: a figure or an
+          image nobody has supplied yet. The list on the left shows how many are left in each
+          chapter.
+        </p>
+      </FirstRun>
+
       {err && <Empty icon="⚠" title="Could not render the preview" body={err} />}
 
       {!doc && !err && (
         <div className="pv-split">
-          <div className="pv-outline"><Skeleton h={320} /></div>
-          <div className="pv-page"><Skeleton h={520} /></div>
+          <div className="pv-outline">
+            {Array.from({ length: 9 }, (_, i) => (
+              <span key={i} className="ui-skel" aria-hidden
+                    style={{ width: `${86 - (i % 4) * 13}%`, height: 11, margin: "10px 8px" }} />
+            ))}
+          </div>
+          <div className="pv-page"><SheetSkeleton /></div>
+          <aside className="pv-inspect"><Working stages={[...STAGES.preview]} /></aside>
         </div>
       )}
 
@@ -243,8 +261,9 @@ export default function PreviewPage() {
 
             <div className="pv-insfoot">
               <Button variant="primary" onClick={download} loading={busy}>
-                Download .docx
+                {busy ? "Building…" : "Download .docx"}
               </Button>
+              {busy && <Working stages={[...STAGES.generate]} className="working-inline" />}
               <p className="pv-insnote">
                 What you are reading is what downloads. The preview and the file run
                 the same chapter functions; the backend test asserts they agree string
@@ -262,6 +281,20 @@ function Block({ b, k }: { b: PreviewBlock; k: string }) {
   switch (b.kind) {
     case "break":
       return <div className="pv-break" aria-hidden />;
+    case "asset":
+      // The visual [●]: an image that has not been supplied is drawn and named,
+      // never silently omitted.
+      return (
+        <figure className="pv-assetframe">
+          <span className="ui-blank" aria-hidden>[●]</span>
+          <figcaption>
+            <b>{b.label}</b>
+            <span>To be supplied by: {b.owner}</span>
+          </figcaption>
+        </figure>
+      );
+    case "assetimage":
+      return <figure className="pv-assetimg"><figcaption>{b.caption || "Image"}</figcaption></figure>;
     case "section":
       return <h2 className="pv-section">{b.text}</h2>;
     case "chapter":

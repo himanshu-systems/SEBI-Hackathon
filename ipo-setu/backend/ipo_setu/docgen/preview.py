@@ -125,6 +125,17 @@ def render(iss: Issuer, *, use_ai_narrative: bool = False) -> dict[str, Any]:
         r.cells[0].bold = True
         return r.cells[0]
 
+    def asset_frame(doc, label, owner, *, height_in=1.5):
+        # The docx puts both lines in one table cell, and cell.text joins paragraphs
+        # with a newline. The preview has to serialise identically or the equivalence
+        # test in tests/preview_matches_docx.py fails — which is the point of it.
+        blocks.append({"kind": "asset", "label": label, "owner": owner})
+        return _Table(1)
+
+    def asset_image(doc, data, caption="", *, width_in=3.0):
+        blocks.append({"kind": "assetimage", "caption": caption})
+        return None
+
     def page_break(doc):
         blocks.append({"kind": "break"})
 
@@ -147,6 +158,7 @@ def render(iss: Issuer, *, use_ai_narrative: bool = False) -> dict[str, Any]:
         "para": para, "footnote": footnote, "heading": heading, "title_bar": title_bar,
         "table": table, "add_group_row": add_group_row, "page_break": page_break,
         "qr_image": qr_image, "_section": _section, "_chapter": _chapter,
+        "asset_frame": asset_frame, "asset_image": asset_image,
         "new_document": _StubDoc,
     }
     if hasattr(P, "merge_row"):

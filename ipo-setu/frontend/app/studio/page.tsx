@@ -6,6 +6,7 @@ import { api, download, fileToBase64, AiStatus, ValidationResult, ExtractionResu
   EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment,
   WorklistResult, WorkTask } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
+import { FirstRun, Term, ReplayExplainers } from "@/components/Explain";
 
 const SEV_COLOR: Record<Severity, string> = {
   RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
@@ -41,6 +42,134 @@ const EV_STATUS_COLOR: Record<string, string> = {
   not_started: "var(--needs)", requested: "var(--amber)",
   received: "var(--green)", not_applicable: "var(--muted)",
 };
+
+/* What each step is, for someone who has never done this. Deliberately not a
+   tooltip: a first-time user does not know there is anything to hover over. */
+const STEP_HELP: { title: string; body: React.ReactNode; next: string }[] = [
+  {
+    title: "Tell us about your company and the money you want to raise",
+    next: "Press “Load demo issuer” to see a filled-in example, or start typing your own details.",
+    body: (
+      <>
+        <p>
+          You are making a <Term word="DRHP">Draft Red Herring Prospectus — the document
+          you file with the exchange before an IPO. “Red herring” means the price is
+          not fixed yet, so it prints as [●] until you set it.</Term>: the document your
+          company files before listing on <Term word="NSE Emerge or BSE SME">The two SME
+          platforms. A smaller company lists here rather than on the main board, under a
+          lighter set of rules — SEBI ICDR Chapter IX.</Term>.
+        </p>
+        <p>
+          Fill in what you know. Anything you leave blank is not a failure — it becomes a
+          question addressed to whoever can answer it, and prints as [●] in the document
+          until then. We never guess a number for you.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "Your to-do list, sorted by who has to do it",
+    next: "Look at “Your team” first — those are the items nobody else can start for you.",
+    body: (
+      <>
+        <p>
+          Everything still missing, turned around to face the person who holds it. Most of it
+          already exists as a document somewhere — you are fetching, not writing.
+        </p>
+        <p>
+          The count can go <em>up</em> as you fill things in. That is correct: once we know
+          your numbers, the checks can ask questions they could not ask before.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "Three years of audited figures",
+    next: "Upload your audited financial statements, or paste the numbers in and skip the upload.",
+    body: (
+      <p>
+        The <Term word="restated">Your audited accounts, re-presented on one consistent basis
+        across all three years so they can be compared. Your statutory auditor produces this
+        and signs it.</Term> figures for the last three financial years. Every rupee figure in
+        the finished document traces back to one of these, so nothing else can be drafted
+        until they are in.
+      </p>
+    ),
+  },
+  {
+    title: "The paperwork behind each statement",
+    next: "Mark anything you already hold as “received” — it is faster than it looks.",
+    body: (
+      <p>
+        A prospectus statement is only as good as the certificate behind it. This tracks 65
+        certificates, consents and agreements against the disclosures they support, and shows
+        which are needed now versus at the <Term word="RHP">The Red Herring Prospectus —
+        the later version, filed once the exchange has given its observations and the price
+        band is set. Some consents are only needed then.</Term> stage later.
+      </p>
+    ),
+  },
+  {
+    title: "What the exchange will pick up on",
+    next: "Work down the red and blue items — green ones need nothing from you.",
+    body: (
+      <>
+        <p>
+          All 57 checks run against what you have entered. Each one names the regulation it
+          comes from, so you can disagree with it.
+        </p>
+        <ul>
+          <li><b>Blocking</b> — you cannot file until this is fixed.</li>
+          <li><b>Needs input</b> — a question, not a mistake. Somebody has to answer it.</li>
+          <li><b>Confirm</b> — correct so far, but verify before filing.</li>
+          <li><b>Passed</b> — nothing to do.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: "The parts a machine can draft",
+    next: "Press “Draft with AI”, then click any figure to see which field it came from.",
+    body: (
+      <>
+        <p>
+          Risk factors and the business description get a first draft. The model is never
+          allowed to write a number: it leaves a marker, and the figure is substituted
+          afterwards from your data.
+        </p>
+        <p>
+          Try <b>Adversarial</b> — it deliberately plants a fake figure so you can watch the
+          audit catch it.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "Build the documents",
+    next: "Generate both, then read the preview before you send anything to your banker.",
+    body: (
+      <p>
+        A full 36-chapter draft prospectus and the shorter <Term word="abridged prospectus">The
+        cut-down version that goes out with the application form. Same facts, a few pages
+        instead of hundreds.</Term>, both built from the same record so they cannot contradict
+        each other.
+      </p>
+    ),
+  },
+  {
+    title: "Sign off, section by section",
+    next: "Approve each section as you read it. The certificate unlocks when nothing is blocking.",
+    body: (
+      <p>
+        Your <Term word="merchant banker">The SEBI-registered Lead Manager who runs the issue
+        and signs the due-diligence certificate. Legally, they file — not you. This tool
+        makes their review faster; it does not replace it.</Term> has to certify this document.
+        This is where you record who checked what, so their review starts from a finished
+        draft rather than a blank one.
+      </p>
+    ),
+  },
+];
 
 export default function Page() {
   const [ai, setAi] = useState<AiStatus | null>(null);
@@ -93,8 +222,15 @@ export default function Page() {
         ))}
       </ol>
 
+      {STEP_HELP[step] && (
+        <FirstRun id={`studio-step-${step}`} title={STEP_HELP[step].title}
+                  next={STEP_HELP[step].next}>
+          {STEP_HELP[step].body}
+        </FirstRun>
+      )}
+
       {err && <div className="card"><div className="err">⚠ {err}
-        <div className="note">Is the backend running? <kbd>uvicorn api:app --port 8471</kbd></div></div></div>}
+        <div className="note">Is the backend running? <kbd>python -m uvicorn api:app --host 127.0.0.1 --port 8471</kbd></div></div></div>}
 
       {step === 0 && <IssuerStep issuer={issuer} setIssuer={setIssuer} guard={guard}
         onNext={() => { markDone(0); setStep(1); }} />}
@@ -110,6 +246,10 @@ export default function Page() {
         onNext={() => { markDone(5); setStep(6); }} />}
       {step === 6 && <GenerateStep issuer={issuer} guard={guard} onDone={() => markDone(6)} />}
       {step === 7 && <ReviewStep issuer={issuer} guard={guard} onCertified={() => markDone(7)} />}
+
+      <p className="studio-foot">
+        <ReplayExplainers ids={STEPS.map((_, i) => `studio-step-${i}`)} />
+      </p>
     </AppShell>
   );
 }

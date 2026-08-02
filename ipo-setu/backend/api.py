@@ -18,6 +18,8 @@ from ipo_setu.model import Issuer, SCHEMA_PATH, fmt_date_long
 from ipo_setu.docgen.dap import build_dap
 from ipo_setu.docgen.prospectus import build_prospectus
 from ipo_setu.docgen import preview as preview_mod
+from ipo_setu import assets as assets_mod
+from ipo_setu import cache
 from ipo_setu.validation.engine import run_all, summary
 from ipo_setu.validation import report
 from ipo_setu.ai.llm import LLM, LLMUnavailable
@@ -64,12 +66,14 @@ def get_demo():
 
 @app.post("/api/evidence")
 def evidence(payload: dict):
-    """The evidence register for an issuer: every certificate, consent, agreement and source
-    document the draft depends on, with applicability resolved and current status."""
-    iss = _issuer(payload)
-    return {"summary": evidence_mod.summary(iss),
-            "parties": evidence_mod.PARTIES,
-            "items": evidence_mod.catalogue_for(iss)}
+    def _run():
+        """The evidence register for an issuer: every certificate, consent, agreement and source
+        document the draft depends on, with applicability resolved and current status."""
+        iss = _issuer(payload)
+        return {"summary": evidence_mod.summary(iss),
+                "parties": evidence_mod.PARTIES,
+                "items": evidence_mod.catalogue_for(iss)}
+    return cache.memo("evidence", payload, _run)
 
 
 @app.get("/api/evidence/catalogue")
@@ -80,9 +84,11 @@ def evidence_catalogue():
 
 @app.post("/api/validate")
 def validate(payload: dict):
-    iss = _issuer(payload)
-    findings = run_all(iss)
-    return {"summary": summary(findings), "findings": [f.to_dict() for f in findings]}
+    def _run():
+        iss = _issuer(payload)
+        findings = run_all(iss)
+        return {"summary": summary(findings), "findings": [f.to_dict() for f in findings]}
+    return cache.memo("validate", payload, _run)
 
 
 @app.post("/api/validate/html", response_class=HTMLResponse)
@@ -107,6 +113,28 @@ def generate_dap(payload: dict, ai: bool = False):
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": f'attachment; filename="{name}-DAP.docx"'})
+
+
+@app.get("/api/cache/stats")
+def cache_stats():
+    """Hit rate for the memoised pure derivations. Exposed so the speed-up can be
+    measured rather than claimed."""
+    return cache.stats()
+
+
+@app.post("/api/assets")
+def assets(payload: dict):
+    def _run():
+        """The visual assets a real SME DRHP carries, and who is supposed to supply each.
+    return cache.memo("assets", payload, _run)
+
+    Measured from the three reference filings: the images cluster in Industry Overview
+    (138), Our Business (75), Management (36) and the cover block (22). The `source`
+    field is the useful part — it separates what we generate from what only the company
+    has, what belongs to an intermediary, and what arrives with the commissioned
+    industry report. Body = full issuer JSON."""
+    iss = _issuer(payload)
+    return assets_mod.to_dict(iss)
 
 
 @app.post("/api/preview/prospectus")
@@ -189,7 +217,7 @@ def get_worklist(payload: dict):
     """The diligence report turned around to face the company: what is still needed, grouped by
     who inside (or around) the company actually holds it, in their language rather than the
     offer document's."""
-    return worklist_mod.build(_issuer(payload))
+    return cache.memo("worklist", payload, lambda: worklist_mod.build(_issuer(payload)))
 
 
 @app.get("/api/blank")
