@@ -78,7 +78,7 @@ NSE Emerge issuer (*Meridian Precision Components*) that is arithmetically consi
 ### With Docker (one command)
 
 ```bash
-docker compose up --build       # then open http://localhost:3471  (API at :8000/docs)
+docker compose up --build       # then open http://localhost:3471  (API at :8471/docs)
 ```
 
 ### Manually (Python 3.10+ and Node 18+)

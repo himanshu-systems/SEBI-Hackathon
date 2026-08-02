@@ -1,17 +1,20 @@
-# IPO Setu — run the whole stack in containers:
+# IPO Setu — the whole stack in one command:
 #
 #   docker compose up --build
 #
-# Then open http://localhost:3471  (the API is at http://localhost:8471/docs).
+# Then open http://localhost:3471   (the API and its docs are at http://localhost:8471/docs)
 #
-# Works with no API key — the AI layer falls back to a deterministic mock.
-# To use a live model, set a key in your shell (or a .env file next to this file),
-# e.g.  ANTHROPIC_API_KEY=sk-ant-...  , AND uncomment that provider's SDK in
+# Works with no API key: the AI layer falls back to a deterministic mock and says so
+# in the header. To use a live model, put a key in a .env file next to this one —
+# e.g. ANTHROPIC_API_KEY=sk-ant-... — AND uncomment that provider's SDK in
 # ipo-setu/backend/requirements.txt before building.
 
 services:
   backend:
     build:
+      # Context is the repo root: the backend reads the shared JSON Schema at
+      # schemas/issuer-data-model.schema.json, which lives outside its own directory.
+      # The root .dockerignore is what keeps that context small.
       context: .
       dockerfile: ipo-setu/backend/Dockerfile
     image: ipo-setu-backend
@@ -32,8 +35,14 @@ services:
       OPENAI_JSON_MODE: "${OPENAI_JSON_MODE:-}"
       GEMINI_THINKING_LEVEL: "${GEMINI_THINKING_LEVEL:-}"
       GEMINI_MIN_OUTPUT_TOKENS: "${GEMINI_MIN_OUTPUT_TOKENS:-}"
+    volumes:
+      # Review sessions are written to disk and keyed by CIN. Without this a
+      # `docker compose down` would silently discard a part-finished sign-off.
+      - review-sessions:/app/ipo-setu/backend/data/reviews
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ai/status')"]
+      # python:slim has neither curl nor wget. Use the interpreter that is there.
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ai/status')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -45,12 +54,22 @@ services:
       context: ./ipo-setu/frontend
       dockerfile: Dockerfile
       args:
-        # The address the user's BROWSER uses to reach the backend (host-published).
-        NEXT_PUBLIC_API_BASE: "${NEXT_PUBLIC_API_BASE:-http://localhost:8471}"
+        # Inlined into the client bundle at BUILD time and used by the visitor's
+        # BROWSER, so it must be the host-published address — never the compose
+        # service name. 127.0.0.1 rather than localhost because localhost resolves
+        # to ::1 first on Windows while the published port answers on IPv4.
+        # Override to serve other machines:
+        #   NEXT_PUBLIC_API_BASE=http://192.168.1.20:8471 docker compose up --build
+        NEXT_PUBLIC_API_BASE: "${NEXT_PUBLIC_API_BASE:-http://127.0.0.1:8471}"
     image: ipo-setu-frontend
     ports:
       - "3471:3000"
     depends_on:
       backend:
+        # Wait until the API actually answers, not merely until the container exists —
+        # the first thing every page does is fetch the issuer.
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  review-sessions:
