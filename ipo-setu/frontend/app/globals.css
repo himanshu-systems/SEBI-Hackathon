@@ -440,6 +440,14 @@ kbd, code {
 }
 
 /* Respect a reduced-motion preference — none of the transitions carry meaning. */
+/* Below the tablet breakpoint a long label wraps instead of overflowing — the page
+   body must never scroll sideways, and truncating a button is worse than two lines. */
+@media (max-width: 767px) {
+  .btn { white-space: normal; height: auto; min-height: 38px; padding-block: 9px; }
+  .btn-sm { min-height: 32px; }
+  .btn-lg { min-height: 46px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
@@ -468,6 +476,7 @@ kbd, code {
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   font: inherit; font-weight: 550; line-height: 1; white-space: nowrap; cursor: pointer;
+  max-width: 100%;
   border-radius: var(--r-control); border: 1px solid transparent;
   transition: background var(--t-micro) var(--ease), border-color var(--t-micro) var(--ease),
               color var(--t-micro) var(--ease), transform var(--t-micro) var(--ease);
@@ -608,6 +617,14 @@ textarea.ui-input { height: auto; min-height: 92px; padding: var(--s-2) var(--s-
 
 /* Nothing that carries meaning animates; skeletons and spinners carry none, so they
    are the only things this rule needs to stop. */
+/* Below the tablet breakpoint a long label wraps instead of overflowing — the page
+   body must never scroll sideways, and truncating a button is worse than two lines. */
+@media (max-width: 767px) {
+  .btn { white-space: normal; height: auto; min-height: 38px; padding-block: 9px; }
+  .btn-sm { min-height: 32px; }
+  .btn-lg { min-height: 46px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .001ms !important; animation-iteration-count: 1 !important;

@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, Response
 from ipo_setu.model import Issuer, SCHEMA_PATH, fmt_date_long
 from ipo_setu.docgen.dap import build_dap
 from ipo_setu.docgen.prospectus import build_prospectus
+from ipo_setu.docgen import preview as preview_mod
 from ipo_setu.validation.engine import run_all, summary
 from ipo_setu.validation import report
 from ipo_setu.ai.llm import LLM, LLMUnavailable
@@ -106,6 +107,18 @@ def generate_dap(payload: dict, ai: bool = False):
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": f'attachment; filename="{name}-DAP.docx"'})
+
+
+@app.post("/api/preview/prospectus")
+def preview_prospectus(payload: dict, ai: bool = False):
+    """The prospectus as structured blocks, for on-screen reading.
+
+    This runs the same chapter functions as /api/generate/prospectus against a
+    recording sink instead of a .docx writer, so the preview cannot drift from the
+    file you download. tests/preview_matches_docx.py asserts the two agree string
+    for string, in document order. Body = full issuer JSON."""
+    iss = _issuer(payload)
+    return preview_mod.render(iss, use_ai_narrative=ai)
 
 
 @app.post("/api/generate/prospectus")

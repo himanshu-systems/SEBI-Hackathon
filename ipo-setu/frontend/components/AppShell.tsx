@@ -13,6 +13,9 @@ import "./shell.css";
 
 export const SHELL_NAV = [
   { href: "/dashboard", icon: "◧", label: "Overview" },
+  { href: "/findings", icon: "≡", label: "Findings" },
+  { href: "/documents", icon: "◫", label: "Documents" },
+  { href: "/preview", icon: "▧", label: "Preview" },
   { href: "/studio", icon: "▤", label: "The studio" },
 ] as const;
 

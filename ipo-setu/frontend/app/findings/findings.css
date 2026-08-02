@@ -1,0 +1,143 @@
+/* ============================================================================
+   Enterprise data table.  Spec: docs/DESIGN-SYSTEM.md §5, §8
+   Sticky header, fixed row height (required for windowing), horizontal scroll
+   contained inside the card so the page body never scrolls sideways.
+   ========================================================================== */
+
+.fd {
+  border: 1px solid var(--line); border-radius: var(--r-card);
+  background: var(--panel); overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ toolbar */
+.fd-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line);
+}
+.fd-search { flex: 1 1 260px; min-width: 200px; }
+.fd-cat { width: auto; min-width: 170px; flex: none; cursor: pointer; }
+
+.fd-bulk {
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--accent-edge);
+  background: var(--accent-tint); font-size: var(--fs-sm); color: var(--ink);
+}
+.fd-bulk b { font-variant-numeric: tabular-nums; }
+.fd-bulk .btn { margin-left: 0; }
+.fd-bulk .btn:first-of-type { margin-left: auto; }
+
+/* --------------------------------------------------------- column geometry */
+/* One grid template shared by the header and every row, so they cannot drift. */
+.fd-tablehead, .fd-row {
+  display: grid;
+  grid-template-columns: 40px 108px 74px minmax(0, 1fr) 150px;
+  gap: var(--s-3); align-items: center;
+  padding-inline: var(--s-4);
+}
+
+.fd-tablehead {
+  position: sticky; top: 0; z-index: 2;
+  height: 38px; border-bottom: 1px solid var(--line);
+  background: var(--panel2);
+}
+.fd-th {
+  display: flex; align-items: center; gap: 5px;
+  padding: 0; border: 0; background: none; cursor: pointer; font: inherit;
+  font-size: var(--fs-micro); font-weight: 600; letter-spacing: var(--tr-micro);
+  text-transform: uppercase; color: var(--muted); text-align: left;
+  transition: color var(--t-micro) var(--ease);
+}
+.fd-th:hover { color: var(--ink); }
+.fd-sortmark { opacity: .55; font-size: 10px; }
+
+.fd-pick { display: grid; place-items: center; }
+.fd-pick input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+
+/* ------------------------------------------------------------- scroll body */
+.fd-scroll { height: min(560px, 60vh); overflow: auto; position: relative; }
+/* The spacer holds the full scroll height for every row; only the window renders. */
+.fd-spacer { position: relative; }
+.fd-window { position: absolute; inset-inline: 0; top: 0; will-change: transform; }
+
+.fd-row {
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 3px 0 0 var(--tone);
+  transition: background var(--t-micro) var(--ease);
+}
+.fd-row:hover { background: var(--hover-wash); }
+
+.fd-sev {
+  font-family: var(--font-code); font-size: var(--fs-micro); font-weight: 600;
+  letter-spacing: var(--tr-micro); color: var(--tone); white-space: nowrap;
+}
+.fd-rid {
+  font-family: var(--font-code); font-size: var(--fs-caption); color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.fd-title {
+  display: block; min-width: 0; padding: 0; border: 0; background: none;
+  font: inherit; text-align: left; cursor: pointer; color: inherit;
+}
+.fd-titletext {
+  display: block; font-size: var(--fs-sm); color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* The message, truncated to one line. The full text and the untruncated citation
+   are one click away in the detail panel. */
+.fd-cite {
+  display: block; margin-top: 2px;
+  font-size: var(--fs-micro); color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fd-title:hover .fd-titletext { color: var(--accent); }
+.fd-cat-cell {
+  font-size: var(--fs-caption); color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- footer */
+.fd-foot {
+  padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line);
+  font-size: var(--fs-caption); color: var(--muted); background: var(--panel2);
+}
+.fd-foot b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.fd-footnote { opacity: .8; }
+
+/* ---------------------------------------------------------------- detail */
+.fd-detail { padding: var(--s-4); border-top: 1px solid var(--line); background: var(--panel2); }
+.fd-detailhead {
+  display: flex; align-items: baseline; gap: var(--s-3); flex-wrap: wrap;
+  margin-bottom: var(--s-3);
+}
+.fd-detailhead b { font-size: var(--fs-body); color: var(--ink); }
+.fd-detailhead .btn { margin-left: auto; }
+.fd-detailmsg {
+  margin: 0; font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--ink-2);
+  max-width: var(--measure);
+}
+.fd-fields { margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fd-fieldslabel {
+  font-size: var(--fs-micro); font-weight: 600; letter-spacing: var(--tr-micro);
+  text-transform: uppercase; color: var(--muted); margin-right: 2px;
+}
+.fd-fields code {
+  font-family: var(--font-code); font-size: var(--fs-micro); color: var(--ink-2);
+  background: var(--panel3); border: 1px solid var(--line);
+  border-radius: 4px; padding: 1px 6px;
+}
+
+/* ------------------------------------------------------------ responsive */
+@media (max-width: 1023px) {
+  .fd-tablehead, .fd-row { grid-template-columns: 40px 100px minmax(0, 1fr) 130px; }
+  .fd-c-rid { display: none; }
+}
+@media (max-width: 767px) {
+  .fd-tablehead, .fd-row { grid-template-columns: 40px 92px minmax(0, 1fr); }
+  /* WCAG 2.5.8: 24x24 is the floor for a touch target. */
+  .fd-pick input { width: 24px; height: 24px; }
+  .fd-tablehead { height: 44px; }
+  .fd-th { min-height: 24px; }
+  .fd-c-cat { display: none; }
+  .fd-bar { gap: var(--s-2); }
+  .fd-cat { width: 100%; }
+}

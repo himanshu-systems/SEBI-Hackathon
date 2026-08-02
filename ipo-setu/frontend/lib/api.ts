@@ -104,6 +104,18 @@ export interface WorklistResult {
              yourTeam: number; outsideParties: number };
   groups: WorkGroup[];
 }
+export type PreviewBlock =
+  | { kind: "section"; text: string }
+  | { kind: "chapter"; num: number | null; text: string; raw: string }
+  | { kind: "heading"; text: string; size: number }
+  | { kind: "bar"; text: string }
+  | { kind: "para"; text: string; bold: boolean; italic: boolean; align: string; size: number }
+  | { kind: "note"; text: string; italic: boolean }
+  | { kind: "table"; headers: string[]; rows: string[][] }
+  | { kind: "break" };
+export interface PreviewOutline { at: number; level: 0 | 1; num: number | null; title: string }
+export interface PreviewResult { blocks: PreviewBlock[]; chapters: PreviewOutline[] }
+
 export interface EvidenceResult {
   summary: EvidenceSummary; parties: Record<string, string>; items: EvidenceItem[];
 }
@@ -151,6 +163,12 @@ export const api = {
     if (!r.ok) throw new Error(await r.text());
     return r.blob();
   },
+  /** The prospectus as structured blocks. Same chapter functions as
+   *  generateProspectus, recorded instead of written — see backend
+   *  tests/preview_matches_docx.py, which asserts the two agree string for string. */
+  previewProspectus: (issuer: any, ai = false) =>
+    j<PreviewResult>("/api/preview/prospectus" + (ai ? "?ai=true" : ""),
+      { method: "POST", body: JSON.stringify(issuer) }),
   reviewInit: (issuer: any) =>
     j<ReviewSession>("/api/review/init", { method: "POST", body: JSON.stringify(issuer) }),
   reviewSection: (sid: string, sectionId: string, body: { status?: ReviewStatus; comment?: string; actor?: string }) =>
