@@ -1,5 +1,5 @@
 // Typed client for the IPO Setu FastAPI backend.
-const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
+const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8471";
 
 export type Severity = "RED" | "NEEDS_INPUT" | "AMBER" | "GREEN" | "INFO";
 export interface Finding {

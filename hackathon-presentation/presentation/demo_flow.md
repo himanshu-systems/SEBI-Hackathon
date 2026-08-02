@@ -1,9 +1,9 @@
 # Live Demo Flow (≈ 2 minutes, cue from Slide 10)
 
 Keep it tight. Rehearse once so it never stalls. Runs with **no API key** (mock), so it never depends on
-the network. Backend `uvicorn api:app --port 8000`; frontend `npm run dev` → localhost:3000.
+the network. Backend `uvicorn api:app --port 8471`; frontend `npm run dev` → localhost:3471.
 
-**Pre-flight (before you present):** both servers up; browser on `localhost:3000`; demo issuer ready.
+**Pre-flight (before you present):** both servers up; browser on `localhost:3471`; demo issuer ready.
 
 1. **Load demo issuer** (5s) — click "Load demo issuer (Meridian Precision Components)".
    *Say:* "One data model — entered once."

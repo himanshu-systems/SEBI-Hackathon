@@ -23,8 +23,8 @@ cd SEBI-Hackathon
 docker compose up --build
 ```
 
-Wait for both images to build, then open **http://localhost:3000** (the API is at
-http://localhost:8000/docs). Stop with `Ctrl+C`, or remove the containers with `docker compose down`.
+Wait for both images to build, then open **http://localhost:3471** (the API is at
+http://localhost:8471/docs). Stop with `Ctrl+C`, or remove the containers with `docker compose down`.
 
 - No API key needed — the AI runs on the built-in mock.
 - To use a live model, set a key in your shell first (e.g. `export ANTHROPIC_API_KEY=sk-ant-...`),
@@ -75,7 +75,7 @@ cd ipo-setu\backend
 python -m venv .venv                 # optional but recommended: an isolated environment
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m uvicorn api:app --port 8000
+python -m uvicorn api:app --port 8471
 ```
 
 **macOS / Linux:**
@@ -84,11 +84,11 @@ cd ipo-setu/backend
 python3 -m venv .venv                # optional but recommended
 source .venv/bin/activate
 pip install -r requirements.txt
-python -m uvicorn api:app --port 8000
+python -m uvicorn api:app --port 8471
 ```
 
-You should see `Uvicorn running on http://127.0.0.1:8000`. Leave this terminal open.
-Quick check — open http://localhost:8000/docs to see the interactive API.
+You should see `Uvicorn running on http://127.0.0.1:8471`. Leave this terminal open.
+Quick check — open http://localhost:8471/docs to see the interactive API.
 
 ---
 
@@ -102,10 +102,10 @@ npm install                          # first time only (downloads packages)
 npm run dev
 ```
 
-When it prints `Ready`, open **http://localhost:3000** in your browser.
+When it prints `Ready`, open **http://localhost:3471** in your browser.
 
 > If the backend is on a different port than 8000, point the frontend at it:
-> `NEXT_PUBLIC_API_BASE=http://localhost:8000 npm run dev`
+> `NEXT_PUBLIC_API_BASE=http://localhost:8471 npm run dev`
 
 ---
 
@@ -199,7 +199,7 @@ node e2e.js                     # drives all 6 steps headless; screenshots in e2
 | **"Is the backend running?"** error in the app | Start the backend (step 3). It must be running for the wizard to load data. |
 | Wizard loads but **"Load demo" does nothing** | The backend is on a different port — start the frontend with `NEXT_PUBLIC_API_BASE=http://localhost:<port> npm run dev`. |
 | `python` not found (Windows) | Reinstall Python with *"Add to PATH"* ticked, or use `py` instead of `python`. |
-| Port **3000 or 8000 already in use** | Use another port: `npm run dev -- --port 3001`, or `uvicorn api:app --port 8001` (then set `NEXT_PUBLIC_API_BASE` to match). |
+| Port **3471 or 8471 already in use** | Use another port: `npm run dev -- --port 3472`, or `uvicorn api:app --port 8472` (then set `NEXT_PUBLIC_API_BASE` to match). |
 | **PDF download / conversion fails** | DOCX→PDF needs Microsoft Word installed (via `docx2pdf`). The `.docx` itself always works without Word. |
 | Uploaded a **scanned PDF** and extraction is empty | Only PDFs with a real text layer are supported (no OCR). Paste the text instead. |
 | `next build` crashes with `EPERM` on Windows | Known Next.js + Windows quirk at build teardown — it doesn't affect development. Use `npm run dev` to run the app. |
@@ -211,8 +211,8 @@ node e2e.js                     # drives all 6 steps headless; screenshots in e2
 ```
 SEBI-Hackathon/
 └── ipo-setu/
-    ├── backend/     ← Terminal 1:  python -m uvicorn api:app --port 8000   (http://localhost:8000)
-    └── frontend/    ← Terminal 2:  npm run dev                             (http://localhost:3000)
+    ├── backend/     ← Terminal 1:  python -m uvicorn api:app --port 8471   (http://localhost:8471)
+    └── frontend/    ← Terminal 2:  npm run dev                             (http://localhost:3471)
 ```
 
-That's it — backend in one terminal, frontend in another, browser at `localhost:3000`.
+That's it — backend in one terminal, frontend in another, browser at `localhost:3471`.

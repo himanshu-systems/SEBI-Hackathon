@@ -2,7 +2,7 @@
 #
 #   docker compose up --build
 #
-# Then open http://localhost:3000  (the API is at http://localhost:8000/docs).
+# Then open http://localhost:3471  (the API is at http://localhost:8471/docs).
 #
 # Works with no API key — the AI layer falls back to a deterministic mock.
 # To use a live model, set a key in your shell (or a .env file next to this file),
@@ -16,7 +16,7 @@ services:
       dockerfile: ipo-setu/backend/Dockerfile
     image: ipo-setu-backend
     ports:
-      - "8000:8000"
+      - "8471:8000"
     environment:
       # Passed through from your shell / .env; empty ⇒ mock provider (no key needed).
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
@@ -38,10 +38,10 @@ services:
       dockerfile: Dockerfile
       args:
         # The address the user's BROWSER uses to reach the backend (host-published).
-        NEXT_PUBLIC_API_BASE: "${NEXT_PUBLIC_API_BASE:-http://localhost:8000}"
+        NEXT_PUBLIC_API_BASE: "${NEXT_PUBLIC_API_BASE:-http://localhost:8471}"
     image: ipo-setu-frontend
     ports:
-      - "3000:3000"
+      - "3471:3000"
     depends_on:
       backend:
         condition: service_healthy

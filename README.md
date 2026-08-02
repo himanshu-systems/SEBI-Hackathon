@@ -78,7 +78,7 @@ NSE Emerge issuer (*Meridian Precision Components*) that is arithmetically consi
 ### With Docker (one command)
 
 ```bash
-docker compose up --build       # then open http://localhost:3000  (API at :8000/docs)
+docker compose up --build       # then open http://localhost:3471  (API at :8000/docs)
 ```
 
 ### Manually (Python 3.10+ and Node 18+)
@@ -87,12 +87,12 @@ docker compose up --build       # then open http://localhost:3000  (API at :8000
 # Backend  (Python 3.10+)
 cd ipo-setu/backend
 pip install python-docx qrcode jsonschema fastapi uvicorn pypdf docx2pdf  # docx2pdf needs MS Word (optional, for PDF)
-uvicorn api:app --port 8000
+uvicorn api:app --port 8471
 
 # Frontend  (Node 18+)
 cd ipo-setu/frontend
 npm install
-npm run dev            # http://localhost:3000
+npm run dev            # http://localhost:3471
 ```
 
 Optional — for the *live* AI (the demo works without it): export any one of `ANTHROPIC_API_KEY`,

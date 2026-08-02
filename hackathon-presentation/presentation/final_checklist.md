@@ -15,7 +15,7 @@
 ## On the venue laptop
 - [ ] Copy `IPO-Setu.pptx` **and** `IPO-Setu.pdf` (present from PDF if fonts shift — Segoe UI is standard on Windows).
 - [ ] Test the projector aspect ratio (deck is 16:9).
-- [ ] Backend + frontend running locally *before* you walk up; browser pre-loaded on `localhost:3000`.
+- [ ] Backend + frontend running locally *before* you walk up; browser pre-loaded on `localhost:3471`.
 - [ ] Have `ipo-setu/backend/out/` open with the generated `.docx`/`.pdf` as a demo fallback.
 
 ## Delivery

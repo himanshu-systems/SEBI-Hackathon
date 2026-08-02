@@ -10,12 +10,12 @@ the demo never depends on the network.
 # Terminal 1 — backend
 cd ipo-setu/backend
 pip install python-docx qrcode jsonschema fastapi uvicorn pypdf docx2pdf
-uvicorn api:app --port 8000
+uvicorn api:app --port 8471
 
 # Terminal 2 — frontend
 cd ipo-setu/frontend
 npm install
-npm run dev            # http://localhost:3000
+npm run dev            # http://localhost:3471
 ```
 
 Optional, for the *live* AI (not needed for the demo): export any one of `ANTHROPIC_API_KEY`,

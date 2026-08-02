@@ -73,7 +73,7 @@ One canonical Issuer Data Model is the single source of truth. Extraction popula
 
 ```bash
 # Docker (one command)
-docker compose up --build            # → http://localhost:3000
+docker compose up --build            # → http://localhost:3471
 
 # or manually — see GETTING-STARTED.md
 ```

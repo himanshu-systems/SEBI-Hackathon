@@ -66,7 +66,7 @@ export default function Page() {
         </div>
         {ai && (
           <span className={"badge " + (ai.live ? "live" : "mock")}>
-            AI: {ai.provider}{ai.live ? ` · ${ai.model}` : " (mock)"}
+            AI: {ai.live ? `${ai.provider} · ${ai.model}` : "offline mock"}
           </span>
         )}
       </div>
@@ -1055,7 +1055,8 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
       {res && (
         <>
           <div style={{ marginTop: 16 }}>
-            <span className="verdict" style={{ background: vColor! }}>{res.summary.verdict}</span>
+            <div className="verdict" style={{ color: vColor!, borderColor: vColor! + "66",
+                 background: vColor! + "14" }}>{res.summary.verdict}</div>
           </div>
           <div className="tiles">
             {(["RED", "NEEDS_INPUT", "AMBER", "GREEN", "INFO"] as Severity[]).map((s) => (
