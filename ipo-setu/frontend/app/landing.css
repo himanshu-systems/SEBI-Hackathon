@@ -1,0 +1,287 @@
+/* ============================================================================
+   Landing surface.  Specification: docs/DESIGN-SYSTEM.md §5 (grid), §4 (rhythm)
+   Container 1200 / 12 col / 24 gutter. Section rhythm 96–128.
+   ========================================================================== */
+
+.lp { --lp-w: 1200px; }
+.lp-wrap { max-width: var(--lp-w); margin: 0 auto; padding-inline: var(--s-6); }
+.lp section { scroll-margin-top: 88px; }
+
+.lp-sec { padding-block: var(--s-24); }
+.lp-sec + .lp-sec { border-top: 1px solid var(--line); }
+.lp-sec.tight { padding-block: var(--s-16); }
+
+/* eyebrow / heading / lede — one rhythm reused by every section */
+.lp-eyebrow {
+  font-size: var(--fs-micro); line-height: var(--lh-micro); font-weight: 600;
+  letter-spacing: var(--tr-micro); text-transform: uppercase; color: var(--accent);
+  margin: 0 0 var(--s-3);
+}
+.lp-h2 {
+  margin: 0; font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: 600;
+  letter-spacing: var(--tr-h2); color: var(--ink); text-wrap: balance;
+}
+.lp-lede {
+  margin: var(--s-3) 0 0; max-width: var(--measure);
+  font-size: var(--fs-lg); line-height: var(--lh-lg); color: var(--ink-2);
+}
+.lp-sechead { margin-bottom: var(--s-12); }
+
+/* ------------------------------------------------------------------ nav ---- */
+.lp-nav {
+  position: sticky; top: 0; z-index: 50;
+  background: color-mix(in srgb, var(--canvas) 82%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--t-std) var(--ease), background var(--t-std) var(--ease);
+}
+.lp-nav[data-stuck="true"] { border-bottom-color: var(--line); }
+.lp-navin {
+  max-width: var(--lp-w); margin: 0 auto; padding: var(--s-3) var(--s-6);
+  display: flex; align-items: center; gap: var(--s-6);
+}
+.lp-brand {
+  display: flex; align-items: center; gap: var(--s-3);
+  font-weight: 650; font-size: var(--fs-lg); color: var(--ink); text-decoration: none;
+}
+.lp-mark {
+  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), var(--violet));
+  color: #fff; font-size: 15px; font-weight: 700; flex: none;
+}
+.lp-navlinks { display: flex; gap: var(--s-1); margin-left: var(--s-6); }
+.lp-navlinks a {
+  padding: 6px 10px; border-radius: var(--r-control); text-decoration: none;
+  font-size: var(--fs-sm); color: var(--ink-2);
+  transition: color var(--t-micro) var(--ease), background var(--t-micro) var(--ease);
+}
+.lp-navlinks a:hover { color: var(--ink); background: var(--hover-wash); }
+.lp-navcta { margin-left: auto; display: flex; align-items: center; gap: var(--s-2); }
+
+/* ----------------------------------------------------------------- hero ---- */
+.lp-hero { padding-block: var(--s-24) var(--s-16); position: relative; overflow: hidden; }
+/* One restrained field of colour behind the hero. Not glassmorphism, not a mesh
+   gradient — a single soft accent wash so the fold has depth without decoration. */
+.lp-hero::before {
+  content: ""; position: absolute; top: -300px; left: 26%; translate: -50% 0;
+  width: 1100px; height: 760px; pointer-events: none; z-index: 0;
+  background: radial-gradient(50% 50% at 50% 50%,
+    color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%);
+}
+.lp-heroin { position: relative; z-index: 1; }
+.lp-h1 {
+  margin: var(--s-4) 0 0; max-width: 17ch;
+  font-size: var(--fs-display); line-height: var(--lh-display); font-weight: 600;
+  letter-spacing: var(--tr-display); color: var(--ink); text-wrap: balance;
+}
+.lp-herosub {
+  margin: var(--s-6) 0 0; max-width: 62ch;
+  font-size: var(--fs-lg); line-height: var(--lh-lg); color: var(--ink-2);
+}
+.lp-heroctas { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-8); }
+
+/* proof strip — real counts, each one a link to where it is enforced */
+.lp-proof {
+  display: flex; flex-wrap: wrap; gap: var(--s-8);
+  margin-top: var(--s-12); padding-top: var(--s-6); border-top: 1px solid var(--line);
+}
+.lp-proof dt {
+  font-size: var(--fs-h1); line-height: var(--lh-h1); font-weight: 600;
+  letter-spacing: var(--tr-h1); color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.lp-proof dd { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--muted); max-width: 22ch; }
+
+/* --------------------------------------------------- hero specimen panel --- */
+/* Not a screenshot: the real components, rendered. What you see is what ships. */
+.lp-specimen {
+  margin-top: var(--s-16); border: 1px solid var(--line); border-radius: var(--r-modal);
+  background: var(--panel); box-shadow: var(--e3); overflow: hidden;
+}
+.lp-specbar {
+  display: flex; align-items: center; gap: var(--s-2);
+  padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--line);
+  background: var(--panel2);
+}
+.lp-specdot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+.lp-specttl {
+  margin-left: var(--s-2); font-family: var(--font-code);
+  font-size: var(--fs-caption); color: var(--muted);
+}
+.lp-specbody { padding: var(--s-6); display: grid; gap: var(--s-3); }
+
+.lp-finding {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3);
+  padding: var(--s-3) var(--s-4); border-radius: var(--r-control);
+  border: 1px solid var(--tone-edge); background: var(--tone-tint);
+  border-left-width: 3px;
+}
+.lp-findsev {
+  font-family: var(--font-code); font-size: var(--fs-micro); font-weight: 600;
+  letter-spacing: var(--tr-micro); color: var(--tone); padding-top: 3px; white-space: nowrap;
+}
+.lp-findttl { font-size: var(--fs-sm); font-weight: 550; color: var(--ink); }
+.lp-findmsg { margin: 3px 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.lp-findrid {
+  font-family: var(--font-code); font-size: var(--fs-micro); color: var(--muted);
+  float: right; margin-left: var(--s-3);
+}
+
+/* ------------------------------------------------------------ generic grids */
+.lp-grid { display: grid; gap: var(--s-6); }
+.lp-g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lp-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lp-g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.lp-feat {
+  padding: var(--s-6); border: 1px solid var(--line); border-radius: var(--r-card);
+  background: var(--panel);
+  transition: border-color var(--t-std) var(--ease), transform var(--t-std) var(--ease);
+}
+.lp-feat:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.lp-featicon {
+  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--accent-tint); border: 1px solid var(--accent-edge);
+  color: var(--accent); font-size: 16px; margin-bottom: var(--s-4);
+}
+.lp-feat h3 {
+  margin: 0 0 6px; font-size: var(--fs-lg); font-weight: 600; letter-spacing: var(--tr-h3);
+}
+.lp-feat p { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); }
+
+/* ---------------------------------------------------------- how it works --- */
+.lp-steps { display: grid; gap: 0; counter-reset: st; }
+.lp-step {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--s-4);
+  padding: var(--s-4) 0; border-top: 1px solid var(--line);
+}
+.lp-step:last-child { border-bottom: 1px solid var(--line); }
+.lp-stepn {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel2); border: 1px solid var(--line);
+  font-size: var(--fs-caption); font-weight: 650; color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.lp-step h3 { margin: 4px 0 0; font-size: var(--fs-body); font-weight: 600; }
+.lp-step p { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--muted); max-width: 74ch; }
+.lp-stepwho {
+  font-family: var(--font-code); font-size: var(--fs-micro); letter-spacing: var(--tr-micro);
+  text-transform: uppercase; color: var(--accent);
+}
+
+/* ------------------------------------------------- numeric-audit exhibit --- */
+.lp-audit {
+  display: grid; gap: var(--s-6); align-items: start;
+  /* minmax(0,…) not 1fr: an auto min-width would let the <pre> widen the track and
+     push the page into a horizontal scroll instead of scrolling inside itself. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lp-code {
+  font-family: var(--font-code); font-size: var(--fs-sm); line-height: 1.7;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-card);
+  padding: var(--s-4); overflow-x: auto; color: var(--ink-2); margin: 0;
+}
+/* The app-wide `code` rule gives inline code a chip background. Inside a <pre> that
+   fragments into one box per line-box, so it has to be undone here. */
+.lp-code code {
+  display: block; background: none; border: 0; padding: 0;
+  font: inherit; color: inherit;
+}
+.lp-code .tok { color: var(--needs); background: var(--needs-tint); border-radius: 3px; padding: 0 3px; }
+.lp-code .ok  { color: var(--green); }
+.lp-code .no  { color: var(--red); }
+.lp-code .cm  { color: var(--muted); }
+
+/* ---------------------------------------------------------------- ledger --- */
+/* Two-column definition rows: used for compliance families and the evidence register. */
+.lp-ledger { border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.lp-lrow {
+  display: grid; grid-template-columns: 92px 1fr auto; gap: var(--s-4); align-items: baseline;
+  padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line); background: var(--panel);
+}
+.lp-lrow:first-child { border-top: 0; }
+.lp-lrow:hover { background: var(--panel2); }
+.lp-lkey {
+  font-family: var(--font-code); font-size: var(--fs-caption); font-weight: 600;
+  color: var(--accent);
+}
+.lp-lval { font-size: var(--fs-sm); color: var(--ink-2); }
+.lp-lval b { color: var(--ink); font-weight: 600; }
+.lp-lnum {
+  font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------- FAQ --- */
+.lp-faq { border-top: 1px solid var(--line); }
+.lp-faq details { border-bottom: 1px solid var(--line); }
+.lp-faq summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-4);
+  padding: var(--s-4) 0; cursor: pointer; list-style: none;
+  font-size: var(--fs-body); font-weight: 550; color: var(--ink);
+}
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq summary::after {
+  content: "+"; font-size: 18px; color: var(--muted); flex: none;
+  transition: transform var(--t-std) var(--ease);
+}
+.lp-faq details[open] summary::after { transform: rotate(45deg); }
+.lp-faq details > div {
+  padding-bottom: var(--s-4); font-size: var(--fs-sm); line-height: var(--lh-body);
+  color: var(--ink-2); max-width: var(--measure);
+}
+
+/* ------------------------------------------------------------------ note --- */
+/* Used wherever the page states a limit on itself. Honesty gets a visual home. */
+.lp-note {
+  display: flex; gap: var(--s-3); padding: var(--s-4);
+  border: 1px dashed var(--needs-edge); background: var(--needs-tint);
+  border-radius: var(--r-card); font-size: var(--fs-sm); color: var(--ink-2);
+  max-width: var(--measure);
+}
+.lp-note b { color: var(--needs); }
+
+/* ------------------------------------------------------------------- CTA --- */
+.lp-cta { text-align: center; padding-block: var(--s-24); }
+.lp-cta .lp-h2 { margin-inline: auto; max-width: 22ch; }
+.lp-cta .lp-lede { margin-inline: auto; }
+.lp-ctarow { display: flex; justify-content: center; gap: var(--s-3); margin-top: var(--s-8); }
+
+/* ---------------------------------------------------------------- footer --- */
+.lp-foot { border-top: 1px solid var(--line); padding-block: var(--s-12) var(--s-8); }
+.lp-footgrid {
+  display: grid; gap: var(--s-8);
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+}
+.lp-foot h4 {
+  margin: 0 0 var(--s-3); font-size: var(--fs-micro); font-weight: 600;
+  letter-spacing: var(--tr-micro); text-transform: uppercase; color: var(--muted);
+}
+.lp-foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lp-foot a { font-size: var(--fs-sm); color: var(--ink-2); text-decoration: none; }
+.lp-foot a:hover { color: var(--ink); text-decoration: underline; }
+.lp-footnote {
+  margin-top: var(--s-12); padding-top: var(--s-6); border-top: 1px solid var(--line);
+  font-size: var(--fs-caption); color: var(--muted); max-width: 92ch;
+}
+
+/* ------------------------------------------------------------ responsive --- */
+@media (max-width: 1023px) {
+  .lp-g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-audit { grid-template-columns: minmax(0, 1fr); }
+  .lp-footgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .lp-navlinks { display: none; }
+  .lp-h1 { font-size: var(--fs-h1); line-height: var(--lh-h1); letter-spacing: var(--tr-h1); }
+  .lp-sec { padding-block: var(--s-16); }
+  .lp-hero { padding-block: var(--s-16) var(--s-12); }
+  .lp-g4, .lp-g3, .lp-g2 { grid-template-columns: minmax(0, 1fr); }
+  .lp-proof { gap: var(--s-6); }
+  .lp-proof dt { font-size: var(--fs-h2); line-height: var(--lh-h2); }
+  .lp-lrow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  /* the <a> wrapping each Button is the flex item, so it has to stretch too */
+  .lp-heroctas > a, .lp-ctarow > a { display: block; width: 100%; }
+  .lp-heroctas .btn, .lp-ctarow .btn { width: 100%; }
+  .lp-ctarow { flex-direction: column; }
+}

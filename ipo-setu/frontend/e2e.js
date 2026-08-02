@@ -1,7 +1,8 @@
 // Headless click-through of the full IPO Setu wizard — verifies every step renders
 // and no client-side runtime errors occur. Run: node e2e.js  (backend + dev server up).
 const { chromium } = require("playwright");
-const BASE = process.env.APP_URL || "http://localhost:3471";
+// the wizard now lives at /studio; / is the landing page
+const BASE = process.env.APP_URL || "http://localhost:3471/studio";
 const OUT = process.env.OUT || "e2e-shots";
 const fs = require("fs");
 fs.mkdirSync(OUT, { recursive: true });
