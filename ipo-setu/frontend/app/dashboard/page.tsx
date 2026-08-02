@@ -4,8 +4,7 @@ import Link from "next/link";
 import { api, Severity, ValidationResult, WorklistResult, EvidenceResult, AiStatus }
   from "@/lib/api";
 import { Card, Stat, Badge, Button, Empty, Skeleton, Tone } from "@/components/ui";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import "./shell.css";
+import { AppShell } from "@/components/AppShell";
 
 /* ---------------------------------------------------------------------------
    Every tile on this page is computed from a live backend response — the
@@ -26,11 +25,6 @@ const CAT_LABEL: Record<string, string> = {
   ADVISORY: "Advisory",
 };
 const SEV_ORDER: Severity[] = ["RED", "NEEDS_INPUT", "AMBER", "INFO", "GREEN"];
-
-const NAV = [
-  { href: "/dashboard", icon: "◧", label: "Overview" },
-  { href: "/studio", icon: "▤", label: "The studio" },
-] as const;
 
 export default function Dashboard() {
   const [ai, setAi] = useState<AiStatus | null>(null);
@@ -119,46 +113,19 @@ export default function Dashboard() {
   const loading = !val && !err;
 
   return (
-    <div className="sh">
-      <aside className="sh-side">
-        <Link href="/" className="sh-brand">
-          <span className="sh-mark" aria-hidden>इ</span><span>IPO Setu</span>
-        </Link>
-        <div className="sh-navlabel">Workspace</div>
-        <nav className="sh-nav" aria-label="Sections">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href}
-                  aria-current={n.href === "/dashboard" ? "page" : undefined}>
-              <span className="sh-navicon" aria-hidden>{n.icon}</span>
-              <span>{n.label}</span>
-              {n.href === "/dashboard" && work && (
-                <span className="sh-navcount">{work.summary.total}</span>
-              )}
-            </Link>
-          ))}
-        </nav>
-        <div className="sh-sidefoot"><ThemeToggle /></div>
-      </aside>
-
-      <div className="sh-main">
-        <a className="skiplink" href="#dash-main">Skip to content</a>
-        <header className="sh-top">
-          <span className="sh-crumb">
-            <b>{issuerName || "Loading…"}</b>
-            {issuerName && " · demo issuer"}
-          </span>
-          <div className="sh-topright">
-            <button className="sh-search" onClick={() => setPalette(true)}>
-              <span aria-hidden>⌕</span> Search findings
-              <span className="sh-kbd">⌘K</span>
-            </button>
-            {ai && <Badge tone={ai.live ? "green" : "amber"} dot>
-              {ai.live ? `${ai.provider}` : "AI offline"}
-            </Badge>}
-          </div>
-        </header>
-
-        <main className="sh-body" id="dash-main">
+    <AppShell
+      current="/dashboard" mainId="dash-main" openTasks={work?.summary.total}
+      crumb={<><b>{issuerName || "Loading…"}</b>{issuerName && " · demo issuer"}</>}
+      badge={ai && <Badge tone={ai.live ? "green" : "amber"} dot>
+        {ai.live ? ai.provider : "AI offline"}
+      </Badge>}
+      topbarExtra={
+        <button className="sh-search" onClick={() => setPalette(true)}>
+          <span aria-hidden>⌕</span> Search findings
+          <span className="sh-kbd">⌘K</span>
+        </button>
+      }>
+      <>
           <div className="sh-head">
             <div>
               <h1>Filing readiness</h1>
@@ -312,14 +279,12 @@ export default function Dashboard() {
                 </Card>
               </div>
             </>
-          )}
-        </main>
-      </div>
-
+        )}
+      </>
       {palette && val && (
         <CommandPalette findings={val.findings} onClose={() => setPalette(false)} />
       )}
-    </div>
+    </AppShell>
   );
 }
 

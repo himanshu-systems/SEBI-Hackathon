@@ -5,7 +5,7 @@ import { api, download, fileToBase64, AiStatus, ValidationResult, ExtractionResu
   ReviewStatus, ChecklistItem, EvidenceResult, EvidenceItem, EvidenceKind,
   EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment,
   WorklistResult, WorkTask } from "@/lib/api";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { AppShell } from "@/components/AppShell";
 
 const SEV_COLOR: Record<Severity, string> = {
   RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
@@ -58,31 +58,40 @@ export default function Page() {
   };
 
   return (
-    <div className="container">
-      <div className="hdr">
-        <div className="logo">इ</div>
-        <div>
-          <h1>IPO Setu</h1>
-          <div className="tag">SME IPO offer-document studio · SEBI ICDR Chapter IX</div>
+    <AppShell
+      current="/studio" mainId="studio-main"
+      crumb={<>The studio · <b>step {step + 1} of {STEPS.length}</b> · {STEPS[step]}</>}
+      badge={ai && (
+        <span className={"badge " + (ai.live ? "live" : "mock")}>
+          AI: {ai.live ? `${ai.provider} · ${ai.model}` : "offline mock"}
+        </span>
+      )}
+      topbarExtra={
+        /* Progress as a bar, not decoration: it answers "how far in am I" at a glance
+           while the stepper below answers "which parts are done". */
+        <div className="sh-progress" role="progressbar" aria-valuemin={0}
+             aria-valuemax={STEPS.length} aria-valuenow={done.size}
+             aria-label={`${done.size} of ${STEPS.length} steps complete`}>
+          <div className="sh-progressfill" style={{ width: `${(done.size / STEPS.length) * 100}%` }} />
         </div>
-        <div className="hdr-right">
-          {ai && (
-            <span className={"badge " + (ai.live ? "live" : "mock")}>
-              AI: {ai.live ? `${ai.provider} · ${ai.model}` : "offline mock"}
-            </span>
-          )}
-          <ThemeToggle />
-        </div>
-      </div>
-
-      <div className="steps">
+      }>
+      {/* The visual equivalent of this heading is the breadcrumb plus the active step
+          pill; a screen reader gets it as one sentence instead. */}
+      <h1 className="sr-only">
+        Offer document studio — step {step + 1} of {STEPS.length}: {STEPS[step]}
+      </h1>
+      <ol className="steps">
         {STEPS.map((s, i) => (
-          <div key={s} className={"step" + (step === i ? " active" : "") + (done.has(i) ? " done" : "")}
-               onClick={() => setStep(i)}>
-            <span className="n">{done.has(i) ? "✓" : i + 1}</span>{s}
-          </div>
+          <li key={s}>
+            <button type="button" aria-current={step === i ? "step" : undefined}
+                    className={"step" + (step === i ? " active" : "") + (done.has(i) ? " done" : "")}
+                    onClick={() => setStep(i)}>
+              <span className="n" aria-hidden>{done.has(i) ? "✓" : i + 1}</span>{s}
+              {done.has(i) && <span className="sr-only"> (done)</span>}
+            </button>
+          </li>
         ))}
-      </div>
+      </ol>
 
       {err && <div className="card"><div className="err">⚠ {err}
         <div className="note">Is the backend running? <kbd>uvicorn api:app --port 8471</kbd></div></div></div>}
@@ -101,7 +110,7 @@ export default function Page() {
         onNext={() => { markDone(5); setStep(6); }} />}
       {step === 6 && <GenerateStep issuer={issuer} guard={guard} onDone={() => markDone(6)} />}
       {step === 7 && <ReviewStep issuer={issuer} guard={guard} onCertified={() => markDone(7)} />}
-    </div>
+    </AppShell>
   );
 }
 

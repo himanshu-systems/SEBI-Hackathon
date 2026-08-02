@@ -72,6 +72,16 @@
   border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: var(--muted);
 }
 
+/* thin, quiet, and never the only signal — the crumb states "step 3 of 8" in words */
+.sh-progress {
+  width: 160px; height: 4px; border-radius: 2px; background: var(--panel3);
+  overflow: hidden; flex: none;
+}
+.sh-progressfill {
+  height: 100%; background: var(--accent); border-radius: 2px;
+  transition: width var(--t-std) var(--ease);
+}
+
 .sh-body { padding: var(--s-6); max-width: 1280px; width: 100%; }
 
 /* --------------------------------------------------------------- page head */
@@ -210,7 +220,7 @@
   .sh-nav { grid-auto-flow: column; }
   .sh-sidefoot { margin-top: 0; padding-top: 0; border-top: 0; margin-left: auto; }
   .sh-tiles { grid-template-columns: minmax(0, 1fr); }
-  .sh-search { display: none; }
+  .sh-search, .sh-progress { display: none; }
   .sh-body { padding: var(--s-4); }
   .sh-head { flex-direction: column; }
   .sh-headact { margin-left: 0; }
