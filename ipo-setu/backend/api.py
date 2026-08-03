@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import tempfile
 from pathlib import Path
 
@@ -32,11 +33,18 @@ from ipo_setu import worklist as worklist_mod
 
 app = FastAPI(title="IPO Setu API", version="0.1.0",
               description="SME IPO offer-document generation and compliance validation")
-# Allow the Next.js dev server on any localhost port (not just 3000) so the demo
-# works regardless of which port the frontend happens to bind.
-app.add_middleware(CORSMiddleware,
-                   allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
-                   allow_methods=["*"], allow_headers=["*"])
+
+# ---- CORS ----
+# Allow: localhost (dev), any *.netlify.app subdomain (Netlify deploy), and
+# any explicit origins in the ALLOWED_ORIGINS env var (comma-separated).
+_extra_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_extra_origins,          # explicit full origins (e.g. https://my-app.netlify.app)
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-z0-9-]+\.netlify\.app",
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 DATA_DIR = Path(__file__).parent / "data"
 

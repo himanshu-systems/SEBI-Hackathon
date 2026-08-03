@@ -7,12 +7,25 @@ so every EPS/NAV/RoNW in the output provably ties to base data ("one number, ent
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
 PLACEHOLDER = "[●]"  # [●] — value not determinable at draft stage
 
-SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "issuer-data-model.schema.json"
+# The schema lives at <repo-root>/schemas/issuer-data-model.schema.json.
+# In local/docker-compose, parents[3] resolves that. On Railway the repo root
+# is the build context, so we allow overriding via SCHEMA_DIR or fallback to a
+# schemas/ directory relative to the backend folder.
+_REPO_SCHEMA = Path(__file__).resolve().parents[3] / "schemas" / "issuer-data-model.schema.json"
+_BACKEND_SCHEMA = Path(__file__).resolve().parents[1] / "schemas" / "issuer-data-model.schema.json"
+_ENV_SCHEMA = Path(os.environ["SCHEMA_DIR"]) / "issuer-data-model.schema.json" if os.environ.get("SCHEMA_DIR") else None
+
+SCHEMA_PATH = (
+    _ENV_SCHEMA if _ENV_SCHEMA and _ENV_SCHEMA.exists()
+    else _REPO_SCHEMA if _REPO_SCHEMA.exists()
+    else _BACKEND_SCHEMA
+)
 
 
 # ---------------------------------------------------------------- formatting

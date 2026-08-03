@@ -1,0 +1,28 @@
+# IPO Setu — Netlify deployment config
+# Next.js on Netlify requires the @netlify/plugin-nextjs plugin.
+
+[build]
+  # Base directory is set in the Netlify UI to "ipo-setu/frontend"
+  command   = "npm ci && npm run build"
+  publish   = ".next"
+
+# The Netlify Next.js plugin handles SSR, ISR, and API routes automatically.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+# Environment variables — set NEXT_PUBLIC_API_BASE in the Netlify UI to point
+# to your Railway backend URL (e.g. https://your-app.up.railway.app).
+
+# Headers for CORS / security
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options       = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy        = "strict-origin-when-cross-origin"
+
+# Cache static assets aggressively
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
