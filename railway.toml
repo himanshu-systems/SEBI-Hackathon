@@ -3,7 +3,6 @@ builder = "DOCKERFILE"
 dockerfilePath = "ipo-setu/backend/Dockerfile"
 
 [deploy]
-startCommand = "python -m uvicorn api:app --host 0.0.0.0 --port $PORT"
 healthcheckPath = "/api/ai/status"
 healthcheckTimeout = 30
 restartPolicyType = "ON_FAILURE"
