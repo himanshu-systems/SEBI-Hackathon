@@ -9,11 +9,14 @@ import io
 import json
 import os
 import tempfile
+import logging
+import traceback
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
+from starlette.requests import Request
 
 from ipo_setu.model import Issuer, SCHEMA_PATH, fmt_date_long
 from ipo_setu.docgen.dap import build_dap
@@ -45,6 +48,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+logger = logging.getLogger("ipo_setu")
+
+@app.exception_handler(Exception)
+async def _global_exception_handler(request: Request, exc: Exception):
+    """Catch-all: return a clean JSON error instead of a raw Python traceback.
+    The traceback is logged server-side for debugging but never sent to the client."""
+    logger.error("Unhandled error on %s %s: %s", request.method, request.url.path,
+                 traceback.format_exc())
+    return Response(
+        content=json.dumps({"detail": "An internal error occurred. Please try again or contact support."}),
+        status_code=500,
+        media_type="application/json",
+    )
 
 DATA_DIR = Path(__file__).parent / "data"
 

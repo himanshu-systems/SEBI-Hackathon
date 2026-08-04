@@ -149,7 +149,7 @@ export default function Dashboard() {
           {err && (
             <Card>
               <Empty icon="⚠" title="The backend did not answer"
-                     body={`${err} — start it with: uvicorn api:app --port 8471`} />
+                     body={err} />
             </Card>
           )}
 

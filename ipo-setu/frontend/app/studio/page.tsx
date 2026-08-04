@@ -230,8 +230,7 @@ export default function Page() {
         </FirstRun>
       )}
 
-      {err && <div className="card"><div className="err">⚠ {err}
-        <div className="note">Is the backend running? <kbd>python -m uvicorn api:app --host 127.0.0.1 --port 8471</kbd></div></div></div>}
+      {err && <div className="card"><div className="err">⚠ {err}</div></div>}
 
       {step === 0 && <IssuerStep issuer={issuer} setIssuer={setIssuer} guard={guard}
         onNext={() => { markDone(0); setStep(1); }} />}

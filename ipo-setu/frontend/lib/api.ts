@@ -142,14 +142,43 @@ export interface EvidenceResult {
   summary: EvidenceSummary; parties: Record<string, string>; items: EvidenceItem[];
 }
 
+export class ApiError extends Error {
+  constructor(message: string, public statusCode?: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function j<T>(path: string, opts?: RequestInit): Promise<T> {
-  const r = await fetch(BASE + path, {
-    headers: { "Content-Type": "application/json" }, ...opts,
-  });
+  let r: Response;
+  try {
+    r = await fetch(BASE + path, {
+      headers: { "Content-Type": "application/json" }, ...opts,
+    });
+  } catch (networkErr: any) {
+    // Network-level failures: DNS, connection refused, timeout, offline
+    if (!navigator.onLine) {
+      throw new ApiError("You appear to be offline. Please check your internet connection and try again.");
+    }
+    throw new ApiError(
+      "Unable to reach the server. The service may be temporarily unavailable — please try again in a moment."
+    );
+  }
   if (!r.ok) {
     let detail: unknown = await r.text();
     try { detail = JSON.parse(detail as string); } catch {}
-    throw new Error(typeof detail === "string" ? detail : JSON.stringify((detail as any)?.detail ?? detail));
+    const raw = typeof detail === "string" ? detail : JSON.stringify((detail as any)?.detail ?? detail);
+    // Map HTTP status codes to user-friendly messages
+    if (r.status === 502 || r.status === 503 || r.status === 504) {
+      throw new ApiError("The server is temporarily unavailable. Please try again in a few moments.", r.status);
+    }
+    if (r.status === 429) {
+      throw new ApiError("Too many requests — please wait a moment and try again.", r.status);
+    }
+    if (r.status === 422) {
+      throw new ApiError(`Validation error: ${raw}`, r.status);
+    }
+    throw new ApiError(raw || "Something went wrong. Please try again.", r.status);
   }
   return r.json() as Promise<T>;
 }
