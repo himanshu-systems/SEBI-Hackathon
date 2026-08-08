@@ -16,5 +16,5 @@ COPY ipo-setu/backend ./ipo-setu/backend
 WORKDIR /app/ipo-setu/backend
 EXPOSE 8000
 
-# Shell form so $PORT (injected by Railway) is expanded. Falls back to 8000 for local use.
+# Shell form so $PORT (injected by Cloud Run / Railway) is expanded. Falls back to 8000 for local use.
 CMD python -m uvicorn api:app --host 0.0.0.0 --port ${PORT:-8000}
