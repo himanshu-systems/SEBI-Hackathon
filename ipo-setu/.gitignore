@@ -19,3 +19,6 @@ backend/data/reviews/
 # OS
 Thumbs.db
 .DS_Store
+
+.playwright-mcp/
+playwright-report/
