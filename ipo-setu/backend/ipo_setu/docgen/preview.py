@@ -73,7 +73,7 @@ def render(iss: Issuer, *, use_ai_narrative: bool = False) -> dict[str, Any]:
     # add rows to them, so the recorded block has to be rendered lazily at the end.
     tables: list[_Table] = []
 
-    def para(doc, text, *, size=H.BODY_PT, bold=False, italic=False,
+    def para(doc, text, *, size=H.BODY_PT, bold=False, italic=False, underline=False,
              align="justify", space_after=3, space_before=0):
         blocks.append({"kind": "para", "text": text, "bold": bold, "italic": italic,
                        "align": align, "size": size})
@@ -94,7 +94,7 @@ def render(iss: Issuer, *, use_ai_narrative: bool = False) -> dict[str, Any]:
         return t
 
     def table(doc, headers, rows, *, widths_in=None, header_bold=True,
-              size=H.BODY_PT, align_cells=None, header_center=True):
+              size=H.BODY_PT, align_cells=None, header_center=True, header_shaded=True):
         ncols = len(headers) if headers else (len(rows[0]) if rows else 1)
         t = _Table(ncols)
         t.headers = list(headers or [])
@@ -142,7 +142,8 @@ def render(iss: Issuer, *, use_ai_narrative: bool = False) -> dict[str, Any]:
     def qr_image(doc, url, caption, *, size_in=1.1):
         blocks.append({"kind": "note", "text": caption, "italic": True})
 
-    def _fill_cell(cell, text, *, bold=False, italic=False, size=H.BODY_PT, align="left"):
+    def _fill_cell(cell, text, *, bold=False, italic=False, underline=False,
+                   size=H.BODY_PT, align="left", color=None):
         cell.text = str(text)
         cell.bold = bold
 

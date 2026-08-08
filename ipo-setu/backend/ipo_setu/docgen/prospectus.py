@@ -20,7 +20,7 @@ from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pc
                      fmt_rupees, fmt_shares, join_names)
 from ..validation.rules import MONITORING_THRESHOLD_MN
 from . import prospectus_bp as pbp
-from .docx_helpers import (BODY_PT, CONTENT_W_IN, HEAD_PT, SMALL_PT, add_group_row,
+from .docx_helpers import (BANNER_PT, BODY_PT, CONTENT_W_IN, HEAD_PT, SMALL_PT, add_group_row,
                            asset_frame, asset_image, footnote, heading, new_document,
                            page_break, para, qr_image, table, title_bar)
 
@@ -264,7 +264,7 @@ def _cover(doc, iss: Issuer):
     para(doc, mech, size=BODY_PT - 0.5, bold=True, align="center", space_after=6)
 
     legal_name = idn.get("legalName", PLACEHOLDER)
-    para(doc, legal_name.upper(), size=14, bold=True, align="center", space_after=1)
+    para(doc, legal_name.upper(), size=BANNER_PT, bold=True, align="center", space_after=1)
     para(doc, f"CORPORATE IDENTITY NUMBER: {idn.get('cin', PLACEHOLDER)}", size=BODY_PT, bold=True,
          align="center", space_after=3)
     inc = fmt_date_long(idn.get("incorporationDate"))

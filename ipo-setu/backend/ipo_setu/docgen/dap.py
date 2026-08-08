@@ -11,7 +11,7 @@ from docx.shared import Inches, Pt
 from .. import boilerplate as bp
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
                      fmt_pct, fmt_shares, join_names)
-from .docx_helpers import (BODY_PT, CONTENT_W_IN, SMALL_PT, add_group_row,
+from .docx_helpers import (BANNER_PT, BODY_PT, CONTENT_W_IN, SMALL_PT, add_group_row,
                            footnote, heading, new_document, page_break, para,
                            qr_image, table, title_bar)
 
@@ -61,7 +61,7 @@ def _xref(doc, chapter: str, iss: Issuer, pg: str = PLACEHOLDER):
 
 def _header_block(doc, iss: Issuer):
     idn = iss.identity
-    para(doc, idn.get("legalName", PLACEHOLDER).upper(), size=14, bold=True, align="center", space_after=1)
+    para(doc, idn.get("legalName", PLACEHOLDER).upper(), size=BANNER_PT, bold=True, align="center", space_after=1)
     para(doc, f"CORPORATE IDENTITY NUMBER: {idn.get('cin', PLACEHOLDER)}", size=BODY_PT, bold=True,
          align="center", space_after=3)
 
