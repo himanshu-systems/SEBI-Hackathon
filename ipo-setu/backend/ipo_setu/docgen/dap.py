@@ -57,6 +57,11 @@ def _xref(doc, chapter: str, iss: Issuer, pg: str = PLACEHOLDER):
     para(doc, XREF.format(chapter=chapter, pg=pg, doc=iss.doc_name), space_before=2)
 
 
+def _sub(doc, text: str):
+    para(doc, text, size=BODY_PT, bold=True, underline=True, align="left",
+         space_before=4, space_after=2)
+
+
 # ---------------------------------------------------------------- header block
 
 def _header_block(doc, iss: Issuer):
@@ -218,19 +223,19 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
     else:
         para(doc, b.get("overview", PLACEHOLDER))
 
-    para(doc, "a. Business Overview – Products and Services", bold=True, align="left", space_before=4)
+    _sub(doc, "a. Business Overview – Products and Services")
     verticals = b.get("verticals") or []
     for v in verticals:
         if v.get("description"):
             para(doc, f"{v.get('name', PLACEHOLDER)}: {v['description']}")
 
-    para(doc, "b. Industries Served and Typical Customers", bold=True, align="left", space_before=4)
+    _sub(doc, "b. Industries Served and Typical Customers")
     txt = b.get("industriesServed", "")
     if b.get("customerClasses"):
         txt += (" Our customer base comprises " + ", ".join(b["customerClasses"]) + ".")
     para(doc, txt)
 
-    para(doc, "c. Segment Reporting and Revenue Contribution", bold=True, align="left", space_before=4)
+    _sub(doc, "c. Segment Reporting and Revenue Contribution")
     seg = b.get("segmentReporting") or {}
     periods = iss.periods()
     if seg.get("single"):
@@ -260,10 +265,10 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
               size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
     _xref(doc, "Restated Financial Information – Segment Information", iss)
 
-    para(doc, "d. Key Geographies Served", bold=True, align="left", space_before=4)
+    _sub(doc, "d. Key Geographies Served")
     para(doc, (b.get("geographies") or {}).get("narrative", PLACEHOLDER))
 
-    para(doc, "e. Revenue Concentration Among Top 5 Customers", bold=True, align="left", space_before=4)
+    _sub(doc, "e. Revenue Concentration Among Top 5 Customers")
     conc = b.get("customerConcentration") or {}
     if not conc.get("applicable", True):
         para(doc, "Not applicable.")
@@ -283,7 +288,7 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
               size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
     para(doc, "")
 
-    para(doc, "f. Key Manufacturing and Other Facilities", bold=True, align="left", space_before=4)
+    _sub(doc, "f. Key Manufacturing and Other Facilities")
     fac_bits = [f"Our Registered Office is located at "
                 f"{_addr(iss.identity.get('registeredOffice') or {}, oneline=True)}."]
     if iss.identity.get("corporateOffice"):
@@ -293,7 +298,7 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
                         f"{f.get('location', PLACEHOLDER)}{('; ' + f['detail']) if f.get('detail') else ''}.")
     para(doc, " ".join(fac_bits))
 
-    para(doc, "g. Business Strengths and Strategies", bold=True, align="left", space_before=4)
+    _sub(doc, "g. Business Strengths and Strategies")
     para(doc, "Strengths:", bold=True, align="left")
     for s in (b.get("strengths") or []):
         text = s.get("text", PLACEHOLDER) if isinstance(s, dict) else s
