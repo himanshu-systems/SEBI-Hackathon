@@ -126,15 +126,15 @@ def cache_stats():
 def assets(payload: dict):
     def _run():
         """The visual assets a real SME DRHP carries, and who is supposed to supply each.
-    return cache.memo("assets", payload, _run)
 
-    Measured from the three reference filings: the images cluster in Industry Overview
-    (138), Our Business (75), Management (36) and the cover block (22). The `source`
-    field is the useful part — it separates what we generate from what only the company
-    has, what belongs to an intermediary, and what arrives with the commissioned
-    industry report. Body = full issuer JSON."""
-    iss = _issuer(payload)
-    return assets_mod.to_dict(iss)
+        Measured from the three reference filings: the images cluster in Industry Overview
+        (138), Our Business (75), Management (36) and the cover block (22). The `source`
+        field is the useful part — it separates what we generate from what only the company
+        has, what belongs to an intermediary, and what arrives with the commissioned
+        industry report. Body = full issuer JSON."""
+        iss = _issuer(payload)
+        return assets_mod.to_dict(iss)
+    return cache.memo("assets", payload, _run)
 
 
 @app.post("/api/preview/prospectus")
