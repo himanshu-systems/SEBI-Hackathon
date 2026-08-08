@@ -171,14 +171,53 @@ const STEP_HELP: { title: string; body: React.ReactNode; next: string }[] = [
   },
 ];
 
+// A wizard where re-typing everything is the punishment for hitting a validation
+// error is a wizard nobody finishes — the studio's whole state round-trips through
+// localStorage so a step switch, a stray refresh, or a closed tab never costs the
+// promoter their answers.
+const DRAFT_KEY = "ipo-studio-draft";
+
 export default function Page() {
   const [ai, setAi] = useState<AiStatus | null>(null);
-  const [step, setStep] = useState(0);
-  const [issuer, setIssuer] = useState<any | null>(null);
-  const [done, setDone] = useState<Set<number>>(new Set());
+  const [step, setStepRaw] = useState(0);
+  const [issuer, setIssuerRaw] = useState<any | null>(null);
+  const [done, setDoneRaw] = useState<Set<number>>(new Set());
   const [err, setErr] = useState("");
+  const [restored, setRestored] = useState(false);
 
   useEffect(() => { api.aiStatus().then(setAi).catch(() => setAi(null)); }, []);
+
+  // Restore once, on mount — after this, every setter below persists on its own.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (saved) {
+        if (saved.issuer) setIssuerRaw(saved.issuer);
+        if (typeof saved.step === "number") setStepRaw(saved.step);
+        if (Array.isArray(saved.done)) setDoneRaw(new Set(saved.done));
+      }
+    } catch {}
+    setRestored(true);
+  }, []);
+
+  const persist = (next: { issuer?: any; step?: number; done?: Set<number> }) => {
+    try {
+      const prev = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        issuer: "issuer" in next ? next.issuer : (prev.issuer ?? issuer),
+        step: "step" in next ? next.step : (prev.step ?? step),
+        done: "done" in next ? [...(next.done as Set<number>)] : (prev.done ?? [...done]),
+      }));
+    } catch {}
+  };
+  const setIssuer = (v: any) => { setIssuerRaw(v); persist({ issuer: v }); };
+  const setStep = (v: number) => { setStepRaw(v); persist({ step: v }); };
+  const setDone = (updater: (d: Set<number>) => Set<number>) =>
+    setDoneRaw((d) => { const n = updater(d); persist({ done: n }); return n; });
+
+  // Don't render the "start a new company" screen for a fraction of a second before
+  // the restore effect above has had a chance to run — it would flash then vanish.
+  if (!restored) return null;
 
   const markDone = (n: number) => setDone((d) => new Set(d).add(n));
   const guard = async (fn: () => Promise<void>) => {
@@ -632,9 +671,9 @@ function WorklistStep({ issuer, setIssuer, guard, onNext }: any) {
 type FieldSpec =
   | { type: "text" | "textarea" | "date" | "number"; label: string; placeholder?: string }
   | { type: "address"; label: string }
-  | { type: "strlist"; label: string; item: string }
+  | { type: "strlist"; label: string; item: string; wrap?: "text" }
   | { type: "tri"; label: string }
-  | { type: "rows"; label: string; item: string; cols: { key: string; label: string; type?: string }[] }
+  | { type: "rows"; label: string; item: string; cols: { key: string; label: string; type?: string; default?: string }[] }
   | { type: "elsewhere"; label: string; where: string };
 
 const ADDRESS_PARTS = [
@@ -650,7 +689,7 @@ const FIELD_SPEC: Record<string, FieldSpec> = {
   "identity.registeredOffice": { type: "address", label: "Registered office" },
   "identity.complianceOfficer.name": { type: "text", label: "Company Secretary & Compliance Officer" },
   "business.overview": { type: "textarea", label: "What your company does, in plain language" },
-  "business.strengths": { type: "strlist", label: "Your competitive strengths", item: "strength" },
+  "business.strengths": { type: "strlist", label: "Your competitive strengths", item: "strength", wrap: "text" },
   "business.strategies": { type: "strlist", label: "Your strategies", item: "strategy" },
   "industry.summaryParagraphs": { type: "strlist", label: "Industry report extracts", item: "paragraph" },
   "industry.reportSource": { type: "text", label: "Industry report title" },
@@ -677,7 +716,8 @@ const FIELD_SPEC: Record<string, FieldSpec> = {
   },
   "people.promoters": {
     type: "rows", label: "Promoters", item: "promoter",
-    cols: [{ key: "name", label: "Name" }],
+    cols: [{ key: "name", label: "Name" },
+           { key: "kind", label: "Type (individual / body_corporate / llp)", default: "individual" }],
   },
   "financials.periods": { type: "elsewhere", label: "Financial figures", where: "the Financials step, or by uploading your audited accounts in Documents" },
   "objects.items": { type: "elsewhere", label: "Objects of the issue", where: "your board resolution and project report — upload them in Documents" },
@@ -766,21 +806,26 @@ function TaskEditor({ issuer, setIssuer, task, onSaved }: {
               onChange={(v) => write(path, v)} /></div>;
         }
         if (sp.type === "strlist") {
-          const list: string[] = Array.isArray(cur) ? cur : [];
+          const list: any[] = Array.isArray(cur) ? cur : [];
+          // Some fields (e.g. business.strengths) store {text, sourcedClaim?} objects per
+          // the schema, not bare strings — wrap/unwrap here so this one editor still works
+          // for both, and never writes a shape the schema will reject.
+          const get = (v: any) => (sp.wrap === "text" ? (typeof v === "string" ? v : v?.text ?? "") : v);
+          const put = (v: string) => (sp.wrap === "text" ? { text: v } : v);
           return (
             <div key={path}>
               <div className="catrow">{sp.label}</div>
               {list.map((v, i) => (
                 <div className="btnrow" key={i} style={{ marginTop: 4 }}>
-                  <input className="cmtin" value={v} onChange={(e) => {
-                    const n = [...list]; n[i] = e.target.value; write(path, n);
+                  <input className="cmtin" value={get(v)} onChange={(e) => {
+                    const n = [...list]; n[i] = put(e.target.value); write(path, n);
                   }} />
                   <button className="btn ghost tiny"
                     onClick={() => write(path, list.filter((_, j) => j !== i))}>✕</button>
                 </div>
               ))}
               <div className="btnrow">
-                <button className="btn ghost tiny" onClick={() => write(path, [...list, ""])}>
+                <button className="btn ghost tiny" onClick={() => write(path, [...list, put("")])}>
                   + Add a {sp.item}</button>
               </div>
             </div>
@@ -822,7 +867,7 @@ function TaskEditor({ issuer, setIssuer, task, onSaved }: {
                 <button className="btn ghost tiny"
                   onClick={() => write(path, [...rows, Object.fromEntries(
                     // a numeric column must start as null, not "" — the schema types it as a number
-                    sp.cols.map((c) => [c.key, c.type === "number" ? null : ""]))])}>
+                    sp.cols.map((c) => [c.key, c.type === "number" ? null : (c.default ?? "")]))])}>
                   + Add a {sp.item}</button>
               </div>
             </div>

@@ -149,7 +149,14 @@ async function j<T>(path: string, opts?: RequestInit): Promise<T> {
   if (!r.ok) {
     let detail: unknown = await r.text();
     try { detail = JSON.parse(detail as string); } catch {}
-    throw new Error(typeof detail === "string" ? detail : JSON.stringify((detail as any)?.detail ?? detail));
+    const d: any = (detail as any)?.detail ?? detail;
+    // The backend's one structured error shape (schema validation) — read it as a
+    // sentence instead of dumping the raw {schemaError, path} JSON at the user.
+    if (d && typeof d === "object" && typeof d.schemaError === "string") {
+      const where = Array.isArray(d.path) && d.path.length ? d.path.join(" → ") : "the issuer data";
+      throw new Error(`${where}: ${d.schemaError}`);
+    }
+    throw new Error(typeof d === "string" ? d : JSON.stringify(d));
   }
   return r.json() as Promise<T>;
 }
