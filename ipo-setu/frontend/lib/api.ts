@@ -93,7 +93,7 @@ export interface ExtractorKind {
 export interface ExtractionCheck { check: string; ok: boolean; detail?: string; period?: string }
 export interface ExtractionFragment {
   kind: string; group: string;
-  provenance: { source: string; extractedBy: { provider: string; live: boolean; model?: string } };
+  provenance: { source: string; extractedBy: AiStatus };
   checks?: ExtractionCheck[];
   [k: string]: any;
 }

@@ -30,20 +30,6 @@ from . import numeric_audit as na
 _TOKEN_RE = re.compile(r"\{\{\s*([A-Za-z0-9_.:\-]+)\s*\}\}")
 
 
-def _call_info(llm: LLM) -> dict:
-    """llm.info() plus whether *this* call actually reached the live provider.
-
-    info()['live'] only means "a provider key is configured" — a quota or network
-    failure on this specific call still falls back to mock output, and without this,
-    the response would carry that same 'live: true' even though the call degraded.
-    """
-    info = llm.info()
-    if llm.last_call_degraded:
-        info = {**info, "live": False, "degradedFrom": info["provider"],
-                "degradedReason": llm.last_call_error}
-    return info
-
-
 # ============================================================ fact sheet
 
 def _fval(unit: str, v) -> str:
@@ -350,7 +336,7 @@ def draft_business_overview(iss: Issuer, llm: LLM | None = None,
                                  mock_fn=lambda s, p, sc: {"paragraphs": _mock_business_overview(iss, facts, adversarial)})
         paras = data["paragraphs"]
     return _assemble("business-overview", "Summary of our Business", paras, facts,
-                     _call_info(llm), adversarial)
+                     llm.call_info(), adversarial)
 
 
 def draft_industry_overview(iss: Issuer, llm: LLM | None = None,
@@ -388,7 +374,7 @@ def draft_industry_overview(iss: Issuer, llm: LLM | None = None,
                                  mock_fn=lambda s, p, sc: {"paragraphs": _mock_industry_overview(iss, facts, adversarial)})
         paras = data["paragraphs"]
     return _assemble("industry-overview", "Industry Overview", paras, facts,
-                     _call_info(llm), adversarial)
+                     llm.call_info(), adversarial)
 
 
 def draft_risk_factors(iss: Issuer, llm: LLM | None = None,
@@ -411,7 +397,7 @@ def draft_risk_factors(iss: Issuer, llm: LLM | None = None,
         data = llm.complete_json(_SYSTEM, ctx, _RF_SCHEMA, max_tokens=8000,
                                  mock_fn=lambda s, p, sc: {"risks": [{"archetype": p.get("archetype", ""), "text": p.get("text", "")} for p in _mock_risk_factors(iss, facts, adversarial)]})
         paras = [{"topic": r.get("archetype", ""), "text": r["text"]} for r in data["risks"]]
-    return _assemble("risk-factors", "Risk Factors", paras, facts, _call_info(llm), adversarial)
+    return _assemble("risk-factors", "Risk Factors", paras, facts, llm.call_info(), adversarial)
 
 
 def draft(iss: Issuer, llm: LLM | None = None, adversarial: bool = False) -> dict:
@@ -423,7 +409,7 @@ def draft(iss: Issuer, llm: LLM | None = None, adversarial: bool = False) -> dic
         draft_industry_overview(iss, llm, adversarial),
     ]
     # Each section's own generatedBy already reflects whether that specific call
-    # reached the live provider (see _call_info); the top-level summary is degraded
+    # reached the live provider (see LLM.call_info); the top-level summary is degraded
     # if any of them fell back, since they share one LLM instance sequentially.
     top_info = llm.info()
     if any(not s["generatedBy"]["live"] for s in sections) and top_info["live"]:

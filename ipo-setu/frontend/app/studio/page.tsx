@@ -718,7 +718,7 @@ const FIELD_SPEC: Record<string, FieldSpec> = {
     type: "rows", label: "Shareholders (Cap Table)", item: "shareholder",
     cols: [
       { key: "name", label: "Name" },
-      { key: "category", label: "Category (promoter / promoter_group / public)" },
+      { key: "category", label: "Category (promoter / promoter_group / public)", default: "promoter" },
       { key: "shares", label: "Shares held", type: "number" },
       { key: "waca", label: "WACA (₹/share)", type: "number" },
       { key: "sharesAcquiredLast1Yr", label: "Shares acquired last 1 yr", type: "number" },
@@ -737,7 +737,7 @@ const FIELD_SPEC: Record<string, FieldSpec> = {
       { key: "approval", label: "Approval / licence" },
       { key: "authority", label: "Issuing authority" },
       { key: "registrationNumber", label: "Registration no." },
-      { key: "status", label: "Status (obtained / applied / not_yet_applied)" },
+      { key: "status", label: "Status (obtained / applied / not_yet_applied)", default: "not_yet_applied" },
     ],
   },
   "people.promoters": {
@@ -799,8 +799,8 @@ const FIELD_SPEC: Record<string, FieldSpec> = {
       { key: "entityClass", label: "Entity (company / directors / promoters / group_companies)", default: "company" },
       { key: "direction", label: "Direction (by / against)", default: "against" },
       { key: "category", label: "Category (criminal / tax / statutory_regulatory / sebi_exchange_disciplinary_5yr / material_civil)", default: "tax" },
-      { key: "count", label: "Count (number or Nil)" },
-      { key: "amountMn", label: "Amount ₹ mn (number, Nil, or Not Quantifiable)" },
+      { key: "count", label: "Count (number or Nil)", type: "number" },
+      { key: "amountMn", label: "Amount ₹ mn (number, Nil, or Not Quantifiable)", type: "number" },
     ],
   },
   "intermediaries.leadManagers": {
@@ -1119,6 +1119,7 @@ function FinancialsStep({ issuer, setIssuer, guard, ai, onNext }: any) {
     const next = structuredClone(issuer);
     next.financials = next.financials || {};
     next.financials.basis = res!.basis;
+    if (res!.gaap) next.financials.gaap = res!.gaap;
     // Merge extracted numbers onto existing periods by order (demo keeps richer fields intact).
     // The extractor may return null for fields it found no figure for, and an existing period
     // (demo data, or a field never filled in) may already carry one — either way, drop nulls from
@@ -1170,9 +1171,13 @@ function FinancialsStep({ issuer, setIssuer, guard, ai, onNext }: any) {
             </tbody>
           </table>
           <div className="note">
-            Extracted by <b>{res.provenance.extractedBy.provider}</b>
-            {res.provenance.extractedBy.live ? ` (${res.provenance.extractedBy.model})` : " (mock)"}.
-            Tie-checks: {res.checks.length === 0 ? "none run" :
+            {res.provenance.extractedBy.degradedFrom
+              ? <span className="bad">⚠ {res.provenance.extractedBy.degradedFrom} failed on this call
+                  ({res.provenance.extractedBy.degradedReason ?? "no reason given"}) — these are mock
+                  figures, not read from your upload.</span>
+              : <>Extracted by <b>{res.provenance.extractedBy.provider}</b>
+                  {res.provenance.extractedBy.live ? ` (${res.provenance.extractedBy.model})` : " (mock)"}.</>}
+            {" "}Tie-checks: {res.checks.length === 0 ? "none run" :
               res.checks.map((c, i) => <span key={i} className={c.ok ? "ok" : "bad"}>
                 {" "}{c.ok ? "✓" : "✗"} {c.check};</span>)}
           </div>
@@ -1238,11 +1243,15 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
       setIssuer(next);
       setRes(await api.evidence(next));
       const bad = (frag.checks || []).filter((c) => !c.ok);
+      const eb = frag.provenance.extractedBy;
+      const providerNote = eb.degradedFrom
+        ? ` ⚠ ${eb.degradedFrom} failed on this call (${eb.degradedReason ?? "no reason given"}) — these`
+          + " are mock values, not read from your file."
+        : ` Extracted by ${eb.provider}` + (eb.live ? "." : " (mock — no API key set).");
       setNote(`Read ${file.name} → ${k.group}: ${merged.join(", ") || "nothing extracted"}. `
         + (bad.length ? `${bad.length} check(s) need attention: ${bad.map((c) => c.check).join("; ")}.`
                       : `${(frag.checks || []).length} check(s) passed.`)
-        + ` Extracted by ${frag.provenance.extractedBy.provider}`
-        + (frag.provenance.extractedBy.live ? "." : " (mock — no API key set)."));
+        + providerNote);
     } finally { setBusy(false); }
   });
 

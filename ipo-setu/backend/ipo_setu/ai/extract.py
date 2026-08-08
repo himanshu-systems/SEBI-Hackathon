@@ -67,7 +67,7 @@ def extract_financials(raw_text: str, llm: LLM | None = None) -> dict:
     checks = _check_financials(data)
     return {
         **data,
-        "provenance": {"source": "upload:financials", "extractedBy": llm.info()},
+        "provenance": {"source": "upload:financials", "extractedBy": llm.call_info()},
         "checks": checks,
     }
 
@@ -139,7 +139,7 @@ def extract_identity(raw_text: str, llm: LLM | None = None) -> dict:
     llm = llm or LLM()
     prompt = "Extract identity fields from:\n\n---DOCUMENT---\n" + raw_text[:40000] + "\n---END---"
     data = llm.complete_json(_ID_SYSTEM, prompt, IDENTITY_SCHEMA, mock_fn=_mock_identity)
-    return {**data, "provenance": {"source": "upload:moa_coi", "extractedBy": llm.info()}}
+    return {**data, "provenance": {"source": "upload:moa_coi", "extractedBy": llm.call_info()}}
 
 
 def _mock_identity(system: str, prompt: str, schema: dict) -> dict:
@@ -186,7 +186,7 @@ def extract_capital_structure(raw_text: str, llm: LLM | None = None) -> dict:
               "---DOCUMENT---\n" + raw_text[:60000] + "\n---END---")
     data = llm.complete_json(_CAP_SYSTEM, prompt, CAPITAL_SCHEMA, mock_fn=_mock_capital)
     return {**data,
-            "provenance": {"source": "upload:shareholder_register", "extractedBy": llm.info()},
+            "provenance": {"source": "upload:shareholder_register", "extractedBy": llm.call_info()},
             "checks": _check_capital(data)}
 
 
@@ -264,7 +264,7 @@ def extract_people(raw_text: str, llm: LLM | None = None) -> dict:
               "---DOCUMENT---\n" + raw_text[:60000] + "\n---END---")
     data = llm.complete_json(_PEOPLE_SYSTEM, prompt, PEOPLE_SCHEMA, mock_fn=_mock_people)
     return {**data,
-            "provenance": {"source": "upload:mgt7_dir12", "extractedBy": llm.info()},
+            "provenance": {"source": "upload:mgt7_dir12", "extractedBy": llm.call_info()},
             "checks": _check_people(data)}
 
 
@@ -333,7 +333,7 @@ def extract_objects(raw_text: str, llm: LLM | None = None) -> dict:
     data = llm.complete_json(_OBJ_SYSTEM, prompt, OBJECTS_SCHEMA, mock_fn=_mock_objects)
     return {**data,
             "provenance": {"source": "upload:board_resolution_project_report",
-                           "extractedBy": llm.info()},
+                           "extractedBy": llm.call_info()},
             "checks": _check_objects(data)}
 
 
@@ -411,7 +411,7 @@ def extract_legal(raw_text: str, llm: LLM | None = None) -> dict:
               "text.\n\n---DOCUMENT---\n" + raw_text[:60000] + "\n---END---")
     data = llm.complete_json(_LEGAL_SYSTEM, prompt, LEGAL_SCHEMA, mock_fn=_mock_legal)
     return {**data,
-            "provenance": {"source": "upload:legal_diligence", "extractedBy": llm.info()},
+            "provenance": {"source": "upload:legal_diligence", "extractedBy": llm.call_info()},
             "checks": _check_legal(data)}
 
 

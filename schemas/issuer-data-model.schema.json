@@ -186,11 +186,11 @@
         },
         "kpis": {
           "type": "array",
-          "items": { "type": "object", "required": ["name", "unit", "byPeriod", "kind"], "properties": {
+          "items": { "type": "object", "required": ["name", "unit", "kind"], "properties": {
             "name": { "type": "string" },
             "unit": { "type": "string" },
             "kind": { "enum": ["operational", "financial-gaap", "financial-nongaap"] },
-            "byPeriod": { "type": "object", "additionalProperties": { "oneOf": [{ "type": "number" }, { "type": "string" }] } },
+            "byPeriod": { "type": "object", "additionalProperties": { "oneOf": [{ "type": "number" }, { "type": "string" }] }, "description": "Optional at creation — the wizard's KPI table has no per-period widget yet, so a KPI can be named before its figures are known" },
             "definition": { "type": "string", "description": "Rendered as numbered note under §7 table" }
           } },
           "description": "KPI framework: audit-committee approved; CA/auditor certified; 'no other KPIs shared with investors in preceding 3 years' confirmation"
@@ -255,9 +255,9 @@
           "items": { "type": "object", "required": ["name", "category", "shares"], "properties": {
             "name": { "type": "string" },
             "category": { "enum": ["promoter", "promoter_group", "public"] },
-            "shares": { "type": "integer" },
+            "shares": { "type": ["integer", "null"] },
             "isSellingShareholder": { "type": "boolean" },
-            "waca": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible"] }] },
+            "waca": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible"] }, { "type": "null" }] },
             "sharesAcquiredLast1Yr": { "type": ["integer", "null"] },
             "wacaLast1Yr": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible", "NA"] }, { "type": "null" }] },
             "wacaLast3Yr": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible", "NA"] }, { "type": "null" }] },
@@ -304,7 +304,7 @@
             "pronoun": { "type": "string", "description": "Subject pronoun for individual promoters, e.g. 'He' / 'She' — used by docgen to compose promoter bios" },
             "designations": { "type": "array", "items": { "type": "string" } },
             "qualifications": { "type": "array", "items": { "type": "string" }, "description": "Individual: degrees + institutions, exhaustive" },
-            "experienceYears": { "type": "number" },
+            "experienceYears": { "type": ["number", "null"] },
             "experienceDomain": { "type": "string" },
             "priorAssociations": { "type": "array", "items": { "type": "string" } },
             "associatedSince": { "type": "string" },
@@ -409,8 +409,8 @@
             "entityClass": { "enum": ["company", "subsidiaries", "directors", "promoters", "kmp", "senior_management", "group_companies"] },
             "direction": { "enum": ["by", "against"] },
             "category": { "enum": ["criminal", "tax", "statutory_regulatory", "sebi_exchange_disciplinary_5yr", "material_civil"] },
-            "count": { "oneOf": [{ "type": "integer" }, { "enum": ["Nil", "NA"] }] },
-            "amountMn": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Not Quantifiable", "NA"] }] },
+            "count": { "oneOf": [{ "type": "integer" }, { "enum": ["Nil", "NA"] }, { "type": "null" }] },
+            "amountMn": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Not Quantifiable", "NA"] }, { "type": "null" }] },
             "description": { "type": "string", "description": "For full-prospectus litigation chapter, not the DAP matrix" }
           } },
           "description": "§12 matrix cells derived by aggregation; missing combinations default NA/Nil per matrix template"

@@ -74,6 +74,18 @@ class LLM:
     def info(self) -> dict:
         return {"provider": self.provider, "model": self._model(), "live": self.provider != "mock"}
 
+    def call_info(self) -> dict:
+        """Like info(), but reflects whether the MOST RECENT complete_json call actually
+        reached the live provider. info()['live'] only means a key is configured — a call
+        that fell back after a quota/network failure still has a live key configured, but
+        did not run live. Every provenance block callers hand back to the UI ("extracted
+        by...") should use this, not info(), or a degraded call reports as a successful
+        one."""
+        d = self.info()
+        if self.last_call_degraded:
+            d = {**d, "live": False, "degradedFrom": d["provider"], "degradedReason": self.last_call_error}
+        return d
+
     def complete_json(self, system: str, prompt: str, schema: dict,
                       *, mock_fn=None, max_tokens: int = 8000) -> dict:
         """Return a dict validated against `schema`. Routes to the active provider.
