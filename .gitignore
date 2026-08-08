@@ -25,6 +25,7 @@ ipo-setu/backend/data/reviews/
 
 # --- Local tooling / scratch ---
 .claude/
+.superpowers/
 or.txt
 
 # --- OS ---
@@ -35,3 +36,6 @@ Thumbs.db
 # Real SME DRHPs used for the format research in research/02 and research/03.
 # ~33 MB — deliberately not committed; see those documents for what was measured.
 OutputExamples/
+# Norspin DRHP + Draft Abridged Prospectus — reference for the typography/logo/
+# signature rework in docs/superpowers/specs/2026-08-08-drhp-typography-and-assets-design.md
+FinalDRHPandDraftAbridge/
