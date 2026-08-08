@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, AssetResult, AssetItem, AssetSource } from "@/lib/api";
+import { api, loadIssuer, AssetResult, AssetItem, AssetSource } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { FirstRun } from "@/components/Explain";
 import { TilesSkeleton, RowsSkeleton } from "@/components/Loading";
@@ -76,8 +76,7 @@ export default function AssetsPage() {
     let dead = false;
     (async () => {
       try {
-        const demo = await api.demo();
-        const issuer = demo.issuer ?? demo;
+        const { issuer } = await loadIssuer();
         if (dead) return;
         setIssuerName(issuer?.identity?.legalName ?? "");
         const r = await api.assets(issuer);

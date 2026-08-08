@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { api, Severity, ValidationResult, WorklistResult, EvidenceResult, AiStatus }
+import { api, loadIssuer, Severity, ValidationResult, WorklistResult, EvidenceResult, AiStatus }
   from "@/lib/api";
 import { Card, Stat, Badge, Button, Empty, Skeleton, Tone } from "@/components/ui";
 import { AppShell } from "@/components/AppShell";
@@ -11,8 +11,10 @@ import { FirstRun } from "@/components/Explain";
 /* ---------------------------------------------------------------------------
    Every tile on this page is computed from a live backend response — the
    validation pass, the worklist and the evidence register. Nothing is mocked.
-   There is no persistence layer yet, so the dashboard loads the bundled demo
-   issuer and says so in the header rather than implying a saved workspace.
+   Loads whatever issuer is saved in the Studio's draft (loadIssuer, lib/api.ts),
+   falling back to the bundled demo issuer only if nothing has been saved yet —
+   and says which one it is in the header, rather than implying a saved workspace
+   when it's actually still the demo.
    --------------------------------------------------------------------------- */
 
 const SEV_TONE: Record<Severity, Tone> = {
@@ -34,6 +36,7 @@ export default function Dashboard() {
   const [work, setWork] = useState<WorklistResult | null>(null);
   const [ev, setEv] = useState<EvidenceResult | null>(null);
   const [issuerName, setIssuerName] = useState("");
+  const [fromDraft, setFromDraft] = useState(false);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Severity | "ALL">("ALL");
   const [palette, setPalette] = useState(false);
@@ -42,10 +45,10 @@ export default function Dashboard() {
     let dead = false;
     (async () => {
       try {
-        const demo = await api.demo();
-        const issuer = demo.issuer ?? demo;
+        const { issuer, fromDraft } = await loadIssuer();
         if (dead) return;
         setIssuerName(issuer?.identity?.legalName ?? "");
+        setFromDraft(fromDraft);
         const [v, w, e, a] = await Promise.all([
           api.validate(issuer), api.worklist(issuer), api.evidence(issuer),
           api.aiStatus().catch(() => null),
@@ -117,7 +120,7 @@ export default function Dashboard() {
   return (
     <AppShell
       current="/dashboard" mainId="dash-main" openTasks={work?.summary.total}
-      crumb={<><b>{issuerName || "Loading…"}</b>{issuerName && " · demo issuer"}</>}
+      crumb={<><b>{issuerName || "Loading…"}</b>{issuerName && (fromDraft ? " · from the studio" : " · demo issuer")}</>}
       badge={ai && <Badge tone={ai.live ? "green" : "amber"} dot>
         {ai.live ? ai.provider : "AI offline"}
       </Badge>}

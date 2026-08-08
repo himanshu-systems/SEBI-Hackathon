@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, fileToBase64, ExtractorKind, ExtractionFragment, EvidenceResult } from "@/lib/api";
+import { api, loadIssuer, fileToBase64, ExtractorKind, ExtractionFragment, EvidenceResult } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { Working, STAGES } from "@/components/Loading";
 import { FirstRun } from "@/components/Explain";
@@ -58,8 +58,7 @@ export default function DocumentsPage() {
     let dead = false;
     (async () => {
       try {
-        const demo = await api.demo();
-        const issuer = demo.issuer ?? demo;
+        const { issuer } = await loadIssuer();
         if (dead) return;
         setIssuerName(issuer?.identity?.legalName ?? "");
         const [k, e] = await Promise.all([api.extractKinds(), api.evidence(issuer)]);

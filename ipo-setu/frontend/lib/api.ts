@@ -247,6 +247,23 @@ export const api = {
     j<ReviewSession>(`/api/review/${sid}/certify`, { method: "POST", body: JSON.stringify({ actor }) }),
 };
 
+/** localStorage key the Studio wizard persists its draft under (app/studio/page.tsx). */
+export const DRAFT_KEY = "ipo-studio-draft";
+
+/** The issuer currently being worked on in the Studio, if one has been saved there,
+ *  else the bundled demo issuer. Every page outside the Studio (Dashboard, Findings,
+ *  Documents, Images, Preview) should load through this — calling api.demo() directly
+ *  ignores whatever the user actually built and always shows the demo company.
+ *  `fromDraft` tells the caller which one it got, for a label ("demo issuer" vs. not). */
+export async function loadIssuer(): Promise<{ issuer: any; fromDraft: boolean }> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+    if (saved?.issuer) return { issuer: saved.issuer, fromDraft: true };
+  } catch {}
+  const demo = await api.demo();
+  return { issuer: demo.issuer ?? demo, fromDraft: false };
+}
+
 export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

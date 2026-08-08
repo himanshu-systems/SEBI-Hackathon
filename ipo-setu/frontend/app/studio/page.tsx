@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, download, fileToBase64, AiStatus, ValidationResult, ExtractionResult, Severity,
+import { api, download, fileToBase64, DRAFT_KEY, AiStatus, ValidationResult, ExtractionResult, Severity,
   NarrativeResult, NarrativeSection, Segment, ReviewSession, ReviewSectionItem,
   ReviewStatus, ChecklistItem, EvidenceResult, EvidenceItem, EvidenceKind,
   EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment,
@@ -175,8 +175,9 @@ const STEP_HELP: { title: string; body: React.ReactNode; next: string }[] = [
 // A wizard where re-typing everything is the punishment for hitting a validation
 // error is a wizard nobody finishes — the studio's whole state round-trips through
 // localStorage so a step switch, a stray refresh, or a closed tab never costs the
-// promoter their answers.
-const DRAFT_KEY = "ipo-studio-draft";
+// promoter their answers. DRAFT_KEY is imported from lib/api.ts so the other pages
+// (Dashboard, Findings, Documents, Images, Preview) can read the same saved draft
+// instead of always loading the demo issuer.
 
 export default function Page() {
   const [ai, setAi] = useState<AiStatus | null>(null);

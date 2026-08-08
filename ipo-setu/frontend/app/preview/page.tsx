@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, PreviewResult, PreviewBlock, ValidationResult, Severity } from "@/lib/api";
+import { api, loadIssuer, PreviewResult, PreviewBlock, ValidationResult, Severity } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { SheetSkeleton, Working, STAGES } from "@/components/Loading";
 import { FirstRun } from "@/components/Explain";
@@ -60,8 +60,7 @@ export default function PreviewPage() {
     let dead = false;
     (async () => {
       try {
-        const demo = await api.demo();
-        const issuer = demo.issuer ?? demo;
+        const { issuer } = await loadIssuer();
         issuerRef.current = issuer;
         if (dead) return;
         setIssuerName(issuer?.identity?.legalName ?? "");

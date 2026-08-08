@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, ValidationResult, Finding, Severity } from "@/lib/api";
+import { api, loadIssuer, ValidationResult, Finding, Severity } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { humaniseShort } from "@/lib/humanise";
 import { RowsSkeleton, Working, STAGES } from "@/components/Loading";
@@ -59,8 +59,7 @@ export default function FindingsPage() {
     let dead = false;
     (async () => {
       try {
-        const demo = await api.demo();
-        const issuer = demo.issuer ?? demo;
+        const { issuer } = await loadIssuer();
         if (dead) return;
         setIssuerName(issuer?.identity?.legalName ?? "");
         const v = await api.validate(issuer);
