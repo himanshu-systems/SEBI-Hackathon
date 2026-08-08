@@ -13,6 +13,8 @@ the deterministic mock drafter is used, so the document builds offline.
 """
 from __future__ import annotations
 
+import re
+
 from docx.shared import Inches, Pt
 
 from .. import boilerplate as dap_bp
@@ -1569,26 +1571,62 @@ def _ch_declaration(doc, iss: Issuer):
     _chapter(doc, iss, "Declaration", 33)
     for p in pbp.declaration(iss):
         para(doc, p)
-    # A real filing repeats the declaration once per signatory, each with its own signature block,
-    # rather than listing the signatories in a single table.
-    city = (iss.identity.get("registeredOffice") or {}).get("city", PLACEHOLDER)
-    signers = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER), d.get("din"))
-               for d in (iss.people.get("directors") or [])]
-    for k in (iss.people.get("kmp") or []):
-        signers.append((k.get("name", PLACEHOLDER), k.get("designation", PLACEHOLDER), None))
-    if not signers:
+    _declaration_table(doc, iss)
+
+
+#: Matches "Chief Financial Officer" or a bare "CFO" in a KMP's free-text designation.
+#: people.kmp has no dedicated CFO flag (schema.json:340 — just {name, designation}),
+#: so this is the only way to single one out for the reference's CFO+CS signature group.
+_CFO_RE = re.compile(r"chief financial officer|\bcfo\b", re.IGNORECASE)
+
+
+def _declaration_table(doc, iss: Issuer):
+    """The reference's own signature convention: 'Sd/-', a blank line, the signatory's
+    '(Name)', designation, and DIN or membership number — never a scanned signature
+    image. Grouped exactly as the reference groups it: the Board of Directors in one
+    bordered block, the CFO and Company Secretary in a second."""
+    directors = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER), d.get("din"))
+                 for d in (iss.people.get("directors") or [])]
+    cfo = next((k for k in (iss.people.get("kmp") or [])
+                if _CFO_RE.search(k.get("designation", ""))), None)
+    cs = iss.identity.get("complianceOfficer") or {}
+    if not directors and not cfo and not cs.get("name"):
         para(doc, f"The signatories to this declaration are {PLACEHOLDER}.")
         return
-    for nm, desig, din in signers:
-        para(doc, "SIGNED BY THE DIRECTOR OF OUR COMPANY" if din
-             else "SIGNED BY THE KEY MANAGERIAL PERSONNEL OF OUR COMPANY",
-             bold=True, align="left", space_before=10, space_after=6)
-        para(doc, "____________________________", align="left", space_after=1)
-        para(doc, nm, bold=True, align="left", space_after=1)
-        para(doc, desig, align="left", space_after=1)
-        if din:
-            para(doc, f"DIN: {din}", align="left", space_after=1)
-        para(doc, f"Place: {city}    Date: {pbp._draft(iss)}", align="left", space_after=2)
+
+    def block(nm: str, desig: str, extra: str | None = None) -> str:
+        lines = ["Sd/-", "____________________________", f"({nm})", desig]
+        if extra:
+            lines.append(extra)
+        return "\n".join(lines)
+
+    if directors:
+        title_bar(doc, "Signed by the Board of Directors of our Company")
+        pairs = [directors[i:i + 2] for i in range(0, len(directors), 2)]
+        rows = []
+        for pair in pairs:
+            row = [block(nm, desig, f"DIN: {din}" if din else None) for nm, desig, din in pair]
+            if len(pair) == 1:
+                row.append("")
+            rows.append(row)
+        table(doc, [], rows, widths_in=[CONTENT_W_IN / 2, CONTENT_W_IN / 2])
+        para(doc, "", space_after=4)
+
+    if cfo or cs.get("name"):
+        title_bar(doc, "Signed by the Chief Financial Officer and Company Secretary "
+                       "& Compliance Officer of our Company")
+        cfo_cell = (block(cfo.get("name", PLACEHOLDER), cfo.get("designation", "Chief Financial Officer"))
+                    if cfo else "")
+        cs_extra = f"Membership No. {cs['membershipNumber']}" if cs.get("membershipNumber") else None
+        cs_cell = (block(cs.get("name", PLACEHOLDER),
+                         cs.get("designation", "Company Secretary and Compliance Officer"), cs_extra)
+                   if cs.get("name") else "")
+        table(doc, [], [[cfo_cell, cs_cell]], widths_in=[CONTENT_W_IN / 2, CONTENT_W_IN / 2])
+        para(doc, "", space_after=4)
+
+    city = (iss.identity.get("registeredOffice") or {}).get("city", PLACEHOLDER)
+    para(doc, f"Date: {pbp._draft(iss)}", bold=True, align="left", space_before=4, space_after=1)
+    para(doc, f"Place: {city}", bold=True, align="left", space_after=2)
 
 
 # The three chapters the real SME filings carry in Section III / Section VIII and this
