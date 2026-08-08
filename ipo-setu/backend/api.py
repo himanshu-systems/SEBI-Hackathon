@@ -149,6 +149,18 @@ def preview_prospectus(payload: dict, ai: bool = False):
     return preview_mod.render(iss, use_ai_narrative=ai)
 
 
+@app.post("/api/preview/dap")
+def preview_dap(payload: dict, ai: bool = False):
+    """The Draft Abridged Prospectus as structured blocks, for on-screen reading.
+
+    Same guarantee as /api/preview/prospectus: runs the real dap.build_dap against a
+    recording sink, so this cannot drift from the file /api/generate/dap returns.
+    tests/preview_matches_dap_docx.py asserts the two agree string for string.
+    """
+    iss = _issuer(payload)
+    return preview_mod.render_dap(iss, use_ai_narrative=ai)
+
+
 @app.post("/api/generate/prospectus")
 def generate_prospectus(payload: dict, ai: bool = False):
     """Generate the full Draft (Red Herring) Prospectus — SEBI ICDR Schedule VI, all

@@ -15,6 +15,7 @@ import contextlib
 from typing import Any
 
 from ..model import Issuer
+from . import dap as D
 from . import docx_helpers as H
 from . import prospectus as P
 
@@ -176,6 +177,84 @@ def render(iss: Issuer, *, use_ai_narrative: bool = False) -> dict[str, Any]:
             blocks[i] = t.as_block()
 
     return {"blocks": blocks, "chapters": _outline(blocks)}
+
+
+def render_dap(iss: Issuer, *, use_ai_narrative: bool = False) -> dict[str, Any]:
+    """Same principle as render(), for the Draft Abridged Prospectus: run the real
+    dap.build_dap against a recording sink instead of a .docx writer."""
+    blocks: list[dict[str, Any]] = []
+    tables: list[_Table] = []
+
+    def para(doc, text, *, size=H.BODY_PT, bold=False, italic=False, underline=False,
+             align="justify", space_after=3, space_before=0):
+        blocks.append({"kind": "para", "text": text, "bold": bold, "italic": italic,
+                       "align": align, "size": size})
+        return None
+
+    def footnote(doc, text, *, italic=False):
+        blocks.append({"kind": "note", "text": text, "italic": italic})
+        return None
+
+    def heading(doc, text, *, size=H.HEAD_PT, space_before=8):
+        blocks.append({"kind": "heading", "text": text, "size": size})
+        return None
+
+    def title_bar(doc, text, *, shaded=True):
+        blocks.append({"kind": "bar", "text": str(text).upper()})
+        t = _Table(1)
+        tables.append(t)
+        return t
+
+    def table(doc, headers, rows, *, widths_in=None, header_bold=True,
+              size=H.BODY_PT, align_cells=None, header_center=True, header_shaded=True):
+        ncols = len(headers) if headers else (len(rows[0]) if rows else 1)
+        t = _Table(ncols)
+        t.headers = list(headers or [])
+        for row in rows:
+            r = t.add_row()
+            for i, val in enumerate(row):
+                if isinstance(val, tuple):
+                    val = val[0]
+                if i < len(r.cells):
+                    r.cells[i].text = str(val)
+        idx = len(blocks)
+        blocks.append({"kind": "table", "headers": t.headers, "rows": []})
+        tables.append(t)
+        t._block_idx = idx                                  # type: ignore[attr-defined]
+        return t
+
+    def add_group_row(t, text, *, bold=True, size=H.BODY_PT):
+        r = t.add_row()
+        r.cells[0].text = text
+        r.cells[0].bold = True
+        return r.cells[0]
+
+    def page_break(doc):
+        blocks.append({"kind": "break"})
+
+    def qr_image(doc, url, caption, *, size_in=1.1):
+        blocks.append({"kind": "note", "text": caption, "italic": True})
+
+    def _fill_cell(cell, text, *, bold=False, italic=False, underline=False,
+                   size=H.BODY_PT, align="left", color=None):
+        cell.text = str(text)
+        cell.bold = bold
+
+    patches = {
+        "para": para, "footnote": footnote, "heading": heading, "title_bar": title_bar,
+        "table": table, "add_group_row": add_group_row, "page_break": page_break,
+        "qr_image": qr_image, "new_document": _StubDoc,
+    }
+
+    with _swapped(D, patches), _swapped(H, {"_fill_cell": _fill_cell}):
+        D.build_dap(iss, _Sink(), use_ai_narrative=use_ai_narrative)
+
+    for t in tables:
+        i = getattr(t, "_block_idx", None)
+        if i is not None:
+            blocks[i] = t.as_block()
+
+    return {"blocks": blocks, "chapters": []}
 
 
 def _outline(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:

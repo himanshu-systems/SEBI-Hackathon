@@ -13,7 +13,7 @@ from docx.shared import Inches, Pt
 from .. import boilerplate as bp
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
                      fmt_pct, fmt_shares, join_names)
-from .docx_helpers import (BANNER_PT, BODY_PT, COLOR_LINK, CONTENT_W_IN, SMALL_PT,
+from .docx_helpers import (BANNER_PT, BODY_PT, COLOR_LINK, CONTENT_W_IN, FONT, SMALL_PT,
                            add_group_row, footnote, heading, new_document,
                            page_break, para, qr_image, table, title_bar)
 from .prospectus_bp import _draft, declaration as _declaration_text
@@ -197,21 +197,35 @@ def _intermediary_table(doc, items: list[dict]):
 def _preamble(doc, iss: Issuer):
     para(doc, bp.preamble_title(iss), bold=True, align="center", space_after=8)
     p1, p2 = bp.preamble_paras(iss)
-    t = doc.add_table(rows=1, cols=2)
-    from .docx_helpers import _fill_cell, _set_table_borders  # internal reuse
-    _set_table_borders(t)
-    qr_cell, txt_cell = t.rows[0].cells
-    qr_cell.width, txt_cell.width = Inches(1.7), Inches(CONTENT_W_IN - 1.7)
-    buf = qr_image(doc, iss.offer.get("qrCodeUrl", ""), "")
-    qp = qr_cell.paragraphs[0]
-    qp.alignment = 1  # center
-    qp.add_run().add_picture(buf, width=Inches(1.15))
-    cap = qr_cell.add_paragraph()
-    cap.alignment = 1
-    r = cap.add_run(bp.qr_caption(iss))
-    r.font.size = Pt(SMALL_PT + 0.5)
-    r.font.name = "Times New Roman"
-    _fill_cell(txt_cell, p1, size=BODY_PT, align="justify")
+    qr_caption = bp.qr_caption(iss)
+    buf = qr_image(doc, iss.offer.get("qrCodeUrl", ""), qr_caption)
+    if buf is not None:
+        # Real build only: qr_image() returns a buffer here, never under preview.py's
+        # _StubDoc (its recorder only logs a note and returns None — see the `else`
+        # below). A raw add_table is used, not the table() helper, because embedding
+        # a picture into one specific cell isn't something table()'s text-only cell
+        # API supports; that's safe here only because this branch never runs when
+        # doc is a stub with no add_table method.
+        t = doc.add_table(rows=1, cols=2)
+        from .docx_helpers import _fill_cell, _set_table_borders  # internal reuse
+        _set_table_borders(t)
+        qr_cell, txt_cell = t.rows[0].cells
+        qr_cell.width, txt_cell.width = Inches(1.7), Inches(CONTENT_W_IN - 1.7)
+        qp = qr_cell.paragraphs[0]
+        qp.alignment = 1  # center
+        qp.add_run().add_picture(buf, width=Inches(1.15))
+        cap = qr_cell.add_paragraph()
+        cap.alignment = 1
+        r = cap.add_run(qr_caption)
+        r.font.size = Pt(SMALL_PT + 0.5)
+        r.font.name = FONT
+        _fill_cell(txt_cell, p1, size=BODY_PT, align="justify")
+    else:
+        # preview.py's stub: qr_image's recorder already logged qr_caption as its
+        # own note block, so only p1 remains to render — through the one patchable
+        # primitive available, so the text sequence still matches the real build's
+        # (one string for the caption, then one for p1, either way).
+        para(doc, p1, align="justify")
     para(doc, p2, space_before=6)
 
 
