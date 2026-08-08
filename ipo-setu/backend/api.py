@@ -165,15 +165,15 @@ def sectors(payload: dict):
 def assets(payload: dict):
     def _run():
         """The visual assets a real SME DRHP carries, and who is supposed to supply each.
-    return cache.memo("assets", payload, _run)
 
-    Measured from the three reference filings: the images cluster in Industry Overview
-    (138), Our Business (75), Management (36) and the cover block (22). The `source`
-    field is the useful part — it separates what we generate from what only the company
-    has, what belongs to an intermediary, and what arrives with the commissioned
-    industry report. Body = full issuer JSON."""
-    iss = _issuer(payload)
-    return assets_mod.to_dict(iss)
+        Measured from the three reference filings: the images cluster in Industry Overview
+        (138), Our Business (75), Management (36) and the cover block (22). The `source`
+        field is the useful part — it separates what we generate from what only the company
+        has, what belongs to an intermediary, and what arrives with the commissioned
+        industry report. Body = full issuer JSON."""
+        iss = _issuer(payload)
+        return assets_mod.to_dict(iss)
+    return cache.memo("assets", payload, _run)
 
 
 @app.post("/api/preview/prospectus")
@@ -186,6 +186,18 @@ def preview_prospectus(payload: dict, ai: bool = False):
     for string, in document order. Body = full issuer JSON."""
     iss = _issuer(payload)
     return preview_mod.render(iss, use_ai_narrative=ai)
+
+
+@app.post("/api/preview/dap")
+def preview_dap(payload: dict, ai: bool = False):
+    """The Draft Abridged Prospectus as structured blocks, for on-screen reading.
+
+    Same guarantee as /api/preview/prospectus: runs the real dap.build_dap against a
+    recording sink, so this cannot drift from the file /api/generate/dap returns.
+    tests/preview_matches_dap_docx.py asserts the two agree string for string.
+    """
+    iss = _issuer(payload)
+    return preview_mod.render_dap(iss, use_ai_narrative=ai)
 
 
 @app.post("/api/generate/prospectus")

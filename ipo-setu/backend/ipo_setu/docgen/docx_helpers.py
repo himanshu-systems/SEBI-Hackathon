@@ -1,7 +1,12 @@
 """python-docx helpers: page geometry, dense legal-filing tables, footnote paragraphs,
-shaded title bars, page-number footer. Styling matches the measured sample spec:
-US Letter, Times New Roman, 9.5pt body, 7.5pt table footnotes, narrow margins."""
+shaded title bars, page-number footer. Typography matches the reference SEBI SME DRHP
+(see docs/superpowers/specs/2026-08-08-drhp-typography-and-assets-design.md): Calibri,
+11pt body, 16pt bold centered chapter titles, #92D050 green banner/table-header fill.
+Page geometry (US Letter, narrow margins) is intentionally unchanged from the original
+measured sample — see that spec's "Out of scope" section."""
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from docx import Document
 from docx.enum.section import WD_SECTION
@@ -11,17 +16,23 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Emu, Inches, Pt, RGBColor
 
-FONT = "Times New Roman"
-BODY_PT = 9.5
+if TYPE_CHECKING:
+    from ..model import Issuer
+
+FONT = "Calibri"
+BODY_PT = 11
 SMALL_PT = 7.5
-HEAD_PT = 10
+HEAD_PT = 11
 BANNER_PT = 14
+CHAPTER_TITLE_PT = 16
+COLOR_LINK = RGBColor(0x05, 0x63, 0xC1)
+FILL_TABLE_HEADER = "92D050"
 PAGE_W_IN, PAGE_H_IN = 8.5, 11.0
 MARGIN_IN = 0.55
 CONTENT_W_IN = PAGE_W_IN - 2 * MARGIN_IN
 
 
-def new_document() -> Document:
+def new_document(iss: "Issuer | None" = None) -> Document:
     doc = Document()
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Inches(PAGE_W_IN), Inches(PAGE_H_IN)
@@ -41,7 +52,49 @@ def new_document() -> Document:
     for attr in ("w:ascii", "w:hAnsi", "w:cs"):
         rfonts.set(qn(attr), FONT)
     _add_page_number_footer(sec)
+    _add_running_header(sec, iss)
     return doc
+
+
+def _add_running_header(section, iss: "Issuer | None") -> None:
+    """Company logo, right-aligned, on every page after the cover.
+
+    The cover carries its own larger centered logo as page content (see
+    prospectus._cover / dap._header_block), so a running header there would only
+    duplicate it — hence "different first page", with the first page's header left
+    blank. Falls back to the company's legal name in text if no logo is registered
+    yet, so the header is never empty once an issuer exists.
+    """
+    section.different_first_page_header_footer = True
+    section.first_page_header.paragraphs[0].text = ""
+    header_para = section.header.paragraphs[0]
+    header_para.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    if iss is None:
+        return
+    files = (iss.d.get("assets") or {}).get("logo.company")
+    src = None
+    if isinstance(files, list) and files:
+        first = files[0]
+        src = first.get("data") if isinstance(first, dict) else first
+    elif isinstance(files, dict):
+        src = files.get("data")
+    elif isinstance(files, str):
+        src = files
+    if src:
+        try:
+            import base64
+            import io
+            raw = base64.b64decode(src.split(",", 1)[-1]) if isinstance(src, str) else bytes(src)
+            header_para.add_run().add_picture(io.BytesIO(raw), width=Inches(1.1))
+            return
+        except Exception:
+            pass  # fall through to the text fallback below
+    name = (iss.identity.get("legalName") or "").strip().upper()
+    if name:
+        run = header_para.add_run(name)
+        run.font.name = FONT
+        run.font.size = Pt(9)
+        run.font.bold = True
 
 
 def _add_page_number_footer(section) -> None:
@@ -63,7 +116,8 @@ def _add_page_number_footer(section) -> None:
 
 
 def para(doc, text: str, *, size: float = BODY_PT, bold: bool = False, italic: bool = False,
-         align: str = "justify", space_after: float = 3, space_before: float = 0):
+         underline: bool = False, align: str = "justify", space_after: float = 3,
+         space_before: float = 0):
     p = doc.add_paragraph()
     p.alignment = {
         "left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
@@ -75,6 +129,7 @@ def para(doc, text: str, *, size: float = BODY_PT, bold: bool = False, italic: b
     r.font.size = Pt(size)
     r.font.bold = bold
     r.font.italic = italic
+    r.font.underline = underline
     r.font.name = FONT
     return p
 
@@ -88,7 +143,12 @@ def heading(doc, text: str, *, size: float = HEAD_PT, space_before: float = 8):
 
 
 def title_bar(doc, text: str, *, shaded: bool = True):
-    """Full-width single-cell bold centered caps bar (section separators in header block)."""
+    """Full-width single-cell bold centered caps bar (section separators in header block).
+
+    Shaded green (FILL_TABLE_HEADER) to match the reference, which uses one fill
+    convention for every banner-like role — cover field-group headers, in-chapter
+    section dividers and table headers are all the same green, never gray.
+    """
     t = doc.add_table(rows=1, cols=1)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_borders(t)
@@ -101,7 +161,7 @@ def title_bar(doc, text: str, *, shaded: bool = True):
     r.font.size = Pt(BODY_PT)
     r.font.name = FONT
     if shaded:
-        _shade(cell, "D9D9D9")
+        _shade(cell, FILL_TABLE_HEADER)
     _tight_cell(cell)
     return t
 
@@ -109,8 +169,11 @@ def title_bar(doc, text: str, *, shaded: bool = True):
 def table(doc, headers: list[str], rows: list[list[str]], *,
           widths_in: list[float] | None = None, header_bold: bool = True,
           size: float = BODY_PT, align_cells: list[str] | None = None,
-          header_center: bool = True):
-    """Bordered dense data table. `rows` cells may be str or (str, dict-of-run-props)."""
+          header_center: bool = True, header_shaded: bool = True):
+    """Bordered dense data table. `rows` cells may be str or (str, dict-of-run-props).
+
+    `header_shaded` defaults to True: the reference greens every table header row.
+    """
     ncols = len(headers) if headers else len(rows[0])
     t = doc.add_table(rows=0, cols=ncols)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -121,6 +184,8 @@ def table(doc, headers: list[str], rows: list[list[str]], *,
         for i, h in enumerate(headers):
             _fill_cell(cells[i], h, bold=header_bold, size=size,
                        align="center" if header_center else "left")
+            if header_shaded:
+                _shade(cells[i], FILL_TABLE_HEADER)
             if widths_in:
                 cells[i].width = Inches(widths_in[i])
     for row in rows:
@@ -158,7 +223,8 @@ def add_group_row(t, text: str, *, bold: bool = True, size: float = BODY_PT):
 
 
 def _fill_cell(cell, text: str, *, bold: bool = False, italic: bool = False,
-               size: float = BODY_PT, align: str = "left"):
+               underline: bool = False, size: float = BODY_PT, align: str = "left",
+               color: RGBColor | None = None):
     _tight_cell(cell)
     p = cell.paragraphs[0]
     p.alignment = {
@@ -171,8 +237,11 @@ def _fill_cell(cell, text: str, *, bold: bool = False, italic: bool = False,
         r = p.add_run(line)
         r.font.bold = bold
         r.font.italic = italic
+        r.font.underline = underline
         r.font.size = Pt(size)
         r.font.name = FONT
+        if color is not None:
+            r.font.color.rgb = color
 
 
 def _tight_cell(cell):

@@ -13,6 +13,8 @@ the deterministic mock drafter is used, so the document builds offline.
 """
 from __future__ import annotations
 
+import re
+
 from docx.shared import Inches, Pt
 
 from .. import boilerplate as dap_bp
@@ -20,15 +22,16 @@ from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pc
                      fmt_rupees, fmt_shares, join_names)
 from ..validation.rules import MONITORING_THRESHOLD_MN
 from . import prospectus_bp as pbp
-from .docx_helpers import (BODY_PT, CONTENT_W_IN, HEAD_PT, SMALL_PT, add_group_row,
-                           asset_frame, asset_image, footnote, heading, new_document,
-                           page_break, para, qr_image, table, title_bar)
+from .docx_helpers import (BANNER_PT, BODY_PT, CHAPTER_TITLE_PT, COLOR_LINK,
+                           CONTENT_W_IN, SMALL_PT,
+                           add_group_row, asset_frame, asset_image, footnote,
+                           new_document, page_break, para, qr_image, table, title_bar)
 
 
 # ==================================================================== public API
 
 def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False) -> str:
-    doc = new_document()
+    doc = new_document(iss)
     ctx = {"ai": use_ai_narrative, "narr": None}
     if use_ai_narrative:
         from ..ai import narrative as narrative_mod
@@ -180,7 +183,7 @@ def _asset_block(doc, iss: Issuer, asset_id: str, *, width_in: float = 3.0,
 
 def _section(doc, text: str):
     page_break(doc)
-    para(doc, text, size=13, bold=True, align="center", space_before=6, space_after=6)
+    para(doc, text, size=CHAPTER_TITLE_PT, bold=True, align="center", space_before=6, space_after=6)
 
 
 #: Headings that carry the offer word. "Offer for Sale" is deliberately absent — OFS is the
@@ -210,25 +213,30 @@ CHAPTER_NUM = {t: i for i, (t, n) in enumerate((x for x in TOC if x[1] is not No
 def _chapter(doc, iss: Issuer, title: str, num: int | None = None):
     page_break(doc)
     n = CHAPTER_NUM.get(title, num)
-    para(doc, f"{n}. {issue_title(iss, title).upper()}", size=HEAD_PT + 1, bold=True,
-         align="left", space_before=2, space_after=6)
+    para(doc, f"{n}. {issue_title(iss, title).upper()}", size=CHAPTER_TITLE_PT, bold=True,
+         align="center", space_before=2, space_after=6)
 
 
 def _sub(doc, text: str):
-    para(doc, text, size=BODY_PT, bold=True, align="left", space_before=6, space_after=2)
+    para(doc, text, size=BODY_PT, bold=True, underline=True, align="left",
+         space_before=6, space_after=2)
 
 
 def _bullet(doc, text: str):
     para(doc, "• " + text, align="left", space_after=1)
 
 
-def _intermediaries_table(doc, items: list[dict], *, show_reg: bool = True):
+def _intermediaries_table(doc, iss: Issuer, items: list[dict], *, show_reg: bool = True,
+                          logo_asset_id: str | None = None):
+    if logo_asset_id:
+        _asset_block(doc, iss, logo_asset_id, width_in=1.4)
     rows = []
     for it in (items or [{}]):
         contact = it.get("contactPerson", PLACEHOLDER)
         et = f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}"
         reg = it.get("sebiRegistrationNo", PLACEHOLDER)
-        rows.append([it.get("name", PLACEHOLDER), contact, et] + ([reg] if show_reg else []))
+        rows.append([it.get("name", PLACEHOLDER), contact, (et, {"color": COLOR_LINK})]
+                    + ([reg] if show_reg else []))
     headers = ["Name", "Contact Person", "Email and Telephone"] + (["SEBI Registration No."] if show_reg else [])
     widths = [2.4, 1.5, 2.3, 1.2] if show_reg else [3.0, 1.6, 2.8]
     table(doc, headers, rows, widths_in=widths, size=BODY_PT - 0.5)
@@ -251,6 +259,17 @@ def _pshort(p: dict) -> str:
 
 def _cover(doc, iss: Issuer):
     idn = iss.identity
+    qr_caption = "(Please scan this QR Code to view the Draft Red Herring Prospectus)"
+    buf = qr_image(doc, iss.offer.get("qrCodeUrl", ""), qr_caption)
+    # qr_image returns a ready PNG buffer on a real build; preview.py's recorder
+    # returns None (it only logs the caption as a note block, so the same text
+    # must appear via asset_image's caption below, or the two paths disagree on
+    # text content and tests/preview_matches_docx.py fails). Embedding still needs
+    # a real add_picture call, which only exists on a real python-docx paragraph
+    # run, not on anything preview.py can stub — so route through asset_image()
+    # instead, which preview.py already patches (see its `patches` dict).
+    if buf is not None:
+        asset_image(doc, buf.getvalue(), qr_caption, width_in=0.9)
     # Every reference filing opens with the issuer's mark; a cover without one reads
     # as a draft even when the text is complete.
     _asset_block(doc, iss, "logo.company", width_in=1.6)
@@ -264,7 +283,7 @@ def _cover(doc, iss: Issuer):
     para(doc, mech, size=BODY_PT - 0.5, bold=True, align="center", space_after=6)
 
     legal_name = idn.get("legalName", PLACEHOLDER)
-    para(doc, legal_name.upper(), size=14, bold=True, align="center", space_after=1)
+    para(doc, legal_name.upper(), size=BANNER_PT, bold=True, align="center", space_after=1)
     para(doc, f"CORPORATE IDENTITY NUMBER: {idn.get('cin', PLACEHOLDER)}", size=BODY_PT, bold=True,
          align="center", space_after=3)
     inc = fmt_date_long(idn.get("incorporationDate"))
@@ -277,8 +296,9 @@ def _cover(doc, iss: Issuer):
     table(doc,
           ["REGISTERED OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
           [[ro, f"{cp.get('name', PLACEHOLDER)}\n{cp.get('designation', 'Company Secretary and Compliance Officer')}",
-            f"Email: {cp.get('email', idn.get('email', PLACEHOLDER))}\nTelephone: {cp.get('telephone', idn.get('telephone', PLACEHOLDER))}",
-            idn.get("website", PLACEHOLDER)]],
+            (f"Email: {cp.get('email', idn.get('email', PLACEHOLDER))}\nTelephone: {cp.get('telephone', idn.get('telephone', PLACEHOLDER))}",
+             {"color": COLOR_LINK}),
+            (idn.get("website", PLACEHOLDER), {"color": COLOR_LINK})]],
           widths_in=[2.4, 1.6, 2.0, 1.4], size=BODY_PT - 0.5)
 
     para(doc, "OUR PROMOTERS: " + (join_names(iss.promoter_names).upper() or PLACEHOLDER),
@@ -318,9 +338,11 @@ def _cover(doc, iss: Issuer):
         para(doc, text, size=BODY_PT - 0.5, space_after=2)
 
     title_bar(doc, f"{iss.lm_title}")
-    _intermediaries_table(doc, iss.intermediaries.get("leadManagers") or [])
+    _intermediaries_table(doc, iss, iss.intermediaries.get("leadManagers") or [],
+                          logo_asset_id="logo.brlm")
     title_bar(doc, f"REGISTRAR TO THE {iss.offer_word.upper()}")
-    _intermediaries_table(doc, [iss.intermediaries.get("registrar") or {}])
+    _intermediaries_table(doc, iss, [iss.intermediaries.get("registrar") or {}],
+                          logo_asset_id="logo.registrar")
 
 
 def _toc(doc, iss: Issuer):
@@ -554,9 +576,9 @@ def _ch_general_information(doc, iss: Issuer):
     para(doc, f"{cp.get('name', PLACEHOLDER)}, {cp.get('designation', 'Company Secretary and Compliance Officer')}. "
               f"Email: {cp.get('email', PLACEHOLDER)}; Telephone: {cp.get('telephone', PLACEHOLDER)}.")
     _sub(doc, iss.lm_title.title())
-    _intermediaries_table(doc, iss.intermediaries.get("leadManagers") or [])
+    _intermediaries_table(doc, iss, iss.intermediaries.get("leadManagers") or [])
     _sub(doc, "Registrar to the " + iss.offer_word)
-    _intermediaries_table(doc, [iss.intermediaries.get("registrar") or {}])
+    _intermediaries_table(doc, iss, [iss.intermediaries.get("registrar") or {}])
     _sub(doc, "Statutory Auditor")
     sa = iss.intermediaries.get("statutoryAuditor") or {}
     para(doc, f"{sa.get('firmName', PLACEHOLDER)}, Chartered Accountants (Firm Registration No.: "
@@ -1549,26 +1571,62 @@ def _ch_declaration(doc, iss: Issuer):
     _chapter(doc, iss, "Declaration", 33)
     for p in pbp.declaration(iss):
         para(doc, p)
-    # A real filing repeats the declaration once per signatory, each with its own signature block,
-    # rather than listing the signatories in a single table.
-    city = (iss.identity.get("registeredOffice") or {}).get("city", PLACEHOLDER)
-    signers = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER), d.get("din"))
-               for d in (iss.people.get("directors") or [])]
-    for k in (iss.people.get("kmp") or []):
-        signers.append((k.get("name", PLACEHOLDER), k.get("designation", PLACEHOLDER), None))
-    if not signers:
+    _declaration_table(doc, iss)
+
+
+#: Matches "Chief Financial Officer" or a bare "CFO" in a KMP's free-text designation.
+#: people.kmp has no dedicated CFO flag (schema.json:340 — just {name, designation}),
+#: so this is the only way to single one out for the reference's CFO+CS signature group.
+_CFO_RE = re.compile(r"chief financial officer|\bcfo\b", re.IGNORECASE)
+
+
+def _declaration_table(doc, iss: Issuer):
+    """The reference's own signature convention: 'Sd/-', a blank line, the signatory's
+    '(Name)', designation, and DIN or membership number — never a scanned signature
+    image. Grouped exactly as the reference groups it: the Board of Directors in one
+    bordered block, the CFO and Company Secretary in a second."""
+    directors = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER), d.get("din"))
+                 for d in (iss.people.get("directors") or [])]
+    cfo = next((k for k in (iss.people.get("kmp") or [])
+                if _CFO_RE.search(k.get("designation", ""))), None)
+    cs = iss.identity.get("complianceOfficer") or {}
+    if not directors and not cfo and not cs.get("name"):
         para(doc, f"The signatories to this declaration are {PLACEHOLDER}.")
         return
-    for nm, desig, din in signers:
-        para(doc, "SIGNED BY THE DIRECTOR OF OUR COMPANY" if din
-             else "SIGNED BY THE KEY MANAGERIAL PERSONNEL OF OUR COMPANY",
-             bold=True, align="left", space_before=10, space_after=6)
-        para(doc, "____________________________", align="left", space_after=1)
-        para(doc, nm, bold=True, align="left", space_after=1)
-        para(doc, desig, align="left", space_after=1)
-        if din:
-            para(doc, f"DIN: {din}", align="left", space_after=1)
-        para(doc, f"Place: {city}    Date: {pbp._draft(iss)}", align="left", space_after=2)
+
+    def block(nm: str, desig: str, extra: str | None = None) -> str:
+        lines = ["Sd/-", "____________________________", f"({nm})", desig]
+        if extra:
+            lines.append(extra)
+        return "\n".join(lines)
+
+    if directors:
+        title_bar(doc, "Signed by the Board of Directors of our Company")
+        pairs = [directors[i:i + 2] for i in range(0, len(directors), 2)]
+        rows = []
+        for pair in pairs:
+            row = [block(nm, desig, f"DIN: {din}" if din else None) for nm, desig, din in pair]
+            if len(pair) == 1:
+                row.append("")
+            rows.append(row)
+        table(doc, [], rows, widths_in=[CONTENT_W_IN / 2, CONTENT_W_IN / 2])
+        para(doc, "", space_after=4)
+
+    if cfo or cs.get("name"):
+        title_bar(doc, "Signed by the Chief Financial Officer and Company Secretary "
+                       "& Compliance Officer of our Company")
+        cfo_cell = (block(cfo.get("name", PLACEHOLDER), cfo.get("designation", "Chief Financial Officer"))
+                    if cfo else "")
+        cs_extra = f"Membership No. {cs['membershipNumber']}" if cs.get("membershipNumber") else None
+        cs_cell = (block(cs.get("name", PLACEHOLDER),
+                         cs.get("designation", "Company Secretary and Compliance Officer"), cs_extra)
+                   if cs.get("name") else "")
+        table(doc, [], [[cfo_cell, cs_cell]], widths_in=[CONTENT_W_IN / 2, CONTENT_W_IN / 2])
+        para(doc, "", space_after=4)
+
+    city = (iss.identity.get("registeredOffice") or {}).get("city", PLACEHOLDER)
+    para(doc, f"Date: {pbp._draft(iss)}", bold=True, align="left", space_before=4, space_after=1)
+    para(doc, f"Place: {city}", bold=True, align="left", space_after=2)
 
 
 # The three chapters the real SME filings carry in Section III / Section VIII and this

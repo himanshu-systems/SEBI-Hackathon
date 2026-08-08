@@ -6,20 +6,23 @@ from base data in model.derived() — nothing hand-copied.
 """
 from __future__ import annotations
 
+import re
+
 from docx.shared import Inches, Pt
 
 from .. import boilerplate as bp
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
                      fmt_pct, fmt_shares, join_names)
-from .docx_helpers import (BODY_PT, CONTENT_W_IN, SMALL_PT, add_group_row,
-                           footnote, heading, new_document, page_break, para,
-                           qr_image, table, title_bar)
+from .docx_helpers import (BANNER_PT, BODY_PT, COLOR_LINK, CONTENT_W_IN, FONT, SMALL_PT,
+                           add_group_row, footnote, heading, new_document,
+                           page_break, para, qr_image, table, title_bar)
+from .prospectus_bp import _draft, declaration as _declaration_text
 
 XREF = "For further details, see “{chapter}” on page {pg} of the {doc}."
 
 
 def build_dap(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False) -> str:
-    doc = new_document()
+    doc = new_document(iss)
     narr = None
     if use_ai_narrative:
         from ..ai import narrative as narrative_mod
@@ -39,6 +42,7 @@ def build_dap(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False) -> 
     _s10_board(doc, iss)
     _s11_auditor(doc, iss)
     _s12_litigation(doc, iss)
+    _s13_declaration(doc, iss)
     _closing(doc, iss)
     doc.save(out_path)
     return out_path
@@ -57,11 +61,16 @@ def _xref(doc, chapter: str, iss: Issuer, pg: str = PLACEHOLDER):
     para(doc, XREF.format(chapter=chapter, pg=pg, doc=iss.doc_name), space_before=2)
 
 
+def _sub(doc, text: str):
+    para(doc, text, size=BODY_PT, bold=True, underline=True, align="left",
+         space_before=4, space_after=2)
+
+
 # ---------------------------------------------------------------- header block
 
 def _header_block(doc, iss: Issuer):
     idn = iss.identity
-    para(doc, idn.get("legalName", PLACEHOLDER).upper(), size=14, bold=True, align="center", space_after=1)
+    para(doc, idn.get("legalName", PLACEHOLDER).upper(), size=BANNER_PT, bold=True, align="center", space_after=1)
     para(doc, f"CORPORATE IDENTITY NUMBER: {idn.get('cin', PLACEHOLDER)}", size=BODY_PT, bold=True,
          align="center", space_after=3)
 
@@ -75,12 +84,12 @@ def _header_block(doc, iss: Issuer):
     if co:
         table(doc,
               ["REGISTERED OFFICE", "CORPORATE OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-              [[ro_text, _addr(co), contact, emailtel, website]],
+              [[ro_text, _addr(co), contact, (emailtel, {"color": COLOR_LINK}), (website, {"color": COLOR_LINK})]],
               widths_in=[1.6, 1.6, 1.4, 1.7, 1.1], size=BODY_PT - 0.5)
     else:
         table(doc,
               ["REGISTERED AND CORPORATE OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-              [[ro_text, contact, emailtel, website]],
+              [[ro_text, contact, (emailtel, {"color": COLOR_LINK}), (website, {"color": COLOR_LINK})]],
               widths_in=[2.4, 1.6, 2.0, 1.4], size=BODY_PT - 0.5)
 
     para(doc, "OUR PROMOTERS: " + (join_names(iss.promoter_names).upper() or PLACEHOLDER),
@@ -176,7 +185,8 @@ def _header_block(doc, iss: Issuer):
 def _intermediary_table(doc, items: list[dict]):
     rows = [[it.get("name", PLACEHOLDER) + (f"\n(formerly {it['formerName']})" if it.get("formerName") else ""),
              it.get("contactPerson", PLACEHOLDER),
-             f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}"]
+             (f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}",
+              {"color": COLOR_LINK})]
             for it in items]
     table(doc, ["NAME", "CONTACT PERSON", "EMAIL AND TELEPHONE"], rows,
           widths_in=[3.0, 1.6, 2.8], size=BODY_PT - 0.5)
@@ -187,21 +197,35 @@ def _intermediary_table(doc, items: list[dict]):
 def _preamble(doc, iss: Issuer):
     para(doc, bp.preamble_title(iss), bold=True, align="center", space_after=8)
     p1, p2 = bp.preamble_paras(iss)
-    t = doc.add_table(rows=1, cols=2)
-    from .docx_helpers import _fill_cell, _set_table_borders  # internal reuse
-    _set_table_borders(t)
-    qr_cell, txt_cell = t.rows[0].cells
-    qr_cell.width, txt_cell.width = Inches(1.7), Inches(CONTENT_W_IN - 1.7)
-    buf = qr_image(doc, iss.offer.get("qrCodeUrl", ""), "")
-    qp = qr_cell.paragraphs[0]
-    qp.alignment = 1  # center
-    qp.add_run().add_picture(buf, width=Inches(1.15))
-    cap = qr_cell.add_paragraph()
-    cap.alignment = 1
-    r = cap.add_run(bp.qr_caption(iss))
-    r.font.size = Pt(SMALL_PT + 0.5)
-    r.font.name = "Times New Roman"
-    _fill_cell(txt_cell, p1, size=BODY_PT, align="justify")
+    qr_caption = bp.qr_caption(iss)
+    buf = qr_image(doc, iss.offer.get("qrCodeUrl", ""), qr_caption)
+    if buf is not None:
+        # Real build only: qr_image() returns a buffer here, never under preview.py's
+        # _StubDoc (its recorder only logs a note and returns None — see the `else`
+        # below). A raw add_table is used, not the table() helper, because embedding
+        # a picture into one specific cell isn't something table()'s text-only cell
+        # API supports; that's safe here only because this branch never runs when
+        # doc is a stub with no add_table method.
+        t = doc.add_table(rows=1, cols=2)
+        from .docx_helpers import _fill_cell, _set_table_borders  # internal reuse
+        _set_table_borders(t)
+        qr_cell, txt_cell = t.rows[0].cells
+        qr_cell.width, txt_cell.width = Inches(1.7), Inches(CONTENT_W_IN - 1.7)
+        qp = qr_cell.paragraphs[0]
+        qp.alignment = 1  # center
+        qp.add_run().add_picture(buf, width=Inches(1.15))
+        cap = qr_cell.add_paragraph()
+        cap.alignment = 1
+        r = cap.add_run(qr_caption)
+        r.font.size = Pt(SMALL_PT + 0.5)
+        r.font.name = FONT
+        _fill_cell(txt_cell, p1, size=BODY_PT, align="justify")
+    else:
+        # preview.py's stub: qr_image's recorder already logged qr_caption as its
+        # own note block, so only p1 remains to render — through the one patchable
+        # primitive available, so the text sequence still matches the real build's
+        # (one string for the caption, then one for p1, either way).
+        para(doc, p1, align="justify")
     para(doc, p2, space_before=6)
 
 
@@ -218,19 +242,19 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
     else:
         para(doc, b.get("overview", PLACEHOLDER))
 
-    para(doc, "a. Business Overview – Products and Services", bold=True, align="left", space_before=4)
+    _sub(doc, "a. Business Overview – Products and Services")
     verticals = b.get("verticals") or []
     for v in verticals:
         if v.get("description"):
             para(doc, f"{v.get('name', PLACEHOLDER)}: {v['description']}")
 
-    para(doc, "b. Industries Served and Typical Customers", bold=True, align="left", space_before=4)
+    _sub(doc, "b. Industries Served and Typical Customers")
     txt = b.get("industriesServed", "")
     if b.get("customerClasses"):
         txt += (" Our customer base comprises " + ", ".join(b["customerClasses"]) + ".")
     para(doc, txt)
 
-    para(doc, "c. Segment Reporting and Revenue Contribution", bold=True, align="left", space_before=4)
+    _sub(doc, "c. Segment Reporting and Revenue Contribution")
     seg = b.get("segmentReporting") or {}
     periods = iss.periods()
     if seg.get("single"):
@@ -260,10 +284,10 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
               size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
     _xref(doc, "Restated Financial Information – Segment Information", iss)
 
-    para(doc, "d. Key Geographies Served", bold=True, align="left", space_before=4)
+    _sub(doc, "d. Key Geographies Served")
     para(doc, (b.get("geographies") or {}).get("narrative", PLACEHOLDER))
 
-    para(doc, "e. Revenue Concentration Among Top 5 Customers", bold=True, align="left", space_before=4)
+    _sub(doc, "e. Revenue Concentration Among Top 5 Customers")
     conc = b.get("customerConcentration") or {}
     if not conc.get("applicable", True):
         para(doc, "Not applicable.")
@@ -283,7 +307,7 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
               size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
     para(doc, "")
 
-    para(doc, "f. Key Manufacturing and Other Facilities", bold=True, align="left", space_before=4)
+    _sub(doc, "f. Key Manufacturing and Other Facilities")
     fac_bits = [f"Our Registered Office is located at "
                 f"{_addr(iss.identity.get('registeredOffice') or {}, oneline=True)}."]
     if iss.identity.get("corporateOffice"):
@@ -293,7 +317,7 @@ def _s1_business(doc, iss: Issuer, narr: dict | None = None):
                         f"{f.get('location', PLACEHOLDER)}{('; ' + f['detail']) if f.get('detail') else ''}.")
     para(doc, " ".join(fac_bits))
 
-    para(doc, "g. Business Strengths and Strategies", bold=True, align="left", space_before=4)
+    _sub(doc, "g. Business Strengths and Strategies")
     para(doc, "Strengths:", bold=True, align="left")
     for s in (b.get("strengths") or []):
         text = s.get("text", PLACEHOLDER) if isinstance(s, dict) else s
@@ -667,6 +691,69 @@ def _s12_litigation(doc, iss: Issuer):
                   f"involving our Group Companies which may have a material impact on our Company.",
              space_before=3)
     _xref(doc, "Outstanding Litigation and Material Developments", iss)
+
+
+_CFO_RE = re.compile(r"chief financial officer|\bcfo\b", re.IGNORECASE)
+
+
+def _s13_declaration(doc, iss: Issuer):
+    heading(doc, "13. Declaration")
+    for p in _declaration_text(iss):
+        para(doc, p)
+    _declaration_table(doc, iss)
+
+
+def _declaration_table(doc, iss: Issuer):
+    """The reference's own signature convention: 'Sd/-', a blank line, the signatory's
+    '(Name)', designation, and DIN or membership number — never a scanned signature
+    image. This is a deliberate near-duplicate of prospectus.py's function of the same
+    name, not an oversight: preview.py's live-preview test only ever monkey-patches
+    para/table/title_bar on the module that calls them, so a version centralized in
+    docx_helpers.py would silently bypass that patch. See this plan's Global
+    Constraints and every other duplicated dap.py/prospectus.py pair (_addr/dap_addr,
+    _intermediary_table/_intermediaries_table) for the same reason."""
+    directors = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER), d.get("din"))
+                 for d in (iss.people.get("directors") or [])]
+    cfo = next((k for k in (iss.people.get("kmp") or [])
+                if _CFO_RE.search(k.get("designation", ""))), None)
+    cs = iss.identity.get("complianceOfficer") or {}
+    if not directors and not cfo and not cs.get("name"):
+        para(doc, f"The signatories to this declaration are {PLACEHOLDER}.")
+        return
+
+    def block(nm: str, desig: str, extra: str | None = None) -> str:
+        lines = ["Sd/-", "____________________________", f"({nm})", desig]
+        if extra:
+            lines.append(extra)
+        return "\n".join(lines)
+
+    if directors:
+        title_bar(doc, "Signed by the Board of Directors of our Company")
+        pairs = [directors[i:i + 2] for i in range(0, len(directors), 2)]
+        rows = []
+        for pair in pairs:
+            row = [block(nm, desig, f"DIN: {din}" if din else None) for nm, desig, din in pair]
+            if len(pair) == 1:
+                row.append("")
+            rows.append(row)
+        table(doc, [], rows, widths_in=[CONTENT_W_IN / 2, CONTENT_W_IN / 2])
+        para(doc, "", space_after=4)
+
+    if cfo or cs.get("name"):
+        title_bar(doc, "Signed by the Chief Financial Officer and Company Secretary "
+                       "& Compliance Officer of our Company")
+        cfo_cell = (block(cfo.get("name", PLACEHOLDER), cfo.get("designation", "Chief Financial Officer"))
+                    if cfo else "")
+        cs_extra = f"Membership No. {cs['membershipNumber']}" if cs.get("membershipNumber") else None
+        cs_cell = (block(cs.get("name", PLACEHOLDER),
+                         cs.get("designation", "Company Secretary and Compliance Officer"), cs_extra)
+                   if cs.get("name") else "")
+        table(doc, [], [[cfo_cell, cs_cell]], widths_in=[CONTENT_W_IN / 2, CONTENT_W_IN / 2])
+        para(doc, "", space_after=4)
+
+    city = (iss.identity.get("registeredOffice") or {}).get("city", PLACEHOLDER)
+    para(doc, f"Date: {_draft(iss)}", bold=True, align="left", space_before=4, space_after=1)
+    para(doc, f"Place: {city}", bold=True, align="left", space_after=2)
 
 
 def _closing(doc, iss: Issuer):
