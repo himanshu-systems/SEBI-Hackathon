@@ -224,7 +224,10 @@ def _bullet(doc, text: str):
     para(doc, "• " + text, align="left", space_after=1)
 
 
-def _intermediaries_table(doc, items: list[dict], *, show_reg: bool = True):
+def _intermediaries_table(doc, iss: Issuer, items: list[dict], *, show_reg: bool = True,
+                          logo_asset_id: str | None = None):
+    if logo_asset_id:
+        _asset_block(doc, iss, logo_asset_id, width_in=1.4)
     rows = []
     for it in (items or [{}]):
         contact = it.get("contactPerson", PLACEHOLDER)
@@ -322,9 +325,11 @@ def _cover(doc, iss: Issuer):
         para(doc, text, size=BODY_PT - 0.5, space_after=2)
 
     title_bar(doc, f"{iss.lm_title}")
-    _intermediaries_table(doc, iss.intermediaries.get("leadManagers") or [])
+    _intermediaries_table(doc, iss, iss.intermediaries.get("leadManagers") or [],
+                          logo_asset_id="logo.brlm")
     title_bar(doc, f"REGISTRAR TO THE {iss.offer_word.upper()}")
-    _intermediaries_table(doc, [iss.intermediaries.get("registrar") or {}])
+    _intermediaries_table(doc, iss, [iss.intermediaries.get("registrar") or {}],
+                          logo_asset_id="logo.registrar")
 
 
 def _toc(doc, iss: Issuer):
@@ -558,9 +563,9 @@ def _ch_general_information(doc, iss: Issuer):
     para(doc, f"{cp.get('name', PLACEHOLDER)}, {cp.get('designation', 'Company Secretary and Compliance Officer')}. "
               f"Email: {cp.get('email', PLACEHOLDER)}; Telephone: {cp.get('telephone', PLACEHOLDER)}.")
     _sub(doc, iss.lm_title.title())
-    _intermediaries_table(doc, iss.intermediaries.get("leadManagers") or [])
+    _intermediaries_table(doc, iss, iss.intermediaries.get("leadManagers") or [])
     _sub(doc, "Registrar to the " + iss.offer_word)
-    _intermediaries_table(doc, [iss.intermediaries.get("registrar") or {}])
+    _intermediaries_table(doc, iss, [iss.intermediaries.get("registrar") or {}])
     _sub(doc, "Statutory Auditor")
     sa = iss.intermediaries.get("statutoryAuditor") or {}
     para(doc, f"{sa.get('firmName', PLACEHOLDER)}, Chartered Accountants (Firm Registration No.: "
