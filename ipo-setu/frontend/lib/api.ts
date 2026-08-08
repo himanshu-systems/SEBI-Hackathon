@@ -11,7 +11,12 @@ export interface ValidationResult {
   summary: { counts: Record<Severity, number>; verdict: string; total: number };
   findings: Finding[];
 }
-export interface AiStatus { provider: string; model: string; live: boolean }
+export interface AiStatus {
+  provider: string; model: string; live: boolean;
+  // set only on a narrative draft's generatedBy when the configured provider failed on
+  // that specific call and the response fell back to the deterministic mock drafter
+  degradedFrom?: string; degradedReason?: string;
+}
 export interface Period {
   periodId: string; kind: string; label?: string;
   revenueFromOperationsMn?: number | null; patMn?: number | null;

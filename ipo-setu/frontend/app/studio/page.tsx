@@ -415,10 +415,16 @@ function Tri({ label, value, onChange, id }: {
 }
 
 const DECLARATIONS: [string, string][] = [
+  ["debarredBySebi", "Is the company, any promoter or any director debarred by SEBI?"],
+  ["wilfulDefaulter", "Has any of them been declared a wilful defaulter / fraudulent borrower?"],
+  ["fugitiveEconomicOffender", "Is any of them a fugitive economic offender?"],
   ["promoterGroupWilfulDefaulter", "Any promoter group member a wilful defaulter / fraudulent borrower?"],
   ["promoterGroupFugitiveEO", "Any promoter group member a fugitive economic offender?"],
   ["promoterGroupDebarredBySebi", "Any promoter group member debarred by SEBI?"],
   ["promoterDirectorOfDebarredCompany", "Any promoter/director also of a debarred company?"],
+  ["promoterChangeLastYear", "Have the promoters changed in the last year?"],
+  ["insolvencyProceedings", "Are insolvency proceedings pending against the company?"],
+  ["bifrReferred", "Has the company been referred to the BIFR / subject to NCLT proceedings?"],
 ];
 
 function SebiDisclosures({ issuer, set, setIssuer }: any) {
@@ -682,55 +688,168 @@ const ADDRESS_PARTS = [
 ];
 
 const FIELD_SPEC: Record<string, FieldSpec> = {
-  "identity.cin": { type: "text", label: "Corporate Identity Number (CIN)", placeholder: "U29253GJ2016PLC091847" },
+  "identity.cin": { type: "text", label: "Corporate Identity Number (CIN)", placeholder: "U40101MP2007PLC019448" },
   "identity.incorporationDate": { type: "date", label: "Date of incorporation" },
-  "identity.rocOffice": { type: "text", label: "Registrar of Companies", placeholder: "RoC, Ahmedabad" },
-  "identity.website": { type: "text", label: "Company website", placeholder: "https://" },
+  "identity.rocOffice": { type: "text", label: "Registrar of Companies", placeholder: "RoC, Gwalior" },
+  "identity.website": { type: "text", label: "Company website", placeholder: "https://www.laxyo.com" },
   "identity.registeredOffice": { type: "address", label: "Registered office" },
   "identity.complianceOfficer.name": { type: "text", label: "Company Secretary & Compliance Officer" },
   "business.overview": { type: "textarea", label: "What your company does, in plain language" },
   "business.strengths": { type: "strlist", label: "Your competitive strengths", item: "strength", wrap: "text" },
   "business.strategies": { type: "strlist", label: "Your strategies", item: "strategy" },
+  "business.verticals": {
+    type: "rows", label: "Business Verticals / Segments", item: "vertical",
+    cols: [{ key: "name", label: "Vertical Name" }, { key: "description", label: "Description" }],
+  },
   "industry.summaryParagraphs": { type: "strlist", label: "Industry report extracts", item: "paragraph" },
-  "industry.reportSource": { type: "text", label: "Industry report title" },
+  "industry.reportSource": { type: "text", label: "Industry report title / short name", placeholder: "KEN Research Report" },
+  "industry.reportProvider": { type: "text", label: "Industry research agency name", placeholder: "Ken Research Private Limited" },
   "capitalStructure.sharesOutstanding": { type: "number", label: "Total equity shares outstanding" },
+  "capitalStructure.periodWaca.last1Yr.waca": { type: "number", label: "WACA of shares acquired in last 1 year (₹/share)" },
+  "capitalStructure.periodWaca.last18Mo.waca": { type: "number", label: "WACA of shares acquired in last 18 months (₹/share)" },
+  "capitalStructure.periodWaca.last3Yr.waca": { type: "number", label: "WACA of shares acquired in last 3 years (₹/share)" },
   "offer.documentDates.draftDate": { type: "date", label: "Intended date of the draft filing" },
+  "offer.documentDates.boardApprovalDate": { type: "date", label: "Board resolution date for IPO" },
+  "offer.documentDates.shareholderApprovalDate": { type: "date", label: "Shareholder resolution date for IPO" },
   "offer.qrCodeUrl": { type: "text", label: "URL the QR code should point to", placeholder: "https://" },
+  "offer.reservations.marketMakerPortionShares": { type: "number", label: "Market maker reservation portion (shares)" },
   "capitalStructure.holders": {
-    type: "rows", label: "Shareholders", item: "shareholder",
-    cols: [{ key: "name", label: "Name" },
-           { key: "category", label: "Category (promoter / promoter_group / public)" },
-           { key: "shares", label: "Shares held", type: "number" }],
+    type: "rows", label: "Shareholders (Cap Table)", item: "shareholder",
+    cols: [
+      { key: "name", label: "Name" },
+      { key: "category", label: "Category (promoter / promoter_group / public)" },
+      { key: "shares", label: "Shares held", type: "number" },
+      { key: "waca", label: "WACA (₹/share)", type: "number" },
+      { key: "sharesAcquiredLast1Yr", label: "Shares acquired last 1 yr", type: "number" },
+    ],
   },
   "people.directors": {
     type: "rows", label: "Directors", item: "director",
-    cols: [{ key: "name", label: "Name" }, { key: "designation", label: "Designation" },
-           { key: "din", label: "DIN" }, { key: "age", label: "Age", type: "number" }],
+    cols: [
+      { key: "name", label: "Name" }, { key: "designation", label: "Designation" },
+      { key: "din", label: "DIN" }, { key: "age", label: "Age", type: "number" },
+    ],
   },
   "legal.governmentApprovals": {
     type: "rows", label: "Licences and approvals", item: "approval",
-    cols: [{ key: "approval", label: "Approval / licence" },
-           { key: "authority", label: "Issuing authority" },
-           { key: "registrationNumber", label: "Registration no." },
-           { key: "status", label: "Status (obtained / applied / not_yet_applied)" }],
+    cols: [
+      { key: "approval", label: "Approval / licence" },
+      { key: "authority", label: "Issuing authority" },
+      { key: "registrationNumber", label: "Registration no." },
+      { key: "status", label: "Status (obtained / applied / not_yet_applied)" },
+    ],
   },
   "people.promoters": {
-    type: "rows", label: "Promoters", item: "promoter",
-    cols: [{ key: "name", label: "Name" },
-           { key: "kind", label: "Type (individual / body_corporate / llp)", default: "individual" }],
+    type: "rows", label: "Promoter Profiles (DAP §3 & Prospectus)", item: "promoter",
+    cols: [
+      { key: "name", label: "Name" },
+      { key: "kind", label: "Type (individual / body_corporate / llp)", default: "individual" },
+      { key: "pronoun", label: "Pronoun (He / She)", default: "He" },
+      { key: "experienceYears", label: "Experience (years)", type: "number" },
+      { key: "experienceDomain", label: "Domain / sector" },
+      { key: "associatedSince", label: "Associated since" },
+      { key: "responsibilities", label: "Responsibilities" },
+    ],
+  },
+  "riskFactors.top10": {
+    type: "rows", label: "Top 10 Risk Factors (for DAP §8 & summary)", item: "risk factor",
+    cols: [
+      { key: "text", label: "Risk factor title / summary" },
+      { key: "archetype", label: "Archetype (concentration / raw_material / working_capital / litigation / capex)", default: "concentration" },
+    ],
+  },
+  "riskFactors": {
+    type: "rows", label: "Top 10 Risk Factors", item: "risk factor",
+    cols: [
+      { key: "text", label: "Risk factor title / summary" },
+      { key: "archetype", label: "Archetype (concentration / raw_material / working_capital / litigation / capex)", default: "concentration" },
+    ],
+  },
+  "objects.items": {
+    type: "rows", label: "Objects of the Issue", item: "object item",
+    cols: [
+      { key: "particulars", label: "Particulars" },
+      { key: "kind", label: "Kind (capex / working_capital / debt_repayment / general_corporate / issue_expenses)", default: "capex" },
+      { key: "amountMn", label: "Amount (₹ mn)", type: "number" },
+      { key: "briefDescription", label: "Brief Description" },
+    ],
+  },
+  "objects.monitoringAgencyRequired": {
+    type: "tri", label: "Monitoring Agency appointed (mandatory under Reg 262 if fresh issue > ₹ 50 crore)?",
+  },
+  "financials.kpis": {
+    type: "rows", label: "Key Performance Indicators (KPIs)", item: "KPI",
+    cols: [
+      { key: "name", label: "KPI Name" },
+      { key: "kind", label: "Kind (operational / financial-gaap / financial-nongaap)", default: "operational" },
+      { key: "unit", label: "Unit (e.g. ₹ in million / % / number / times)", default: "₹ in million" },
+      { key: "definition", label: "Definition / Formula" },
+    ],
+  },
+  "financials.kpiCertification.auditCommitteeResolutionDate": {
+    type: "date", label: "Audit Committee Resolution Date for KPIs",
+  },
+  "financials.kpiCertification.certDate": {
+    type: "date", label: "CA KPI Certificate Date",
+  },
+  "legal.litigation": {
+    type: "rows", label: "Litigation Summary", item: "litigation category",
+    cols: [
+      { key: "entityClass", label: "Entity (company / directors / promoters / group_companies)", default: "company" },
+      { key: "direction", label: "Direction (by / against)", default: "against" },
+      { key: "category", label: "Category (criminal / tax / statutory_regulatory / sebi_exchange_disciplinary_5yr / material_civil)", default: "tax" },
+      { key: "count", label: "Count (number or Nil)" },
+      { key: "amountMn", label: "Amount ₹ mn (number, Nil, or Not Quantifiable)" },
+    ],
+  },
+  "intermediaries.leadManagers": {
+    type: "rows", label: "Lead Managers (BRLMs)", item: "lead manager",
+    cols: [
+      { key: "name", label: "Lead Manager Name" },
+      { key: "sebiRegistrationNo", label: "SEBI Reg. No." },
+      { key: "contactPerson", label: "Contact Person" },
+      { key: "email", label: "Email" },
+      { key: "telephone", label: "Telephone" },
+      { key: "website", label: "Website" },
+    ],
+  },
+  "intermediaries.registrar": {
+    type: "text", label: "Registrar Name", placeholder: "Bigshare Services Private Limited",
+  },
+  "intermediaries.registrar.name": { type: "text", label: "Registrar Name", placeholder: "Bigshare Services Private Limited" },
+  "intermediaries.registrar.sebiRegistrationNo": { type: "text", label: "Registrar SEBI Reg. No.", placeholder: "INR000001385" },
+  "intermediaries.registrar.contactPerson": { type: "text", label: "Registrar Contact Person" },
+  "intermediaries.registrar.email": { type: "text", label: "Registrar Email" },
+  "intermediaries.marketMaker.name": { type: "text", label: "Market Maker Name" },
+  "intermediaries.marketMaker.sebiRegistrationNo": { type: "text", label: "Market Maker SEBI Reg. No." },
+  "intermediaries.statutoryAuditor.firmName": { type: "text", label: "Statutory Auditor Firm Name" },
+  "intermediaries.statutoryAuditor.frn": { type: "text", label: "Statutory Auditor FRN" },
+  "intermediaries.statutoryAuditor.peerReviewCertNo": { type: "text", label: "Peer Review Certificate No." },
+  "intermediaries.certifyingCA.firmName": { type: "text", label: "Certifying CA Firm Name" },
+  "intermediaries.certifyingCA.frn": { type: "text", label: "Certifying CA FRN" },
+  "intermediaries.certifyingCA.certificates": {
+    type: "rows", label: "CA Certificates", item: "certificate",
+    cols: [
+      { key: "purpose", label: "Purpose (KPI / WACA / other)", default: "KPI" },
+      { key: "date", label: "Certificate Date", type: "date" },
+    ],
   },
   "financials.periods": { type: "elsewhere", label: "Financial figures", where: "the Financials step, or by uploading your audited accounts in Documents" },
-  "objects.items": { type: "elsewhere", label: "Objects of the issue", where: "your board resolution and project report — upload them in Documents" },
-  "legal.litigation": { type: "elsewhere", label: "Litigation", where: "your legal counsel's diligence report — upload it in Documents" },
-  "financials.kpis": { type: "elsewhere", label: "Key performance indicators", where: "your internal MIS, agreed with your auditor" },
   "financials.relatedParty": { type: "elsewhere", label: "Related-party transactions", where: "the related-party schedule in your audited accounts" },
-  "intermediaries.leadManagers": { type: "elsewhere", label: "Merchant banker", where: "your appointment letters, once the intermediaries are engaged" },
 };
 
 function specFor(path: string): FieldSpec | null {
   if (FIELD_SPEC[path]) return FIELD_SPEC[path];
   if (path.startsWith("legal.regulatoryDeclarations."))
     return { type: "tri", label: declLabel(path.split(".").pop() || "") };
+  if (path.startsWith("capitalStructure.periodWaca."))
+    return { type: "number", label: `Period WACA ${path.split(".").pop()} (₹/share)` };
+  if (path.startsWith("intermediaries.statutoryAuditor."))
+    return { type: "text", label: `Statutory Auditor ${path.split(".").pop()}` };
+  if (path.startsWith("intermediaries.registrar."))
+    return { type: "text", label: `Registrar ${path.split(".").pop()}` };
+  if (path.startsWith("intermediaries.certifyingCA."))
+    return { type: "text", label: `Certifying CA ${path.split(".").pop()}` };
   if (path.startsWith("intermediaries."))
     return { type: "elsewhere", label: path.split(".").pop() || path, where: "your appointment letters" };
   return null;
@@ -739,7 +858,7 @@ function specFor(path: string): FieldSpec | null {
 function declLabel(key: string): string {
   const m: Record<string, string> = {
     debarredBySebi: "Is the company, any promoter or any director debarred by SEBI?",
-    wilfulDefaulter: "Has any of them been declared a wilful defaulter?",
+    wilfulDefaulter: "Has any of them been declared a wilful defaulter / fraudulent borrower?",
     fugitiveEconomicOffender: "Is any of them a fugitive economic offender?",
     promoterGroupWilfulDefaulter: "Is any promoter GROUP member a wilful defaulter?",
     promoterGroupFugitiveEO: "Is any promoter group member a fugitive economic offender?",
@@ -747,7 +866,7 @@ function declLabel(key: string): string {
     promoterDirectorOfDebarredCompany: "Is any promoter or director also of a debarred company?",
     promoterChangeLastYear: "Have the promoters changed in the last year?",
     insolvencyProceedings: "Are insolvency proceedings pending against the company?",
-    bifrReferred: "Has the company been referred to the BIFR?",
+    bifrReferred: "Has the company been referred to the BIFR / subject to NCLT proceedings?",
   };
   return m[key] || key;
 }
@@ -759,7 +878,45 @@ function getPath(obj: any, path: string) {
 function TaskEditor({ issuer, setIssuer, task, onSaved }: {
   issuer: any; setIssuer: (v: any) => void; task: WorkTask; onSaved: () => void;
 }) {
-  const fields = task.fields || [];
+  let fields = task.fields || [];
+  if (fields.includes("legal.regulatoryDeclarations")) {
+    const decls = [
+      "debarredBySebi", "wilfulDefaulter", "fugitiveEconomicOffender",
+      "promoterGroupWilfulDefaulter", "promoterGroupFugitiveEO",
+      "promoterGroupDebarredBySebi", "promoterDirectorOfDebarredCompany",
+      "promoterChangeLastYear", "insolvencyProceedings", "bifrReferred"
+    ].map((k) => `legal.regulatoryDeclarations.${k}`);
+    fields = fields.filter((f) => f !== "legal.regulatoryDeclarations").concat(decls);
+  }
+  if (fields.includes("capitalStructure.periodWaca")) {
+    fields = fields.filter((f) => f !== "capitalStructure.periodWaca").concat([
+      "capitalStructure.periodWaca.last1Yr.waca",
+      "capitalStructure.periodWaca.last18Mo.waca",
+      "capitalStructure.periodWaca.last3Yr.waca"
+    ]);
+  }
+  if (fields.includes("financials.kpiCertification")) {
+    fields = fields.filter((f) => f !== "financials.kpiCertification").concat([
+      "financials.kpiCertification.auditCommitteeResolutionDate",
+      "financials.kpiCertification.certDate"
+    ]);
+  }
+  if (fields.includes("intermediaries.statutoryAuditor")) {
+    fields = fields.filter((f) => f !== "intermediaries.statutoryAuditor").concat([
+      "intermediaries.statutoryAuditor.firmName",
+      "intermediaries.statutoryAuditor.frn",
+      "intermediaries.statutoryAuditor.peerReviewCertNo"
+    ]);
+  }
+  if (fields.includes("intermediaries.registrar")) {
+    fields = fields.filter((f) => f !== "intermediaries.registrar").concat([
+      "intermediaries.registrar.name",
+      "intermediaries.registrar.sebiRegistrationNo",
+      "intermediaries.registrar.contactPerson",
+      "intermediaries.registrar.email"
+    ]);
+  }
+
   const editable = fields.filter((f) => specFor(f) && specFor(f)!.type !== "elsewhere");
   const elsewhere = fields.filter((f) => specFor(f)?.type === "elsewhere");
   const unknown = fields.filter((f) => !specFor(f));
@@ -961,7 +1118,15 @@ function FinancialsStep({ issuer, setIssuer, guard, ai, onNext }: any) {
     const next = structuredClone(issuer);
     next.financials = next.financials || {};
     next.financials.basis = res!.basis;
-    // Merge extracted numbers onto existing periods by order (demo keeps richer fields intact)
+    // Merge extracted numbers onto existing periods by order (demo keeps richer fields intact).
+    // The extractor may return null for fields it found no figure for, and an existing period
+    // (demo data, or a field never filled in) may already carry one — either way, drop nulls from
+    // the merged result: the schema types these fields as number-only, not nullable.
+    const existing: any[] = next.financials.periods || [];
+    next.financials.periods = res!.periods.map((p, i) => {
+      const merged = { ...existing[i], ...p };
+      return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== null && v !== undefined));
+    });
     setIssuer(next);
     onNext();
   };
@@ -1317,6 +1482,12 @@ function NarrativeStep({ issuer, guard, ai, onNext }: any) {
       </div>
       {res && (
         <>
+          {res.generatedBy.degradedFrom && (
+            <div className="advnote">⚠ {res.generatedBy.degradedFrom} failed on this call
+              ({res.generatedBy.degradedReason ?? "no reason given"}) — this draft fell back to the
+              deterministic mock drafter. Figures are still real and sourced; the prose is not
+              AI-drafted.</div>
+          )}
           {res.adversarial && <div className="advnote">⚠ Adversarial mode: fabricated figures were planted into the
             draft to demonstrate the guardrail. The audit below catches them — in production these would block the draft.</div>}
           {res.sections.map((s) => <NarrativeSectionView key={s.section} s={s} onPick={setSel} />)}

@@ -56,6 +56,11 @@ class LLM:
 
     def __init__(self, provider: str | None = None):
         self.provider = provider or _detect_provider()
+        # Set by complete_json on a fallback so callers can tell "answered live" from
+        # "provider failed and this is deterministic mock output" — info()'s `live` only
+        # reports whether a key is configured, not whether the last call actually used it.
+        self.last_call_degraded = False
+        self.last_call_error: str | None = None
 
     # ------------------------------------------------------------------ public
     def info(self) -> dict:
@@ -65,7 +70,11 @@ class LLM:
                       *, mock_fn=None, max_tokens: int = 8000) -> dict:
         """Return a dict validated against `schema`. Routes to the active provider.
         `mock_fn(system, prompt, schema) -> dict` supplies deterministic output when
-        no provider key is set (keeps the demo runnable)."""
+        no provider key is set (keeps the demo runnable), and also when a configured
+        provider call fails (network error, rate limit, quota) — that fallback is
+        recorded on `last_call_degraded` / `last_call_error` rather than hidden."""
+        self.last_call_degraded = False
+        self.last_call_error = None
         fn = {
             "anthropic": self._anthropic_json,
             "gemini": self._gemini_json,
@@ -77,7 +86,17 @@ class LLM:
             raise LLMUnavailable(
                 "No LLM provider key set (ANTHROPIC_API_KEY / GEMINI_API_KEY / OPENAI_API_KEY) "
                 "and no mock provided. Set a key or pass mock_fn.")
-        data = fn(system, prompt, schema, max_tokens)
+        try:
+            data = fn(system, prompt, schema, max_tokens)
+        except Exception as e:
+            if mock_fn is not None:
+                self.last_call_degraded = True
+                self.last_call_error = f"{type(e).__name__}: {e}"
+                return mock_fn(system, prompt, schema)
+            raise
+        # A response that fails schema validation is a prompt/schema mismatch, not a
+        # transient provider failure — let it raise rather than mask a real bug as mock
+        # output labelled "drafted from the live provider".
         _validate(data, schema)
         return data
 
@@ -113,16 +132,21 @@ class LLM:
 
     # ------------------------------------------------------------- Gemini
     def _gemini_json(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:
-        import google.generativeai as genai  # lazy
-        genai.configure(api_key=os.environ.get("GEMINI_API_KEY") or os.environ["GOOGLE_API_KEY"])
-        model = genai.GenerativeModel(self._model(), system_instruction=system)
+        from google import genai  # lazy
+        from google.genai import types
+        client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY") or os.environ["GOOGLE_API_KEY"])
         # Gemini honors a JSON mime type; embed the schema in the prompt for portability
         # across genai versions (response_schema typing varies by version).
         full = prompt + "\n\nReturn ONLY valid JSON matching this JSON Schema:\n" + json.dumps(schema)
-        resp = model.generate_content(
-            full,
-            generation_config={"response_mime_type": "application/json",
-                               "max_output_tokens": max_tokens})
+        resp = client.models.generate_content(
+            model=self._model(),
+            contents=full,
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                response_mime_type="application/json",
+                max_output_tokens=max_tokens,
+            ),
+        )
         return json.loads(resp.text)
 
     # ------------------------------------------------------------- OpenAI (+ any OpenAI-compatible gateway)

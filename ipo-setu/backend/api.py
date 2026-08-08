@@ -5,10 +5,23 @@ The Next.js frontend consumes these endpoints; they are also directly demo-able 
 """
 from __future__ import annotations
 
-import io
+import os
 import json
 import tempfile
 from pathlib import Path
+
+def _load_env():
+    for p in [Path(__file__).parents[1] / ".env", Path(__file__).parent / ".env"]:
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, _, v = line.partition("=")
+                    k, v = k.strip(), v.strip()
+                    if k and k not in os.environ:
+                        os.environ[k] = v
+
+_load_env()
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
