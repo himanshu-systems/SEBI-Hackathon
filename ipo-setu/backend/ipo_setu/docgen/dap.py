@@ -6,6 +6,8 @@ from base data in model.derived() — nothing hand-copied.
 """
 from __future__ import annotations
 
+import re
+
 from docx.shared import Inches, Pt
 
 from .. import boilerplate as bp
@@ -14,6 +16,7 @@ from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
 from .docx_helpers import (BANNER_PT, BODY_PT, COLOR_LINK, CONTENT_W_IN, SMALL_PT,
                            add_group_row, footnote, heading, new_document,
                            page_break, para, qr_image, table, title_bar)
+from .prospectus_bp import _draft, declaration as _declaration_text
 
 XREF = "For further details, see “{chapter}” on page {pg} of the {doc}."
 
@@ -39,6 +42,7 @@ def build_dap(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False) -> 
     _s10_board(doc, iss)
     _s11_auditor(doc, iss)
     _s12_litigation(doc, iss)
+    _s13_declaration(doc, iss)
     _closing(doc, iss)
     doc.save(out_path)
     return out_path
@@ -673,6 +677,69 @@ def _s12_litigation(doc, iss: Issuer):
                   f"involving our Group Companies which may have a material impact on our Company.",
              space_before=3)
     _xref(doc, "Outstanding Litigation and Material Developments", iss)
+
+
+_CFO_RE = re.compile(r"chief financial officer|\bcfo\b", re.IGNORECASE)
+
+
+def _s13_declaration(doc, iss: Issuer):
+    heading(doc, "13. Declaration")
+    for p in _declaration_text(iss):
+        para(doc, p)
+    _declaration_table(doc, iss)
+
+
+def _declaration_table(doc, iss: Issuer):
+    """The reference's own signature convention: 'Sd/-', a blank line, the signatory's
+    '(Name)', designation, and DIN or membership number — never a scanned signature
+    image. This is a deliberate near-duplicate of prospectus.py's function of the same
+    name, not an oversight: preview.py's live-preview test only ever monkey-patches
+    para/table/title_bar on the module that calls them, so a version centralized in
+    docx_helpers.py would silently bypass that patch. See this plan's Global
+    Constraints and every other duplicated dap.py/prospectus.py pair (_addr/dap_addr,
+    _intermediary_table/_intermediaries_table) for the same reason."""
+    directors = [(d.get("name", PLACEHOLDER), d.get("designation", PLACEHOLDER), d.get("din"))
+                 for d in (iss.people.get("directors") or [])]
+    cfo = next((k for k in (iss.people.get("kmp") or [])
+                if _CFO_RE.search(k.get("designation", ""))), None)
+    cs = iss.identity.get("complianceOfficer") or {}
+    if not directors and not cfo and not cs.get("name"):
+        para(doc, f"The signatories to this declaration are {PLACEHOLDER}.")
+        return
+
+    def block(nm: str, desig: str, extra: str | None = None) -> str:
+        lines = ["Sd/-", "____________________________", f"({nm})", desig]
+        if extra:
+            lines.append(extra)
+        return "\n".join(lines)
+
+    if directors:
+        title_bar(doc, "Signed by the Board of Directors of our Company")
+        pairs = [directors[i:i + 2] for i in range(0, len(directors), 2)]
+        rows = []
+        for pair in pairs:
+            row = [block(nm, desig, f"DIN: {din}" if din else None) for nm, desig, din in pair]
+            if len(pair) == 1:
+                row.append("")
+            rows.append(row)
+        table(doc, [], rows, widths_in=[CONTENT_W_IN / 2, CONTENT_W_IN / 2])
+        para(doc, "", space_after=4)
+
+    if cfo or cs.get("name"):
+        title_bar(doc, "Signed by the Chief Financial Officer and Company Secretary "
+                       "& Compliance Officer of our Company")
+        cfo_cell = (block(cfo.get("name", PLACEHOLDER), cfo.get("designation", "Chief Financial Officer"))
+                    if cfo else "")
+        cs_extra = f"Membership No. {cs['membershipNumber']}" if cs.get("membershipNumber") else None
+        cs_cell = (block(cs.get("name", PLACEHOLDER),
+                         cs.get("designation", "Company Secretary and Compliance Officer"), cs_extra)
+                   if cs.get("name") else "")
+        table(doc, [], [[cfo_cell, cs_cell]], widths_in=[CONTENT_W_IN / 2, CONTENT_W_IN / 2])
+        para(doc, "", space_after=4)
+
+    city = (iss.identity.get("registeredOffice") or {}).get("city", PLACEHOLDER)
+    para(doc, f"Date: {_draft(iss)}", bold=True, align="left", space_before=4, space_after=1)
+    para(doc, f"Place: {city}", bold=True, align="left", space_after=2)
 
 
 def _closing(doc, iss: Issuer):
