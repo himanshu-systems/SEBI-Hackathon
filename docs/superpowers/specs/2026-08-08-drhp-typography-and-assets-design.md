@@ -39,7 +39,7 @@ This document specs the fix for all three, informed by:
 | TOC entries | Calibri | 11pt | bold for Section rows, regular for sub-entries | `#000000` | — | dot-leader to right-aligned page number |
 | Footnote / fine print | Calibri | 7–9pt (contextual) | italic | `#000000` | — | — |
 | Cover page fields | Calibri | 9pt | bold (labels) / regular (values) | `#000000` | — | — |
-| Hyperlink / cross-reference | Calibri | matches surrounding text | regular | `#0563C1` | — | — |
+| Hyperlink (website URL, email address) | Calibri | matches surrounding text | regular | `#0563C1` | — | — |
 | Table header bar | Calibri | 11pt | bold | `#000000` | `#92D050` (Word standard green) | — |
 | Full-width section/group banner (e.g. cover field-group headers, in-chapter dividers) | Calibri | 11pt | bold | `#000000` | `#92D050` — same green, same convention as table headers | — |
 | Page number (footer) | Calibri | ~9-11pt | bold | `#000000` | — | bottom-right |
@@ -228,12 +228,22 @@ header-row path **and** `title_bar()` — the reference uses the same green for 
 finished filing with every image present) and deliberately signals "not yet supplied" to
 the preparer — making it look like finished content would defeat that purpose.
 
-Add a `hyperlink_style()` run helper (Calibri, `COLOR_LINK`, underline) and apply it
-everywhere a cross-reference is currently emitted as plain text (`_xref()` and similar).
-This is **visual styling only** — not real clickable Word hyperlink fields with accurate
-target page numbers. Building true internal hyperlinks would require the generator to
-know final Word pagination, which nothing in this codebase computes today; that's a
-separate, much larger effort for a purely cosmetic gain, and is out of scope here.
+Add a `hyperlink_style()` run helper (Calibri, `COLOR_LINK`, underline) and apply it to
+actual hyperlinks — website URLs and email addresses, e.g. in the cover/header contact
+tables (`identity.website`, compliance-officer/intermediary emails) — matching exactly
+where the reference uses blue (confirmed: `www.norspin.com`, `mbd@jawacapital.in`,
+`investor.ipo@maashitla.com`, all `#0563C1`; nowhere else). **Correction from an earlier
+draft of this spec:** internal cross-references like `_xref()`'s "For further details,
+see 'X' on page Y" are *not* blue in the reference — re-checking the extracted data, the
+quoted chapter name there renders bold black (e.g. `**"Material Contracts and Documents
+for Inspection"** beginning on page 502`), the same as ordinary emphasis, with no color
+at all. Applying link-blue to `_xref()` would have introduced a new mismatch rather than
+fixed one. Bolding the quoted chapter name inside `_xref()`'s sentence to match exactly
+would require splitting that paragraph into multiple runs for a small visual gain; it's
+left for the formatting sweep (part 4) to fix if it turns out to matter, rather than
+committed to here. Building real clickable Word hyperlink fields with accurate target
+page numbers is separately out of scope: it would require the generator to know final
+Word pagination, which nothing in this codebase computes today.
 
 Fold in the small pre-existing bugs found during the audit as part of this pass, since
 they're in the exact code being touched: remove the dead `BANNER_PT` constant or actually
