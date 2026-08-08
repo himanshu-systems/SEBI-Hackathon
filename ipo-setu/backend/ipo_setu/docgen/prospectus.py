@@ -29,7 +29,7 @@ from .docx_helpers import (BANNER_PT, BODY_PT, CHAPTER_TITLE_PT, COLOR_LINK,
 # ==================================================================== public API
 
 def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False) -> str:
-    doc = new_document()
+    doc = new_document(iss)
     ctx = {"ai": use_ai_narrative, "narr": None}
     if use_ai_narrative:
         from ..ai import narrative as narrative_mod

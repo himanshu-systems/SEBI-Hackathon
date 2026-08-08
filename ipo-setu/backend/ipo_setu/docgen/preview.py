@@ -193,6 +193,9 @@ def _outline(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
 class _StubDoc:
     """Stands in for the Document. Every helper that would touch it is patched, so
     the only method that survives to be called is save()."""
+    def __init__(self, iss=None):
+        pass
+
     def save(self, path):        # the caller ends with doc.save(out_path)
         return None
 

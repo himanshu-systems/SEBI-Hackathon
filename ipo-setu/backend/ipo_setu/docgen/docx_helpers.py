@@ -6,6 +6,8 @@ Page geometry (US Letter, narrow margins) is intentionally unchanged from the or
 measured sample — see that spec's "Out of scope" section."""
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -13,6 +15,9 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Emu, Inches, Pt, RGBColor
+
+if TYPE_CHECKING:
+    from ..model import Issuer
 
 FONT = "Calibri"
 BODY_PT = 11
@@ -27,7 +32,7 @@ MARGIN_IN = 0.55
 CONTENT_W_IN = PAGE_W_IN - 2 * MARGIN_IN
 
 
-def new_document() -> Document:
+def new_document(iss: "Issuer | None" = None) -> Document:
     doc = Document()
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Inches(PAGE_W_IN), Inches(PAGE_H_IN)
@@ -47,7 +52,49 @@ def new_document() -> Document:
     for attr in ("w:ascii", "w:hAnsi", "w:cs"):
         rfonts.set(qn(attr), FONT)
     _add_page_number_footer(sec)
+    _add_running_header(sec, iss)
     return doc
+
+
+def _add_running_header(section, iss: "Issuer | None") -> None:
+    """Company logo, right-aligned, on every page after the cover.
+
+    The cover carries its own larger centered logo as page content (see
+    prospectus._cover / dap._header_block), so a running header there would only
+    duplicate it — hence "different first page", with the first page's header left
+    blank. Falls back to the company's legal name in text if no logo is registered
+    yet, so the header is never empty once an issuer exists.
+    """
+    section.different_first_page_header_footer = True
+    section.first_page_header.paragraphs[0].text = ""
+    header_para = section.header.paragraphs[0]
+    header_para.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    if iss is None:
+        return
+    files = (iss.d.get("assets") or {}).get("logo.company")
+    src = None
+    if isinstance(files, list) and files:
+        first = files[0]
+        src = first.get("data") if isinstance(first, dict) else first
+    elif isinstance(files, dict):
+        src = files.get("data")
+    elif isinstance(files, str):
+        src = files
+    if src:
+        try:
+            import base64
+            import io
+            raw = base64.b64decode(src.split(",", 1)[-1]) if isinstance(src, str) else bytes(src)
+            header_para.add_run().add_picture(io.BytesIO(raw), width=Inches(1.1))
+            return
+        except Exception:
+            pass  # fall through to the text fallback below
+    name = (iss.identity.get("legalName") or "").strip().upper()
+    if name:
+        run = header_para.add_run(name)
+        run.font.name = FONT
+        run.font.size = Pt(9)
+        run.font.bold = True
 
 
 def _add_page_number_footer(section) -> None:

@@ -19,7 +19,7 @@ XREF = "For further details, see “{chapter}” on page {pg} of the {doc}."
 
 
 def build_dap(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False) -> str:
-    doc = new_document()
+    doc = new_document(iss)
     narr = None
     if use_ai_narrative:
         from ..ai import narrative as narrative_mod
