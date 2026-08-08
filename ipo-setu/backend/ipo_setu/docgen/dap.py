@@ -11,9 +11,9 @@ from docx.shared import Inches, Pt
 from .. import boilerplate as bp
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
                      fmt_pct, fmt_shares, join_names)
-from .docx_helpers import (BANNER_PT, BODY_PT, CONTENT_W_IN, SMALL_PT, add_group_row,
-                           footnote, heading, new_document, page_break, para,
-                           qr_image, table, title_bar)
+from .docx_helpers import (BANNER_PT, BODY_PT, COLOR_LINK, CONTENT_W_IN, SMALL_PT,
+                           add_group_row, footnote, heading, new_document,
+                           page_break, para, qr_image, table, title_bar)
 
 XREF = "For further details, see “{chapter}” on page {pg} of the {doc}."
 
@@ -80,12 +80,12 @@ def _header_block(doc, iss: Issuer):
     if co:
         table(doc,
               ["REGISTERED OFFICE", "CORPORATE OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-              [[ro_text, _addr(co), contact, emailtel, website]],
+              [[ro_text, _addr(co), contact, (emailtel, {"color": COLOR_LINK}), (website, {"color": COLOR_LINK})]],
               widths_in=[1.6, 1.6, 1.4, 1.7, 1.1], size=BODY_PT - 0.5)
     else:
         table(doc,
               ["REGISTERED AND CORPORATE OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-              [[ro_text, contact, emailtel, website]],
+              [[ro_text, contact, (emailtel, {"color": COLOR_LINK}), (website, {"color": COLOR_LINK})]],
               widths_in=[2.4, 1.6, 2.0, 1.4], size=BODY_PT - 0.5)
 
     para(doc, "OUR PROMOTERS: " + (join_names(iss.promoter_names).upper() or PLACEHOLDER),
@@ -181,7 +181,8 @@ def _header_block(doc, iss: Issuer):
 def _intermediary_table(doc, items: list[dict]):
     rows = [[it.get("name", PLACEHOLDER) + (f"\n(formerly {it['formerName']})" if it.get("formerName") else ""),
              it.get("contactPerson", PLACEHOLDER),
-             f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}"]
+             (f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}",
+              {"color": COLOR_LINK})]
             for it in items]
     table(doc, ["NAME", "CONTACT PERSON", "EMAIL AND TELEPHONE"], rows,
           widths_in=[3.0, 1.6, 2.8], size=BODY_PT - 0.5)

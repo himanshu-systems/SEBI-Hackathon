@@ -20,7 +20,8 @@ from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pc
                      fmt_rupees, fmt_shares, join_names)
 from ..validation.rules import MONITORING_THRESHOLD_MN
 from . import prospectus_bp as pbp
-from .docx_helpers import (BANNER_PT, BODY_PT, CHAPTER_TITLE_PT, CONTENT_W_IN, SMALL_PT,
+from .docx_helpers import (BANNER_PT, BODY_PT, CHAPTER_TITLE_PT, COLOR_LINK,
+                           CONTENT_W_IN, SMALL_PT,
                            add_group_row, asset_frame, asset_image, footnote,
                            new_document, page_break, para, qr_image, table, title_bar)
 
@@ -229,7 +230,8 @@ def _intermediaries_table(doc, items: list[dict], *, show_reg: bool = True):
         contact = it.get("contactPerson", PLACEHOLDER)
         et = f"Email: {it.get('email', PLACEHOLDER)}\nTelephone: {it.get('telephone', PLACEHOLDER)}"
         reg = it.get("sebiRegistrationNo", PLACEHOLDER)
-        rows.append([it.get("name", PLACEHOLDER), contact, et] + ([reg] if show_reg else []))
+        rows.append([it.get("name", PLACEHOLDER), contact, (et, {"color": COLOR_LINK})]
+                    + ([reg] if show_reg else []))
     headers = ["Name", "Contact Person", "Email and Telephone"] + (["SEBI Registration No."] if show_reg else [])
     widths = [2.4, 1.5, 2.3, 1.2] if show_reg else [3.0, 1.6, 2.8]
     table(doc, headers, rows, widths_in=widths, size=BODY_PT - 0.5)
@@ -278,8 +280,9 @@ def _cover(doc, iss: Issuer):
     table(doc,
           ["REGISTERED OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
           [[ro, f"{cp.get('name', PLACEHOLDER)}\n{cp.get('designation', 'Company Secretary and Compliance Officer')}",
-            f"Email: {cp.get('email', idn.get('email', PLACEHOLDER))}\nTelephone: {cp.get('telephone', idn.get('telephone', PLACEHOLDER))}",
-            idn.get("website", PLACEHOLDER)]],
+            (f"Email: {cp.get('email', idn.get('email', PLACEHOLDER))}\nTelephone: {cp.get('telephone', idn.get('telephone', PLACEHOLDER))}",
+             {"color": COLOR_LINK}),
+            (idn.get("website", PLACEHOLDER), {"color": COLOR_LINK})]],
           widths_in=[2.4, 1.6, 2.0, 1.4], size=BODY_PT - 0.5)
 
     para(doc, "OUR PROMOTERS: " + (join_names(iss.promoter_names).upper() or PLACEHOLDER),
