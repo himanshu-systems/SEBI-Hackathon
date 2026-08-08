@@ -433,6 +433,10 @@ def _s6_financials(doc, iss: Issuer):
     para(doc, f"The following details are derived from the Restated {basis}Financial Information as at and for "
               + _periods_phrase(periods) + ":")
     para(doc, "(₹ in million, unless otherwise stated)", italic=True, align="right", space_after=1, size=SMALL_PT + 0.5)
+    # EPS is computed under Ind AS 33 only for an Ind AS filer; an issuer reporting under
+    # Indian GAAP (the SME norm) computes it under AS 20 instead — mirrors the same
+    # gaap branch prospectus_bp.conventions() uses for the DRHP's own Financial Data note.
+    eps_standard = "Ind AS 33" if iss.financials.get("gaap") == "IndAS" else "AS 20"
     rows_spec = [
         ("Equity Share capital", lambda p, d: fmt_mn(p.get("equityShareCapitalMn"))),
         ("Net Worth(1)", lambda p, d: fmt_mn(p.get("netWorthMn"))),
@@ -471,10 +475,10 @@ def _s6_financials(doc, iss: Issuer):
         "(3) Profit for the year/ period is the restated profit after tax as per the Restated Financial Information.",
         "(4) Basic earnings per share = restated profit for the year/ period attributable to equity shareholders "
         "divided by the weighted average number of Equity Shares outstanding during the year/ period, in "
-        "accordance with Ind AS 33.",
+        f"accordance with {eps_standard}.",
         "(5) Diluted earnings per share = restated profit for the year/ period attributable to equity shareholders "
         "divided by the weighted average number of Equity Shares outstanding during the year/ period, adjusted "
-        "for the effects of all dilutive potential Equity Shares, in accordance with Ind AS 33.",
+        f"for the effects of all dilutive potential Equity Shares, in accordance with {eps_standard}.",
         "(6) Net Asset Value per Equity Share = Net Worth divided by the number of Equity Shares outstanding at "
         "the end of the year/ period.",
         "(7) Total Borrowings is the sum of non-current and current borrowings.",

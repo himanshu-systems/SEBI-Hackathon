@@ -30,6 +30,20 @@ from . import numeric_audit as na
 _TOKEN_RE = re.compile(r"\{\{\s*([A-Za-z0-9_.:\-]+)\s*\}\}")
 
 
+def _call_info(llm: LLM) -> dict:
+    """llm.info() plus whether *this* call actually reached the live provider.
+
+    info()['live'] only means "a provider key is configured" — a quota or network
+    failure on this specific call still falls back to mock output, and without this,
+    the response would carry that same 'live: true' even though the call degraded.
+    """
+    info = llm.info()
+    if llm.last_call_degraded:
+        info = {**info, "live": False, "degradedFrom": info["provider"],
+                "degradedReason": llm.last_call_error}
+    return info
+
+
 # ============================================================ fact sheet
 
 def _fval(unit: str, v) -> str:
@@ -332,10 +346,11 @@ def draft_business_overview(iss: Issuer, llm: LLM | None = None,
             "(3) operations, capacity and customers; (4) markets, geography and exports; "
             "(5) the offer and use of proceeds. Every figure must be a {{token}}."
         )
-        data = llm.complete_json(_SYSTEM, ctx, _BO_SCHEMA, max_tokens=8000)
+        data = llm.complete_json(_SYSTEM, ctx, _BO_SCHEMA, max_tokens=8000,
+                                 mock_fn=lambda s, p, sc: {"paragraphs": _mock_business_overview(iss, facts, adversarial)})
         paras = data["paragraphs"]
     return _assemble("business-overview", "Summary of our Business", paras, facts,
-                     llm.info(), adversarial)
+                     _call_info(llm), adversarial)
 
 
 def draft_industry_overview(iss: Issuer, llm: LLM | None = None,
@@ -369,10 +384,11 @@ def draft_industry_overview(iss: Issuer, llm: LLM | None = None,
             "factors; (7) how our Company is positioned. Do NOT state market share, ranking or "
             "superlatives for our Company. Every figure must be a {{token}} from the fact sheet."
         )
-        data = llm.complete_json(_SYSTEM, ctx, _BO_SCHEMA, max_tokens=8000)
+        data = llm.complete_json(_SYSTEM, ctx, _BO_SCHEMA, max_tokens=8000,
+                                 mock_fn=lambda s, p, sc: {"paragraphs": _mock_industry_overview(iss, facts, adversarial)})
         paras = data["paragraphs"]
     return _assemble("industry-overview", "Industry Overview", paras, facts,
-                     llm.info(), adversarial)
+                     _call_info(llm), adversarial)
 
 
 def draft_risk_factors(iss: Issuer, llm: LLM | None = None,
@@ -392,23 +408,31 @@ def draft_risk_factors(iss: Issuer, llm: LLM | None = None,
             "with {{tokens}} wherever a fact exists (customer concentration, receivables, exports, "
             "borrowings, object outlays). Cover distinct risk archetypes; do not repeat."
         )
-        data = llm.complete_json(_SYSTEM, ctx, _RF_SCHEMA, max_tokens=8000)
+        data = llm.complete_json(_SYSTEM, ctx, _RF_SCHEMA, max_tokens=8000,
+                                 mock_fn=lambda s, p, sc: {"risks": [{"archetype": p.get("archetype", ""), "text": p.get("text", "")} for p in _mock_risk_factors(iss, facts, adversarial)]})
         paras = [{"topic": r.get("archetype", ""), "text": r["text"]} for r in data["risks"]]
-    return _assemble("risk-factors", "Risk Factors", paras, facts, llm.info(), adversarial)
+    return _assemble("risk-factors", "Risk Factors", paras, facts, _call_info(llm), adversarial)
 
 
 def draft(iss: Issuer, llm: LLM | None = None, adversarial: bool = False) -> dict:
     llm = llm or LLM()
     facts = build_fact_sheet(iss)
+    sections = [
+        draft_business_overview(iss, llm, adversarial),
+        draft_risk_factors(iss, llm, adversarial),
+        draft_industry_overview(iss, llm, adversarial),
+    ]
+    # Each section's own generatedBy already reflects whether that specific call
+    # reached the live provider (see _call_info); the top-level summary is degraded
+    # if any of them fell back, since they share one LLM instance sequentially.
+    top_info = llm.info()
+    if any(not s["generatedBy"]["live"] for s in sections) and top_info["live"]:
+        top_info = {**top_info, "live": False, "degradedFrom": top_info["provider"]}
     return {
-        "generatedBy": llm.info(),
+        "generatedBy": top_info,
         "adversarial": adversarial,
         "factSheet": fact_sheet_public(facts),
-        "sections": [
-            draft_business_overview(iss, llm, adversarial),
-            draft_risk_factors(iss, llm, adversarial),
-            draft_industry_overview(iss, llm, adversarial),
-        ],
+        "sections": sections,
     }
 
 
@@ -582,9 +606,16 @@ def _mock_risk_factors(iss: Issuer, facts: dict, adversarial: bool) -> list[dict
             "customers, who contributed " + _tok(f"concentration.top10.{latest}") + " of our revenue "
             "from operations for " + short[latest] + ". The loss of, or a significant reduction in "
             "business from, any of these customers " + CLAUSE + "."))
+    # Deliberately generic — issuer-specific wording here would have to interpolate
+    # business.industriesServed, but that field is free text written as a full sentence
+    # by different issuers ("We serve..."), so mid-sentence grafting produces broken
+    # grammar as often as not. A hardcoded reference to one industry (formerly:
+    # automotive/EV, left over from the demo issuer) was worse — factually wrong for
+    # every other issuer — so this stays sector-agnostic instead.
     R.append(("sector_dependence",
-        "We depend substantially on the automotive and allied sectors, and any downturn in "
-        "production volumes, including on account of the transition to electric vehicles, " + CLAUSE + "."))
+        "We depend substantially on the demand conditions and business cycles of the "
+        "sectors we serve, and any downturn in customer demand or production volumes "
+        + CLAUSE + "."))
     R.append(("raw_material",
         "Volatility in the prices of our principal raw materials, and any inability to pass on such "
         "increases to our customers in a timely manner, " + CLAUSE + "."))

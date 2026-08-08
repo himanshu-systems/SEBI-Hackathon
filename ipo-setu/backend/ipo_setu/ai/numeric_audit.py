@@ -37,6 +37,7 @@ _BENIGN_RES = [
     re.compile(r"top\s+(?:\d{1,3}|ten|five|four|three|two|one)", re.IGNORECASE),  # top 10 customers
     re.compile(r"IATF\s*\d+(?::\d+)?", re.IGNORECASE),         # standard numbers, e.g. IATF 16949:2016
     re.compile(r"Ind\s*AS\s*\d+", re.IGNORECASE),              # accounting-standard numbers
+    re.compile(r"\d+XL\b", re.IGNORECASE),                     # garment size codes: 3XL, 7XL
 ]
 
 

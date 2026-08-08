@@ -11,7 +11,12 @@ export interface ValidationResult {
   summary: { counts: Record<Severity, number>; verdict: string; total: number };
   findings: Finding[];
 }
-export interface AiStatus { provider: string; model: string; live: boolean }
+export interface AiStatus {
+  provider: string; model: string; live: boolean;
+  // set only on a narrative draft's generatedBy when the configured provider failed on
+  // that specific call and the response fell back to the deterministic mock drafter
+  degradedFrom?: string; degradedReason?: string;
+}
 export interface Period {
   periodId: string; kind: string; label?: string;
   revenueFromOperationsMn?: number | null; patMn?: number | null;
@@ -167,7 +172,16 @@ async function j<T>(path: string, opts?: RequestInit): Promise<T> {
   if (!r.ok) {
     let detail: unknown = await r.text();
     try { detail = JSON.parse(detail as string); } catch {}
-    const raw = typeof detail === "string" ? detail : JSON.stringify((detail as any)?.detail ?? detail);
+    const d: any = (detail as any)?.detail ?? detail;
+    // The backend's one structured error shape (schema validation) — read it as a
+    // sentence instead of dumping the raw {schemaError, path} JSON at the user. This
+    // is what a 422 usually IS here, so it takes priority over the generic 422 mapping
+    // below.
+    if (d && typeof d === "object" && typeof d.schemaError === "string") {
+      const where = Array.isArray(d.path) && d.path.length ? d.path.join(" → ") : "the issuer data";
+      throw new ApiError(`${where}: ${d.schemaError}`, r.status);
+    }
+    const raw = typeof d === "string" ? d : JSON.stringify(d);
     // Map HTTP status codes to user-friendly messages
     if (r.status === 502 || r.status === 503 || r.status === 504) {
       throw new ApiError("The server is temporarily unavailable. Please try again in a few moments.", r.status);

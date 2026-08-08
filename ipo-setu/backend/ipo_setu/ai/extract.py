@@ -15,7 +15,7 @@ FINANCIALS_SCHEMA = {
     "type": "object",
     "properties": {
         "basis": {"enum": ["standalone", "consolidated"]},
-        "gaap": {"enum": ["IndAS", "AS"]},
+        "gaap": {"enum": ["IndAS", "AS", None]},
         "periods": {
             "type": "array",
             "items": {

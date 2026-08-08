@@ -47,3 +47,6 @@ OutputExamples/
 # Norspin DRHP + Draft Abridged Prospectus — reference for the typography/logo/
 # signature rework in docs/superpowers/specs/2026-08-08-drhp-typography-and-assets-design.md
 FinalDRHPandDraftAbridge/
+
+.playwright-mcp/
+.playwright-report/
