@@ -33,7 +33,8 @@ This document specs the fix for all three, informed by:
 | Body paragraph | Calibri | 11pt | regular | `#000000` | — | justified |
 | Emphasis / inline bold | Calibri | 11pt | bold | `#000000` | — | — |
 | In-chapter sub-heading | Calibri | 11pt | bold + underline | `#000000` | — | left |
-| Chapter/Section title | Calibri | 16pt | bold | `#000000` | — | centered |
+| DRHP chapter/SECTION-divider title | Calibri | 16pt | bold | `#000000` | — | centered |
+| DAP top-level numbered heading (e.g. "2. Summary of the Industry") | Calibri | 11pt | bold, no underline | `#000000` | — | left |
 | TOC title | Calibri | ~16pt | bold + underline | `#000000` | — | centered |
 | TOC entries | Calibri | 11pt | bold for Section rows, regular for sub-entries | `#000000` | — | dot-leader to right-aligned page number |
 | Footnote / fine print | Calibri | 7–9pt (contextual) | italic | `#000000` | — | — |
@@ -43,6 +44,17 @@ This document specs the fix for all three, informed by:
 | Full-width section/group banner (e.g. cover field-group headers, in-chapter dividers) | Calibri | 11pt | bold | `#000000` | `#92D050` — same green, same convention as table headers | — |
 | Page number (footer) | Calibri | ~9-11pt | bold | `#000000` | — | bottom-right |
 | Company logo | — | — | — | — | — | top-right header, every interior page; also cover, larger, centered |
+
+Note: the DRHP and DAP references use genuinely **different** heading scales, confirmed
+by direct extraction of both PDFs — this is not an oversight to reconcile. The 504-page
+DRHP has a formal SECTION/Chapter structure with 16pt centered titles throughout (e.g.
+"SECTION III – INTRODUCTION" and "THE ISSUE" both render at 16pt on p.66 — confirming
+that what our code currently treats as two different roles, a "SECTION divider" and a
+"chapter title," are in the reference the *same* visual style). The 12-page DAP is a
+compact summary whose top-level numbered items (confirmed on p.5: "2. Summary of the
+Industry," left-aligned, x-origin ≈39pt) never exceed 11pt bold anywhere in the document.
+Matching each document to its *own* reference means these must stay two distinct roles,
+not be unified into one shared size.
 
 Note: the reference uses **one** fill convention for every banner-like role — cover
 field-group headers ("REGISTERED OFFICE" row), the BRLM/RTA contact-table header, the
@@ -108,10 +120,15 @@ placeholder otherwise) and use this text convention for signatures, no image nee
 - **Shading is gray-only.** `_shade()` (`docx_helpers.py:184-188`) is used for `title_bar()`
   (`D9D9D9`) and `asset_frame()` (`F2F2F2`). Real data-table headers built by
   `table()`/`_fill_cell()` get bold text only, **no shading at all**.
-- **Heading levels are implemented twice, inconsistently:** DAP's `heading()` helper
+- **Heading levels are implemented three ways, inconsistently:** DAP's `heading()` helper
   (`docx_helpers.py:86-87`) renders at 10pt; `prospectus.py`'s independent `_chapter()`
-  (`:210-214`) renders at 11pt, upper-cased. `heading()` is imported into `prospectus.py`
-  (line 24) but **never called** — dead import.
+  (`:210-214`) renders its 33 numbered chapter titles at 11pt, upper-cased; and
+  `prospectus.py`'s separate SECTION-divider style (`:181-183`) renders its 10
+  "SECTION I/II/…" headings at 13pt. The reference shows the DRHP's chapter-title and
+  SECTION-divider roles as one identical 16pt style (see "Reference specification"
+  above) — so this is two DRHP-internal implementations to merge into one, plus DAP's
+  separate (and, per the reference, correctly separate) smaller scale. `heading()` is
+  imported into `prospectus.py` (line 24) but **never called** — dead import.
 - **Sub-heading exists as three separate, unlinked code paths:** `prospectus.py`'s `_sub()`
   (`:217-218`), `dap.py`'s inline `para(bold=True, space_before=4)` calls (8 call sites),
   and assorted ad-hoc inline bold lead-ins (e.g. `prospectus.py:431,1836,1930`). All three
@@ -179,12 +196,31 @@ above: `FONT = "Calibri"`, `BODY_PT = 11`, `CHAPTER_TITLE_PT = 16`, the existing
 `SMALL_PT`/footnote scale kept but rebased under Calibri, `COLOR_BODY = RGBColor(0,0,0)`,
 `COLOR_LINK = RGBColor(0x05,0x63,0xC1)`, `FILL_TABLE_HEADER = "92D050"`.
 
-Replace the two divergent chapter-heading implementations (`dap.py`'s `heading()` and
-`prospectus.py`'s `_chapter()`) with one shared helper in `docx_helpers.py` — 16pt bold
-centered — called by both files. Replace the three divergent sub-heading code paths
-(`_sub()`, inline `para(bold=True, ...)` in `dap.py`, ad-hoc inline bolds) with one shared
-`sub_heading()` helper — 11pt bold+underline — called everywhere a sub-heading currently
-renders. Wire `_shade(FILL_TABLE_HEADER)` into **both** `table()`/`_fill_cell()`'s
+Merge `prospectus.py`'s two internal chapter-heading implementations — `_chapter()`
+(11pt, upper-cased) and the separate SECTION-divider style (13pt) — into one
+`chapter_title()` helper in `docx_helpers.py`: 16pt bold centered, matching the
+reference's single convention for both roles. **Do not** extend this to `dap.py`'s
+`heading()`: per the confirmed DAP reference sizing (11pt bold, left-aligned, never
+larger anywhere in that 12-page document), `heading()` gets its own distinct treatment —
+bumped from its current 10pt to 11pt and switched to Calibri, but staying its own smaller,
+left-aligned scale, not merged into `chapter_title()`. Both become named constants in the
+same shared table so neither can drift back to a stray literal, without pretending the two
+documents share one heading scale when the evidence says they don't.
+
+Replace the three divergent sub-heading code paths (`_sub()` in `prospectus.py`, inline
+`para(bold=True, ...)` in `dap.py`, ad-hoc inline bolds) with one shared `sub_heading()`
+helper — 11pt bold+underline, matching the DRHP reference's in-chapter sub-heading
+convention (e.g. "The Bharatiya Sakshya Adhiniyam, 2023" on p.272) — called everywhere a
+sub-heading currently renders in `prospectus.py`. `dap.py`'s existing lettered/inline
+sub-item bolds (e.g. "a. Business Overview – Products and Services") adopt the same
+helper for consistency, since they play the same structural role one level below a
+top-level heading; whether the DAP reference itself underlines this specific lettered
+convention wasn't directly confirmed (the DAP reference's own text doesn't necessarily
+contain the same lettered breakdown our data model imposes), so the formatting sweep
+(part 4) will verify this specific detail against the DAP reference pages and drop the
+underline there if it turns out not to match.
+
+Wire `_shade(FILL_TABLE_HEADER)` into **both** `table()`/`_fill_cell()`'s
 header-row path **and** `title_bar()` — the reference uses the same green for both roles
 (see note above), so `title_bar()` moves from its current gray (`D9D9D9`) to the same
 `92D050` used everywhere else. `asset_frame()`'s placeholder-photo shading
@@ -291,6 +327,13 @@ representative before/after page renders will be shared rather than the full dif
 
 ## Testing approach
 
+- Since the asset-upload round-trip is out of scope (see above) and isn't confirmed
+  working end-to-end today, verify logo/QR rendering by injecting a small test PNG
+  directly into a **copy** of the demo issuer JSON's `assets` bag (bypassing the frontend
+  upload UI entirely) for `logo.company`, `logo.brlm`, and `logo.registrar` — this tests
+  the rendering path this design actually changes, independent of upload plumbing it
+  doesn't. Also confirm the no-image case still falls back to the placeholder frame
+  cleanly (delete the test entry and regenerate).
 - Regenerate DRHP and DAP from both existing demo datasets
   (`data/demo-meridian.json`, `data/pragyawan.json`) after each part lands; confirm no
   exceptions and that `validate.py`'s existing checks still pass.
