@@ -257,6 +257,17 @@ def _pshort(p: dict) -> str:
 
 def _cover(doc, iss: Issuer):
     idn = iss.identity
+    qr_caption = "(Please scan this QR Code to view the Draft Red Herring Prospectus)"
+    buf = qr_image(doc, iss.offer.get("qrCodeUrl", ""), qr_caption)
+    # qr_image returns a ready PNG buffer on a real build; preview.py's recorder
+    # returns None (it only logs the caption as a note block, so the same text
+    # must appear via asset_image's caption below, or the two paths disagree on
+    # text content and tests/preview_matches_docx.py fails). Embedding still needs
+    # a real add_picture call, which only exists on a real python-docx paragraph
+    # run, not on anything preview.py can stub — so route through asset_image()
+    # instead, which preview.py already patches (see its `patches` dict).
+    if buf is not None:
+        asset_image(doc, buf.getvalue(), qr_caption, width_in=0.9)
     # Every reference filing opens with the issuer's mark; a cover without one reads
     # as a draft even when the text is complete.
     _asset_block(doc, iss, "logo.company", width_in=1.6)
