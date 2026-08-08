@@ -31,7 +31,7 @@ http://localhost:8471/docs). Stop with `Ctrl+C`, or remove the containers with `
   **uncomment** that provider's SDK in `ipo-setu/backend/requirements.txt`, then
   `docker compose up --build`.
 - Frontend on a different host? Rebuild with the backend URL the browser should use:
-  `NEXT_PUBLIC_API_BASE=http://<host>:8000 docker compose up --build`.
+  `NEXT_PUBLIC_API_BASE=http://<host>:8471 docker compose up --build`.
 
 The rest of this guide (Option B) is the manual, no-Docker setup.
 
@@ -88,6 +88,10 @@ python -m uvicorn api:app --port 8471
 ```
 
 You should see `Uvicorn running on http://127.0.0.1:8471`. Leave this terminal open.
+
+> Use `127.0.0.1`, not `localhost`, when pointing anything at the API. On Windows
+> `localhost` resolves to `::1` first and uvicorn binds IPv4, so each call waits for the
+> IPv6 connect to fail before falling back — measured at 2041 ms against 1.2 ms.
 Quick check — open http://localhost:8471/docs to see the interactive API.
 
 ---
@@ -202,7 +206,7 @@ node e2e.js                     # drives all 6 steps headless; screenshots in e2
 | Port **3471 or 8471 already in use** | Use another port: `npm run dev -- --port 3472`, or `uvicorn api:app --port 8472` (then set `NEXT_PUBLIC_API_BASE` to match). |
 | **PDF download / conversion fails** | DOCX→PDF needs Microsoft Word installed (via `docx2pdf`). The `.docx` itself always works without Word. |
 | Uploaded a **scanned PDF** and extraction is empty | Only PDFs with a real text layer are supported (no OCR). Paste the text instead. |
-| `next build` crashes with `EPERM` on Windows | Known Next.js + Windows quirk at build teardown — it doesn't affect development. Use `npm run dev` to run the app. |
+| `next build` output has no `server.js` | Next picks the workspace root from the nearest lockfile; a stray `package-lock.json` further up your home directory nests the standalone build under `.next/standalone/<path>/`. `turbopack.root` in `next.config.mjs` pins it — do not remove it. |
 
 ---
 

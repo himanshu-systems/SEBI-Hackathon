@@ -7,7 +7,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from ..model import Issuer, fmt_mn, fmt_shares
+from ..model import Issuer, money, fmt_mn, fmt_shares
 from .engine import make, rule
 
 # --- constants (₹ mn) -------------------------------------------------------
@@ -50,7 +50,7 @@ def el_paidup(iss, ):
                     "post-issue cap can be tested. Provide equityShareCapitalMn (₹ mn) for the latest period from the "
                     "audited balance sheet.", ["financials.periods[0].equityShareCapitalMn"])
     if pre > MAX_POST_ISSUE_PAIDUP:
-        return make(meta, "RED", f"Pre-issue paid-up capital ₹ {fmt_mn(pre)} mn already exceeds ₹ 250.00 mn — "
+        return make(meta, "RED", f"Pre-issue paid-up capital {money(pre)} already exceeds ₹ 250.00 mn — "
                                  f"not eligible for the SME platform.", ["financials.periods[0].equityShareCapitalMn"])
     fi = ((iss.offer.get("components") or {}).get("freshIssue") or {})
     floor = (iss.offer.get("priceBand") or {}).get("floor")
@@ -59,12 +59,12 @@ def el_paidup(iss, ):
         new_shares = fi["amountMn"] * 1e6 / floor
         post = pre + new_shares * fv / 1e6
         sev = "GREEN" if post <= MAX_POST_ISSUE_PAIDUP else "RED"
-        return make(meta, sev, f"Post-issue paid-up capital at floor price ₹ {floor}: ₹ {fmt_mn(post)} mn "
+        return make(meta, sev, f"Post-issue paid-up capital at floor price ₹{floor}: {money(post)} "
                                f"(limit ₹ 250.00 mn).")
     return make(meta, "AMBER",
-                f"Pre-issue paid-up capital is ₹ {fmt_mn(pre)} mn. Post-issue capital cannot be computed until "
+                f"Pre-issue paid-up capital is {money(pre)}. Post-issue capital cannot be computed until "
                 f"the Price Band is fixed — ensure it remains ≤ ₹ 250.00 mn at the floor price (fresh issue of "
-                f"₹ {fmt_mn(fi.get('amountMn'))} mn ÷ floor price × face value ₹ {fv:g} adds to capital).")
+                f"{money(fi.get('amountMn'))} ÷ floor price × face value ₹{fv:g} adds to capital).")
 
 
 @rule("EL-02", "ELIGIBILITY", "Reg 229(6) ICDR (as amended w.e.f. March 8, 2025)",
@@ -86,7 +86,7 @@ def el_operating_profit(iss):
         vals.append((p["periodId"], op))
     passing = [pid for pid, v in vals if v is not None and v >= MIN_OPERATING_PROFIT]
     unknown = [pid for pid, v in vals if v is None]
-    detail = ", ".join(f"{pid}: ₹ {fmt_mn(v)} mn" for pid, v in vals)
+    detail = ", ".join(f"{pid}: {money(v)}" for pid, v in vals)
     if len(passing) >= 2:
         return make(meta, "GREEN", f"Satisfied in {len(passing)} of 3 years ({detail}).")
     if unknown:
@@ -97,7 +97,7 @@ def el_operating_profit(iss):
                     ["financials.periods[*].operatingProfitMn", "financials.periods[*].pbtMn",
                      "financials.periods[*].financeCostsMn", "financials.periods[*].depreciationAmortisationMn",
                      "financials.periods[*].otherIncomeMn"])
-    return make(meta, "RED", f"Operating profit (EBITDA) ≥ ₹ {MIN_OPERATING_PROFIT:.2f} mn achieved in only {len(passing)} of the 3 "
+    return make(meta, "RED", f"Operating profit (EBITDA) ≥ {money(MIN_OPERATING_PROFIT)} achieved in only {len(passing)} of the 3 "
                              f"preceding financial years ({detail}). The issuer is not currently eligible.")
 
 
@@ -237,11 +237,11 @@ def el_min_issue_size(iss):
                     "tested. Provide the fresh issue amount and any Offer for Sale amounts under offer.components.",
                     ["offer.components"])
     if total >= MIN_ISSUE_SIZE_MN:
-        return make(meta, "GREEN", f"Issue size ₹ {fmt_mn(total)} mn meets the ₹ {fmt_mn(MIN_ISSUE_SIZE_MN)} mn "
-                                   f"(₹10 crore) indicative exchange minimum.")
+        return make(meta, "GREEN", f"Issue size {money(total)} meets the {money(MIN_ISSUE_SIZE_MN)} "
+                                   f"indicative exchange minimum.")
     # Exchange practice rather than a codified ICDR threshold — flag, do not hard-block.
-    return make(meta, "AMBER", f"Issue size ₹ {fmt_mn(total)} mn is below the ₹ {fmt_mn(MIN_ISSUE_SIZE_MN)} mn "
-                               f"(₹10 crore) size at or above which SME issues are ordinarily accepted. This is an "
+    return make(meta, "AMBER", f"Issue size {money(total)} is below the {money(MIN_ISSUE_SIZE_MN)} "
+                               f"size at or above which SME issues are ordinarily accepted. This is an "
                                f"exchange expectation rather than a codified ICDR threshold — confirm the current "
                                f"minimum with the designated stock exchange before filing.")
 
@@ -355,22 +355,22 @@ def bse_criteria(iss):
         if len(nws) < 2:
             why.append(f"only {len(nws)} of the preceding 2 FYs are on record")
         out.append(make(meta, "NEEDS_INPUT", f"Net worth is not on record for both of the preceding 2 FYs "
-                        f"({'; '.join(why)}), so the ₹ 10.00 mn (₹1 crore) test could not be run. Provide "
+                        f"({'; '.join(why)}), so the ₹1 crore net-worth test could not be run. Provide "
                         f"netWorthMn (₹ mn) for each of those years.", ["financials.periods[*].netWorthMn"]))
     elif all(v >= BSE_MIN_NET_WORTH for _, v in nws):
         out.append(make(meta, "GREEN", "Net worth ≥ ₹ 10.00 mn in each of the preceding 2 FYs ("
-                        + ", ".join(f"{pid}: ₹ {fmt_mn(v)} mn" for pid, v in nws) + ")."))
+                        + ", ".join(f"{pid}: {money(v)}" for pid, v in nws) + ")."))
     else:
-        out.append(make(meta, "RED", "Net worth below ₹ 10.00 mn (₹1 crore) in one or both of the preceding "
+        out.append(make(meta, "RED", "Net worth below ₹1 crore in one or both of the preceding "
                                      "two financial years ("
-                        + ", ".join(f"{pid}: ₹ {fmt_mn(v)} mn" for pid, v in nws) + ")."))
+                        + ", ".join(f"{pid}: {money(v)}" for pid, v in nws) + ")."))
     nta = fiscals[0].get("netTangibleAssetsMn")
     if nta is None:
         out.append(make(meta, "AMBER", "Net Tangible Assets for the last FY not provided — BSE SME requires "
                                        "≥ ₹ 30.00 mn.", ["financials.periods[0].netTangibleAssetsMn"]))
     else:
         sev = "GREEN" if nta >= BSE_MIN_NTA else "RED"
-        out.append(make(meta, sev, f"Net Tangible Assets ₹ {fmt_mn(nta)} mn (requirement ≥ ₹ 30.00 mn)."))
+        out.append(make(meta, sev, f"Net Tangible Assets {money(nta)} (requirement ≥ ₹ 30.00 mn)."))
     return out
 
 
@@ -385,7 +385,7 @@ def nse_networth(iss):
                     "net-worth test. Provide netWorthMn (₹ mn) for the latest period.",
                     ["financials.periods[0].netWorthMn"])
     sev = "GREEN" if nw > 0 else "RED"
-    return make(meta, sev, f"Net worth as at the latest period: ₹ {fmt_mn(nw)} mn.")
+    return make(meta, sev, f"Net worth as at the latest period: {money(nw)}.")
 
 
 @rule("NSE-02", "ELIGIBILITY", "NSE Emerge criteria (FCFE, eff. Sep 1, 2024; computation revised Apr 2026)",
@@ -411,7 +411,7 @@ def nse_fcfe(iss):
                     f"Provide per-year FCFE (fcfeMn, ₹ mn) computed by the statutory auditor.",
                     ["financials.periods[*].fcfeMn"])
     passing = [pid for pid, v in vals if v > 0]
-    detail = ", ".join(f"{pid}: ₹ {fmt_mn(v)} mn" for pid, v in vals)
+    detail = ", ".join(f"{pid}: {money(v)}" for pid, v in vals)
     sev = "GREEN" if len(passing) >= 2 else "RED"
     return make(meta, sev, f"Positive FCFE in {len(passing)} of 3 FYs ({detail}).")
 
@@ -432,10 +432,10 @@ def os_gcp(iss):
     amt = gcp_items[0].get("amountMn")
     if amt is None:
         return make(meta, "AMBER", f"GCP amount is [●] at draft stage. Based on the disclosed issue size of "
-                                   f"₹ {fmt_mn(issue_size)} mn, GCP must not exceed ₹ {fmt_mn(cap)} mn at the "
+                                   f"{money(issue_size)}, GCP must not exceed {money(cap)} at the "
                                    f"Prospectus stage.")
     sev = "GREEN" if amt <= cap else "RED"
-    return make(meta, sev, f"GCP ₹ {fmt_mn(amt)} mn against a cap of ₹ {fmt_mn(cap)} mn.")
+    return make(meta, sev, f"GCP {money(amt)} against a cap of {money(cap)}.")
 
 
 @rule("OS-02", "OFFER_STRUCTURE", "SEBI ICDR (Amendment) Regulations, 2025",
@@ -527,8 +527,8 @@ def os_pre_ipo(iss):
     if cap is None or fi_amt is None:
         return make(meta, "AMBER", "Pre-IPO placement intended but cap or fresh-issue amount missing.")
     sev = "GREEN" if cap <= PRE_IPO_MAX_PCT_OF_FI * fi_amt else "RED"
-    return make(meta, sev, f"Pre-IPO placement cap ₹ {fmt_mn(cap)} mn vs 20% of fresh issue "
-                           f"(₹ {fmt_mn(PRE_IPO_MAX_PCT_OF_FI * fi_amt)} mn).")
+    return make(meta, sev, f"Pre-IPO placement cap {money(cap)} vs 20% of fresh issue "
+                           f"({money(PRE_IPO_MAX_PCT_OF_FI * fi_amt)}).")
 
 
 @rule("OS-13", "OFFER_STRUCTURE", "Objects vs issue size (Schedule VI deployment disclosure)",
@@ -542,8 +542,8 @@ def os_objects_fit(iss):
     known = sum(o["amountMn"] for o in items if o.get("amountMn") is not None)
     unquantified = [o for o in items if o.get("amountMn") is None]
     if known > fi_amt + TOL:
-        return make(meta, "RED", f"Quantified objects total ₹ {fmt_mn(known)} mn exceeds the fresh issue of "
-                                 f"₹ {fmt_mn(fi_amt)} mn.")
+        return make(meta, "RED", f"Quantified objects total {money(known)} exceeds the fresh issue of "
+                                 f"{money(fi_amt)}.")
     headroom = fi_amt - known
     # GCP and issue expenses are the balancing figures fixed at the Prospectus stage — being [●] now is
     # draft-stage indeterminacy. Any other object without an amount is data the issuer has yet to supply.
@@ -552,17 +552,17 @@ def os_objects_fit(iss):
     if pending:
         names = ", ".join(o.get("particulars") or o.get("kind") or "unnamed object" for o in pending)
         return make(meta, "NEEDS_INPUT", f"{len(pending)} object(s) carry no amount yet ({names}), so the "
-                    f"₹ {fmt_mn(headroom)} mn apparent headroom against the ₹ {fmt_mn(fi_amt)} mn fresh issue is not "
+                    f"{money(headroom)} apparent headroom against the {money(fi_amt)} fresh issue is not "
                     f"a real surplus and the fit could not be confirmed. Provide amountMn (₹ mn) for each of those "
                     f"objects.", ["objects.items[*].amountMn"])
     if balancing:
-        return make(meta, "AMBER", f"Quantified objects total ₹ {fmt_mn(known)} mn against a fresh issue of "
-                    f"₹ {fmt_mn(fi_amt)} mn. The ₹ {fmt_mn(headroom)} mn balance is not free headroom — it is the "
+        return make(meta, "AMBER", f"Quantified objects total {money(known)} against a fresh issue of "
+                    f"{money(fi_amt)}. The {money(headroom)} balance is not free headroom — it is the "
                     f"unquantified "
                     + " and ".join(dict.fromkeys(o.get("kind", "").replace("_", " ") for o in balancing))
                     + f", which is fixed at the Prospectus stage.")
-    return make(meta, "GREEN", f"Quantified objects ₹ {fmt_mn(known)} mn leave ₹ {fmt_mn(headroom)} mn headroom "
-                               f"for GCP and issue expenses within the ₹ {fmt_mn(fi_amt)} mn fresh issue.")
+    return make(meta, "GREEN", f"Quantified objects {money(known)} leave {money(headroom)} headroom "
+                               f"for GCP and issue expenses within the {money(fi_amt)} fresh issue.")
 
 
 def _obj_text(obj: dict) -> str:
@@ -598,16 +598,16 @@ def os_gcp_plus_unidentified(iss):
     if any(a is None for a in amounts):
         return make(meta, "AMBER", f"Object(s) stated as an unidentified acquisition ({named}) are present alongside "
                     f"general corporate purposes, but not every amount is quantified at draft stage. Their combined "
-                    f"total must not exceed ₹ {fmt_mn(0.25 * issue_size)} mn (25% of the ₹ {fmt_mn(issue_size)} mn "
+                    f"total must not exceed {money(0.25 * issue_size)} (25% of the {money(issue_size)} "
                     f"issue size) at the Prospectus stage.")
     combined = sum(amounts)
     cap = 0.25 * issue_size
     if combined <= cap:
         return make(meta, "GREEN", f"General corporate purposes plus unidentified acquisitions total "
-                                   f"₹ {fmt_mn(combined)} mn against a cap of ₹ {fmt_mn(cap)} mn (25% of issue size).")
+                                   f"{money(combined)} against a cap of {money(cap)} (25% of issue size).")
     return make(meta, "RED", f"General corporate purposes plus unidentified acquisitions ({named}) total "
-                             f"₹ {fmt_mn(combined)} mn, exceeding the ₹ {fmt_mn(cap)} mn cap (25% of the "
-                             f"₹ {fmt_mn(issue_size)} mn issue size).")
+                             f"{money(combined)}, exceeding the {money(cap)} cap (25% of the "
+                             f"{money(issue_size)} issue size).")
 
 
 @rule("OS-18", "OFFER_STRUCTURE", "Reg 262 ICDR (threshold reduced to ₹50 crore by the 2025 amendment)",
@@ -621,18 +621,18 @@ def os_monitoring_agency(iss):
                     "threshold could not be tested.", ["offer.components.freshIssue.amountMn"])
     over = fi_amt > MONITORING_THRESHOLD_MN
     if over and not req:
-        return make(meta, "RED", f"The fresh issue of ₹ {fmt_mn(fi_amt)} mn exceeds ₹ {fmt_mn(MONITORING_THRESHOLD_MN)} mn "
-                    f"(₹50 crore), so a credit rating agency must be appointed to monitor the use of proceeds under "
+        return make(meta, "RED", f"The fresh issue of {money(fi_amt)} exceeds {money(MONITORING_THRESHOLD_MN)} "
+                    f"so a credit rating agency must be appointed to monitor the use of proceeds under "
                     f"Regulation 262, but objects.monitoringAgencyRequired is not set. Appoint a monitoring agency "
                     f"and record it.", ["objects.monitoringAgencyRequired"])
     if over:
-        return make(meta, "GREEN", f"Fresh issue of ₹ {fmt_mn(fi_amt)} mn exceeds ₹ {fmt_mn(MONITORING_THRESHOLD_MN)} mn "
+        return make(meta, "GREEN", f"Fresh issue of {money(fi_amt)} exceeds {money(MONITORING_THRESHOLD_MN)} "
                                    f"and a monitoring agency is recorded as required.")
     if req:
-        return make(meta, "GREEN", f"Fresh issue of ₹ {fmt_mn(fi_amt)} mn is within the ₹ {fmt_mn(MONITORING_THRESHOLD_MN)} mn "
+        return make(meta, "GREEN", f"Fresh issue of {money(fi_amt)} is within the {money(MONITORING_THRESHOLD_MN)} "
                                    f"threshold; a monitoring agency is being appointed voluntarily.")
-    return make(meta, "INFO", f"Fresh issue of ₹ {fmt_mn(fi_amt)} mn is within the ₹ {fmt_mn(MONITORING_THRESHOLD_MN)} mn "
-                              f"(₹50 crore) Regulation 262 threshold, so a monitoring agency is not required. A "
+    return make(meta, "INFO", f"Fresh issue of {money(fi_amt)} is within the {money(MONITORING_THRESHOLD_MN)} "
+                              f"Regulation 262 threshold, so a monitoring agency is not required. A "
                               f"statutory auditor's certificate on the utilisation of proceeds must instead be "
                               f"submitted to the exchange with each half-yearly result until the proceeds are fully "
                               f"utilised.")
@@ -686,10 +686,10 @@ def cs_verticals(iss):
             continue
         s = sum(vals)
         if abs(s - rev) <= TOL:
-            out.append(make(meta, "GREEN", f"{p['periodId']}: verticals sum to ₹ {fmt_mn(s)} mn = revenue."))
+            out.append(make(meta, "GREEN", f"{p['periodId']}: verticals sum to {money(s)} = revenue."))
         else:
-            out.append(make(meta, "RED", f"{p['periodId']}: verticals sum to ₹ {fmt_mn(s)} mn but revenue from "
-                                         f"operations is ₹ {fmt_mn(rev)} mn."))
+            out.append(make(meta, "RED", f"{p['periodId']}: verticals sum to {money(s)} but revenue from "
+                                         f"operations is {money(rev)}."))
     return out
 
 
@@ -704,10 +704,10 @@ def cs_capital_fv(iss):
             continue
         expected = sh * fv / 1e6
         if abs(expected - cap) <= TOL:
-            out.append(make(meta, "GREEN", f"{p['periodId']}: {fmt_shares(sh)} × ₹ {fv:g} = ₹ {fmt_mn(cap)} mn."))
+            out.append(make(meta, "GREEN", f"{p['periodId']}: {fmt_shares(sh)} × ₹{fv:g} = {money(cap)}."))
         else:
-            out.append(make(meta, "RED", f"{p['periodId']}: {fmt_shares(sh)} shares × ₹ {fv:g} = "
-                                         f"₹ {fmt_mn(expected)} mn ≠ stated capital ₹ {fmt_mn(cap)} mn."))
+            out.append(make(meta, "RED", f"{p['periodId']}: {fmt_shares(sh)} shares × ₹{fv:g} = "
+                                         f"{money(expected)} ≠ stated capital {money(cap)}."))
     return out
 
 
@@ -722,11 +722,11 @@ def cs_ebitda(iss):
             continue
         derived = p["pbtMn"] + p["financeCostsMn"] + p["depreciationAmortisationMn"] - p["otherIncomeMn"]
         if abs(derived - stated) <= TOL:
-            out.append(make(meta, "GREEN", f"{p['periodId']}: EBITDA ₹ {fmt_mn(stated)} mn ties to PBT + finance "
+            out.append(make(meta, "GREEN", f"{p['periodId']}: EBITDA {money(stated)} ties to PBT + finance "
                                            f"costs + D&A − other income."))
         else:
-            out.append(make(meta, "RED", f"{p['periodId']}: stated EBITDA ₹ {fmt_mn(stated)} mn ≠ derived "
-                                         f"₹ {fmt_mn(derived)} mn."))
+            out.append(make(meta, "RED", f"{p['periodId']}: stated EBITDA {money(stated)} ≠ derived "
+                                         f"{money(derived)}."))
     return out
 
 
@@ -748,11 +748,11 @@ def cs_concentration(iss):
                 continue
             implied = pct / 100 * rev
             if abs(implied - amt) <= max(TOL, rev * 0.0002):
-                out.append(make(meta, "GREEN", f"{p['periodId']} {label}: ₹ {fmt_mn(amt)} mn ties to {pct}% of "
+                out.append(make(meta, "GREEN", f"{p['periodId']} {label}: {money(amt)} ties to {pct}% of "
                                                f"revenue."))
             else:
-                out.append(make(meta, "RED", f"{p['periodId']} {label}: ₹ {fmt_mn(amt)} mn stated but {pct}% of "
-                                             f"revenue is ₹ {fmt_mn(implied)} mn."))
+                out.append(make(meta, "RED", f"{p['periodId']} {label}: {money(amt)} stated but {pct}% of "
+                                             f"revenue is {money(implied)}."))
         t5, t10 = d.get("top5Pct"), d.get("top10Pct")
         if t5 is not None and t10 is not None and t5 > t10:
             out.append(make(meta, "RED", f"{p['periodId']}: top-5 share {t5}% exceeds top-10 share {t10}%."))
@@ -827,10 +827,10 @@ def cs_exports(iss):
             continue
         s = (d.get("domesticMn") or 0) + (d.get("exportMn") or 0)
         if abs(s - rev) <= TOL:
-            out.append(make(meta, "GREEN", f"{p['periodId']}: domestic + export = ₹ {fmt_mn(s)} mn = revenue."))
+            out.append(make(meta, "GREEN", f"{p['periodId']}: domestic + export = {money(s)} = revenue."))
         else:
-            out.append(make(meta, "RED", f"{p['periodId']}: domestic + export = ₹ {fmt_mn(s)} mn ≠ revenue "
-                                         f"₹ {fmt_mn(rev)} mn."))
+            out.append(make(meta, "RED", f"{p['periodId']}: domestic + export = {money(s)} ≠ revenue "
+                                         f"{money(rev)}."))
     return out
 
 
@@ -883,8 +883,8 @@ def cs_networth_roll(iss):
         if abs(gap) <= TOL:
             out.append(make(meta, "GREEN", f"{newer['periodId']}: net-worth movement fully explained by PAT."))
         else:
-            out.append(make(meta, "INFO", f"{newer['periodId']}: net worth moved ₹ {fmt_mn(nw1 - nw0)} mn vs PAT "
-                                          f"₹ {fmt_mn(pat)} mn — difference ₹ {fmt_mn(gap)} mn should be "
+            out.append(make(meta, "INFO", f"{newer['periodId']}: net worth moved {money(nw1 - nw0)} vs PAT "
+                                          f"{money(pat)} — difference {money(gap)} should be "
                                           f"explained by capital raises, dividends or OCI (e.g. recorded "
                                           f"corporate actions)."))
     return out
@@ -1053,11 +1053,11 @@ def el_leverage(iss):
     financial = any(w in text for w in ("nbfc", "non-banking financial", "lending", "microfinance",
                                         "housing finance", "banking"))
     if nw <= 0:
-        return make(meta, "RED", f"Net worth is ₹ {fmt_mn(nw)} mn as at {p['periodId']} — a negative or nil net "
+        return make(meta, "RED", f"Net worth is {money(nw)} as at {p['periodId']} — a negative or nil net "
                                  f"worth fails the exchange net-worth condition and makes the leverage ratio "
                                  f"meaningless.")
     ratio = debt / nw
-    detail = (f"Total borrowings ₹ {fmt_mn(debt)} mn against net worth ₹ {fmt_mn(nw)} mn as at "
+    detail = (f"Total borrowings {money(debt)} against net worth {money(nw)} as at "
               f"{p['periodId']} — {ratio:.2f}:1.")
     if financial:
         return make(meta, "INFO", f"{detail} The 3:1 leverage criterion is applied excluding financial-sector "
@@ -1089,18 +1089,18 @@ def os_min_allottees(iss):
     capacity = issue_size / MIN_APPLICATION_VALUE_MN
     if capacity < MIN_ALLOTTEES_SME:
         return make(meta, "RED",
-                    f"An issue of ₹ {fmt_mn(issue_size)} mn can be allotted to at most {capacity:.0f} applicants "
-                    f"at the ₹ {MIN_APPLICATION_VALUE_MN * 10:.0f} lakh minimum application size, so the "
+                    f"An issue of {money(issue_size)} can be allotted to at most {capacity:.0f} applicants "
+                    f"at the ₹{MIN_APPLICATION_VALUE_MN * 10:.0f} lakh minimum application size, so the "
                     f"{MIN_ALLOTTEES_SME}-allottee minimum under Regulation 268(1) cannot be met. Increase the "
                     f"issue size.")
     if capacity < MIN_ALLOTTEES_SME * 2:
         return make(meta, "AMBER",
-                    f"An issue of ₹ {fmt_mn(issue_size)} mn allows at most {capacity:.0f} applicants at the "
+                    f"An issue of {money(issue_size)} allows at most {capacity:.0f} applicants at the "
                     f"minimum application size, against the {MIN_ALLOTTEES_SME}-allottee minimum under "
                     f"Regulation 268(1). The margin is thin — the offer will fail if applications skew towards "
                     f"larger bids, and allotment cannot be completed below the minimum.")
     return make(meta, "GREEN",
-                f"An issue of ₹ {fmt_mn(issue_size)} mn can be spread across up to {capacity:.0f} applicants at "
+                f"An issue of {money(issue_size)} can be spread across up to {capacity:.0f} applicants at "
                 f"the minimum application size, comfortably above the {MIN_ALLOTTEES_SME}-allottee minimum. "
                 f"Reaching it remains a condition of allotment.")
 
@@ -1248,10 +1248,10 @@ def xd_litigation_vs_networth(iss):
         note = (f" A further {len(unquantified)} matter(s) are not quantified and are excluded from this total — "
                 f"the exchange treats unquantified exposure as a disclosure gap in its own right.")
     if nw <= 0:
-        return make(meta, "RED", f"Net worth is ₹ {fmt_mn(nw)} mn, so any litigation exposure exceeds it.{note}")
+        return make(meta, "RED", f"Net worth is {money(nw)}, so any litigation exposure exceeds it.{note}")
     pct = total / nw
-    detail = (f"Aggregate litigation against the issuer, its promoters and directors is ₹ {fmt_mn(total)} mn "
-              f"against net worth of ₹ {fmt_mn(nw)} mn ({pct:.0%}).")
+    detail = (f"Aggregate litigation against the issuer, its promoters and directors is {money(total)} "
+              f"against net worth of {money(nw)} ({pct:.0%}).")
     if pct >= 1.0:
         return make(meta, "RED", f"{detail} Litigation exceeding net worth is a published ground for exchange "
                                  f"observations. Disclose a specific action plan and the basis on which no "
@@ -1279,7 +1279,7 @@ def xd_revenue_spurt(iss):
     for (cur_id, cur), (prev_id, prev) in zip(rows, rows[1:]):
         if prev and prev > 0 and (cur - prev) / prev > 1.0:
             g = (cur - prev) / prev
-            spurts.append(f"{prev_id} to {cur_id}: ₹ {fmt_mn(prev)} mn to ₹ {fmt_mn(cur)} mn ({g:.0%})")
+            spurts.append(f"{prev_id} to {cur_id}: {money(prev)} to {money(cur)} ({g:.0%})")
     if not spurts:
         return make(meta, "GREEN", "No year-on-year revenue growth above 100% in the years presented.")
     return make(meta, "AMBER",
@@ -1303,7 +1303,7 @@ def xd_receivables(iss):
                     "outstanding could not be computed.",
                     ["financials.periods[*].tradeReceivablesMn", "financials.periods[*].revenueFromOperationsMn"])
     dso = tr / rev * 365
-    detail = (f"Trade receivables of ₹ {fmt_mn(tr)} mn on revenue of ₹ {fmt_mn(rev)} mn as at {p['periodId']} — "
+    detail = (f"Trade receivables of {money(tr)} on revenue of {money(rev)} as at {p['periodId']} — "
               f"{dso:.0f} days of sales outstanding.")
     if dso > 180:
         return make(meta, "RED", f"{detail} Receivables at this level are a published ground for exchange "
@@ -1338,12 +1338,12 @@ def xd_working_capital(iss):
     steps = [a - b for a, b in zip(tr, tr[1:])]
     biggest = max(steps) if steps else 0
     if biggest <= 0:
-        return make(meta, "AMBER", f"A working capital object of ₹ {fmt_mn(amt)} mn is proposed, but receivables "
+        return make(meta, "AMBER", f"A working capital object of {money(amt)} is proposed, but receivables "
                     f"did not grow in the years presented, so the incremental requirement is not evident from the "
                     f"historical figures. Set out the basis of the estimate.")
     ratio = amt / biggest
-    detail = (f"Working capital object of ₹ {fmt_mn(amt)} mn against the largest historical annual increase in "
-              f"receivables of ₹ {fmt_mn(biggest)} mn ({ratio:.1f}x).")
+    detail = (f"Working capital object of {money(amt)} against the largest historical annual increase in "
+              f"receivables of {money(biggest)} ({ratio:.1f}x).")
     if ratio > 3.0:
         return make(meta, "AMBER", f"{detail} A working capital estimate implying growth well beyond the "
                                    f"historical trend is a published ground for exchange observations. Support it "
@@ -1451,8 +1451,8 @@ def xd_related_party(iss):
                         "revenue could not be computed.", ["financials.relatedParty.byPeriod"]))
     else:
         pid, pct, total, rev = worst
-        detail = (f"Related-party transactions peak at ₹ {fmt_mn(total)} mn in {pid}, being {pct:.2%} of "
-                  f"revenue from operations of ₹ {fmt_mn(rev)} mn.")
+        detail = (f"Related-party transactions peak at {money(total)} in {pid}, being {pct:.2%} of "
+                  f"revenue from operations of {money(rev)}.")
         if pct >= 0.25:
             out.append(make(meta, "RED", f"{detail} At this level the exchanges ordinarily question whether the "
                                          f"reported revenue is arm's length third-party business."))
@@ -1497,7 +1497,7 @@ def cs_related_party_tie(iss):
     for pid, total in stated.items():
         derived = sum((t.get("byPeriod") or {}).get(pid, 0.0) for t in txns)
         if abs(derived - total) > TOL:
-            bad.append(f"{pid}: itemised ₹ {fmt_mn(derived)} mn vs stated ₹ {fmt_mn(total)} mn")
+            bad.append(f"{pid}: itemised {money(derived)} vs stated {money(total)}")
     if bad:
         return make(meta, "RED", f"The related-party totals do not tie to the itemised transactions — "
                                  f"{'; '.join(bad)}.",
@@ -1574,3 +1574,92 @@ def cp_identity_particulars(iss):
                 "The following core particulars are not yet on record: "
                 + "; ".join(d for _, d in missing) + ".",
                 [f for f, _ in missing])
+
+
+# ---------------------------------------------------------------- sector licensing
+# The approvals chapter is the one place where "what is required" depends entirely on
+# what the company does. ipo_setu.sectors holds that map; these rules apply it.
+
+@rule("SEC-01", "EXCHANGE_REVIEW",
+      "Government approvals — ICDR Schedule VI (Part A) read with the sector's own statutes",
+      "Sector licences and approvals identified")
+def sec_licences(iss):
+    meta = sec_licences._meta
+    from .. import sectors as SEC
+
+    detected = SEC.detect(iss)
+    if not detected:
+        return make(meta, "NEEDS_INPUT",
+                    "We could not tell from your business description which licensing regime "
+                    "applies, so we cannot tell you which approvals the offer document must "
+                    "list. Describe what the company actually does — what it makes, or which "
+                    "service it provides — in the business overview.",
+                    ["business.overview", "business.verticals"])
+
+    required = SEC.required_approvals(iss)
+    declared = {str(a.get("id") or "").strip().lower()
+                for a in ((iss.d.get("legal") or {}).get("approvals") or [])
+                if isinstance(a, dict)}
+    missing = [(sec, ap) for sec, ap in required
+               if ap.mandatory and ap.id.lower() not in declared]
+    names = ", ".join(x.label for x in detected)
+
+    if not missing:
+        return make(meta, "GREEN",
+                    f"Every approval the {names} regime requires has been recorded.")
+
+    shown = "; ".join(f"{ap.title} ({ap.authority})" for _, ap in missing[:6])
+    more = f", and {len(missing) - 6} more" if len(missing) > 6 else ""
+    return make(meta, "NEEDS_INPUT",
+                f"Read as {names}. {len(missing)} approval(s) a filing in this sector is "
+                f"expected to list have not been recorded: {shown}{more}. Each needs its "
+                f"number, issuing authority, date of issue and validity.",
+                ["legal.approvals"])
+
+
+@rule("SEC-02", "ADVISORY",
+      "Risk factor adequacy (Schedule VI), read against the sector",
+      "Sector risk themes addressed in the risk factors")
+def sec_risks(iss):
+    meta = sec_risks._meta
+    from .. import sectors as SEC
+
+    detected = SEC.detect(iss)
+    if not detected:
+        return make(meta, "INFO",
+                    "Sector not identified, so sector-specific risk themes could not be "
+                    "checked.")
+
+    themes = {t for x in detected for t in x.risk_themes}
+    if not themes:
+        return None
+
+    def _texts(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ("title", "text", "body", "category") and isinstance(v, str):
+                    yield v
+                else:
+                    yield from _texts(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from _texts(v)
+
+    hay = " ".join(_texts(iss.d.get("riskFactors"))).lower()
+    hay += " " + " ".join(_texts((iss.d.get("business") or {}).get("riskFactors"))).lower()
+
+    def covered(theme):
+        words = [w for w in theme.lower().split() if len(w) > 4]
+        return bool(words) and any(w in hay for w in words)
+
+    absent = sorted(t for t in themes if not covered(t))
+    if not absent:
+        return make(meta, "GREEN",
+                    f"All {len(themes)} risk themes typical of this sector are touched by "
+                    f"the risk factors.")
+    return make(meta, "AMBER",
+                f"{len(absent)} risk theme(s) that filings in this sector normally address "
+                f"are not visible in your risk factors: {', '.join(absent[:8])}"
+                f"{'...' if len(absent) > 8 else ''}. These are prompts, not defects — omit "
+                f"any that genuinely does not apply to you.",
+                ["riskFactors"])

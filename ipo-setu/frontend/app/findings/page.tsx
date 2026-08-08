@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ValidationResult, Finding, Severity } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
+import { humaniseShort } from "@/lib/humanise";
 import { RowsSkeleton, Working, STAGES } from "@/components/Loading";
 import { FirstRun } from "@/components/Explain";
 import { Badge, Button, Empty, Skeleton, Input } from "@/components/ui";
@@ -276,8 +277,10 @@ export default function FindingsPage() {
                 <p className="ui-cite">{f.citation}</p>
                 {f.fields.length > 0 && (
                   <p className="fd-fields">
-                    <span className="fd-fieldslabel">Fields</span>
-                    {f.fields.map((x) => <code key={x}>{x}</code>)}
+                    <span className="fd-fieldslabel">What it looked at</span>
+                    {f.fields.map((x) => (
+                      <span key={x} className="fd-field" title={x}>{humaniseShort(x)}</span>
+                    ))}
                   </p>
                 )}
               </div>

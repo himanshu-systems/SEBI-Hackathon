@@ -12,7 +12,7 @@ Selection order:
 
 Env vars read:
   ANTHROPIC_API_KEY            + optional ANTHROPIC_MODEL   (default claude-opus-4-8)
-  GEMINI_API_KEY / GOOGLE_API_KEY + optional GEMINI_MODEL   (default gemini-2.5-pro)
+  GEMINI_API_KEY / GOOGLE_API_KEY + optional GEMINI_MODEL   (default gemini-flash-latest)
   OPENAI_API_KEY              + optional OPENAI_MODEL       (default gpt-4o)
                              + optional OPENAI_BASE_URL
 
@@ -30,12 +30,20 @@ import json
 import os
 
 _ANTHROPIC_DEFAULT = "claude-opus-4-8"   # per claude-api skill; set ANTHROPIC_MODEL=claude-fable-5 for max reasoning
-_GEMINI_DEFAULT = "gemini-2.5-pro"
+_GEMINI_DEFAULT = "gemini-flash-latest"  # moving alias: survives model retirements. Pin
+                                        # GEMINI_MODEL=gemini-3.6-flash for reproducible output.
 _OPENAI_DEFAULT = "gpt-4o"
 
 
 class LLMUnavailable(RuntimeError):
     """Raised by the mock provider when a real completion is required but no key is set."""
+
+
+def _env(name: str, default: str) -> str:
+    """os.environ.get, but an empty/whitespace value counts as unset. docker-compose
+    passes every declared variable through as "" when it is absent from the shell/.env,
+    which would otherwise shadow these defaults with an empty model name."""
+    return (os.environ.get(name) or "").strip() or default
 
 
 def _detect_provider() -> str:
@@ -103,9 +111,9 @@ class LLM:
     # ------------------------------------------------------------- model names
     def _model(self) -> str:
         return {
-            "anthropic": os.environ.get("ANTHROPIC_MODEL", _ANTHROPIC_DEFAULT),
-            "gemini": os.environ.get("GEMINI_MODEL", _GEMINI_DEFAULT),
-            "openai": os.environ.get("OPENAI_MODEL", _OPENAI_DEFAULT),
+            "anthropic": _env("ANTHROPIC_MODEL", _ANTHROPIC_DEFAULT),
+            "gemini": _env("GEMINI_MODEL", _GEMINI_DEFAULT),
+            "openai": _env("OPENAI_MODEL", _OPENAI_DEFAULT),
         }.get(self.provider, "mock")
 
     # ------------------------------------------------------------- Anthropic
@@ -133,21 +141,39 @@ class LLM:
     # ------------------------------------------------------------- Gemini
     def _gemini_json(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:
         from google import genai  # lazy
-        from google.genai import types
         client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY") or os.environ["GOOGLE_API_KEY"])
         # Gemini honors a JSON mime type; embed the schema in the prompt for portability
         # across genai versions (response_schema typing varies by version).
         full = prompt + "\n\nReturn ONLY valid JSON matching this JSON Schema:\n" + json.dumps(schema)
-        resp = client.models.generate_content(
-            model=self._model(),
-            contents=full,
-            config=types.GenerateContentConfig(
-                system_instruction=system,
-                response_mime_type="application/json",
-                max_output_tokens=max_tokens,
-            ),
-        )
-        return json.loads(resp.text)
+        # Thinking tokens are drawn from the SAME budget as the response, so a reasoning
+        # model can spend max_output_tokens before finishing its JSON — the draft then
+        # dies on a mid-string JSONDecodeError. Two guards: ask for the cheapest thinking
+        # level, and floor the ceiling well above what the JSON itself needs.
+        # (Gemini 3.x rejects thinking_budget:0 outright — thinking cannot be disabled.)
+        ceiling = max(max_tokens, int(_env("GEMINI_MIN_OUTPUT_TOKENS", "32000")))
+        cfg = {"system_instruction": system,
+               "response_mime_type": "application/json",
+               "max_output_tokens": ceiling}
+        level = _env("GEMINI_THINKING_LEVEL", "low")  # low|medium|high; empty omits the field
+        if level:
+            cfg["thinking_config"] = {"thinking_level": level}
+
+        try:
+            resp = client.models.generate_content(model=self._model(), contents=full, config=cfg)
+        except Exception:
+            if "thinking_config" not in cfg:
+                raise
+            cfg.pop("thinking_config")  # older/2.x models don't accept thinking_level
+            resp = client.models.generate_content(model=self._model(), contents=full, config=cfg)
+
+        finish = getattr(resp.candidates[0], "finish_reason", None) if resp.candidates else None
+        text = resp.text
+        if not text or (finish and str(finish).endswith("MAX_TOKENS")):
+            raise RuntimeError(
+                f"Gemini response was truncated or empty (finish_reason={finish}, "
+                f"max_output_tokens={ceiling}, thinking_level={level or 'unset'}). "
+                "Raise GEMINI_MIN_OUTPUT_TOKENS, or lower GEMINI_THINKING_LEVEL.")
+        return json.loads(text)
 
     # ------------------------------------------------------------- OpenAI (+ any OpenAI-compatible gateway)
     def _openai_json(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:

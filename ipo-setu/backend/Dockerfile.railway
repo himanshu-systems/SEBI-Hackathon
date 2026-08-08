@@ -1,0 +1,23 @@
+# IPO Setu — backend (FastAPI + document generators + validation + AI)
+# Railway Dockerfile — build context is ipo-setu/backend itself.
+# The schema file is bundled inside ipo_setu/ (see railway-deploy notes).
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Install Python dependencies first (better layer caching)
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+# App code (schema is inside ipo_setu/ or pulled from schemas/ at repo root)
+COPY . .
+
+# Railway also needs the shared schema — copy it in from the repo if present,
+# otherwise the app finds it via ipo_setu/model.py's SCHEMA_PATH.
+# We handle both cases with a fallback in the entrypoint.
+COPY schemas/ ./schemas/ 2>/dev/null || true
+
+EXPOSE 8000
+
+# Railway injects $PORT; uvicorn must bind 0.0.0.0 on that port.
+CMD python -m uvicorn api:app --host 0.0.0.0 --port ${PORT:-8000}

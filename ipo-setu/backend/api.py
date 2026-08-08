@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import os
 import json
+import os
 import tempfile
+import logging
+import traceback
 from pathlib import Path
 
 def _load_env():
@@ -26,12 +29,14 @@ _load_env()
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
+from starlette.requests import Request
 
 from ipo_setu.model import Issuer, SCHEMA_PATH, fmt_date_long
 from ipo_setu.docgen.dap import build_dap
 from ipo_setu.docgen.prospectus import build_prospectus
 from ipo_setu.docgen import preview as preview_mod
 from ipo_setu import assets as assets_mod
+from ipo_setu import sectors as sectors_mod
 from ipo_setu import cache
 from ipo_setu.validation.engine import run_all, summary
 from ipo_setu.validation import report
@@ -44,11 +49,32 @@ from ipo_setu import worklist as worklist_mod
 
 app = FastAPI(title="IPO Setu API", version="0.1.0",
               description="SME IPO offer-document generation and compliance validation")
-# Allow the Next.js dev server on any localhost port (not just 3000) so the demo
-# works regardless of which port the frontend happens to bind.
-app.add_middleware(CORSMiddleware,
-                   allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
-                   allow_methods=["*"], allow_headers=["*"])
+
+# ---- CORS ----
+# Allow: localhost (dev), any *.netlify.app subdomain (Netlify deploy), and
+# any explicit origins in the ALLOWED_ORIGINS env var (comma-separated).
+_extra_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_extra_origins,          # explicit full origins (e.g. https://my-app.netlify.app)
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-z0-9-]+\.netlify\.app",
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+logger = logging.getLogger("ipo_setu")
+
+@app.exception_handler(Exception)
+async def _global_exception_handler(request: Request, exc: Exception):
+    """Catch-all: return a clean JSON error instead of a raw Python traceback.
+    The traceback is logged server-side for debugging but never sent to the client."""
+    logger.error("Unhandled error on %s %s: %s", request.method, request.url.path,
+                 traceback.format_exc())
+    return Response(
+        content=json.dumps({"detail": "An internal error occurred. Please try again or contact support."}),
+        status_code=500,
+        media_type="application/json",
+    )
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -133,6 +159,19 @@ def cache_stats():
     """Hit rate for the memoised pure derivations. Exposed so the speed-up can be
     measured rather than claimed."""
     return cache.stats()
+
+
+@app.post("/api/sectors")
+def sectors(payload: dict):
+    """Which licensing regime the issuer falls under, and every approval it implies.
+
+    The approvals chapter is the one part of a DRHP whose contents depend entirely on
+    what the company does. The registry maps 18 sectors to the licences, consents and
+    registrations each requires, with the issuing authority and the statute behind it,
+    plus the risk themes and operating metrics a filing in that sector is expected to
+    carry. Body = full issuer JSON."""
+    iss = _issuer(payload)
+    return cache.memo("sectors", payload, lambda: sectors_mod.to_dict(iss))
 
 
 @app.post("/api/assets")
