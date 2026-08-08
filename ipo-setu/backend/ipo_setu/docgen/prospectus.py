@@ -20,9 +20,9 @@ from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pc
                      fmt_rupees, fmt_shares, join_names)
 from ..validation.rules import MONITORING_THRESHOLD_MN
 from . import prospectus_bp as pbp
-from .docx_helpers import (BANNER_PT, BODY_PT, CONTENT_W_IN, HEAD_PT, SMALL_PT, add_group_row,
-                           asset_frame, asset_image, footnote, heading, new_document,
-                           page_break, para, qr_image, table, title_bar)
+from .docx_helpers import (BANNER_PT, BODY_PT, CHAPTER_TITLE_PT, CONTENT_W_IN, SMALL_PT,
+                           add_group_row, asset_frame, asset_image, footnote,
+                           new_document, page_break, para, qr_image, table, title_bar)
 
 
 # ==================================================================== public API
@@ -180,7 +180,7 @@ def _asset_block(doc, iss: Issuer, asset_id: str, *, width_in: float = 3.0,
 
 def _section(doc, text: str):
     page_break(doc)
-    para(doc, text, size=13, bold=True, align="center", space_before=6, space_after=6)
+    para(doc, text, size=CHAPTER_TITLE_PT, bold=True, align="center", space_before=6, space_after=6)
 
 
 #: Headings that carry the offer word. "Offer for Sale" is deliberately absent — OFS is the
@@ -210,12 +210,13 @@ CHAPTER_NUM = {t: i for i, (t, n) in enumerate((x for x in TOC if x[1] is not No
 def _chapter(doc, iss: Issuer, title: str, num: int | None = None):
     page_break(doc)
     n = CHAPTER_NUM.get(title, num)
-    para(doc, f"{n}. {issue_title(iss, title).upper()}", size=HEAD_PT + 1, bold=True,
-         align="left", space_before=2, space_after=6)
+    para(doc, f"{n}. {issue_title(iss, title).upper()}", size=CHAPTER_TITLE_PT, bold=True,
+         align="center", space_before=2, space_after=6)
 
 
 def _sub(doc, text: str):
-    para(doc, text, size=BODY_PT, bold=True, align="left", space_before=6, space_after=2)
+    para(doc, text, size=BODY_PT, bold=True, underline=True, align="left",
+         space_before=6, space_after=2)
 
 
 def _bullet(doc, text: str):
