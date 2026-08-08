@@ -24,8 +24,7 @@
         "website": { "type": "string", "format": "uri", "description": "Functional website is an eligibility condition" },
         "email": { "type": "string", "format": "email" },
         "telephone": { "type": "string" },
-        "logoFile": { "type": "string", "description": "Path/URL to company logo asset" },
-        "complianceOfficer": { "type": "object", "properties": { "name": { "type": "string" }, "designation": { "type": "string", "default": "Company Secretary and Compliance Officer" }, "email": { "type": "string" }, "telephone": { "type": "string" } } }
+        "complianceOfficer": { "type": "object", "properties": { "name": { "type": "string" }, "designation": { "type": "string", "default": "Company Secretary and Compliance Officer" }, "email": { "type": "string" }, "telephone": { "type": "string" }, "membershipNumber": { "type": "string", "description": "ICSI membership number, printed under the CS's signature block in the Declaration chapter" } } }
       }
     },
 
@@ -496,6 +495,21 @@
       }
     },
 
+    "assets": {
+      "type": "object",
+      "description": "Uploaded visual assets, keyed by catalogue id from ipo_setu/assets.py (e.g. 'logo.company', 'logo.brlm', 'code.qr'). Each value is either a single asset object or an array of them, for slots that expect more than one file (e.g. one photo per director).",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string", "description": "A data: URL or bare base64 payload" },
+          { "type": "object", "properties": { "data": { "type": "string" }, "caption": { "type": "string" } }, "description": "data: URL/base64 payload plus an optional caption" },
+          { "type": "array", "items": { "oneOf": [
+            { "type": "string" },
+            { "type": "object", "properties": { "data": { "type": "string" }, "caption": { "type": "string" } } }
+          ] } }
+        ]
+      }
+    },
+
     "riskFactors": {
       "type": "object",
       "description": "Optional overrides; if absent, generator drafts top-10 from data archetypes (concentration %, receivables, order book, litigation, working capital, imports, competition, geography, growth CAGR, auditor EoM)",
@@ -584,7 +598,7 @@
     "intermediary": {
       "type": "object",
       "required": ["name"],
-      "properties": { "name": { "type": "string" }, "formerName": { "type": "string" }, "contactPerson": { "type": "string" }, "email": { "type": "string" }, "telephone": { "type": "string" }, "website": { "type": "string" }, "sebiRegistrationNo": { "type": "string" }, "logoFile": { "type": "string" } }
+      "properties": { "name": { "type": "string" }, "formerName": { "type": "string" }, "contactPerson": { "type": "string" }, "email": { "type": "string" }, "telephone": { "type": "string" }, "website": { "type": "string" }, "sebiRegistrationNo": { "type": "string" } }
     },
     "periodWacaRow": {
       "type": "object",
