@@ -67,7 +67,11 @@ export default function DocumentsPage() {
         setKinds(k.kinds);
         setKind(k.kinds[0]?.kind ?? "");
         setEv(e);
-      } catch (e: any) { if (!dead) setErr(String(e?.message || e)); }
+      } catch (e: any) {
+        // Otherwise issuerName stays "" forever on a failed load, and the crumb reads
+        // "Loading…" permanently instead of reflecting that something actually went wrong.
+        if (!dead) { setErr(String(e?.message || e)); setIssuerName("Could not load"); }
+      }
     })();
     return () => { dead = true; };
   }, []);

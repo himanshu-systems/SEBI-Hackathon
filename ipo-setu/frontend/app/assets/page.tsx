@@ -81,7 +81,9 @@ export default function AssetsPage() {
         setIssuerName(issuer?.identity?.legalName ?? "");
         const r = await api.assets(issuer);
         if (!dead) setRes(r);
-      } catch (e: any) { if (!dead) setErr(String(e?.message || e)); }
+      } catch (e: any) {
+        if (!dead) { setErr(String(e?.message || e)); setIssuerName("Could not load"); }
+      }
     })();
     return () => { dead = true; };
   }, []);

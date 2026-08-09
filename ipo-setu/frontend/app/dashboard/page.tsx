@@ -55,7 +55,9 @@ export default function Dashboard() {
         ]);
         if (dead) return;
         setVal(v); setWork(w); setEv(e); setAi(a);
-      } catch (e: any) { if (!dead) setErr(String(e?.message || e)); }
+      } catch (e: any) {
+        if (!dead) { setErr(String(e?.message || e)); setIssuerName("Could not load"); }
+      }
     })();
     return () => { dead = true; };
   }, []);

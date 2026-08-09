@@ -65,7 +65,9 @@ export default function FindingsPage() {
         setIssuerName(issuer?.identity?.legalName ?? "");
         const v = await api.validate(issuer);
         if (!dead) setVal(v);
-      } catch (e: any) { if (!dead) setErr(String(e?.message || e)); }
+      } catch (e: any) {
+        if (!dead) { setErr(String(e?.message || e)); setIssuerName("Could not load"); }
+      }
     })();
     return () => { dead = true; };
   }, []);

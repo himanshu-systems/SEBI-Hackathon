@@ -67,7 +67,9 @@ export default function PreviewPage() {
         const [p, v] = await Promise.all([api.previewProspectus(issuer), api.validate(issuer)]);
         if (dead) return;
         setDoc(p); setVal(v);
-      } catch (e: any) { if (!dead) setErr(String(e?.message || e)); }
+      } catch (e: any) {
+        if (!dead) { setErr(String(e?.message || e)); setIssuerName("Could not load"); }
+      }
     })();
     return () => { dead = true; };
   }, []);
