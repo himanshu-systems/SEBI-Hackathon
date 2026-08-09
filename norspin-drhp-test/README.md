@@ -72,9 +72,22 @@ The wizard itself was driven in a real browser via Playwright — all 8 steps, e
 | `norspin_issuer.json` | The complete input record fed to the app |
 | `build_norspin.py` | The builder that produces it, with provenance comments inline |
 | `assets/` | The three logo files, named by the asset slot they fill |
+| `uploads/` | Six reconstructed source documents (PDF) — one per extractable category — for testing `/documents` end-to-end. See `DOCUMENT-CHECKLIST.md`. |
+| `DOCUMENT-CHECKLIST.md` | Every document, certificate, consent and agreement a real SME DRHP needs, generated from `ipo_setu/evidence.py` and `ipo_setu/sectors.py`, cross-checked against this record |
 | `generated/Norspin-International-Limited-DRHP.docx` | The generated DRHP (36 chapters) |
 | `generated/Norspin-International-Limited-DAP.docx` | The generated Draft Abridged Prospectus |
 | `generated/Norspin-DRHP-with-intermediary-logos.docx` | Same DRHP with the BRLM and registrar logos supplied, to show the difference |
+
+### Testing the upload/extract pipeline
+
+`uploads/` holds one source document per LLM-extractable category — a shareholding register,
+a board/KMP extract, a board resolution on the objects of the issue, a legal due-diligence
+extract, plus the two already here (company particulars, restated financials). Each is
+reconstructed from `norspin_issuer.json`, clearly marked as an internal working document (no
+fabricated signatures or UDINs), and verified to extract cleanly through `pypdf` and run
+end-to-end through `ipo_setu.ai.extract`. Upload them through `/documents` in the running app
+to see the extraction pipeline read them live. Full detail, including the 65-item evidence
+register and the sector-approval gaps this record itself has, in `DOCUMENT-CHECKLIST.md`.
 
 ---
 
