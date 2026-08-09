@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, loadIssuer, fileToBase64, ExtractorKind, ExtractionFragment, EvidenceResult, DRAFT_KEY, DOCS_VERSIONS_KEY } from "@/lib/api";
+import { persistKV, restoreKV } from "@/lib/storage";
 import { AppShell } from "@/components/AppShell";
 import { Working, STAGES } from "@/components/Loading";
 import { FirstRun } from "@/components/Explain";
@@ -77,18 +78,21 @@ export default function DocumentsPage() {
   const setVersions = useCallback((updater: (prev: Version[]) => Version[]) => {
     setVersionsRaw((prev) => {
       const next = updater(prev);
-      try { localStorage.setItem(DOCS_VERSIONS_KEY, JSON.stringify(next)); } catch {}
+      persistKV(DOCS_VERSIONS_KEY, JSON.stringify(next));
       return next;
     });
   }, []);
 
   // Restore once, on mount — same "never lose expensive work to a step switch or reload"
-  // principle as the studio's own draft restore (app/studio/page.tsx, DRAFT_KEY).
+  // principle as the studio's own draft restore (app/studio/page.tsx, DRAFT_KEY). Falls
+  // back to IndexedDB if localStorage came back empty (see lib/storage.ts).
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(DOCS_VERSIONS_KEY) || "null");
-      if (Array.isArray(saved)) setVersionsRaw(saved);
-    } catch {}
+    (async () => {
+      try {
+        const saved = JSON.parse((await restoreKV(DOCS_VERSIONS_KEY)) || "null");
+        if (Array.isArray(saved)) setVersionsRaw(saved);
+      } catch {}
+    })();
   }, []);
 
   useEffect(() => {
@@ -434,6 +438,6 @@ function Fragment({ f }: { f: ExtractionFragment }) {
 function goToStudioWorklist() {
   try {
     const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...saved, step: 1 }));
+    persistKV(DRAFT_KEY, JSON.stringify({ ...saved, step: 1 }));
   } catch {}
 }

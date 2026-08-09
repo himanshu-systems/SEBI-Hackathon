@@ -6,6 +6,7 @@ import { api, download, fileToBase64, DRAFT_KEY, DOCS_VERSIONS_KEY, ASSETS_ATTAC
   ReviewStatus, ChecklistItem, EvidenceResult, EvidenceItem, EvidenceKind,
   EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment,
   WorklistResult, WorkTask } from "@/lib/api";
+import { persistKV, removeKV, restoreKV } from "@/lib/storage";
 import { AppShell } from "@/components/AppShell";
 import { humanisePath, UNSOURCED_HINT } from "@/lib/humanise";
 import { FirstRun, Term, ReplayExplainers } from "@/components/Explain";
@@ -204,17 +205,21 @@ export default function Page() {
 
   useEffect(() => { api.aiStatus().then(setAi).catch(() => setAi(null)); }, []);
 
-  // Restore once, on mount — after this, every setter below persists on its own.
+  // Restore once, on mount — after this, every setter below persists on its own. Falls
+  // back to IndexedDB if localStorage came back empty (see lib/storage.ts) — a wipe of
+  // one still recovers from the other.
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
-      if (saved) {
-        if (saved.issuer) setIssuerRaw(saved.issuer);
-        if (typeof saved.step === "number") setStepRaw(saved.step);
-        if (Array.isArray(saved.done)) setDoneRaw(new Set(saved.done));
-      }
-    } catch {}
-    setRestored(true);
+    (async () => {
+      try {
+        const saved = JSON.parse((await restoreKV(DRAFT_KEY)) || "null");
+        if (saved) {
+          if (saved.issuer) setIssuerRaw(saved.issuer);
+          if (typeof saved.step === "number") setStepRaw(saved.step);
+          if (Array.isArray(saved.done)) setDoneRaw(new Set(saved.done));
+        }
+      } catch {}
+      setRestored(true);
+    })();
   }, []);
 
   const persist = (next: { issuer?: any; step?: number; done?: Set<number> }) => {
@@ -225,7 +230,7 @@ export default function Page() {
       // comment in lib/api.ts). Writing a bare {issuer, step, done} literal here would
       // silently wipe those on the very next field edit or step switch, which happens
       // constantly — that was the bug that made this fix necessary in the first place.
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      persistKV(DRAFT_KEY, JSON.stringify({
         ...prev,
         issuer: "issuer" in next ? next.issuer : (prev.issuer ?? issuer),
         step: "step" in next ? next.step : (prev.step ?? step),
@@ -323,7 +328,7 @@ export default function Page() {
 function persistCacheField(key: "narrative" | "diligence", value: any) {
   try {
     const prev = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...prev, [key]: value }));
+    persistKV(DRAFT_KEY, JSON.stringify({ ...prev, [key]: value }));
   } catch {}
 }
 
@@ -344,10 +349,10 @@ function clearDownstreamCaches() {
     const prev = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
     delete prev.narrative;
     delete prev.diligence;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(prev));
+    persistKV(DRAFT_KEY, JSON.stringify(prev));
   } catch {}
-  try { localStorage.removeItem(DOCS_VERSIONS_KEY); } catch {}
-  try { localStorage.removeItem(ASSETS_ATTACHED_KEY); } catch {}
+  removeKV(DOCS_VERSIONS_KEY);
+  removeKV(ASSETS_ATTACHED_KEY);
 }
 
 function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
@@ -1488,17 +1493,22 @@ function DiligenceStep({ issuer, guard, onNext, onGoToWorklist }: any) {
   });
   // DiligenceStep unmounts on every studio step switch (studio/page.tsx renders steps as
   // `{step === N && <Step .../>}`), so without restoring a cached run here, glancing at
-  // another step and coming back re-runs the checks for no reason. Restore synchronously
-  // from localStorage on mount; only fall back to a fresh run when nothing was cached yet
-  // (first visit, or after IssuerStep's clearDownstreamCaches wiped it for a new issuer).
+  // another step and coming back re-runs the checks for no reason. Restore (falling back
+  // to IndexedDB if localStorage came back empty — see lib/storage.ts) in the same effect
+  // that decides whether to run, kept as one effect so a naive two-effect version can't
+  // race and overwrite a just-restored cache with a fresh empty fetch; only fall back to
+  // a fresh run when nothing was cached at all (first visit, or after IssuerStep's
+  // clearDownstreamCaches wiped it for a new issuer).
   useEffect(() => {
-    let cached: ValidationResult | null = null;
-    try {
-      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
-      if (saved?.diligence) cached = saved.diligence;
-    } catch {}
-    if (cached) setRes(cached);
-    else if (issuer) run();
+    (async () => {
+      let cached: ValidationResult | null = null;
+      try {
+        const saved = JSON.parse((await restoreKV(DRAFT_KEY)) || "null");
+        if (saved?.diligence) cached = saved.diligence;
+      } catch {}
+      if (cached) setRes(cached);
+      else if (issuer) run();
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Ordered for display, then any category the backend adds that this list does not yet know about —
@@ -1590,10 +1600,12 @@ function NarrativeStep({ issuer, guard, ai, onNext }: any) {
   // whenever "Draft with AI" or "Adversarial test" is clicked, so no extra invalidation is
   // needed here — only a wholesale new issuer (IssuerStep's clearDownstreamCaches) clears it.
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
-      if (saved?.narrative) setRes(saved.narrative);
-    } catch {}
+    (async () => {
+      try {
+        const saved = JSON.parse((await restoreKV(DRAFT_KEY)) || "null");
+        if (saved?.narrative) setRes(saved.narrative);
+      } catch {}
+    })();
   }, []);
 
   const run = (adversarial: boolean) => guard(async () => {

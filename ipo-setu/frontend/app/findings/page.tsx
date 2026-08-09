@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, loadIssuer, ValidationResult, Finding, Severity, DRAFT_KEY } from "@/lib/api";
+import { persistKV } from "@/lib/storage";
 import { AppShell } from "@/components/AppShell";
 import { humaniseShort } from "@/lib/humanise";
 import { RowsSkeleton, Working, STAGES } from "@/components/Loading";
@@ -318,6 +319,6 @@ export default function FindingsPage() {
 function goToStudioWorklist() {
   try {
     const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...saved, step: 1 }));
+    persistKV(DRAFT_KEY, JSON.stringify({ ...saved, step: 1 }));
   } catch {}
 }

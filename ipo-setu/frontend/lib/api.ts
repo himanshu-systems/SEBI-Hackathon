@@ -1,5 +1,7 @@
 // Typed client for the IPO Setu FastAPI backend.
 // 127.0.0.1, not localhost: localhost resolves to ::1 first on Windows and uvicorn binds IPv4, so every call pays a ~2s IPv6 connect timeout first.
+import { restoreKV } from "./storage";
+
 const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8471";
 
 export type Severity = "RED" | "NEEDS_INPUT" | "AMBER" | "GREEN" | "INFO";
@@ -277,7 +279,7 @@ export const ASSETS_ATTACHED_KEY = "ipo-studio-assets-attached";
  *  `fromDraft` tells the caller which one it got, for a label ("demo issuer" vs. not). */
 export async function loadIssuer(): Promise<{ issuer: any; fromDraft: boolean }> {
   try {
-    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+    const saved = JSON.parse((await restoreKV(DRAFT_KEY)) || "null");
     if (saved?.issuer) return { issuer: saved.issuer, fromDraft: true };
   } catch {}
   const demo = await api.demo();

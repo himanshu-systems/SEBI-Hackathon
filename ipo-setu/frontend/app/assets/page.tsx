@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, loadIssuer, AssetResult, AssetItem, AssetSource, ASSETS_ATTACHED_KEY } from "@/lib/api";
+import { persistKV, restoreKV } from "@/lib/storage";
 import { AppShell } from "@/components/AppShell";
 import { FirstRun } from "@/components/Explain";
 import { TilesSkeleton, RowsSkeleton } from "@/components/Loading";
@@ -73,17 +74,20 @@ export default function AssetsPage() {
   const setAttached = (updater: (prev: Record<string, string[]>) => Record<string, string[]>) => {
     setAttachedRaw((prev) => {
       const next = updater(prev);
-      try { localStorage.setItem(ASSETS_ATTACHED_KEY, JSON.stringify(next)); } catch {}
+      persistKV(ASSETS_ATTACHED_KEY, JSON.stringify(next));
       return next;
     });
   };
 
-  // Restore once, on mount.
+  // Restore once, on mount. Falls back to IndexedDB if localStorage came back empty
+  // (see lib/storage.ts) — a wipe of one still recovers from the other.
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(ASSETS_ATTACHED_KEY) || "null");
-      if (saved && typeof saved === "object") setAttachedRaw(saved);
-    } catch {}
+    (async () => {
+      try {
+        const saved = JSON.parse((await restoreKV(ASSETS_ATTACHED_KEY)) || "null");
+        if (saved && typeof saved === "object") setAttachedRaw(saved);
+      } catch {}
+    })();
   }, []);
 
   const attach = (id: string, files: FileList | null) => {
