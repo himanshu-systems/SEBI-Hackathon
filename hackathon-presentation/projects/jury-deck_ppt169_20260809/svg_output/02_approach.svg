@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#0A1122"/>
+
+  <line id="divider-header" data-pptx-role="decoration" x1="64" y1="140" x2="1216" y2="140" stroke="#263257" stroke-width="1"/>
+  <line id="divider-footer" data-pptx-role="decoration" x1="64" y1="652" x2="1216" y2="652" stroke="#263257" stroke-width="1"/>
+
+  <g id="header" data-pptx-bounds="64 48 1152 80">
+    <rect x="64" y="56" width="28" height="4" fill="#3D6FF0"/>
+    <text x="100" y="64" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">OUR APPROACH</text>
+    <text x="64" y="118" font-family="Segoe UI" font-size="30" font-weight="bold" fill="#FFFFFF">One data model — checked, drafted, generated, certified.</text>
+  </g>
+
+  <g id="workflow" data-pptx-bounds="64 168 1152 172">
+    <rect x="64" y="170" width="24" height="3" fill="#3D6FF0"/>
+    <text x="96" y="182" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">HOW IT WORKS — EIGHT AUDITABLE STEPS, CONDENSED</text>
+
+    <line x1="204" y1="265" x2="1076" y2="265" stroke="#263257" stroke-width="2"/>
+
+    <g id="node-upload">
+      <rect x="116" y="210" width="176" height="110" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/file-upload" x="190" y="228" width="28" height="28" fill="#8AB0FF"/>
+      <text x="204" y="282" text-anchor="middle" font-family="Segoe UI" font-size="14" font-weight="bold" fill="#FFFFFF">Upload</text>
+      <text x="204" y="298" text-anchor="middle" font-family="Consolas" font-size="9.5" fill="#9AA7CC">PDF / DOCX RECORDS</text>
+    </g>
+
+    <polygon points="307,257 307,273 321,265" fill="#3D6FF0"/>
+
+    <g id="node-validate">
+      <rect x="334" y="210" width="176" height="110" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/shield-check" x="408" y="228" width="28" height="28" fill="#8AB0FF"/>
+      <text x="422" y="282" text-anchor="middle" font-family="Segoe UI" font-size="14" font-weight="bold" fill="#FFFFFF">Validate</text>
+      <text x="422" y="298" text-anchor="middle" font-family="Consolas" font-size="9.5" fill="#9AA7CC">60 CITED RULES</text>
+    </g>
+
+    <polygon points="525,257 525,273 539,265" fill="#3D6FF0"/>
+
+    <g id="node-ai-draft">
+      <rect x="552" y="210" width="176" height="110" rx="12" fill="#121B36" stroke="#3D6FF0" stroke-width="1.5"/>
+      <use data-icon="tabler-filled/sparkles" x="626" y="228" width="28" height="28" fill="#8AB0FF"/>
+      <text x="640" y="282" text-anchor="middle" font-family="Segoe UI" font-size="14" font-weight="bold" fill="#FFFFFF">AI Draft</text>
+      <text x="640" y="298" text-anchor="middle" font-family="Consolas" font-size="9.5" fill="#8AB0FF">ZERO INVENTED #s</text>
+    </g>
+
+    <polygon points="743,257 743,273 757,265" fill="#3D6FF0"/>
+
+    <g id="node-generate">
+      <rect x="770" y="210" width="176" height="110" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/file-check" x="844" y="228" width="28" height="28" fill="#8AB0FF"/>
+      <text x="858" y="282" text-anchor="middle" font-family="Segoe UI" font-size="14" font-weight="bold" fill="#FFFFFF">Generate</text>
+      <text x="858" y="298" text-anchor="middle" font-family="Consolas" font-size="9.5" fill="#9AA7CC">DAP + FULL DRHP</text>
+    </g>
+
+    <polygon points="961,257 961,273 975,265" fill="#3D6FF0"/>
+
+    <g id="node-certify">
+      <rect x="988" y="210" width="176" height="110" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/clipboard-check" x="1062" y="228" width="28" height="28" fill="#8AB0FF"/>
+      <text x="1076" y="282" text-anchor="middle" font-family="Segoe UI" font-size="14" font-weight="bold" fill="#FFFFFF">Certify</text>
+      <text x="1076" y="298" text-anchor="middle" font-family="Consolas" font-size="9.5" fill="#9AA7CC">BANKER SIGN-OFF</text>
+    </g>
+  </g>
+
+  <g id="guarantee" data-pptx-bounds="64 358 1152 276">
+    <rect x="64" y="360" width="24" height="3" fill="#3D6FF0"/>
+    <text x="96" y="372" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">THE GUARANTEE</text>
+
+    <text x="64" y="406" font-family="Segoe UI" font-size="22" font-weight="bold" fill="#FFFFFF">Zero hallucinated numbers — by construction.</text>
+    <text x="64" y="430" font-family="Segoe UI" font-size="13.5" fill="#9AA7CC">Every figure in the AI-drafted narrative is a token bound to a source field. The model may never type a digit — proven live with an adversarial test.</text>
+
+    <g id="card-traced">
+      <rect x="64" y="456" width="560" height="168" rx="14" fill="#121B36" stroke="#22C55E" stroke-width="1.5"/>
+      <rect x="88" y="478" width="168" height="26" rx="13" fill="#123321" stroke="#22C55E" stroke-width="1"/>
+      <use data-icon="tabler-filled/shield-check" x="98" y="483" width="16" height="16" fill="#22C55E"/>
+      <text x="122" y="496" font-family="Consolas" font-size="10.5" font-weight="bold" letter-spacing="1" fill="#22C55E">TRACED TO SOURCE</text>
+      <text x="88" y="536" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">REVENUE — RESTATED FY24</text>
+      <text x="88" y="572" font-family="Consolas" font-size="30" font-weight="bold" fill="#FFFFFF">&#8377;412.6 Cr</text>
+      <text x="88" y="598" font-family="Consolas" font-size="11" fill="#5B6790">← financials.restated[2].revenue</text>
+    </g>
+
+    <g id="card-flagged">
+      <rect x="656" y="456" width="560" height="168" rx="14" fill="#121B36" stroke="#F1495B" stroke-width="1.5"/>
+      <rect x="680" y="478" width="212" height="26" rx="13" fill="#3A1620" stroke="#F1495B" stroke-width="1"/>
+      <use data-icon="tabler-filled/circle-x" x="690" y="483" width="16" height="16" fill="#F1495B"/>
+      <text x="714" y="496" font-family="Consolas" font-size="10.5" font-weight="bold" letter-spacing="1" fill="#F1495B">UNSOURCED — FLAGGED</text>
+      <text x="680" y="536" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">CLAIMED IN DRAFT TEXT</text>
+      <text x="680" y="572" font-family="Consolas" font-size="30" font-weight="bold" fill="#FFFFFF">“38% margin”</text>
+      <text x="680" y="598" font-family="Consolas" font-size="11" fill="#F1495B">Not in source data — caught before a human reads it.</text>
+    </g>
+  </g>
+
+  <g id="footer" data-pptx-bounds="64 652 1152 48">
+    <text x="64" y="678" font-family="Consolas" font-size="11" fill="#5B6790">IPO Setu — SEBI TechSprint 2026</text>
+    <text x="640" y="678" text-anchor="middle" font-family="Consolas" font-size="11" fill="#8AB0FF">github.com/himanshu-systems/SEBI-Hackathon</text>
+    <text x="1216" y="678" text-anchor="end" font-family="Consolas" font-size="11" fill="#5B6790">02 / 04</text>
+  </g>
+</svg>

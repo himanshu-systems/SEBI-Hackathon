@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-pptx-page-role="cover">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#0A1122"/>
+
+  <g id="decoration-rings" data-pptx-bounds="1040 0 220 230">
+    <circle cx="1160" cy="110" r="100" fill="none" stroke="#1B2542" stroke-width="1.5"/>
+    <circle cx="1160" cy="110" r="60" fill="none" stroke="#1B2542" stroke-width="1.5"/>
+  </g>
+
+  <line id="divider-header" data-pptx-role="decoration" x1="64" y1="234" x2="1216" y2="234" stroke="#263257" stroke-width="1"/>
+  <line id="divider-footer" data-pptx-role="decoration" x1="64" y1="652" x2="1216" y2="652" stroke="#263257" stroke-width="1"/>
+
+  <g id="header" data-pptx-bounds="64 48 900 190">
+    <rect x="64" y="56" width="28" height="4" fill="#3D6FF0"/>
+    <text x="100" y="64" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">SEBI SECURITIES MARKET TECHSPRINT 2026 · PROBLEM STATEMENT 4</text>
+    <text x="64" y="146" font-family="Segoe UI" font-size="62" font-weight="bold" fill="#FFFFFF">IPO Setu</text>
+    <text x="64" y="178" font-family="Segoe UI" font-size="20" fill="#9AA7CC">AI-Assisted SME IPO Offer Document Studio</text>
+    <text x="64" y="207" font-family="Segoe UI" font-size="15" font-style="italic" fill="#8AB0FF">The bridge from an SME to a listed company.</text>
+  </g>
+
+  <g id="col-problem" data-pptx-bounds="64 268 520 330">
+    <rect x="64" y="270" width="24" height="3" fill="#3D6FF0"/>
+    <text x="96" y="282" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">THE PROBLEM</text>
+
+    <text x="64" font-family="Segoe UI" font-size="23" font-weight="bold" fill="#FFFFFF">
+      <tspan x="64" y="316">Booming demand.</tspan>
+      <tspan x="64" dy="29">Paperwork that hasn&apos;t scaled.</tspan>
+    </text>
+
+    <g id="tile-ipos">
+      <rect x="64" y="384" width="164" height="90" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/stack-2" x="80" y="398" width="20" height="20" fill="#8AB0FF"/>
+      <text x="80" y="442" font-family="Consolas" font-size="22" font-weight="bold" fill="#FFFFFF">243</text>
+      <text x="80" y="460" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">SME IPOs · 2024</text>
+    </g>
+
+    <g id="tile-raised">
+      <rect x="242" y="384" width="164" height="90" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/coin-rupee" x="258" y="398" width="20" height="20" fill="#8AB0FF"/>
+      <text x="258" y="442" font-family="Consolas" font-size="22" font-weight="bold" fill="#FFFFFF">₹8,700cr</text>
+      <text x="258" y="460" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">RAISED IN 2024</text>
+    </g>
+
+    <g id="tile-pace">
+      <rect x="420" y="384" width="164" height="90" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/calendar-month" x="436" y="398" width="20" height="20" fill="#8AB0FF"/>
+      <text x="436" y="442" font-family="Consolas" font-size="22" font-weight="bold" fill="#FFFFFF">&gt;20/mo</text>
+      <text x="436" y="460" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">ISSUE PACE</text>
+    </g>
+
+    <text x="64" font-family="Segoe UI" font-size="13.5" fill="#9AA7CC">
+      <tspan x="64" y="504">Every offer document is still hand-assembled —</tspan>
+      <tspan x="64" dy="20">months of drafting, costs into crores, and</tspan>
+      <tspan x="64" dy="20">numbers that drift across dozens of Word files.</tspan>
+    </text>
+
+    <text x="64" y="584" font-family="Segoe UI" font-size="14.5" font-weight="bold" fill="#8AB0FF">The regulatory framework changed 3× in 18 months.</text>
+  </g>
+
+  <g id="col-opportunity" data-pptx-bounds="632 268 584 350">
+    <rect x="632" y="270" width="24" height="3" fill="#3D6FF0"/>
+    <text x="664" y="282" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">THE OPPORTUNITY</text>
+
+    <text x="632" font-family="Segoe UI" font-size="23" font-weight="bold" fill="#FFFFFF">
+      <tspan x="632" y="316">A brand-new mandate.</tspan>
+      <tspan x="632" dy="29">No incumbent template exists.</tspan>
+    </text>
+
+    <g id="card-regulation">
+      <rect x="632" y="384" width="584" height="138" rx="14" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/scale" x="656" y="406" width="28" height="28" fill="#8AB0FF"/>
+      <text x="696" y="426" font-family="Segoe UI" font-size="17" font-weight="bold" fill="#FFFFFF">SEBI ICDR Regulation 246</text>
+      <text x="696" y="444" font-family="Consolas" font-size="11" font-weight="bold" letter-spacing="1" fill="#8AB0FF">EFFECTIVE 21 MARCH 2026</text>
+      <text x="656" font-family="Segoe UI" font-size="13.5" fill="#9AA7CC">
+        <tspan x="656" y="470">Draft Abridged Prospectus is now mandatory —</tspan>
+        <tspan x="656" dy="20">standardized 10–15 pages, filed with the draft offer document.</tspan>
+      </text>
+    </g>
+
+    <g id="strip-emphasis">
+      <rect x="632" y="540" width="584" height="64" rx="12" fill="#0E1730" stroke="#3D6FF0" stroke-width="1.5"/>
+      <text x="656" font-family="Segoe UI" font-size="15" font-weight="bold" fill="#FFFFFF">
+        <tspan x="656" y="566">IPO Setu is the first tool built</tspan>
+        <tspan x="656" dy="22">natively for the March-2026 DAP regime.</tspan>
+      </text>
+    </g>
+  </g>
+
+  <g id="footer" data-pptx-bounds="64 652 1152 48">
+    <text x="64" y="678" font-family="Consolas" font-size="11" fill="#5B6790">Himanshu Chavda · Tirth Nandha · Dhrupal Nandha</text>
+    <text x="640" y="678" text-anchor="middle" font-family="Consolas" font-size="11" fill="#8AB0FF">github.com/himanshu-systems/SEBI-Hackathon</text>
+    <text x="1216" y="678" text-anchor="end" font-family="Consolas" font-size="11" fill="#5B6790">01 / 04</text>
+  </g>
+</svg>

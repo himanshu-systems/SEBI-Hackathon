@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPO Setu — SEBI TechSprint 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.30.0/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #06090F;
+    --bg2: #0B1120;
+    --card: #111827;
+    --card-hover: #151E30;
+    --card-hl: #0C1525;
+    --border: #1E293B;
+    --border-light: #2A3A55;
+    --white: #F1F5F9;
+    --body: #94A3B8;
+    --muted: #4B5E7A;
+    --accent: #60A5FA;
+    --accent2: #3B82F6;
+    --accent-glow: rgba(59, 130, 246, 0.15);
+    --green: #22C55E;
+    --green-bg: rgba(34, 197, 94, 0.08);
+    --green-border: rgba(34, 197, 94, 0.3);
+    --red: #EF4444;
+    --red-bg: rgba(239, 68, 68, 0.08);
+    --red-border: rgba(239, 68, 68, 0.3);
+    --purple: #A78BFA;
+    --purple-bg: rgba(167, 139, 250, 0.08);
+    --sky: #38BDF8;
+    --sky-bg: rgba(56, 189, 248, 0.08);
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: 'JetBrains Mono', 'Consolas', monospace;
+    --slide-w: 1280px;
+    --slide-h: 720px;
+  }
+
+  html { background: #000; }
+
+  body {
+    font-family: var(--font);
+    color: var(--white);
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+  }
+
+  /* ── Slide Container ── */
+  .deck {
+    width: var(--slide-w);
+    height: var(--slide-h);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: var(--bg);
+    padding: 48px 64px;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+                transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    transform: translateX(40px);
+    overflow: hidden;
+  }
+  .slide.active {
+    opacity: 1;
+    pointer-events: all;
+    transform: translateX(0);
+  }
+  .slide.exit-left {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+
+  /* ── Background decoration ── */
+  .slide::before {
+    content: '';
+    position: absolute;
+    top: -200px; right: -200px;
+    width: 600px; height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(59,130,246,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .slide::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+  }
+
+  /* ── Typography ── */
+  .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .tag::before {
+    content: '';
+    width: 24px; height: 3px;
+    background: var(--accent2);
+    border-radius: 2px;
+  }
+
+  h1 {
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, #FFFFFF 0%, #CBD5E1 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  h2 {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--white);
+    letter-spacing: -0.5px;
+  }
+
+  h3 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--white);
+  }
+
+  .subtitle {
+    font-size: 18px;
+    color: var(--body);
+    line-height: 1.5;
+  }
+
+  .subtitle-italic {
+    font-size: 15px;
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  /* ── Section Header ── */
+  .section-header {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 24px;
+    flex-shrink: 0;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+  }
+  .card--accent { border-color: rgba(59, 130, 246, 0.35); }
+  .card--green  { border-color: var(--green-border); }
+  .card--red    { border-color: var(--red-border); }
+
+  /* ── Stat tiles ── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stat--green { border-color: var(--green-border); background: var(--green-bg); }
+  .stat .stat-icon {
+    font-size: 22px;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .stat--green .stat-icon { color: var(--green); }
+  .stat .stat-value {
+    font-family: var(--mono);
+    font-size: 38px;
+    font-weight: 700;
+    color: var(--white);
+    line-height: 1;
+  }
+  .stat .stat-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--body);
+    line-height: 1.5;
+  }
+
+  /* ── Pill badges ── */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .pill--green  { background: var(--green-bg); border: 1px solid var(--green-border); color: var(--green); }
+  .pill--red    { background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red); }
+  .pill--purple { background: var(--purple-bg); border: 1px solid rgba(167,139,250,0.3); color: var(--purple); }
+  .pill--sky    { background: var(--sky-bg); border: 1px solid rgba(56,189,248,0.3); color: var(--sky); }
+  .pill--accent { background: var(--accent-glow); border: 1px solid rgba(59,130,246,0.3); color: var(--accent); }
+
+  /* ── Tech pills ── */
+  .tech-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .tech-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 8px 22px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--white);
+  }
+  .tech-pill--accent {
+    background: var(--card-hl);
+    border-color: rgba(59,130,246,0.4);
+    color: var(--accent);
+  }
+
+  /* ── Two columns ── */
+  .cols { display: grid; gap: 32px; flex: 1; min-height: 0; }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+  .cols-55-45 { grid-template-columns: 55fr 45fr; }
+  .cols-45-55 { grid-template-columns: 45fr 55fr; }
+
+  .col { display: flex; flex-direction: column; gap: 14px; }
+
+  /* ── Metric tiles (cover) ── */
+  .metric-row {
+    display: flex;
+    gap: 12px;
+  }
+  .metric {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    min-width: 140px;
+  }
+  .metric .metric-icon {
+    font-size: 18px;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .metric .metric-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--white);
+  }
+  .metric .metric-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    color: var(--body);
+    margin-top: 2px;
+  }
+
+  /* ── Workflow ── */
+  .workflow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+  .wf-node {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 10px;
+    text-align: center;
+    flex: 1;
+    min-width: 0;
+  }
+  .wf-node--hl {
+    border-color: rgba(59, 130, 246, 0.45);
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.08);
+  }
+  .wf-node .wf-icon {
+    font-size: 26px;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .wf-node .wf-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--white);
+  }
+  .wf-node .wf-sub {
+    font-family: var(--mono);
+    font-size: 8.5px;
+    font-weight: 600;
+    color: var(--body);
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+  }
+  .wf-node--hl .wf-sub { color: var(--accent); }
+
+  .wf-arrow {
+    color: var(--accent2);
+    font-size: 16px;
+    margin: 0 6px;
+    flex-shrink: 0;
+  }
+
+  /* ── Evidence cards (slide 2) ── */
+  .evidence-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .evidence {
+    border-radius: 14px;
+    padding: 22px 24px;
+    background: var(--card);
+    position: relative;
+  }
+  .evidence--good { border: 1.5px solid var(--green-border); }
+  .evidence--bad  { border: 1.5px solid var(--red-border); }
+  .evidence .ev-source {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--body);
+    letter-spacing: 0.5px;
+    margin: 10px 0 4px;
+  }
+  .evidence .ev-value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--white);
+    margin: 6px 0;
+  }
+  .evidence .ev-trace {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    margin-top: 6px;
+  }
+  .evidence--good .ev-trace { color: var(--muted); }
+  .evidence--bad .ev-trace  { color: var(--red); }
+
+  /* ── Norspin callout ── */
+  .callout {
+    background: var(--card);
+    border: 1.5px solid rgba(59, 130, 246, 0.35);
+    border-radius: 14px;
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+  .callout-icon {
+    font-size: 36px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .callout-body { flex: 1; }
+  .callout-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+  .callout-num {
+    text-align: center;
+  }
+  .callout-num .num {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .callout-num .num--green { color: var(--green); }
+  .callout-num .num--white { color: var(--white); }
+  .callout-num .num-label {
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--body);
+  }
+  .callout-vs {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* ── Roadmap (slide 4) ── */
+  .roadmap { display: flex; flex-direction: column; gap: 10px; }
+  .phase {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .phase--done   { border-color: var(--green-border); }
+  .phase--sandbox { border-color: rgba(59,130,246,0.4); background: var(--card-hl); }
+  .phase-header { display: flex; align-items: center; gap: 12px; }
+  .phase-desc {
+    font-size: 12px;
+    color: var(--body);
+    line-height: 1.5;
+    padding-left: 2px;
+  }
+
+  /* ── Biz model cards (slide 4) ── */
+  .biz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .biz-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .biz-card .biz-icon {
+    font-size: 22px;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  /* ── Closer bar ── */
+  .closer-bar {
+    background: linear-gradient(135deg, rgba(59,130,246,0.08) 0%, rgba(59,130,246,0.03) 100%);
+    border: 1.5px solid rgba(59, 130, 246, 0.3);
+    border-radius: 16px;
+    padding: 20px 32px;
+    text-align: center;
+    margin-top: auto;
+    flex-shrink: 0;
+  }
+  .closer-bar h2 { font-size: 22px; }
+  .closer-bar p {
+    font-size: 14px;
+    color: var(--accent);
+    margin-top: 6px;
+  }
+
+  /* ── Footer ── */
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    margin-top: auto;
+  }
+  .footer a { color: var(--accent); text-decoration: none; }
+
+  /* ── Helpers ── */
+  .gap-6  { gap: 6px; }
+  .gap-8  { gap: 8px; }
+  .gap-10 { gap: 10px; }
+  .gap-16 { gap: 16px; }
+  .gap-20 { gap: 20px; }
+  .gap-24 { gap: 24px; }
+  .mt-auto { margin-top: auto; }
+  .mb-4 { margin-bottom: 4px; }
+  .text-accent { color: var(--accent); }
+  .text-body { color: var(--body); }
+  .text-sm { font-size: 13px; line-height: 1.55; }
+  .text-xs { font-size: 12px; line-height: 1.5; }
+  .text-bold { font-weight: 700; }
+  .mono { font-family: var(--mono); }
+  .flex-1 { flex: 1; min-height: 0; }
+
+  /* ── Regulation card ── */
+  .reg-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 26px;
+  }
+  .reg-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  .reg-icon { font-size: 28px; color: var(--accent); }
+
+  /* ── Emphasis strip ── */
+  .emphasis {
+    background: linear-gradient(135deg, rgba(59,130,246,0.08) 0%, rgba(59,130,246,0.03) 100%);
+    border: 1.5px solid rgba(59, 130, 246, 0.3);
+    border-radius: 12px;
+    padding: 16px 22px;
+  }
+  .emphasis p {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--white);
+    line-height: 1.5;
+  }
+
+  /* ── Navigation dots ── */
+  .nav {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    z-index: 100;
+  }
+  .nav-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .nav-dot.active {
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(59,130,246,0.5);
+    transform: scale(1.2);
+  }
+
+  .slide-number {
+    position: fixed;
+    bottom: 20px;
+    right: 30px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    z-index: 100;
+  }
+
+  /* ── Print / PDF ── */
+  @media print {
+    html, body { background: var(--bg); overflow: visible; width: auto; height: auto; }
+    .nav, .slide-number { display: none; }
+    .deck { width: 100%; height: auto; }
+    .slide {
+      position: relative;
+      opacity: 1 !important;
+      transform: none !important;
+      pointer-events: all !important;
+      page-break-after: always;
+      width: 100%;
+      height: 100vh;
+    }
+  }
+
+  /* ── Responsive scaling ── */
+  @media (max-width: 1300px) or (max-height: 740px) {
+    .deck {
+      transform: scale(calc(min(100vw / 1280, 100vh / 720)));
+      transform-origin: center center;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 1 — COVER -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<div class="slide active" id="slide-1">
+  <div class="section-header" style="margin-bottom:14px">
+    <div class="tag">SEBI SECURITIES MARKET TECHSPRINT 2026 · PROBLEM STATEMENT 4</div>
+    <h1>IPO Setu</h1>
+    <div class="subtitle">AI-Assisted SME IPO Offer Document Studio</div>
+    <div class="subtitle-italic">The bridge from an SME to a listed company.</div>
+  </div>
+
+  <div style="height:1px; background:linear-gradient(90deg, var(--border), transparent); margin-bottom:20px"></div>
+
+  <div class="cols cols-45-55 flex-1">
+    <!-- Problem -->
+    <div class="col">
+      <div class="tag" style="font-size:10px">THE PROBLEM</div>
+      <h3 style="font-size:20px; line-height:1.35">Booming demand.<br>Paperwork that hasn't scaled.</h3>
+      <div class="metric-row">
+        <div class="metric">
+          <div class="metric-icon"><i class="ti ti-stack-2"></i></div>
+          <div class="metric-value">243</div>
+          <div class="metric-label">SME IPOs · 2024</div>
+        </div>
+        <div class="metric">
+          <div class="metric-icon"><i class="ti ti-coin-rupee"></i></div>
+          <div class="metric-value">₹8,700cr</div>
+          <div class="metric-label">RAISED IN 2024</div>
+        </div>
+        <div class="metric">
+          <div class="metric-icon"><i class="ti ti-calendar-month"></i></div>
+          <div class="metric-value">&gt;20/mo</div>
+          <div class="metric-label">ISSUE PACE</div>
+        </div>
+      </div>
+      <p class="text-sm text-body">Every offer document is still hand-assembled — months of drafting, costs into crores, and numbers that drift across dozens of Word files.</p>
+      <p class="text-sm text-bold text-accent">The regulatory framework changed 3× in 18 months.</p>
+    </div>
+
+    <!-- Opportunity -->
+    <div class="col">
+      <div class="tag" style="font-size:10px">THE OPPORTUNITY</div>
+      <h3 style="font-size:20px; line-height:1.35">A brand-new mandate.<br>No incumbent template exists.</h3>
+      <div class="reg-card">
+        <div class="reg-header">
+          <i class="ti ti-scale reg-icon"></i>
+          <div>
+            <div style="font-size:16px; font-weight:700">SEBI ICDR Regulation 246</div>
+            <div class="mono" style="font-size:10px; font-weight:700; letter-spacing:1px; color:var(--accent); margin-top:2px">EFFECTIVE 21 MARCH 2026</div>
+          </div>
+        </div>
+        <p class="text-sm text-body">Draft Abridged Prospectus is now mandatory — standardized 10–15 pages, filed with the draft offer document.</p>
+      </div>
+      <div class="emphasis">
+        <p>IPO Setu is the first tool built natively for the March-2026 DAP regime.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Himanshu Chavda · Tirth Nandha · Dhrupal Nandha</span>
+    <a href="https://github.com/himanshu-systems/SEBI-Hackathon">github.com/himanshu-systems/SEBI-Hackathon</a>
+    <span>01 / 04</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 2 — APPROACH -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<div class="slide" id="slide-2">
+  <div class="section-header">
+    <div class="tag">OUR APPROACH</div>
+    <h2>One data model — checked, drafted, generated, certified.</h2>
+  </div>
+
+  <div class="tag mb-4" style="font-size:10px">HOW IT WORKS — EIGHT AUDITABLE STEPS, CONDENSED</div>
+  <div class="workflow" style="margin-bottom:20px">
+    <div class="wf-node">
+      <div class="wf-icon"><i class="ti ti-file-upload"></i></div>
+      <div class="wf-title">Upload</div>
+      <div class="wf-sub">PDF / DOCX RECORDS</div>
+    </div>
+    <div class="wf-arrow"><i class="ti ti-chevron-right"></i></div>
+    <div class="wf-node">
+      <div class="wf-icon"><i class="ti ti-shield-check"></i></div>
+      <div class="wf-title">Validate</div>
+      <div class="wf-sub">60 CITED RULES</div>
+    </div>
+    <div class="wf-arrow"><i class="ti ti-chevron-right"></i></div>
+    <div class="wf-node wf-node--hl">
+      <div class="wf-icon"><i class="ti ti-sparkles"></i></div>
+      <div class="wf-title">AI Draft</div>
+      <div class="wf-sub">ZERO INVENTED #s</div>
+    </div>
+    <div class="wf-arrow"><i class="ti ti-chevron-right"></i></div>
+    <div class="wf-node">
+      <div class="wf-icon"><i class="ti ti-file-check"></i></div>
+      <div class="wf-title">Generate</div>
+      <div class="wf-sub">DAP + FULL DRHP</div>
+    </div>
+    <div class="wf-arrow"><i class="ti ti-chevron-right"></i></div>
+    <div class="wf-node">
+      <div class="wf-icon"><i class="ti ti-clipboard-check"></i></div>
+      <div class="wf-title">Certify</div>
+      <div class="wf-sub">BANKER SIGN-OFF</div>
+    </div>
+  </div>
+
+  <div class="tag mb-4" style="font-size:10px">THE GUARANTEE</div>
+  <h3 style="font-size:20px; margin-bottom:4px">Zero hallucinated numbers — by construction.</h3>
+  <p class="text-xs text-body" style="margin-bottom:14px">Every figure in the AI-drafted narrative is a token bound to a source field. The model may never type a digit — proven live with an adversarial test.</p>
+
+  <div class="evidence-grid">
+    <div class="evidence evidence--good">
+      <div class="pill pill--green"><i class="ti ti-shield-check"></i> TRACED TO SOURCE</div>
+      <div class="ev-source">REVENUE — RESTATED FY24</div>
+      <div class="ev-value">₹412.6 Cr</div>
+      <div class="ev-trace">← financials.restated[2].revenue</div>
+    </div>
+    <div class="evidence evidence--bad">
+      <div class="pill pill--red"><i class="ti ti-circle-x"></i> UNSOURCED — FLAGGED</div>
+      <div class="ev-source">CLAIMED IN DRAFT TEXT</div>
+      <div class="ev-value">"38% margin"</div>
+      <div class="ev-trace">Not in source data — caught before a human reads it.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>IPO Setu — SEBI TechSprint 2026</span>
+    <a href="https://github.com/himanshu-systems/SEBI-Hackathon">github.com/himanshu-systems/SEBI-Hackathon</a>
+    <span>02 / 04</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 3 — PROOF -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<div class="slide" id="slide-3">
+  <div class="section-header">
+    <div class="tag">PROOF</div>
+    <h2>Tested end-to-end against a real, live BSE SME filing.</h2>
+  </div>
+
+  <div class="tag mb-4" style="font-size:10px">THE NUMBERS</div>
+  <div class="stat-grid" style="margin-bottom:18px">
+    <div class="stat">
+      <div class="stat-icon"><i class="ti ti-stack-2"></i></div>
+      <div class="stat-value">36</div>
+      <div class="stat-label">CHAPTERS GENERATED<br>VS. 33 IN THE FILING</div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon"><i class="ti ti-percentage"></i></div>
+      <div class="stat-value">92%</div>
+      <div class="stat-label">DAP WORD-PARITY<br>WITH THE FILED DOCUMENT</div>
+    </div>
+    <div class="stat stat--green">
+      <div class="stat-icon"><i class="ti ti-shield-check"></i></div>
+      <div class="stat-value">0</div>
+      <div class="stat-label">UNSOURCED FIGURES<br>IN THE AI NARRATIVE</div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon"><i class="ti ti-scale"></i></div>
+      <div class="stat-value">60</div>
+      <div class="stat-label">CITED RULES<br>ACROSS 18 SECTORS</div>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-bottom:18px">
+    <i class="ti ti-file-check callout-icon"></i>
+    <div class="callout-body">
+      <h3 style="margin-bottom:2px">Validated against a real, live BSE SME filing</h3>
+      <div class="mono text-accent" style="font-size:11px; margin-bottom:6px">Norspin International Limited — 504-page filed DRHP</div>
+      <p class="text-xs text-body">Structure matches exactly — every spot-checked figure is correct (revenue, PAT, net worth, CIN, share count).</p>
+    </div>
+    <div class="callout-right">
+      <div class="callout-num"><div class="num num--green">36</div><div class="num-label">GENERATED</div></div>
+      <div class="callout-vs">vs</div>
+      <div class="callout-num"><div class="num num--white">33</div><div class="num-label">FILED</div></div>
+    </div>
+  </div>
+
+  <div class="tag mb-4" style="font-size:10px">BUILT, NOT MOCKED</div>
+  <div class="tech-row">
+    <div class="tech-pill">Next.js</div>
+    <div class="tech-pill">FastAPI</div>
+    <div class="tech-pill">Python</div>
+    <div class="tech-pill">Docker</div>
+    <div class="tech-pill">Playwright e2e</div>
+    <div class="tech-pill tech-pill--accent">Any AI model</div>
+  </div>
+
+  <div class="footer">
+    <span>IPO Setu — SEBI TechSprint 2026</span>
+    <a href="https://github.com/himanshu-systems/SEBI-Hackathon">github.com/himanshu-systems/SEBI-Hackathon</a>
+    <span>03 / 04</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- SLIDE 4 — VISION & ASK -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<div class="slide" id="slide-4">
+  <div class="section-header" style="margin-bottom:16px">
+    <div class="tag">VISION &amp; ASK</div>
+    <h2>From hackathon prototype to market-ready platform.</h2>
+  </div>
+
+  <div class="cols cols-45-55 flex-1" style="margin-bottom:14px">
+    <!-- Left -->
+    <div class="col">
+      <div class="tag" style="font-size:10px">WHY NOW</div>
+      <div class="card card--accent" style="padding:18px 22px">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px">
+          <i class="ti ti-bolt" style="font-size:24px; color:var(--accent)"></i>
+          <h3 style="font-size:15px">First tool native to the March-2026 DAP regime</h3>
+        </div>
+        <p class="text-xs text-body" style="line-height:1.65">Regulation 246 is months old — no incumbent template exists.<br>Rules-as-data keep it current to the week without code changes.<br>The accuracy guarantee is built for a regulator's bar.</p>
+      </div>
+
+      <div class="tag" style="font-size:10px">BUSINESS MODEL</div>
+      <div class="biz-grid">
+        <div class="biz-card">
+          <div class="biz-icon"><i class="ti ti-building-bank"></i></div>
+          <h3 style="font-size:14px; margin-bottom:6px">B2B SaaS</h3>
+          <p class="text-xs text-body">Annual seats for merchant banking firms + per-document fee</p>
+        </div>
+        <div class="biz-card">
+          <div class="biz-icon"><i class="ti ti-rocket"></i></div>
+          <h3 style="font-size:14px; margin-bottom:6px">SME Self-Serve</h3>
+          <p class="text-xs text-body">Hand-off-ready first draft for the lead manager</p>
+        </div>
+      </div>
+      <p class="text-sm text-bold text-accent" style="margin-top:2px">Target: 50–70% reduction in early-stage drafting cost &amp; time.</p>
+    </div>
+
+    <!-- Right: Roadmap -->
+    <div class="col">
+      <div class="tag" style="font-size:10px">ROADMAP — WHAT'S NEXT</div>
+      <div class="roadmap">
+        <div class="phase phase--done">
+          <div class="phase-header">
+            <span class="pill pill--green">COMPLETED</span>
+            <h3 style="font-size:13px">Full SME IPO pipeline</h3>
+          </div>
+          <div class="phase-desc">DAP + 36-chapter DRHP · 60 rules · zero-hallucination AI · reviewer workspace<br>Validated end-to-end against a real BSE SME filing (Norspin Intl.)</div>
+        </div>
+        <div class="phase">
+          <div class="phase-header">
+            <span class="pill pill--purple">FINALS</span>
+            <h3 style="font-size:13px">Depth &amp; polish</h3>
+          </div>
+          <div class="phase-desc">More issuer archetypes · OCR for scanned uploads · sharpen rules vs. exchange letters</div>
+        </div>
+        <div class="phase">
+          <div class="phase-header">
+            <span class="pill pill--sky">SCALE</span>
+            <h3 style="font-size:13px">Mainboard IPOs + rights issues</h3>
+          </div>
+          <div class="phase-desc">Same DAP mandate (Reg 25/59C) · swap the rulebook, not the engine</div>
+        </div>
+        <div class="phase phase--sandbox">
+          <div class="phase-header">
+            <span class="pill pill--accent">SANDBOX</span>
+            <h3 style="font-size:13px">SEBI Innovation Sandbox</h3>
+          </div>
+          <div class="phase-desc">The engine that helps issuers draft can help exchanges screen incoming DRHPs</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="closer-bar">
+    <h2>IPO Setu — the bridge from an SME to a listed company.</h2>
+    <p>Built, validated, and ready for the September finals.</p>
+  </div>
+
+  <div class="footer">
+    <span>Himanshu Chavda · Tirth Nandha · Dhrupal Nandha</span>
+    <a href="https://github.com/himanshu-systems/SEBI-Hackathon">github.com/himanshu-systems/SEBI-Hackathon</a>
+    <span>04 / 04</span>
+  </div>
+</div>
+
+</div><!-- /.deck -->
+
+<!-- Navigation dots -->
+<div class="nav" id="nav"></div>
+<div class="slide-number" id="slideNum">1 / 4</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const nav = document.getElementById('nav');
+  const slideNum = document.getElementById('slideNum');
+  let current = 0;
+
+  // Create nav dots
+  slides.forEach((_, i) => {
+    const dot = document.createElement('button');
+    dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+    dot.onclick = () => goTo(i);
+    nav.appendChild(dot);
+  });
+
+  function goTo(n) {
+    if (n < 0 || n >= slides.length || n === current) return;
+    const dir = n > current ? 1 : -1;
+    slides[current].classList.remove('active');
+    slides[current].classList.add(dir > 0 ? 'exit-left' : '');
+    setTimeout(() => slides[current === 0 ? 0 : current].classList.remove('exit-left'), 500);
+
+    const prev = current;
+    current = n;
+    slides[current].style.transform = dir > 0 ? 'translateX(40px)' : 'translateX(-40px)';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        slides[prev].classList.remove('active', 'exit-left');
+        slides[current].classList.add('active');
+        slides[current].style.transform = '';
+      });
+    });
+
+    nav.querySelectorAll('.nav-dot').forEach((d, i) => d.classList.toggle('active', i === current));
+    slideNum.textContent = `${current + 1} / ${slides.length}`;
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); goTo(current + 1); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goTo(current - 1); }
+    if (e.key === 'Home') { e.preventDefault(); goTo(0); }
+    if (e.key === 'End') { e.preventDefault(); goTo(slides.length - 1); }
+  });
+
+  // Touch swipe
+  let touchX = 0;
+  document.addEventListener('touchstart', e => touchX = e.touches[0].clientX);
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 50) goTo(current + (dx < 0 ? 1 : -1));
+  });
+</script>
+</body>
+</html>

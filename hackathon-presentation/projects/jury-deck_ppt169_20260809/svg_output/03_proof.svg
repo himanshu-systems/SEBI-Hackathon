@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#0A1122"/>
+
+  <line id="divider-header" data-pptx-role="decoration" x1="64" y1="140" x2="1216" y2="140" stroke="#263257" stroke-width="1"/>
+  <line id="divider-footer" data-pptx-role="decoration" x1="64" y1="652" x2="1216" y2="652" stroke="#263257" stroke-width="1"/>
+
+  <g id="header" data-pptx-bounds="64 48 1152 80">
+    <rect x="64" y="56" width="28" height="4" fill="#3D6FF0"/>
+    <text x="100" y="64" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">PROOF</text>
+    <text x="64" y="118" font-family="Segoe UI" font-size="30" font-weight="bold" fill="#FFFFFF">Tested end-to-end against a real, live BSE SME filing.</text>
+  </g>
+
+  <g id="stat-dashboard" data-pptx-bounds="64 168 1152 172">
+    <rect x="64" y="170" width="24" height="3" fill="#3D6FF0"/>
+    <text x="96" y="182" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">THE NUMBERS</text>
+
+    <g id="stat-chapters">
+      <rect x="64" y="200" width="270" height="120" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/stack-2" x="84" y="220" width="26" height="26" fill="#8AB0FF"/>
+      <text x="84" y="282" font-family="Consolas" font-size="40" font-weight="bold" fill="#FFFFFF">36</text>
+      <text x="84" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">
+        <tspan x="84" y="300">CHAPTERS GENERATED</tspan>
+        <tspan x="84" dy="14">VS. 33 IN THE FILING</tspan>
+      </text>
+    </g>
+
+    <g id="stat-parity">
+      <rect x="358" y="200" width="270" height="120" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/circle-percentage" x="378" y="220" width="26" height="26" fill="#8AB0FF"/>
+      <text x="378" y="282" font-family="Consolas" font-size="40" font-weight="bold" fill="#FFFFFF">92%</text>
+      <text x="378" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">
+        <tspan x="378" y="300">DAP WORD-PARITY</tspan>
+        <tspan x="378" dy="14">WITH THE FILED DOCUMENT</tspan>
+      </text>
+    </g>
+
+    <g id="stat-unsourced">
+      <rect x="652" y="200" width="270" height="120" rx="12" fill="#121B36" stroke="#22C55E" stroke-width="1.5"/>
+      <use data-icon="tabler-filled/shield-check" x="672" y="220" width="26" height="26" fill="#22C55E"/>
+      <text x="672" y="282" font-family="Consolas" font-size="40" font-weight="bold" fill="#FFFFFF">0</text>
+      <text x="672" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">
+        <tspan x="672" y="300">UNSOURCED FIGURES</tspan>
+        <tspan x="672" dy="14">IN THE AI NARRATIVE</tspan>
+      </text>
+    </g>
+
+    <g id="stat-rules">
+      <rect x="946" y="200" width="270" height="120" rx="12" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="tabler-filled/scale" x="966" y="220" width="26" height="26" fill="#8AB0FF"/>
+      <text x="966" y="282" font-family="Consolas" font-size="40" font-weight="bold" fill="#FFFFFF">60</text>
+      <text x="966" font-family="Consolas" font-size="10" letter-spacing="0.5" fill="#9AA7CC">
+        <tspan x="966" y="300">CITED RULES</tspan>
+        <tspan x="966" dy="14">ACROSS 18 SECTORS</tspan>
+      </text>
+    </g>
+  </g>
+
+  <g id="norspin-callout" data-pptx-bounds="64 360 1152 126">
+    <rect x="64" y="360" width="1152" height="126" rx="14" fill="#121B36" stroke="#3D6FF0" stroke-width="1.5"/>
+    <use data-icon="tabler-filled/file-check" x="88" y="401" width="40" height="40" fill="#8AB0FF"/>
+
+    <text x="148" y="396" font-family="Segoe UI" font-size="17" font-weight="bold" fill="#FFFFFF">Validated against a real, live BSE SME filing</text>
+    <text x="148" y="417" font-family="Consolas" font-size="12" fill="#8AB0FF">Norspin International Limited — 504-page filed DRHP</text>
+    <text x="148" font-family="Segoe UI" font-size="13" fill="#9AA7CC">
+      <tspan x="148" y="441">Structure matches exactly — every spot-checked figure is correct</tspan>
+      <tspan x="148" dy="19">(revenue, PAT, net worth, CIN, share count).</tspan>
+    </text>
+
+    <text x="902" y="410" font-family="Consolas" font-size="28" font-weight="bold" fill="#22C55E">36</text>
+    <text x="902" y="428" font-family="Consolas" font-size="9" letter-spacing="0.5" fill="#9AA7CC">GENERATED</text>
+    <text x="957" y="414" font-family="Consolas" font-size="13" fill="#5B6790">vs</text>
+    <text x="987" y="410" font-family="Consolas" font-size="28" font-weight="bold" fill="#FFFFFF">33</text>
+    <text x="987" y="428" font-family="Consolas" font-size="9" letter-spacing="0.5" fill="#9AA7CC">FILED</text>
+  </g>
+
+  <g id="tech-strip" data-pptx-bounds="64 512 1152 100">
+    <rect x="64" y="512" width="24" height="3" fill="#3D6FF0"/>
+    <text x="96" y="524" font-family="Consolas" font-size="12" font-weight="bold" letter-spacing="1.5" fill="#8AB0FF">BUILT, NOT MOCKED</text>
+
+    <g id="pill-nextjs">
+      <rect x="64" y="558" width="180" height="44" rx="22" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="simple-icons/nextdotjs" x="80" y="570" width="20" height="20" fill="#FFFFFF"/>
+      <text x="108" y="585" font-family="Segoe UI" font-size="12.5" font-weight="bold" fill="#FFFFFF">Next.js</text>
+    </g>
+    <g id="pill-fastapi">
+      <rect x="258" y="558" width="180" height="44" rx="22" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="simple-icons/fastapi" x="274" y="570" width="20" height="20" fill="#FFFFFF"/>
+      <text x="302" y="585" font-family="Segoe UI" font-size="12.5" font-weight="bold" fill="#FFFFFF">FastAPI</text>
+    </g>
+    <g id="pill-python">
+      <rect x="452" y="558" width="180" height="44" rx="22" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="simple-icons/python" x="468" y="570" width="20" height="20" fill="#FFFFFF"/>
+      <text x="496" y="585" font-family="Segoe UI" font-size="12.5" font-weight="bold" fill="#FFFFFF">Python</text>
+    </g>
+    <g id="pill-docker">
+      <rect x="646" y="558" width="180" height="44" rx="22" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="simple-icons/docker" x="662" y="570" width="20" height="20" fill="#FFFFFF"/>
+      <text x="690" y="585" font-family="Segoe UI" font-size="12.5" font-weight="bold" fill="#FFFFFF">Docker</text>
+    </g>
+    <g id="pill-playwright">
+      <rect x="840" y="558" width="180" height="44" rx="22" fill="#121B36" stroke="#263257" stroke-width="1"/>
+      <use data-icon="simple-icons/playwright" x="856" y="570" width="20" height="20" fill="#FFFFFF"/>
+      <text x="884" y="585" font-family="Segoe UI" font-size="12.5" font-weight="bold" fill="#FFFFFF">Playwright e2e</text>
+    </g>
+    <g id="pill-ai">
+      <rect x="1034" y="558" width="182" height="44" rx="22" fill="#0E1730" stroke="#3D6FF0" stroke-width="1"/>
+      <use data-icon="tabler-filled/sparkles" x="1050" y="570" width="20" height="20" fill="#8AB0FF"/>
+      <text x="1078" y="585" font-family="Segoe UI" font-size="12.5" font-weight="bold" fill="#8AB0FF">Any AI model</text>
+    </g>
+  </g>
+
+  <g id="footer" data-pptx-bounds="64 652 1152 48">
+    <text x="64" y="678" font-family="Consolas" font-size="11" fill="#5B6790">IPO Setu — SEBI TechSprint 2026</text>
+    <text x="640" y="678" text-anchor="middle" font-family="Consolas" font-size="11" fill="#8AB0FF">github.com/himanshu-systems/SEBI-Hackathon</text>
+    <text x="1216" y="678" text-anchor="end" font-family="Consolas" font-size="11" fill="#5B6790">03 / 04</text>
+  </g>
+</svg>
