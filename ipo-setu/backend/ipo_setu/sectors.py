@@ -778,8 +778,11 @@ def required_approvals(iss: Issuer) -> list[tuple[Sector | None, Approval]]:
 def to_dict(iss: Issuer) -> dict:
     detected = detect(iss)
     req = required_approvals(iss)
+    # legal.governmentApprovals is the schema field — entries carry no structured id (see the note
+    # in validation/rules.py's SEC-01), only a free-text title, so "declared" below only lights up
+    # for a record that happens to carry one anyway; it will not yet match Norspin-style records.
     held = {str(a.get("id") or a.get("number") or "").lower()
-            for a in ((iss.d.get("legal") or {}).get("approvals") or [])
+            for a in ((iss.d.get("legal") or {}).get("governmentApprovals") or [])
             if isinstance(a, dict)}
     return {
         "detected": [{"id": s.id, "label": s.label, "note": s.note,

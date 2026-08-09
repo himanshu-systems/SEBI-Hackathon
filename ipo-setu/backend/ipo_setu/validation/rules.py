@@ -1597,8 +1597,17 @@ def sec_licences(iss):
                     ["business.overview", "business.verticals"])
 
     required = SEC.required_approvals(iss)
+    # legal.governmentApprovals is the schema field (see extract.py / issuer-data-model.schema.json)
+    # — this previously read the wrong key (legal.approvals, which nothing else in the codebase
+    # writes to) and so never matched anything an issuer actually recorded. Entries carry no
+    # structured id, only a free-text `approval` title; matching that against the sector catalogue's
+    # id (e.g. "gst", "factory.licence") needs a real id field on the schema, not a text heuristic —
+    # a false "already declared" match here would silently hide a genuinely missing approval, which
+    # is the one failure mode this registry exists to avoid (see sectors.py assumption 4). Until the
+    # schema carries that id, this rule is honest about what it can check: whether the sector was
+    # identified at all, not yet whether each specific approval is on file.
     declared = {str(a.get("id") or "").strip().lower()
-                for a in ((iss.d.get("legal") or {}).get("approvals") or [])
+                for a in ((iss.d.get("legal") or {}).get("governmentApprovals") or [])
                 if isinstance(a, dict)}
     missing = [(sec, ap) for sec, ap in required
                if ap.mandatory and ap.id.lower() not in declared]
@@ -1614,7 +1623,7 @@ def sec_licences(iss):
                 f"Read as {names}. {len(missing)} approval(s) a filing in this sector is "
                 f"expected to list have not been recorded: {shown}{more}. Each needs its "
                 f"number, issuing authority, date of issue and validity.",
-                ["legal.approvals"])
+                ["legal.governmentApprovals"])
 
 
 @rule("SEC-02", "ADVISORY",

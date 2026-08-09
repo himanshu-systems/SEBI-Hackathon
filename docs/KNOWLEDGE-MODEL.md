@@ -109,6 +109,7 @@ fact rather than a description.
 | **Material creditors and MSME dues** | The materiality threshold is board-determined and the MSME split must be stated. In evidence and rules, not in the schema | Low |
 | **Capitalisation statement, deferred tax, changes in accounting policy** | Generated from financials but not separately modelled, so they cannot be validated | Medium |
 | **Insurance cover as a register** | Referenced in evidence but has no policy-level fields — insurer, policy number, sum insured, expiry | Low |
+| **`legal.governmentApprovals` has no structured id** | Entries carry a free-text title, not the id `sectors.py`'s catalogue uses (`gst`, `factory.licence`, …), so `SEC-01` can identify the sector and enumerate what a filing in it needs, but cannot yet tell that an approval already on file satisfies a specific catalogue entry — found and the field-name half fixed (it was reading `legal.approvals`, a key nothing else in the codebase writes to) while building `norspin-drhp-test/DOCUMENT-CHECKLIST.md` | Low — an `id` field on the schema plus a lookup table from free-text title to catalogue id |
 
 ---
 
