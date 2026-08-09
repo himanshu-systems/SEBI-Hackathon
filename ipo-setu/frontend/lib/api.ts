@@ -247,8 +247,28 @@ export const api = {
     j<ReviewSession>(`/api/review/${sid}/certify`, { method: "POST", body: JSON.stringify({ actor }) }),
 };
 
-/** localStorage key the Studio wizard persists its draft under (app/studio/page.tsx). */
+/** localStorage key the Studio wizard persists its draft under (app/studio/page.tsx).
+ *  Also carries two step-scoped result caches as extra top-level keys on the same JSON
+ *  object — `narrative` (NarrativeStep's drafted result) and `diligence` (DiligenceStep's
+ *  validation result) — written directly by those components since both unmount on every
+ *  studio step switch and would otherwise lose an expensive result (narrative drafting is
+ *  ~86s against a live model) for nothing. Both are cleared by IssuerStep's load()/startBlank()
+ *  whenever a wholesale new issuer is loaded — a cached result computed against a different
+ *  issuer would be actively wrong to show, not just stale. */
 export const DRAFT_KEY = "ipo-studio-draft";
+
+/** localStorage key documents/page.tsx persists its per-slot upload/extraction history
+ *  under (the `Version[]` list — metadata and extraction results only, never raw file
+ *  bytes). Kept as its own key rather than folded into DRAFT_KEY since it isn't part of
+ *  the issuer record itself, but invalidated alongside DRAFT_KEY's narrative/diligence
+ *  caches: the studio's IssuerStep clears it whenever a wholesale new issuer is loaded,
+ *  since a version list of extracted fragments is only valid for the issuer it was read
+ *  against. */
+export const DOCS_VERSIONS_KEY = "ipo-studio-documents-versions";
+
+/** localStorage key assets/page.tsx persists its per-slot attached filenames under
+ *  (`Record<string, string[]>`). Same rationale and invalidation as DOCS_VERSIONS_KEY. */
+export const ASSETS_ATTACHED_KEY = "ipo-studio-assets-attached";
 
 /** The issuer currently being worked on in the Studio, if one has been saved there,
  *  else the bundled demo issuer. Every page outside the Studio (Dashboard, Findings,

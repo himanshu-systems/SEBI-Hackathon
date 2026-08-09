@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { api, loadIssuer, fileToBase64, ExtractorKind, ExtractionFragment, EvidenceResult, DRAFT_KEY } from "@/lib/api";
+import { api, loadIssuer, fileToBase64, ExtractorKind, ExtractionFragment, EvidenceResult, DRAFT_KEY, DOCS_VERSIONS_KEY } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { Working, STAGES } from "@/components/Loading";
 import { FirstRun } from "@/components/Explain";
@@ -13,9 +13,12 @@ import "./documents.css";
    reads it — the same /api/extract/{kind} the studio uses, so what is proposed
    here is what the studio would propose.
 
-   Version history is per session and says so. There is no persistence layer
-   behind this yet, and a history that silently forgets on reload would be worse
-   than one that admits its scope.
+   Version history persists to localStorage under DOCS_VERSIONS_KEY (metadata and
+   extraction results only — never the raw file bytes, which this component never
+   holds in state to begin with), so a step switch, a stray refresh, or a closed
+   tab never costs an extraction that already ran against a live model. It is
+   cleared by the studio's IssuerStep whenever a wholesale new issuer is loaded,
+   since a version list read against one issuer is not valid for another.
    --------------------------------------------------------------------------- */
 
 type VersionState = "reading" | "extracting" | "done" | "failed";
@@ -49,11 +52,33 @@ export default function DocumentsPage() {
   const [issuerName, setIssuerName] = useState("");
   const [err, setErr] = useState("");
   const [kind, setKind] = useState("");
-  const [versions, setVersions] = useState<Version[]>([]);
+  const [versions, setVersionsRaw] = useState<Version[]>([]);
   const [dragging, setDragging] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
+
+  // Every call site already uses a functional update (setVersions(prev => ...)) — wrap
+  // the setter so each change persists to localStorage right where it happens, rather
+  // than via a separate watcher effect (which would race the restore effect below: on
+  // mount, an effect keyed on [versions] runs with the pre-restore closure value and
+  // would overwrite the just-restored data with the initial empty array).
+  const setVersions = useCallback((updater: (prev: Version[]) => Version[]) => {
+    setVersionsRaw((prev) => {
+      const next = updater(prev);
+      try { localStorage.setItem(DOCS_VERSIONS_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }, []);
+
+  // Restore once, on mount — same "never lose expensive work to a step switch or reload"
+  // principle as the studio's own draft restore (app/studio/page.tsx, DRAFT_KEY).
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DOCS_VERSIONS_KEY) || "null");
+      if (Array.isArray(saved)) setVersionsRaw(saved);
+    } catch {}
+  }, []);
 
   useEffect(() => {
     let dead = false;

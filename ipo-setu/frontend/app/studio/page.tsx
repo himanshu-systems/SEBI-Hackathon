@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, download, fileToBase64, DRAFT_KEY, AiStatus, ValidationResult, ExtractionResult, Severity,
+import { api, download, fileToBase64, DRAFT_KEY, DOCS_VERSIONS_KEY, ASSETS_ATTACHED_KEY,
+  AiStatus, ValidationResult, ExtractionResult, Severity,
   NarrativeResult, NarrativeSection, Segment, ReviewSession, ReviewSectionItem,
   ReviewStatus, ChecklistItem, EvidenceResult, EvidenceItem, EvidenceKind,
   EvidenceRecord, EvidenceStatus, ExtractorKind, ExtractionFragment,
@@ -219,7 +220,13 @@ export default function Page() {
   const persist = (next: { issuer?: any; step?: number; done?: Set<number> }) => {
     try {
       const prev = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+      // Spread ...prev first: DRAFT_KEY also carries the narrative/diligence result
+      // caches (written directly by NarrativeStep/DiligenceStep — see DRAFT_KEY's doc
+      // comment in lib/api.ts). Writing a bare {issuer, step, done} literal here would
+      // silently wipe those on the very next field edit or step switch, which happens
+      // constantly — that was the bug that made this fix necessary in the first place.
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        ...prev,
         issuer: "issuer" in next ? next.issuer : (prev.issuer ?? issuer),
         step: "step" in next ? next.step : (prev.step ?? step),
         done: "done" in next ? [...(next.done as Set<number>)] : (prev.done ?? [...done]),
@@ -309,17 +316,51 @@ export default function Page() {
   );
 }
 
+/** Merge one field into the DRAFT_KEY JSON blob without touching the rest of it. Used by
+ *  NarrativeStep and DiligenceStep to cache an expensive result under the same draft the
+ *  studio already persists — they only get `issuer`/`guard` as props, not Page's own
+ *  `persist()` closure, so they read-merge-write localStorage directly instead. */
+function persistCacheField(key: "narrative" | "diligence", value: any) {
+  try {
+    const prev = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...prev, [key]: value }));
+  } catch {}
+}
+
+/** A wholesale new issuer invalidates every cache keyed to the PREVIOUS issuer — showing a
+ *  cached AI draft or validation result for a different company would be actively wrong to
+ *  show, not just stale. Called only from IssuerStep's load()/startBlank() below (loading an
+ *  entirely new issuer object), never from the many other setIssuer(...) calls elsewhere in
+ *  the studio (e.g. TaskEditor's write() for a single field edit) — those are incremental
+ *  edits to the SAME issuer and must not throw away an 86-second draft over one field.
+ *
+ *  narrative/diligence live inside DRAFT_KEY, the same object the studio already persists.
+ *  documents/page.tsx's upload history and assets/page.tsx's attached-file list live on
+ *  their own routes under their own namespaced keys (DOCS_VERSIONS_KEY, ASSETS_ATTACHED_KEY)
+ *  — there is no shared React state to reset from here, so they are cleared directly via
+ *  localStorage instead. */
+function clearDownstreamCaches() {
+  try {
+    const prev = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+    delete prev.narrative;
+    delete prev.diligence;
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(prev));
+  } catch {}
+  try { localStorage.removeItem(DOCS_VERSIONS_KEY); } catch {}
+  try { localStorage.removeItem(ASSETS_ATTACHED_KEY); } catch {}
+}
+
 function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
   const [loading, setLoading] = useState<null | "demo" | "blank">(null);
   const load = () => guard(async () => {
     setLoading("demo");
-    try { setIssuer(await api.demo()); } finally { setLoading(null); }
+    try { setIssuer(await api.demo()); clearDownstreamCaches(); } finally { setLoading(null); }
   });
   // Starting from the demo means every disclosure you do not edit is inherited from a company
   // that does not exist. This is the path that starts from yours.
   const startBlank = () => guard(async () => {
     setLoading("blank");
-    try { setIssuer(await api.blank()); } finally { setLoading(null); }
+    try { setIssuer(await api.blank()); clearDownstreamCaches(); } finally { setLoading(null); }
   });
   // Creates missing intermediate objects, so newly-added disclosure groups can be edited on an
   // issuer payload that predates them (the demo data need not already carry every key).
@@ -1439,9 +1480,27 @@ function DiligenceStep({ issuer, guard, onNext, onGoToWorklist }: any) {
   const [busy, setBusy] = useState(false);
   const run = () => guard(async () => {
     setBusy(true);
-    try { setRes(await api.validate(issuer)); } finally { setBusy(false); }
+    try {
+      const r = await api.validate(issuer);
+      setRes(r);
+      persistCacheField("diligence", r);
+    } finally { setBusy(false); }
   });
-  useEffect(() => { if (issuer && !res) run(); /* eslint-disable-next-line */ }, []);
+  // DiligenceStep unmounts on every studio step switch (studio/page.tsx renders steps as
+  // `{step === N && <Step .../>}`), so without restoring a cached run here, glancing at
+  // another step and coming back re-runs the checks for no reason. Restore synchronously
+  // from localStorage on mount; only fall back to a fresh run when nothing was cached yet
+  // (first visit, or after IssuerStep's clearDownstreamCaches wiped it for a new issuer).
+  useEffect(() => {
+    let cached: ValidationResult | null = null;
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (saved?.diligence) cached = saved.diligence;
+    } catch {}
+    if (cached) setRes(cached);
+    else if (issuer) run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Ordered for display, then any category the backend adds that this list does not yet know about —
   // a new rule family must never be silently invisible in the dashboard.
   const ORDER = ["ELIGIBILITY", "OFFER_STRUCTURE", "EXCHANGE_REVIEW", "EVIDENCE",
@@ -1523,9 +1582,27 @@ function NarrativeStep({ issuer, guard, ai, onNext }: any) {
   const [res, setRes] = useState<NarrativeResult | null>(null);
   const [busy, setBusy] = useState<null | "draft" | "adv">(null);
   const [sel, setSel] = useState<Segment | null>(null);
+
+  // Restore a previously-drafted narrative once, on mount. A live draft is 3 sequential
+  // calls against the model (~86s), and NarrativeStep unmounts on every studio step switch
+  // (see DiligenceStep's comment above) — without this, looking at another step and coming
+  // back means paying that 86s again for nothing. run() below overwrites this naturally
+  // whenever "Draft with AI" or "Adversarial test" is clicked, so no extra invalidation is
+  // needed here — only a wholesale new issuer (IssuerStep's clearDownstreamCaches) clears it.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (saved?.narrative) setRes(saved.narrative);
+    } catch {}
+  }, []);
+
   const run = (adversarial: boolean) => guard(async () => {
     setBusy(adversarial ? "adv" : "draft"); setSel(null);
-    try { setRes(await api.narrativeDraft(issuer, adversarial)); }
+    try {
+      const r = await api.narrativeDraft(issuer, adversarial);
+      setRes(r);
+      persistCacheField("narrative", r);
+    }
     finally { setBusy(null); }
   });
   return (

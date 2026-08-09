@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, loadIssuer, AssetResult, AssetItem, AssetSource } from "@/lib/api";
+import { api, loadIssuer, AssetResult, AssetItem, AssetSource, ASSETS_ATTACHED_KEY } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { FirstRun } from "@/components/Explain";
 import { TilesSkeleton, RowsSkeleton } from "@/components/Loading";
@@ -57,17 +57,46 @@ export default function AssetsPage() {
   const [res, setRes] = useState<AssetResult | null>(null);
   const [issuerName, setIssuerName] = useState("");
   const [err, setErr] = useState("");
-  /* Files attached per slot. Held in the page for this session: there is no
-     persistence layer yet, and the alternative — a button that does nothing — is
-     the dead end this page exists to remove. Re-validating against the backend
-     would need the issuer written back, which the studio does. */
-  const [attached, setAttached] = useState<Record<string, string[]>>({});
+  /* Filenames attached per slot — never the file bytes themselves, only the name, so
+     this is cheap to keep in localStorage. Persists under ASSETS_ATTACHED_KEY (see
+     lib/api.ts) so a step switch, a stray refresh, or a closed tab doesn't reset a
+     promoter's progress back to "a button that does nothing". Re-validating against
+     the backend would need the issuer written back, which the studio does — this page
+     still only proposes. Cleared by the studio's IssuerStep when a wholesale new
+     issuer is loaded, since a list of attached filenames means nothing against a
+     different company's image slots. */
+  const [attached, setAttachedRaw] = useState<Record<string, string[]>>({});
+
+  // Every call site below already uses a functional update — wrap the setter so each
+  // change persists right where it happens (see documents/page.tsx's setVersions for
+  // why this avoids a separate watcher effect racing the restore effect on mount).
+  const setAttached = (updater: (prev: Record<string, string[]>) => Record<string, string[]>) => {
+    setAttachedRaw((prev) => {
+      const next = updater(prev);
+      try { localStorage.setItem(ASSETS_ATTACHED_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  // Restore once, on mount.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(ASSETS_ATTACHED_KEY) || "null");
+      if (saved && typeof saved === "object") setAttachedRaw(saved);
+    } catch {}
+  }, []);
 
   const attach = (id: string, files: FileList | null) => {
     if (!files?.length) return;
-    setAttached((prev) => ({
-      ...prev, [id]: [...(prev[id] ?? []), ...Array.from(files).map((f) => f.name)],
-    }));
+    // Snapshot the names synchronously, now — files is the live FileList of the DOM
+    // input, and the input's onChange handler clears it (e.target.value = "") right
+    // after calling this, on the very next line. React defers the state updater below
+    // until after that handler returns, so reading Array.from(files) lazily inside the
+    // updater would see an already-emptied FileList. Pre-existing bug, found while
+    // wiring up persistence for this state — fixed here since persisting an attach that
+    // never captured a filename would have nothing real to persist.
+    const names = Array.from(files).map((f) => f.name);
+    setAttached((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), ...names] }));
   };
   const detach = (id: string, name: string) =>
     setAttached((prev) => ({ ...prev, [id]: (prev[id] ?? []).filter((n) => n !== name) }));
@@ -195,8 +224,8 @@ export default function AssetsPage() {
           </div>
 
           <p className="as-foot">
-            Files attached here are held for this session only — saving them onto the
-            issuer happens in the studio, which is where the record is written.
+            Files attached here are held on this device until you load a different issuer
+            in the studio — saving them onto the issuer record itself still happens there.
             Every slot left empty is drawn into the document as a named frame — the visual
             equivalent of <span className="ui-blank">[●]</span> — saying what belongs there
             and who owes it. Nothing is substituted, and no image is generated to fill a gap.
