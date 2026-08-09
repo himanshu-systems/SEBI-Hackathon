@@ -7,7 +7,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from ..model import Issuer, money, fmt_mn, fmt_shares
+from ..model import Issuer, money, fmt_mn, fmt_shares, is_independent_director
 from .engine import make, rule
 
 # --- constants (₹ mn) -------------------------------------------------------
@@ -1023,7 +1023,7 @@ def ad_risk_coverage(iss):
 def ad_board(iss):
     meta = ad_board._meta
     dirs = (iss.people.get("directors") or [])
-    indep = [d for d in dirs if "independent" in d["designation"].lower()]
+    indep = [d for d in dirs if is_independent_director(d.get("designation", ""))]
     out = []
     if len(indep) < 2:
         out.append(make(meta, "AMBER", f"Only {len(indep)} independent director(s) — verify board composition "

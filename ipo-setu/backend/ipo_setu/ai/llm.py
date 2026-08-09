@@ -267,7 +267,16 @@ class LLM:
                 f"Gemini response was truncated or empty (finish_reason={finish}, "
                 f"max_output_tokens={ceiling}, thinking_level={level or 'unset'}). "
                 "Raise GEMINI_MIN_OUTPUT_TOKENS, or lower GEMINI_THINKING_LEVEL.")
-        return json.loads(text)
+        data = json.loads(text)
+        # response_mime_type guarantees valid JSON syntax, not the schema's SHAPE — unlike
+        # Anthropic/OpenAI below, this path has no server-side structured-output constraint
+        # (deliberately: response_schema typing varies across genai versions). Observed live,
+        # gemini-flash-lite-latest, on the "objects" extractor: it wrapped the object in a
+        # single-element list. Every schema in this app is a top-level object, so unwrapping
+        # a one-item list is safe here and turns a 500 into a normal extraction.
+        if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict):
+            data = data[0]
+        return data
 
     # ------------------------------------------------------------- OpenAI (+ any OpenAI-compatible gateway)
     def _openai_json(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:

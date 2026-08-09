@@ -86,6 +86,17 @@ def money(mn, *, dp: int = 2, unit: str | None = None) -> str:
     return f"₹{_indian_group(v, 0)}"
 
 
+def is_independent_director(designation: str) -> bool:
+    """'independent' in a designation, but 'Non-Executive NON-Independent Director' — a
+    real designation, verbatim from a board resolution — must not count as one just
+    because the substring is there. Found live, on a Norspin director: naive substring
+    matching inflated the independent-director count from 2 to 3, in both the extraction
+    tie-check (extract.py) and the AD-02 compliance rule (validation/rules.py) — a wrong
+    count there can turn a genuine board-composition gap into a false GREEN."""
+    d = (designation or "").lower()
+    return "independent" in d and not re.search(r"non[\s-]?independent", d)
+
+
 def fmt_shares(v) -> str:
     """Share counts: 121365000 -> '121,365,000'."""
     if v is None:

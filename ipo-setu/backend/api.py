@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import json
 import os
+import re
 import tempfile
 import logging
 import traceback
@@ -54,10 +55,11 @@ app = FastAPI(title="IPO Setu API", version="0.1.0",
 # Allow: localhost (dev), any *.netlify.app subdomain (Netlify deploy), and
 # any explicit origins in the ALLOWED_ORIGINS env var (comma-separated).
 _extra_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+_ORIGIN_RE = re.compile(r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-z0-9-]+\.netlify\.app")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_extra_origins,          # explicit full origins (e.g. https://my-app.netlify.app)
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-z0-9-]+\.netlify\.app",
+    allow_origin_regex=_ORIGIN_RE.pattern,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -67,13 +69,25 @@ logger = logging.getLogger("ipo_setu")
 @app.exception_handler(Exception)
 async def _global_exception_handler(request: Request, exc: Exception):
     """Catch-all: return a clean JSON error instead of a raw Python traceback.
-    The traceback is logged server-side for debugging but never sent to the client."""
+    The traceback is logged server-side for debugging but never sent to the client.
+
+    Sets the CORS header itself rather than relying on CORSMiddleware to add it to this
+    response — observed live (a malformed Gemini response tripped a jsonschema.ValidationError
+    here) that the browser saw no Access-Control-Allow-Origin on the resulting 500 and reported
+    it as a CORS failure, hiding the real error behind a misleading one. Same allow-list
+    CORSMiddleware uses above, so this widens nothing."""
     logger.error("Unhandled error on %s %s: %s", request.method, request.url.path,
                  traceback.format_exc())
+    headers = {}
+    origin = request.headers.get("origin")
+    if origin and (origin in _extra_origins or _ORIGIN_RE.fullmatch(origin)):
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Vary"] = "Origin"
     return Response(
         content=json.dumps({"detail": "An internal error occurred. Please try again or contact support."}),
         status_code=500,
         media_type="application/json",
+        headers=headers,
     )
 
 DATA_DIR = Path(__file__).parent / "data"

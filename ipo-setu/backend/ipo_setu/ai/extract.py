@@ -7,6 +7,7 @@ demo runnable with no API key.
 """
 from __future__ import annotations
 
+from ..model import is_independent_director
 from .llm import LLM
 
 # ----------------------------------------------------------- financials
@@ -270,7 +271,7 @@ def extract_people(raw_text: str, llm: LLM | None = None) -> dict:
 
 def _check_people(data: dict) -> list[dict]:
     dirs = data.get("directors") or []
-    indep = [d for d in dirs if "independent" in str(d.get("designation", "")).lower()]
+    indep = [d for d in dirs if is_independent_director(str(d.get("designation", "")))]
     women = [d for d in dirs if str(d.get("gender", "")).lower() in ("f", "female", "woman")]
     out = [{"check": "at least two independent directors identified",
             "ok": len(indep) >= 2,
