@@ -127,6 +127,10 @@ export default function DocumentsPage() {
       <FirstRun id="documents-intro" title="Drop a document and we read it"
                 next="Pick what the file is in “Read this as”, then drop it in.">
         <p>Upload an audited statement, a board resolution or a search report and the matching reader pulls the figures out. Nothing is written to your record here — you accept each value in the studio, where you can check it against the page it came from.</p>
+        <p>This page is for information you already have <i>as a file</i>. If a figure has no
+          document behind it, don't invent one — key it in directly on the studio's{" "}
+          <Link href="/studio" onClick={goToStudioWorklist}>Worklist step</Link>, under its
+          “Enter” items.</p>
       </FirstRun>
 
       <div className="sh-head">

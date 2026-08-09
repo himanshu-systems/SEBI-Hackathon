@@ -639,7 +639,8 @@ function WorklistStep({ issuer, setIssuer, guard, onNext }: any) {
         company actually holds it. Most of it already exists as a document — you are fetching, not
         authoring. Anything that only falls due later, with the RHP, is deliberately left off this
         list. The count can rise as you supply detail — once your accounts are in, the checks can
-        ask specific questions they could not ask before.</div>
+        ask specific questions they could not ask before. This is the same open questions shown
+        in Diligence and Findings, reorganised by who has to answer each one — work from here.</div>
 
       {s && (
         <>

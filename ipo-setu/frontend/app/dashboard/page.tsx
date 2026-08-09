@@ -134,6 +134,11 @@ export default function Dashboard() {
           <FirstRun id="dash-intro" title="Where your filing stands right now"
                 next="Open the studio and work down the worklist.">
         <p>Everything here is computed from one pass over your company record — nothing is stored or stale. “Open questions” are things somebody has to answer; they are not mistakes.</p>
+        <p>The same findings appear in four places, each for a different moment: this page is
+          the summary. <b>Findings</b> is the full technical table, for handing to your banker
+          or auditor. In the studio, <b>Diligence</b> is that same list grouped by regulation,
+          and <b>Worklist</b> is the same open items grouped by who has to answer each one —
+          that last one is what you actually work from day to day.</p>
       </FirstRun>
 
       <div className="sh-head">

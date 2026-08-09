@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, loadIssuer, ValidationResult, Finding, Severity } from "@/lib/api";
+import Link from "next/link";
+import { api, loadIssuer, ValidationResult, Finding, Severity, DRAFT_KEY } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { humaniseShort } from "@/lib/humanise";
 import { RowsSkeleton, Working, STAGES } from "@/components/Loading";
@@ -154,8 +155,11 @@ export default function FindingsPage() {
       </Badge>}>
 
       <FirstRun id="findings-intro" title="Every check, and the rule behind it"
-                next="Filter to “Needs input” — those are the ones waiting on a person.">
-        <p>One row per check. Click any row to see the full detail, the exact regulation it comes from, and which fields of your record it looked at. Tick rows and copy them to paste into an email to your auditor or company secretary.</p>
+                next="Filter to “Needs input”, then go answer them in the studio's Worklist — this table is the reference copy.">
+        <p>One row per check. Click any row to see the full detail, the exact regulation it comes from, and which fields of your record it looked at. Tick rows and copy them to paste into an email to your auditor or company secretary — this table is built for that handoff, not for working through item by item.</p>
+        <p>To actually clear an open item, use the studio's{" "}
+          <Link href="/studio" onClick={goToStudioWorklist}>Worklist step →</Link>{" "}
+          — the same open questions, grouped by who has to answer each one.</p>
       </FirstRun>
 
       <div className="sh-head">
@@ -177,6 +181,19 @@ export default function FindingsPage() {
       )}
 
       {val && (
+        <>
+        {val.summary.counts.NEEDS_INPUT > 0 && (
+          <div className="diligence-cta">
+            <span>
+              <b>{val.summary.counts.NEEDS_INPUT} open question{val.summary.counts.NEEDS_INPUT === 1 ? "" : "s"}</b>{" "}
+              in this table are waiting on a person. This table is the reference copy —
+              answer them from the studio's Worklist instead.
+            </span>
+            <Link href="/studio" onClick={goToStudioWorklist} className="btn btn-primary btn-md">
+              Open the Worklist →
+            </Link>
+          </div>
+        )}
         <div className="fd">
           <div className="fd-bar">
             <Input value={q} onChange={(e) => setQ(e.target.value)} className="fd-search"
@@ -286,7 +303,19 @@ export default function FindingsPage() {
             );
           })()}
         </div>
+        </>
       )}
     </AppShell>
   );
+}
+
+/* Jumps straight to the Worklist step (index 1 of STEPS in app/studio/page.tsx) rather than
+   wherever the studio was last left — same mechanism as app/documents/page.tsx's
+   goToStudioWorklist, kept local here since /findings is a different route than /studio and
+   /documents, and the studio reads its active step from the same DRAFT_KEY draft either way. */
+function goToStudioWorklist() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...saved, step: 1 }));
+  } catch {}
 }

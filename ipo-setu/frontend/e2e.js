@@ -54,14 +54,18 @@ fs.mkdirSync(OUT, { recursive: true });
 
   await step("6 AI Draft — audit clean", async () => {
     await page.getByRole("button", { name: /^Draft with AI/ }).click();
-    await page.locator(".auditbar").first().waitFor({ timeout: 60000 });
+    // "Draft with AI" is 3 sequential live sections (business/risk/industry), not one call
+    // — measured live against gemini-flash-latest at ~86s total. 60s was tuned for the
+    // mock/faster-model era and started failing (correctly slow, not broken) once the demo
+    // model was switched for reliability. 150s leaves real headroom either way.
+    await page.locator(".auditbar").first().waitFor({ timeout: 150000 });
     await page.locator(".src").first().click(); // reveal provenance
     await shot("6_ai_clean");
   });
 
   await step("6b Adversarial — hallucination flagged", async () => {
     await page.getByRole("button", { name: /Adversarial/ }).click();
-    await page.locator(".unsrc").first().waitFor({ timeout: 60000 });
+    await page.locator(".unsrc").first().waitFor({ timeout: 150000 });
     await shot("6b_adversarial");
     await page.getByRole("button", { name: /Continue to generate/ }).click();
   });
