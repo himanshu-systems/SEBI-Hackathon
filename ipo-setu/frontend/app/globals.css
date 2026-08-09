@@ -37,8 +37,13 @@
   --measure: 68ch;
 
   --font-ui: var(--font-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-code: var(--font-code), ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --font-doc: var(--font-doc), "Iowan Old Style", Georgia, serif;
+  /* Both of these self-referenced their own name (var(--font-code) inside --font-code's
+     own definition, same for --font-doc) instead of the Next.js font-loader variable
+     layout.tsx actually sets (--font-mono / --font-serif) — a CSS custom property that
+     cycles back to itself is invalid at computed-value time, so this was silently
+     falling back to whatever font was inherited, never the loaded mono/serif faces. */
+  --font-code: var(--font-mono), ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-doc: var(--font-serif), "Iowan Old Style", Georgia, serif;
 
   /* ---- motion ------------------------------------------------------------ */
   --t-micro: 120ms; --t-std: 180ms; --t-overlay: 240ms;
