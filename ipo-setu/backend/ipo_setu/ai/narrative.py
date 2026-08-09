@@ -187,6 +187,26 @@ def fact_sheet_public(facts: dict) -> list[dict]:
 
 # ============================================================ token render + assemble
 
+#: A fact's rendered value is already fully unit-formatted (_fval prepends ₹, appends
+#: "million"/"times"). The drafting model sometimes ALSO writes its own symbol/unit
+#: immediately around the token despite the system prompt — observed live: "grew ...
+#: from ₹{{token}} million" where the token itself renders "₹978.44 million", producing
+#: "₹₹978.44 million million". Strip the model's redundant wrapper deterministically
+#: rather than relying on prompt compliance for it — the fact/audit spans are the
+#: guarantee; this keeps what surrounds them from undermining it cosmetically.
+#: No \A/^ anchor: Pattern.match(text, pos) already requires the match to start exactly
+#: at pos, and \A specifically means index 0 of the *string* regardless of pos — using it
+#: here would silently never match once pos > 0.
+_TRAILING_UNIT_RE = {
+    # \b after a literal % is not a real word boundary when % is followed by punctuation
+    # (both are non-word characters, so \b never fires there) — only the word
+    # alternatives need \b to avoid a partial match like "millionaire".
+    "million": re.compile(r"\s*million\b", re.I),
+    "%": re.compile(r"\s*(?:percent\b|per\s*cent\b|%)", re.I),
+    "times": re.compile(r"\s*times\b", re.I),
+}
+
+
 def render_tokens(text: str, facts: dict):
     """Replace ``{{id}}`` with the fact value; return (rendered, spans, missing)."""
     parts: list[str] = []
@@ -195,18 +215,29 @@ def render_tokens(text: str, facts: dict):
     cursor, last = 0, 0
     for m in _TOKEN_RE.finditer(text):
         pre = text[last:m.start()]
-        parts.append(pre); cursor += len(pre)
         fid = m.group(1)
         fact = facts.get(fid)
+        if fact is not None and fact["value"].startswith("₹"):
+            # a ₹ the model wrote just before a token whose value already carries one
+            stripped = re.sub(r"₹\s*\Z", "", pre)
+            pre = stripped
+        parts.append(pre); cursor += len(pre)
         if fact is None:
             parts.append(PLACEHOLDER); cursor += len(PLACEHOLDER)
             missing.append(fid)
-        else:
-            val = fact["value"]
-            spans.append({"start": cursor, "end": cursor + len(val), "factId": fid,
-                          "source": fact["source"], "value": val, "label": fact["label"]})
-            parts.append(val); cursor += len(val)
+            last = m.end()
+            continue
+        val = fact["value"]
+        spans.append({"start": cursor, "end": cursor + len(val), "factId": fid,
+                      "source": fact["source"], "value": val, "label": fact["label"]})
+        parts.append(val); cursor += len(val)
         last = m.end()
+        for unit, pat in _TRAILING_UNIT_RE.items():
+            if val.endswith(unit):
+                m2 = pat.match(text, last)
+                if m2:
+                    last = m2.end()
+                break
     parts.append(text[last:])
     return "".join(parts), spans, missing
 
@@ -312,6 +343,15 @@ _RF_SCHEMA = {
 }
 
 
+#: Planted for the adversarial test against a LIVE draft. The mock drafters already plant
+#: their own (business-specific) fake when adversarial=True, but that branch never runs
+#: for a live provider — this must work for whatever issuer is loaded, not just the demo
+#: company, so it stays sector-agnostic rather than naming "precision-machining" the way
+#: the mock text does.
+_ADVERSARIAL_CLAIM = ("We believe we hold an estimated 35% share of our addressable "
+                     "market, the highest among comparable participants in the segments we serve.")
+
+
 def draft_business_overview(iss: Issuer, llm: LLM | None = None,
                             adversarial: bool = False) -> dict:
     llm = llm or LLM()
@@ -335,6 +375,8 @@ def draft_business_overview(iss: Issuer, llm: LLM | None = None,
         data = llm.complete_json(_SYSTEM, ctx, _BO_SCHEMA, max_tokens=8000,
                                  mock_fn=lambda s, p, sc: {"paragraphs": _mock_business_overview(iss, facts, adversarial)})
         paras = data["paragraphs"]
+        if adversarial:
+            paras = [*paras, {"topic": "adversarial test", "text": _ADVERSARIAL_CLAIM}]
     return _assemble("business-overview", "Summary of our Business", paras, facts,
                      llm.call_info(), adversarial)
 
@@ -397,6 +439,8 @@ def draft_risk_factors(iss: Issuer, llm: LLM | None = None,
         data = llm.complete_json(_SYSTEM, ctx, _RF_SCHEMA, max_tokens=8000,
                                  mock_fn=lambda s, p, sc: {"risks": [{"archetype": p.get("archetype", ""), "text": p.get("text", "")} for p in _mock_risk_factors(iss, facts, adversarial)]})
         paras = [{"topic": r.get("archetype", ""), "text": r["text"]} for r in data["risks"]]
+        if adversarial:
+            paras = [*paras, {"topic": "adversarial test", "text": _ADVERSARIAL_CLAIM}]
     return _assemble("risk-factors", "Risk Factors", paras, facts, llm.call_info(), adversarial)
 
 
