@@ -1,6 +1,6 @@
 # Verified Facts & Sources
 
-Every external figure in the deck is grounded here. Numbers about our own system (36 chapters, 59 rules,
+Every external figure in the deck is grounded here. Numbers about our own system (36 chapters, 60 rules,
 the Norspin regeneration) are demonstrable in the repo.
 
 ## SME IPO market (2024)
@@ -39,7 +39,7 @@ the Norspin regeneration) are demonstrable in the repo.
 
 ## Our system (demonstrable in the repo)
 - Draft Abridged Prospectus (Reg 246) + full **36-chapter** DRHP (ICDR Schedule VI, 10 sections).
-- **59 citation-backed validation rules** across 18 sectors (135 licensable approvals); RED/AMBER/GREEN diligence verdict.
+- **60 citation-backed validation rules** across 18 sectors (135 licensable approvals); RED/AMBER/GREEN diligence verdict.
 - Zero-hallucinated-numbers narrative (fact-token substitution + deterministic numeric audit).
 - Provider-agnostic AI (Anthropic / Gemini / OpenAI / any OpenAI-compatible or local endpoint) + keyless mock.
 - **Proof:** tested end-to-end against a real, live BSE SME filing — Norspin International Limited (504-page

@@ -19,7 +19,7 @@ document exists so a reader can see the shape of it, and see the holes.
 | `ipo_setu/evidence.py` | Certificates, consents, agreements and documents behind each disclosure | **65 items**, 15 parties, 3 filing stages |
 | `ipo_setu/sectors.py` | Licensing regime per industry — what to ask for and who issues it | **18 sectors**, 135 approvals, 101 risk themes, 77 metrics |
 | `ipo_setu/assets.py` | Images the document needs, and who owes each | **15 slots**, 4 sources |
-| `ipo_setu/validation/rules.py` | Checks, each citing the provision it enforces | **59 rules** → 98 findings on the demo issuer |
+| `ipo_setu/validation/rules.py` | Checks, each citing the provision it enforces | **60 rules** → 99 findings on the demo issuer |
 | `ipo_setu/docgen/prospectus.py` | The document itself | **36 chapters** in 10 sections |
 | `ipo_setu/worklist.py` | Findings turned around to face whoever holds the answer | **12 owners** |
 
@@ -194,7 +194,7 @@ Stated per layer, because a single percentage would hide where the weakness is.
 |---|---|---|
 | Chapter structure | **~95%** | 0 unmatched TOC entries across three filings |
 | Generator fidelity to its own model | **100%** | 3,326/3,326 strings agree with the `.docx` |
-| Validation rules | **~70%** | 59 rules; the gaps in §3 are unchecked |
+| Validation rules | **~70%** | 60 rules; the gaps in §3 are unchecked |
 | Evidence register | **~85%** | 65 items derived from what the three filings annexe (39–41 each) |
 | Sector licensing | **~75%** | 18 sectors; long-tail industries and state variations absent |
 | Field-level depth | **~60%** | Approvals specified but not schema-enforced; several areas document-level only |

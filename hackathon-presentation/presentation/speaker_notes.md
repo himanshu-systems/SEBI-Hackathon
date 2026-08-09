@@ -56,7 +56,7 @@ planted fake, caught. We prove it live with an adversarial toggle."
 
 **9 · Built (0:30)** — *fast*
 "And this isn't a mock-up. Next.js, FastAPI, python-docx. The AI is provider-agnostic — any model or endpoint, even
-a local one, and it runs with no key via a deterministic mock. Fifty-nine cited rules across eighteen sectors, a
+a local one, and it runs with no key via a deterministic mock. Sixty cited rules across eighteen sectors, a
 thirty-six-chapter full prospectus, Docker, a Playwright browser test, a schema-validated data model."
 
 **10 · Proof (0:50)** — *the money moment*

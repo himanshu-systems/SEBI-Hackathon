@@ -680,7 +680,12 @@ type FieldSpec =
   | { type: "address"; label: string }
   | { type: "strlist"; label: string; item: string; wrap?: "text" }
   | { type: "tri"; label: string }
-  | { type: "rows"; label: string; item: string; cols: { key: string; label: string; type?: string; default?: string }[] }
+  | { type: "rows"; label: string; item: string; cols: { key: string; label: string; type?: string; default?: string }[];
+      // Some rows fields are meaningfully empty (a promoter genuinely has no pledged shares) —
+      // for those, offer an explicit "confirm zero" action rather than making the promoter
+      // add-then-delete a row just to write []. Fields where empty isn't a real answer (every
+      // issuer has shareholders) omit this and keep the plain "+ Add a …" affordance only.
+      confirmEmptyLabel?: string }
   | { type: "elsewhere"; label: string; where: string };
 
 const ADDRESS_PARTS = [
@@ -722,6 +727,17 @@ const FIELD_SPEC: Record<string, FieldSpec> = {
       { key: "shares", label: "Shares held", type: "number" },
       { key: "waca", label: "WACA (₹/share)", type: "number" },
       { key: "sharesAcquiredLast1Yr", label: "Shares acquired last 1 yr", type: "number" },
+    ],
+  },
+  "capitalStructure.pledgedShares": {
+    type: "rows", label: "Shares Pledged by Promoters / Promoter Group", item: "pledge",
+    confirmEmptyLabel: "Confirm — none of our Promoters' shares are pledged",
+    cols: [
+      { key: "holderName", label: "Name (must match the cap table)" },
+      { key: "sharesPledged", label: "Shares pledged", type: "number" },
+      { key: "pledgee", label: "Pledgee (lender / entity)" },
+      { key: "dateOfPledge", label: "Date of pledge", type: "date" },
+      { key: "status", label: "Status (subsisting / released)", default: "subsisting" },
     ],
   },
   "people.directors": {
@@ -1027,6 +1043,10 @@ function TaskEditor({ issuer, setIssuer, task, onSaved }: {
                     // a numeric column must start as null, not "" — the schema types it as a number
                     sp.cols.map((c) => [c.key, c.type === "number" ? null : (c.default ?? "")]))])}>
                   + Add a {sp.item}</button>
+                {sp.confirmEmptyLabel && rows.length === 0 && (
+                  <button className="btn ghost tiny" onClick={() => write(path, [])}>
+                    {sp.confirmEmptyLabel}</button>
+                )}
               </div>
             </div>
           );

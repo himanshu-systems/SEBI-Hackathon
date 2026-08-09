@@ -24,7 +24,7 @@ and the compliance apparatus around them:
 |---|---|
 | **Draft Abridged Prospectus** | The standardized salient-features summary mandated from March 2026 (ICDR Reg 246) — reverse-engineered from three live 2026 filings down to typography. |
 | **Full Draft (Red Herring) Prospectus** | SEBI ICDR **Schedule VI** — 10 statutory sections, **36 chapters**, with a *computed* Basis for Offer Price and Management's Discussion & Analysis derived from the restated financials (not templated). |
-| **Regulation-as-code validation** | 59 citation-backed checks — eligibility (ICDR Ch. IX + BSE/NSE criteria), offer-structure legality, sector licensing (18 sectors, 135 approvals), ~40 arithmetic ties, completeness — on a RED / AMBER / GREEN diligence dashboard. |
+| **Regulation-as-code validation** | 60 citation-backed checks — eligibility (ICDR Ch. IX + BSE/NSE criteria), offer-structure legality, sector licensing (18 sectors, 135 approvals), ~40 arithmetic ties, completeness — on a RED / AMBER / GREEN diligence dashboard. |
 | **Zero-hallucinated-numbers AI** | Narrative drafting where every figure is a token bound to a source field; a deterministic **numeric audit** flags anything the model invents. Provider-agnostic (Anthropic / Gemini / OpenAI), with a keyless mock so the demo always runs. |
 | **Merchant-banker reviewer workspace** | Chapter-by-chapter sign-off, the ICDR **Schedule V** due-diligence checklist, an immutable audit trail, and a certification gate. |
 | **Intake wizard** | An 8-step Next.js flow that ties it together: **Issuer → Worklist → Financials → Documents → Diligence → AI Draft → Generate → Review**. |

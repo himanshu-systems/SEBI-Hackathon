@@ -65,7 +65,7 @@ Technical → Demo/Proof → Business → Tradeoffs → Roadmap → Conclusion.
 ## Slide 9 — Built, Not Mocked
 - **Purpose:** Establish technical credibility.
 - **Key message:** A working system, end-to-end.
-- **Bullets:** Next.js · FastAPI · python-docx · provider-agnostic AI (any model/endpoint) · 59 cited rules across 18 sectors, 36-chapter DRHP · Docker, Playwright e2e, JSON-schema model.
+- **Bullets:** Next.js · FastAPI · python-docx · provider-agnostic AI (any model/endpoint) · 60 cited rules across 18 sectors, 36-chapter DRHP · Docker, Playwright e2e, JSON-schema model.
 - **Transition:** "Here's the proof on real data."
 
 ## Slide 10 — Proof / Demo

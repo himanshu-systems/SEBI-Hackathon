@@ -56,7 +56,7 @@ RoNW, EBITDA, debt/equity — and never trusts input-supplied derivations. Reven
 across the offer document but is rendered from *one field*, so sections **cannot** disagree.
 
 **3 · Compliance — "regulation as code."** `validation/rules.py` is a registry of rules-as-**data**
-(**59 rules → 98 findings** on the demo issuer): ICDR Chapter IX eligibility (₹1 cr operating profit,
+(**60 rules → 99 findings** on the demo issuer): ICDR Chapter IX eligibility (₹1 cr operating profit,
 OFS ≤20%, GCP 15%/₹10 cr), exchange criteria, sector licensing (18 sectors, 135 approvals), ~40
 arithmetic ties, completeness. Each yields
 `Finding{rule_id, category, severity, message, citation, fields}` → RED/AMBER/GREEN. `engine.py` is

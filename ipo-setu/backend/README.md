@@ -59,7 +59,7 @@ keeps the pipeline and demo fully runnable.
 
 ## Validation engine (`ipo_setu/validation/`)
 Rules-as-data registry → Finding{rule_id, category, severity, message, citation, fields};
-RED/AMBER/GREEN/INFO; crash-safe. 59 rules → 98 findings on the demo (ICDR Ch. IX
+RED/AMBER/GREEN/INFO; crash-safe. 60 rules → 99 findings on the demo (ICDR Ch. IX
 eligibility, exchange criteria incl. NSE Apr-2026 FCFE, offer structure, sector licensing
 across 18 sectors, ~40 arithmetic ties, completeness). Adversarial test: 6 planted defects → 9 RED, NOT FILING-READY.
 `report.py` renders a console / JSON / self-contained HTML diligence dashboard.

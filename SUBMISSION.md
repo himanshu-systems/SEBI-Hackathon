@@ -30,7 +30,7 @@ India listed **243 SME IPOs in 2024** (~₹8,700 crore raised, average issue ~�
 A guided, auditable document-engineering pipeline, delivered as an **eight-step wizard**: **Issuer → Worklist → Financials → Documents → Diligence → AI Draft → Generate → Review.**
 
 1. **Upload, don't type** — the promoter uploads existing documents; an LLM extraction layer pulls the text layer and populates a canonical Issuer Data Model (versioned JSON, single source of truth — revenue entered once, rendered everywhere). A sector-licensing registry (18 industries, 135 approvals) tells the promoter which licences their filing needs, and an image asset register tracks who owes each of the 15 figures/photos a filing carries.
-2. **Regulation as code** — a deterministic rules engine runs 59 citation-backed checks (ICDR Chapter IX eligibility, BSE/NSE criteria, offer-structure legality, sector licensing, ~40 arithmetic ties, completeness) on a RED/AMBER/GREEN diligence dashboard, each flag naming its regulation.
+2. **Regulation as code** — a deterministic rules engine runs 60 citation-backed checks (ICDR Chapter IX eligibility, BSE/NSE criteria, offer-structure legality, sector licensing, ~40 arithmetic ties, completeness) on a RED/AMBER/GREEN diligence dashboard, each flag naming its regulation.
 3. **Zero-hallucinated-numbers AI** — narrative sections (Business, Risk Factors) are drafted where every figure is a token bound to a source field; a deterministic numeric audit flags anything the model invents — demonstrated live via an “adversarial test” toggle.
 4. **Generation with guarantees** — outputs the DAP and the full 36-chapter DRHP, with a *computed* Basis for Offer Price and MD&A derived from the restated financials (not templated); `[●]` for price-dependent values, exactly as in real filings. A live preview renders the same chapter functions as the `.docx`, so what you review on screen is provably what gets generated.
 5. **Intermediary in the loop** — a merchant-banker reviewer workspace: chapter-wise sign-off, an ICDR Schedule V due-diligence checklist, an immutable audit trail, and a certification gate.
@@ -50,7 +50,7 @@ Validated on a fictional NSE Emerge issuer *and* end-to-end against a real, live
 - **Frontend:** Next.js 16 (React 18, TypeScript) — 8-step intake wizard, RED/AMBER/GREEN diligence dashboard, provenance-highlighted AI drafts, live document preview, reviewer workspace.
 - **Backend:** Python + FastAPI; `python-docx` (filing-grade DOCX generation); `pypdf` (PDF text extraction); `jsonschema` (Issuer Data Model validation); `qrcode`.
 - **AI layer:** provider-agnostic LLM client — Anthropic Claude / Google Gemini / OpenAI, **or any OpenAI-compatible endpoint** (OpenRouter, Together, Groq, local Ollama/LM Studio/vLLM) — with structured JSON-schema output and a deterministic keyless mock so it runs offline. Includes the zero-hallucinated-numbers narrative engine (fact-token substitution) + numeric-audit guardrail.
-- **Compliance engine:** rules-as-data validation registry (59 citation-backed rules across 18 sectors), crash-safe, RED/AMBER/GREEN + JSON/HTML reports.
+- **Compliance engine:** rules-as-data validation registry (60 citation-backed rules across 18 sectors), crash-safe, RED/AMBER/GREEN + JSON/HTML reports.
 - **Reviewer workspace:** JSON-persisted review sessions, ICDR Schedule V due-diligence checklist, immutable audit trail, certification gate.
 - **DevOps / quality:** Docker Compose (one-command run), Playwright end-to-end browser tests, JSON-Schema-validated data model.
 

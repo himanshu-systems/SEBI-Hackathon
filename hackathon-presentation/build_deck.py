@@ -355,12 +355,12 @@ footer(s, 8, dark=True)
 s = slide(False, "A word on what's actually built — this is not a mock-up. The front end is Next.js; the backend is "
           "Python and FastAPI, with python-docx producing filing-grade Word output. The AI is provider-agnostic — "
           "Anthropic, Gemini, OpenAI, or any OpenAI-compatible endpoint, even a local model — and it runs with no key "
-          "at all via a deterministic mock. Fifty-nine citation-backed rules across eighteen sectors; a "
+          "at all via a deterministic mock. Sixty citation-backed rules across eighteen sectors; a "
           "thirty-six-chapter full prospectus; Docker, a Playwright browser test that drives the whole flow, and a "
           "schema-validated data model. It's all on GitHub.")
 header(s, "Built, Not Mocked", "A working system, end to end", 9, size=31)
 # metric row
-mrow = [("59", "citation-backed validation rules"), ("36", "chapters in the full DRHP"),
+mrow = [("60", "citation-backed validation rules"), ("36", "chapters in the full DRHP"),
         ("8", "step wizard, browser-tested"), ("0", "API key needed (mock fallback)")]
 for i, (v, l) in enumerate(mrow):
     x = 0.95 + i * 2.95
