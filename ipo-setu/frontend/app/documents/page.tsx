@@ -93,6 +93,11 @@ export default function DocumentsPage() {
         at: new Date().toLocaleTimeString(), state: "reading", kind,
       };
       setVersions((prev) => [...prev, v]);
+      // Open it immediately, not just on completion — otherwise the inspector panel keeps
+      // showing "Nothing selected" for the whole read/extract wait (now several seconds to
+      // tens of seconds against a live model), which reads as nothing having happened at
+      // all. The Working loader below only ever renders for whatever is "open".
+      setOpenId(id);
       const patch = (p: Partial<Version>) =>
         setVersions((prev) => prev.map((x) => (x.id === id ? { ...x, ...p } : x)));
       try {

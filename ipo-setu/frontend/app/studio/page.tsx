@@ -8,6 +8,7 @@ import { api, download, fileToBase64, DRAFT_KEY, AiStatus, ValidationResult, Ext
 import { AppShell } from "@/components/AppShell";
 import { humanisePath, UNSOURCED_HINT } from "@/lib/humanise";
 import { FirstRun, Term, ReplayExplainers } from "@/components/Explain";
+import { Working, STAGES } from "@/components/Loading";
 
 const SEV_COLOR: Record<Severity, string> = {
   RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
@@ -1543,6 +1544,13 @@ function NarrativeStep({ issuer, guard, ai, onNext }: any) {
         <span className="note">Provider: {ai?.provider ?? "…"}{ai?.live ? ` · ${ai.model}` : " (mock)"}
           {res && ` · drafted from ${res.factSheet.length} source facts`}</span>
       </div>
+      {busy && (
+        // Draft with AI is 3 sequential live sections against a real model — tens of
+        // seconds, not the near-instant mock. Without this, the only sign anything is
+        // happening was the button's own label ("Drafting…") — everything else on the
+        // page stayed exactly as it was, which reads as frozen, not working.
+        <Working stages={[...STAGES.narrative]} />
+      )}
       {res && (
         <>
           {res.generatedBy.degradedFrom && (
