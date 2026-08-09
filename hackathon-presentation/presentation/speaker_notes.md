@@ -37,9 +37,9 @@ rendered everywhere. A regulation-as-code engine validates it *with citations*. 
 with a hard guarantee of no invented numbers. We generate both documents. And the banker certifies."
 
 **6 · Workflow (0:40)**
-"Concretely it's a six-step pipeline: Upload, Extract, Validate, AI Draft, Generate, Review. Every step is
-auditable, and because it's one data model, revenue entered once flows to all of them — consistency by
-construction, not proofreading."
+"Concretely it's an eight-step wizard: Issuer, Worklist, Financials, Documents, Diligence, AI Draft,
+Generate, Review. Every step is auditable, and because it's one data model, revenue entered once flows to
+all of them — consistency by construction, not proofreading."
 
 **7 · Architecture (0:50)**
 "Everything hangs off one source of truth — the Issuer Data Model. Why not just ask an LLM to write the whole
@@ -56,15 +56,18 @@ planted fake, caught. We prove it live with an adversarial toggle."
 
 **9 · Built (0:30)** — *fast*
 "And this isn't a mock-up. Next.js, FastAPI, python-docx. The AI is provider-agnostic — any model or endpoint, even
-a local one, and it runs with no key via a deterministic mock. Around sixty-four cited rules, a thirty-three-chapter
-full prospectus, Docker, a Playwright browser test, a schema-validated data model."
+a local one, and it runs with no key via a deterministic mock. Fifty-nine cited rules across eighteen sectors, a
+thirty-six-chapter full prospectus, Docker, a Playwright browser test, a schema-validated data model."
 
 **10 · Proof (0:50)** — *the money moment*
-"Here's the proof. We took a *real*, live 2026 filing — Pragyawan Technologies — transcribed it into our data model,
-and had the tool regenerate it. It matches the original page-for-page. The Basis for Price and the MD&A are
-*computed* from the financials, not templated. Verdict: CONDITIONALLY READY, and the audit reported **zero**
-unsourced figures. Regenerating a real filing even surfaced two over-strict rules — we fixed them. This works on
-real data." *(Cue the live demo here if time — see demo_flow.md.)*
+"Here's the proof. We took a *real*, live BSE SME filing — Norspin International Limited, five hundred and four
+pages — and rebuilt it from scratch inside the app. The structure matches exactly: thirty-six generated chapters
+against the filing's thirty-three, same Schedule VI order. Every figure we spot-checked lands correctly — revenue,
+PAT, net worth, share count. The new mandatory Abridged Prospectus reaches ninety-two percent word-parity with the
+filed version. The full DRHP is honestly about seven percent by word count — because what we generate is the
+structure, the computed figures and audited narrative, not the hundreds of pages of legal prose a filing carries.
+That's the honest number, and it's still the strongest proof point we have." *(Cue the live demo here if time — see
+demo_flow.md.)*
 
 **11 · Business (0:35)**
 "The business case: months to days, fifty-to-seventy-percent lower drafting cost. B2B SaaS — a subscription for

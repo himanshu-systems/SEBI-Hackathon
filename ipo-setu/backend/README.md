@@ -33,7 +33,7 @@ POST /api/review/{sid}/section/{id} · /checklist/{id} · /certify
 - **DAP** (`docgen/dap.py`) — the standardized Draft Abridged Prospectus (Reg 246): front
   header block → preamble (QR) → 12 numbered sections → closing legends.
 - **Prospectus** (`docgen/prospectus.py` + `prospectus_bp.py`) — the full offer document:
-  cover page, table of contents and the **ten statutory sections / 33 chapters**. The
+  cover page, table of contents and the **ten statutory sections / 36 chapters**. The
   financial-narrative chapters are *computed*, not templated: **Basis for Offer Price**
   (weighted-average EPS/RoNW, NAV, peer comparison) and **MD&A** (period-over-period
   results-of-operations analysis) derive every figure from the restated financials.
@@ -59,9 +59,9 @@ keeps the pipeline and demo fully runnable.
 
 ## Validation engine (`ipo_setu/validation/`)
 Rules-as-data registry → Finding{rule_id, category, severity, message, citation, fields};
-RED/AMBER/GREEN/INFO; crash-safe. ~25 rules → ~64 findings on the demo (ICDR Ch. IX
-eligibility, exchange criteria incl. NSE Apr-2026 FCFE, offer structure, ~40 arithmetic
-ties, completeness). Adversarial test: 6 planted defects → 9 RED, NOT FILING-READY.
+RED/AMBER/GREEN/INFO; crash-safe. 59 rules → 98 findings on the demo (ICDR Ch. IX
+eligibility, exchange criteria incl. NSE Apr-2026 FCFE, offer structure, sector licensing
+across 18 sectors, ~40 arithmetic ties, completeness). Adversarial test: 6 planted defects → 9 RED, NOT FILING-READY.
 `report.py` renders a console / JSON / self-contained HTML diligence dashboard.
 
 ## Reviewer workspace (`ipo_setu/review/`)
@@ -79,7 +79,7 @@ ipo_setu/
   docgen/
     docx_helpers.py      # US Letter, Times New Roman, dense bordered tables, title bars, QR, page footer
     dap.py               # Draft Abridged Prospectus
-    prospectus.py        # Full Draft (Red Herring) Prospectus — 10 sections / 33 chapters
+    prospectus.py        # Full Draft (Red Herring) Prospectus — 10 sections / 36 chapters
     prospectus_bp.py     # Schedule VI legends: definitions, conventions, tax, offer terms, AoA, declaration
   ai/                    # llm · extract · pdf · narrative · numeric_audit
   validation/            # engine · rules · report

@@ -13,6 +13,8 @@ Selection order:
 Env vars read:
   ANTHROPIC_API_KEY            + optional ANTHROPIC_MODEL   (default claude-opus-4-8)
   GEMINI_API_KEY / GOOGLE_API_KEY + optional GEMINI_MODEL   (default gemini-flash-latest)
+                             + optional GEMINI_MAX_RPM       (default 10 — proactive pacing,
+                               see below) + GEMINI_MAX_RETRIES (default 4)
   OPENAI_API_KEY              + optional OPENAI_MODEL       (default gpt-4o)
                              + optional OPENAI_BASE_URL
 
@@ -23,11 +25,27 @@ or a local server (Ollama http://localhost:11434/v1, LM Studio, vLLM). Set
 OPENAI_MODEL to that gateway's model id and OPENAI_API_KEY to its key. If the model
 does not support strict json_schema output, set OPENAI_JSON_MODE=object to fall back
 to json_object mode with the schema embedded in the prompt.
+
+Gemini free-tier keys (no Cloud Billing account linked) are commonly capped at
+single-digit requests per minute and can exhaust their daily quota in a couple of
+calls. Two things happen when that quota is hit, both handled here rather than in
+callers: GEMINI_MAX_RPM proactively spaces calls out so a burst (several extractors
+plus a narrative draft in quick succession) does not itself trigger the 429, and a
+429/RESOURCE_EXHAUSTED/503 that happens anyway is retried with backoff (honouring the
+provider's own retryDelay when it sends one) before this falls through to the
+mock/degraded path. Neither substitutes for the real fix, which is upgrading the key's
+project to Tier 1 in Google AI Studio (Settings → API keys → link a Cloud Billing
+account — no minimum spend, takes effect immediately, and raises RPM/RPD/TPM roughly
+an order of magnitude) and/or pointing GEMINI_MODEL at a Flash-Lite model, which is
+both the cheapest per-token and the highest-quota tier Gemini offers.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
+import threading
+import time
 
 _ANTHROPIC_DEFAULT = "claude-opus-4-8"   # per claude-api skill; set ANTHROPIC_MODEL=claude-fable-5 for max reasoning
 _GEMINI_DEFAULT = "gemini-flash-latest"  # moving alias: survives model retirements. Pin
@@ -37,6 +55,50 @@ _OPENAI_DEFAULT = "gpt-4o"
 
 class LLMUnavailable(RuntimeError):
     """Raised by the mock provider when a real completion is required but no key is set."""
+
+
+class _CallPacer:
+    """Proactively spaces out calls to one provider so a burst from this process (several
+    extractors plus a narrative draft, fired within a few seconds of each other) does not
+    itself trip a low requests-per-minute quota. Blocking sleep is fine here: FastAPI runs
+    sync route handlers in a thread pool, so one request pausing does not stall the others."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._last = 0.0
+
+    def wait(self, min_interval: float) -> None:
+        if min_interval <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            due = self._last + min_interval
+            if now < due:
+                time.sleep(due - now)
+                now = due
+            self._last = now
+
+
+_gemini_pace = _CallPacer()
+
+_RETRYABLE_MARKERS = ("429", "resource_exhausted", "rate limit", "quota",
+                      "503", "unavailable", "overloaded")
+
+
+def _is_retryable(exc: Exception) -> bool:
+    code = getattr(exc, "code", None)
+    if isinstance(code, int) and code in (429, 503):
+        return True
+    text = str(exc).lower()
+    return any(m in text for m in _RETRYABLE_MARKERS)
+
+
+def _retry_after(exc: Exception) -> float | None:
+    """Seconds to wait before retrying, if the provider told us. Gemini's 429 body
+    commonly carries a RetryInfo with a retryDelay; honour it instead of guessing —
+    the SDK's exception classes vary by version, but the message text does not."""
+    m = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', str(exc))
+    return float(m.group(1)) if m else None
 
 
 def _env(name: str, default: str) -> str:
@@ -170,13 +232,33 @@ class LLM:
         if level:
             cfg["thinking_config"] = {"thinking_level": level}
 
-        try:
-            resp = client.models.generate_content(model=self._model(), contents=full, config=cfg)
-        except Exception:
-            if "thinking_config" not in cfg:
+        def _call_once(call_cfg: dict):
+            try:
+                return client.models.generate_content(model=self._model(), contents=full, config=call_cfg)
+            except Exception as e:
+                # Only reinterpret this as "older model rejects thinking_level" when it is
+                # NOT a quota error — on a 429 the config was never the problem, and firing
+                # a second request instantly (no backoff) would just spend quota twice for
+                # one logical call, which is the opposite of what a rate-limited key needs.
+                if "thinking_config" in call_cfg and not _is_retryable(e):
+                    stripped = {k: v for k, v in call_cfg.items() if k != "thinking_config"}
+                    return client.models.generate_content(model=self._model(), contents=full, config=stripped)
                 raise
-            cfg.pop("thinking_config")  # older/2.x models don't accept thinking_level
-            resp = client.models.generate_content(model=self._model(), contents=full, config=cfg)
+
+        rpm = float(_env("GEMINI_MAX_RPM", "10"))
+        min_interval = 60.0 / rpm if rpm > 0 else 0.0
+        max_attempts = max(1, int(_env("GEMINI_MAX_RETRIES", "4")))
+        backoff_s = [2, 5, 12, 25]
+        resp = None
+        for attempt in range(max_attempts):
+            _gemini_pace.wait(min_interval)
+            try:
+                resp = _call_once(cfg)
+                break
+            except Exception as e:
+                if not _is_retryable(e) or attempt == max_attempts - 1:
+                    raise
+                time.sleep(_retry_after(e) or backoff_s[min(attempt, len(backoff_s) - 1)])
 
         finish = getattr(resp.candidates[0], "finish_reason", None) if resp.candidates else None
         text = resp.text

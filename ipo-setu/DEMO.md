@@ -57,12 +57,12 @@ it does not disintermediate.
 
 5. **Generate.** Two documents, both editable DOCX with `[●]` for price-dependent values:
    - **Draft Abridged Prospectus** (Reg 246, the March-2026 standardized format).
-   - **Full Draft Red Herring Prospectus** — 10 sections, 33 chapters. Tick *"Draft with AI"*
+   - **Full Draft Red Herring Prospectus** — 10 sections, 36 chapters. Tick *"Draft with AI"*
      to embed the audited narrative. Open it: the **Basis for Offer Price** and **MD&A**
      chapters are *computed* from the financials (weighted-avg EPS 4.95, RoNW 23.67%, revenue
      up 19.91% YoY) — not templated. Each AI chapter carries an audit footnote.
 
-6. **Reviewer workspace.** The merchant-banker surface: approve / flag each of the 33 chapters,
+6. **Reviewer workspace.** The merchant-banker surface: approve / flag each of the 36 chapters,
    tick the **ICDR Schedule V due-diligence checklist**, watch the **immutable audit trail**
    fill. The **Certify** button stays locked until every chapter is approved, every DD item is
    ticked and there are **no RED findings** — then it records the certification with the

@@ -286,11 +286,19 @@ function Fragment({ f }: { f: ExtractionFragment }) {
         <p className="dc-prov">
           Read by <b>{prov.extractedBy?.live
             ? `${prov.extractedBy.provider} ${prov.extractedBy.model ?? ""}`.trim()
-            : "offline mock"}</b>
+            : prov.extractedBy?.degradedFrom
+              ? `offline mock — ${prov.extractedBy.degradedFrom} unavailable`
+              : "offline mock"}</b>
           {prov.source && <> from <code>{prov.source}</code></>}
-          {!prov.extractedBy?.live &&
-            <> — no model is configured, so these values are a stub the backend returns
-               to keep the flow testable. They are not a reading of your file.</>}
+          {!prov.extractedBy?.live && (
+            prov.extractedBy?.degradedFrom
+              ? <> — {prov.extractedBy.degradedFrom} could not be reached just now
+                   {prov.extractedBy.degradedReason ? ` (${prov.extractedBy.degradedReason})` : ""}, so
+                   these are placeholder values, not a reading of your file. This usually means the
+                   provider's rate limit was hit — try again in a minute.</>
+              : <> — no model is configured, so these values are a stub the backend returns
+                   to keep the flow testable. They are not a reading of your file.</>
+          )}
         </p>
       )}
 

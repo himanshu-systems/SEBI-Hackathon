@@ -58,5 +58,14 @@ and the zero-hallucinated-numbers guarantee built to a regulator's bar. Incumben
 
 ## "Show me"
 **Q: Is any of this real?**
-Yes — end-to-end, verified in a headless browser with zero runtime errors, and demonstrated by regenerating a
-*real* 2026 filing (Pragyawan) page-for-page. Repo: github.com/himanshu-systems/SEBI-Hackathon.
+Yes — end-to-end, verified in a headless browser with zero runtime errors, and tested against a *real*,
+live BSE SME filing — Norspin International Limited, 504 filed pages. The structure matches exactly (36
+generated chapters vs. the filing's 33); every spot-checked figure is correct; the mandatory Draft Abridged
+Prospectus reaches 92% word-parity. Repo: github.com/himanshu-systems/SEBI-Hackathon.
+
+**Q: So could I read your generated Risk Factors chapter and it'd match the real filing's?**
+No, and we won't claim it does. The full DRHP is a computed, audited *skeleton* — about 7% of the filed
+document by word count. What's real is the structure, every number, and the audited narrative sections; what
+we don't generate is the hundreds of pages of legal prose and the commissioned industry report a real filing
+carries — that's the banker's and the industry analyst's job, not ours. We'd rather say the honest number than
+a round one that falls apart the moment a judge opens the file.

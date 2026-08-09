@@ -23,11 +23,11 @@ and the compliance apparatus around them:
 | Capability | Detail |
 |---|---|
 | **Draft Abridged Prospectus** | The standardized salient-features summary mandated from March 2026 (ICDR Reg 246) — reverse-engineered from three live 2026 filings down to typography. |
-| **Full Draft (Red Herring) Prospectus** | SEBI ICDR **Schedule VI** — 10 statutory sections, **33 chapters**, with a *computed* Basis for Offer Price and Management's Discussion & Analysis derived from the restated financials (not templated). |
-| **Regulation-as-code validation** | ~64 citation-backed checks — eligibility (ICDR Ch. IX + BSE/NSE criteria), offer-structure legality, ~40 arithmetic ties, completeness — on a RED / AMBER / GREEN diligence dashboard. |
+| **Full Draft (Red Herring) Prospectus** | SEBI ICDR **Schedule VI** — 10 statutory sections, **36 chapters**, with a *computed* Basis for Offer Price and Management's Discussion & Analysis derived from the restated financials (not templated). |
+| **Regulation-as-code validation** | 59 citation-backed checks — eligibility (ICDR Ch. IX + BSE/NSE criteria), offer-structure legality, sector licensing (18 sectors, 135 approvals), ~40 arithmetic ties, completeness — on a RED / AMBER / GREEN diligence dashboard. |
 | **Zero-hallucinated-numbers AI** | Narrative drafting where every figure is a token bound to a source field; a deterministic **numeric audit** flags anything the model invents. Provider-agnostic (Anthropic / Gemini / OpenAI), with a keyless mock so the demo always runs. |
 | **Merchant-banker reviewer workspace** | Chapter-by-chapter sign-off, the ICDR **Schedule V** due-diligence checklist, an immutable audit trail, and a certification gate. |
-| **Intake wizard** | A 6-step Next.js flow that ties it together: **Upload → Extract → Worklist → Validate → AI Draft → Generate → Review**. |
+| **Intake wizard** | An 8-step Next.js flow that ties it together: **Issuer → Worklist → Financials → Documents → Diligence → AI Draft → Generate → Review**. |
 
 The whole flow is verified end-to-end in a headless browser with zero runtime errors, on a fictional
 NSE Emerge issuer (*Meridian Precision Components*) that is arithmetically consistent to the rupee.
@@ -132,8 +132,12 @@ A **6-minute demo walkthrough** is in [`ipo-setu/DEMO.md`](ipo-setu/DEMO.md).
 ├── docs/                        # FORMAT-BLUEPRINT.md · ARCHITECTURE.md
 ├── research/                    # 00-REGULATORY-RULEBOOK.md · 07-companies-act-scrr.md
 ├── schemas/                     # issuer-data-model.schema.json
-└── *.pdf                        # three live 2026 SME filings used as the format reference
+└── norspin-drhp-test/           # real BSE SME filing (Norspin Intl.) regenerated end-to-end, diffed
 ```
+
+The typography/boilerplate research also cross-checked three live 2026 **mainboard** filings (Pragyawan,
+REIL, SWARA) — the format research is in `docs/FORMAT-BLUEPRINT.md`. `norspin-drhp-test/` is the one
+end-to-end test against a real *SME* filing, which is this project's actual regulatory scope.
 
 ---
 

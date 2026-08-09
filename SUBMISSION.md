@@ -13,6 +13,7 @@
 
 - Himanshu Chavda
 - Tirth Nandha
+- Dhrupal Nandha
 
 ## GitHub Repository
 
@@ -26,15 +27,15 @@ India listed **243 SME IPOs in 2024** (~₹8,700 crore raised, average issue ~�
 
 ## Proposed Solution
 
-A guided, auditable document-engineering pipeline in six steps: **Upload → Extract → Validate → AI Draft → Generate → Review.**
+A guided, auditable document-engineering pipeline, delivered as an **eight-step wizard**: **Issuer → Worklist → Financials → Documents → Diligence → AI Draft → Generate → Review.**
 
-1. **Upload, don't type** — the promoter uploads existing documents; an LLM extraction layer pulls the text layer and populates a canonical Issuer Data Model (versioned JSON, single source of truth — revenue entered once, rendered everywhere).
-2. **Regulation as code** — a deterministic rules engine runs ~64 citation-backed checks (ICDR Chapter IX eligibility, BSE/NSE criteria, offer-structure legality, ~40 arithmetic ties, completeness) on a RED/AMBER/GREEN diligence dashboard, each flag naming its regulation.
+1. **Upload, don't type** — the promoter uploads existing documents; an LLM extraction layer pulls the text layer and populates a canonical Issuer Data Model (versioned JSON, single source of truth — revenue entered once, rendered everywhere). A sector-licensing registry (18 industries, 135 approvals) tells the promoter which licences their filing needs, and an image asset register tracks who owes each of the 15 figures/photos a filing carries.
+2. **Regulation as code** — a deterministic rules engine runs 59 citation-backed checks (ICDR Chapter IX eligibility, BSE/NSE criteria, offer-structure legality, sector licensing, ~40 arithmetic ties, completeness) on a RED/AMBER/GREEN diligence dashboard, each flag naming its regulation.
 3. **Zero-hallucinated-numbers AI** — narrative sections (Business, Risk Factors) are drafted where every figure is a token bound to a source field; a deterministic numeric audit flags anything the model invents — demonstrated live via an “adversarial test” toggle.
-4. **Generation with guarantees** — outputs the DAP and the full 33-chapter DRHP, with a *computed* Basis for Offer Price and MD&A derived from the restated financials (not templated); `[●]` for price-dependent values, exactly as in real filings.
+4. **Generation with guarantees** — outputs the DAP and the full 36-chapter DRHP, with a *computed* Basis for Offer Price and MD&A derived from the restated financials (not templated); `[●]` for price-dependent values, exactly as in real filings. A live preview renders the same chapter functions as the `.docx`, so what you review on screen is provably what gets generated.
 5. **Intermediary in the loop** — a merchant-banker reviewer workspace: chapter-wise sign-off, an ICDR Schedule V due-diligence checklist, an immutable audit trail, and a certification gate.
 
-Validated on a fictional NSE Emerge issuer *and* on a real filing (Pragyawan Technologies), which it regenerated page-for-page.
+Validated on a fictional NSE Emerge issuer *and* end-to-end against a real, live BSE SME filing — Norspin International Limited (504-page filed DRHP). The generated structure matches exactly (36 chapters against the filing's 33, same Schedule VI order); every spot-checked figure lands correctly; the mandatory Draft Abridged Prospectus reaches 92% word-parity with the filed version. The full DRHP is a computed, validated skeleton — ~7% of the filed document by word count — because the tool generates structure, figures and audited narrative, not the hundreds of pages of legal prose and commissioned industry-report content a real filing carries. Detail: `norspin-drhp-test/README.md`.
 
 ## Business Model / Commercial Potential
 
@@ -46,10 +47,10 @@ Validated on a fictional NSE Emerge issuer *and* on a real filing (Pragyawan Tec
 
 ## Technology Stack Details
 
-- **Frontend:** Next.js 14 (React 18, TypeScript) — 6-step intake wizard, RED/AMBER/GREEN diligence dashboard, provenance-highlighted AI drafts, reviewer workspace.
+- **Frontend:** Next.js 16 (React 18, TypeScript) — 8-step intake wizard, RED/AMBER/GREEN diligence dashboard, provenance-highlighted AI drafts, live document preview, reviewer workspace.
 - **Backend:** Python + FastAPI; `python-docx` (filing-grade DOCX generation); `pypdf` (PDF text extraction); `jsonschema` (Issuer Data Model validation); `qrcode`.
 - **AI layer:** provider-agnostic LLM client — Anthropic Claude / Google Gemini / OpenAI, **or any OpenAI-compatible endpoint** (OpenRouter, Together, Groq, local Ollama/LM Studio/vLLM) — with structured JSON-schema output and a deterministic keyless mock so it runs offline. Includes the zero-hallucinated-numbers narrative engine (fact-token substitution) + numeric-audit guardrail.
-- **Compliance engine:** rules-as-data validation registry (~64 citation-backed rules), crash-safe, RED/AMBER/GREEN + JSON/HTML reports.
+- **Compliance engine:** rules-as-data validation registry (59 citation-backed rules across 18 sectors), crash-safe, RED/AMBER/GREEN + JSON/HTML reports.
 - **Reviewer workspace:** JSON-persisted review sessions, ICDR Schedule V due-diligence checklist, immutable audit trail, certification gate.
 - **DevOps / quality:** Docker Compose (one-command run), Playwright end-to-end browser tests, JSON-Schema-validated data model.
 
@@ -67,7 +68,7 @@ Validated on a fictional NSE Emerge issuer *and* on a real filing (Pragyawan Tec
                     FastAPI orchestrates ── Next.js wizard (browser)
 ```
 
-One canonical Issuer Data Model is the single source of truth. Extraction populates it; the rules engine validates it; the document generators render the DAP and the 33-chapter DRHP from it; the AI narrative layer drafts prose under a numeric-audit guarantee; and the reviewer workspace governs sign-off — the whole thing exposed via FastAPI and driven by the Next.js frontend.
+One canonical Issuer Data Model is the single source of truth. Extraction populates it; the rules engine validates it; the document generators render the DAP and the 36-chapter DRHP from it; the AI narrative layer drafts prose under a numeric-audit guarantee; and the reviewer workspace governs sign-off — the whole thing exposed via FastAPI and driven by the Next.js frontend.
 
 ## Run It
 

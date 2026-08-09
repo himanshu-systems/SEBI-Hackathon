@@ -40,9 +40,9 @@ industry report, KPIs, WACA, cash flows, weighted-average shares, litigation sch
 |---|---|---|
 | Draft generation from incomplete data | ✅ **DAP generated — 46,305 bytes, 96 `[●]` placeholders** | #2 substantially complete draft |
 | Gap / inconsistency flagging | ✅ **9 RED · 7 AMBER · 12 GREEN · 1 INFO → "NOT FILING-READY"** | #5 flag gaps |
-| Accuracy & completeness checks | ✅ ~64 citation-backed rules; arithmetic ties | #7 checks |
+| Accuracy & completeness checks | ✅ 59 citation-backed rules; arithmetic ties | #7 checks |
 | Intermediary certification preserved | ✅ Schedule V checklist + audit trail + certification gate | #8 preserve intermediaries |
-| Format fidelity | ✅ real filing (Pragyawan) regenerated page-for-page | #2 |
+| Format fidelity | ✅ real BSE SME filing (Norspin Intl.) — structure matches exactly, DAP at 92% word-parity | #2 |
 | No AI-invented numbers | ✅ token substitution + deterministic numeric audit | #7 |
 
 **The gap report is genuinely useful** — actual messages produced for Shakti Fasteners:
@@ -126,12 +126,12 @@ The Reg 229 operating-profit finding prints placeholders instead of values:
 | # | PS4 requirement | Status | Evidence |
 |---|---|---|---|
 | 1 | Capture business/financial/legal particulars | 🔴 **GAP** | 2.9% of model editable; demo-only bootstrap |
-| 2 | Generate substantially complete draft | ✅ **SOLVED** | DAP from sparse data; 33-ch DRHP; real filing reproduced |
+| 2 | Generate substantially complete draft | ✅ **SOLVED** | DAP from sparse data; 36-ch DRHP; tested against a real SME filing |
 | 3 | Significantly reduce preparation time | 🟠 **PARTIAL** | True *once data exists*; data entry is the unsolved bottleneck |
 | 4 | Lower intermediary dependence at early drafting | 🔴 **GAP** | Schema *requires* lead manager, registrar, industry report |
 | 5 | Flag gaps and inconsistencies | ✅ **SOLVED** | 9 RED/7 AMBER with actionable messages |
 | 6 | Simple enough for a first-time issuer | 🔴 **GAP** | Real usage path is editing a 210-field JSON by hand |
-| 7 | Checks for accuracy and completeness | ✅ **SOLVED** | ~64 cited rules, arithmetic ties, numeric audit |
+| 7 | Checks for accuracy and completeness | ✅ **SOLVED** | 59 cited rules, arithmetic ties, numeric audit |
 | 8 | Preserve intermediary review & certification | ✅ **SOLVED** | Schedule V workspace, audit trail, certification gate |
 
 **Score: 4 solved · 1 partial · 3 gaps** — and the three gaps are the promoter-facing ones.

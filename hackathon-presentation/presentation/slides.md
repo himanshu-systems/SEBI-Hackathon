@@ -40,12 +40,12 @@ Technical → Demo/Proof → Business → Tradeoffs → Roadmap → Conclusion.
 - **Purpose:** State the method in one line (this is the heart of the pitch).
 - **Key message:** One data model → checked, drafted, generated, certified.
 - **Bullets:** upload → one Issuer Data Model · regulation-as-code validation (cited) · AI drafts prose with zero invented numbers · DAP + full DRHP, banker certifies.
-- **Transition:** "Concretely, that's a six-step pipeline."
+- **Transition:** "Concretely, that's an eight-step wizard."
 
 ## Slide 6 — System Workflow (diagram)
 - **Purpose:** Show the product as a guided, auditable flow.
-- **Key message:** Six auditable steps; one number entered once flows to all.
-- **Diagram:** Upload → Extract → Validate → AI Draft → Generate → Review (chevrons).
+- **Key message:** Eight auditable steps; one number entered once flows to all.
+- **Diagram:** Issuer → Worklist → Financials → Documents → Diligence → AI Draft → Generate → Review (chevrons).
 - **Transition:** "Everything hangs off one thing."
 
 ## Slide 7 — Architecture (diagram)
@@ -65,14 +65,14 @@ Technical → Demo/Proof → Business → Tradeoffs → Roadmap → Conclusion.
 ## Slide 9 — Built, Not Mocked
 - **Purpose:** Establish technical credibility.
 - **Key message:** A working system, end-to-end.
-- **Bullets:** Next.js · FastAPI · python-docx · provider-agnostic AI (any model/endpoint) · ~64 cited rules, 33-chapter DRHP · Docker, Playwright e2e, JSON-schema model.
+- **Bullets:** Next.js · FastAPI · python-docx · provider-agnostic AI (any model/endpoint) · 59 cited rules across 18 sectors, 36-chapter DRHP · Docker, Playwright e2e, JSON-schema model.
 - **Transition:** "Here's the proof on real data."
 
 ## Slide 10 — Proof / Demo
 - **Purpose:** Show it works on a real filing, not a toy.
-- **Key message:** We regenerated a live filing page-for-page.
-- **Bullets:** Pragyawan Technologies (live 2026 DRHP) · extracted → validated → generated · Basis-for-Price & MD&A computed · CONDITIONALLY READY, 0 unsourced.
-- **Visual:** stat card (33 chapters, ~64 checks, 0 RED / 0 unsourced).
+- **Key message:** Tested end-to-end against a real, live BSE SME filing.
+- **Bullets:** Norspin International Limited (504-page filed DRHP) · structure matches exactly — 36 generated chapters vs. the filing's 33 · every spot-checked figure correct · Draft Abridged Prospectus at 92% word-parity · full DRHP: a computed, audited skeleton, ~7% by word-volume — the numbers and structure are real, the legal prose is the banker's to add.
+- **Visual:** stat card (36 chapters · 92% DAP word-parity · 0 unsourced figures).
 - **Transition:** "What's the business case?"
 
 ## Slide 11 — Business Impact

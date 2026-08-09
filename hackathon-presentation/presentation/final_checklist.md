@@ -9,7 +9,7 @@
 ## 24 hours before
 - [ ] Rehearse full run twice — target **8:30**, leaving buffer for Q&A.
 - [ ] Rehearse the live demo once end-to-end (see `demo_flow.md`); confirm both servers start clean.
-- [ ] Regenerate fresh outputs: `python generate_prospectus.py data/demo-meridian.json --ai` and the Pragyawan set.
+- [ ] Regenerate fresh outputs: `python generate_prospectus.py data/demo-meridian.json --ai` and the Norspin set (see `norspin-drhp-test/README.md`).
 - [ ] Read `judges_questions.md` aloud once — know the compliance answers cold.
 
 ## On the venue laptop
@@ -33,6 +33,6 @@
 - **Market:** 243 SME IPOs in 2024 · ~₹8,700 cr raised · avg issue ~₹36 cr · >20/month
 - **Regulation:** Reg 246 Draft Abridged Prospectus, standardized 10–15 pp, **in force 21 Mar 2026**; 2025 SME reforms (₹1 cr op-profit, OFS ≤20%, GCP 15%/₹10 cr)
 - **Cost/time:** issue costs ~₹50 lakh–a few crore (MB fee ~₹25–30 lakh); months to draft
-- **System:** ~64 citation-backed checks · 33-chapter DRHP · zero-hallucinated-numbers · provider-agnostic AI
-- **Proof:** Pragyawan regenerated page-for-page · CONDITIONALLY READY · 0 unsourced
+- **System:** 59 citation-backed checks across 18 sectors · 36-chapter DRHP · zero-hallucinated-numbers · provider-agnostic AI
+- **Proof:** Norspin Intl. (real BSE SME filing) — structure matches exactly, DAP at 92% word-parity, 0 unsourced figures
 - Repo: github.com/himanshu-systems/SEBI-Hackathon · Team: Himanshu Chavda, Tirth Nandha

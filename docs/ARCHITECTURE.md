@@ -56,8 +56,9 @@ RoNW, EBITDA, debt/equity — and never trusts input-supplied derivations. Reven
 across the offer document but is rendered from *one field*, so sections **cannot** disagree.
 
 **3 · Compliance — "regulation as code."** `validation/rules.py` is a registry of rules-as-**data**
-(~25 rules → **~64 findings**): ICDR Chapter IX eligibility (₹1 cr operating profit, OFS ≤20%, GCP
-15%/₹10 cr), exchange criteria, ~40 arithmetic ties, completeness. Each yields
+(**59 rules → 98 findings** on the demo issuer): ICDR Chapter IX eligibility (₹1 cr operating profit,
+OFS ≤20%, GCP 15%/₹10 cr), exchange criteria, sector licensing (18 sectors, 135 approvals), ~40
+arithmetic ties, completeness. Each yields
 `Finding{rule_id, category, severity, message, citation, fields}` → RED/AMBER/GREEN. `engine.py` is
 crash-safe (a failing rule becomes AMBER — never a silent skip). `report.py` renders console / JSON /
 a self-contained HTML diligence dashboard.
@@ -81,13 +82,13 @@ The guarantee is **structural, not a prompt** — and the audit is deterministic
 (US Letter, Times New Roman 9.5 pt, dense bordered tables, shaded title bars, QR, page footer). Then:
 - `docgen/dap.py` → **Draft Abridged Prospectus** (ICDR **Reg 246**, in force 21 Mar 2026): header block →
   QR preamble → 12 numbered sections → closing legends.
-- `docgen/prospectus.py` + `prospectus_bp.py` → **full DRHP**: cover, TOC, **10 sections / 33 chapters**.
+- `docgen/prospectus.py` + `prospectus_bp.py` → **full DRHP**: cover, TOC, **10 sections / 36 chapters**.
   **Basis for Offer Price** (weighted-average EPS & RoNW at ICDR 3-2-1 weights, NAV, peer table) and
   **MD&A** (period-over-period analysis) are *computed* from the restated financials, not templated.
 - Anything price/allotment-dependent renders `[●]`, exactly as in a live draft filing.
 
 **6 · Governance — "the tool prepares; the banker certifies."** `review/workspace.py` seeds a session with
-the 33 chapters, a **12-item ICDR Schedule V** due-diligence checklist, and a live validation snapshot.
+the 36 chapters, a **12-item ICDR Schedule V** due-diligence checklist, and a live validation snapshot.
 Every action appends to an **immutable audit trail**. `gate()` blocks certification until every chapter is
 approved, every DD item ticked, and there are **0 RED** findings. Persists as JSON.
 
@@ -126,11 +127,17 @@ ipo-setu/backend/
     review/              # workspace (sign-off · Schedule V checklist · audit trail · gate)
   api.py                 # FastAPI, 17 endpoints
   generate.py · generate_prospectus.py · validate.py      # CLIs
-  data/demo-meridian.json (fictional SME) · pragyawan.json (real filing, transcribed)
+  data/demo-meridian.json (fictional SME) · pragyawan.json (real mainboard filing, format research)
 ipo-setu/frontend/       # Next.js wizard · lib/api.ts · e2e.js (Playwright)
 schemas/                 # issuer-data-model.schema.json
+norspin-drhp-test/       # real BSE SME filing (Norspin Intl.), regenerated and diffed end-to-end
 ```
 
-**Validation of the whole thesis:** we transcribed a real 2026 filing (Pragyawan Technologies) into the data
-model and regenerated it **page-for-page** — verdict CONDITIONALLY READY, 0 unsourced figures. That exercise
-surfaced two over-strict rules, which were fixed. Facts and sources: `../hackathon-presentation/FACTS.md`.
+**Validation of the whole thesis:** we transcribed a real, live BSE SME filing — Norspin International
+Limited, 504 filed pages — into the data model and regenerated it end-to-end. The structure matches
+exactly (36 generated chapters against the filing's 33, same Schedule VI order); every spot-checked figure
+is correct; the mandatory Draft Abridged Prospectus reaches 92% word-parity. The full DRHP is a computed,
+validated skeleton at ~7% of the filed document by word count — the tool generates structure, figures and
+audited narrative, not the hundreds of pages of legal prose and commissioned industry-report content a
+real filing carries. Detail: `../norspin-drhp-test/README.md`. Facts and sources:
+`../hackathon-presentation/FACTS.md`.

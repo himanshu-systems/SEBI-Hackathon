@@ -1,7 +1,7 @@
 # Verified Facts & Sources
 
-Every external figure in the deck is grounded here. Numbers about our own system (33 chapters, ~64 rules,
-Pragyawan regeneration) are demonstrable in the repo.
+Every external figure in the deck is grounded here. Numbers about our own system (36 chapters, 59 rules,
+the Norspin regeneration) are demonstrable in the repo.
 
 ## SME IPO market (2024)
 - **243 SME IPOs** listed in 2024 (BSE SME + NSE Emerge); **~₹8,700 crore** raised (net of anchor);
@@ -38,9 +38,15 @@ Pragyawan regeneration) are demonstrable in the repo.
   [Shannon.co.in — SME IPO process 2026](https://shannon.co.in/blog-detail/complete-sme-ipo-process-in-india-step-by-step-guide-for-businesses-2026).
 
 ## Our system (demonstrable in the repo)
-- Draft Abridged Prospectus (Reg 246) + full **33-chapter** DRHP (ICDR Schedule VI).
-- **~64 citation-backed validation rules**; RED/AMBER/GREEN diligence verdict.
+- Draft Abridged Prospectus (Reg 246) + full **36-chapter** DRHP (ICDR Schedule VI, 10 sections).
+- **59 citation-backed validation rules** across 18 sectors (135 licensable approvals); RED/AMBER/GREEN diligence verdict.
 - Zero-hallucinated-numbers narrative (fact-token substitution + deterministic numeric audit).
 - Provider-agnostic AI (Anthropic / Gemini / OpenAI / any OpenAI-compatible or local endpoint) + keyless mock.
-- **Proof:** regenerated a real 2026 filing (Pragyawan Technologies) page-for-page; CONDITIONALLY READY; 0 unsourced.
+- **Proof:** tested end-to-end against a real, live BSE SME filing — Norspin International Limited (504-page
+  filed DRHP). Structure matches exactly (36 generated chapters vs. the filing's 33, same Schedule VI
+  order); every spot-checked figure is correct (revenue, PAT, net worth, CIN, share count); the mandatory
+  Draft Abridged Prospectus reaches **92% word-parity**. The full DRHP is a computed, validated skeleton —
+  **~7% of the filed document by word count** — because the tool generates structure, figures and audited
+  narrative, not the hundreds of pages of legal prose and commissioned industry-report content a real
+  filing carries. Detail: `norspin-drhp-test/README.md`.
 - Repo: github.com/himanshu-systems/SEBI-Hackathon

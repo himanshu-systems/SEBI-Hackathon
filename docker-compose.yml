@@ -35,6 +35,8 @@ services:
       OPENAI_JSON_MODE: "${OPENAI_JSON_MODE:-}"
       GEMINI_THINKING_LEVEL: "${GEMINI_THINKING_LEVEL:-}"
       GEMINI_MIN_OUTPUT_TOKENS: "${GEMINI_MIN_OUTPUT_TOKENS:-}"
+      GEMINI_MAX_RPM: "${GEMINI_MAX_RPM:-}"
+      GEMINI_MAX_RETRIES: "${GEMINI_MAX_RETRIES:-}"
     volumes:
       # Review sessions are written to disk and keyed by CIN. Without this a
       # `docker compose down` would silently discard a part-finished sign-off.

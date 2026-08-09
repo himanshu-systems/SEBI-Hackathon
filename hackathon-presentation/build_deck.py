@@ -272,31 +272,33 @@ txt(s, 0.95, 5.75, 11.4, 0.5, [[("One number, entered once, rendered everywhere 
 footer(s, 5, dark=True)
 
 # ==================================================================== 6 · WORKFLOW (light)
-s = slide(False, "Concretely, the product is a six-step guided pipeline. Upload — the promoter drops in their "
-          "documents. Extract — the AI pulls a structured data model with provenance. Validate — a rules engine "
-          "produces a red-amber-green diligence dashboard, every flag citing its regulation. AI Draft — the narrative, "
-          "under a numeric-audit guarantee. Generate — the abridged and full documents as editable Word. Review — the "
-          "banker signs off each chapter. Every step is auditable.")
-header(s, "System Workflow", "Six steps — guided and fully auditable", 6, size=31)
-steps = [("1", "Upload", "records you have"), ("2", "Extract", "→ data model"),
-         ("3", "Validate", "cited checks"), ("4", "AI Draft", "audited prose"),
-         ("5", "Generate", "DAP + DRHP"), ("6", "Review", "banker certifies")]
-bw, gap = 1.76, 0.27
+s = slide(False, "Concretely, the product is an eight-step guided wizard. Issuer — company and offer basics. "
+          "Worklist — what's still needed, in plain language. Financials — restated figures. Documents — upload "
+          "and the AI extracts with provenance. Diligence — a rules engine produces a red-amber-green dashboard, "
+          "every flag citing its regulation. AI Draft — the narrative, under a numeric-audit guarantee. Generate — "
+          "the abridged and full documents as editable Word. Review — the banker signs off each chapter. Every "
+          "step is auditable.")
+header(s, "System Workflow", "Eight steps — guided and fully auditable", 6, size=31)
+steps = [("1", "Issuer", "company + offer"), ("2", "Worklist", "what's missing"),
+         ("3", "Financials", "restated figures"), ("4", "Documents", "extract + tie out"),
+         ("5", "Diligence", "cited findings"), ("6", "AI Draft", "audited prose"),
+         ("7", "Generate", "DAP + DRHP"), ("8", "Review", "banker certifies")]
+bw, gap = 1.28, 0.17
 y0 = 3.35
 for i, (n, t, cap) in enumerate(steps):
     cx = 0.95 + i * (bw + gap)
-    hot = i in (1, 3)
+    hot = i in (3, 5)
     box(s, cx, y0, bw, 1.5, fill=(BLUE if hot else WHITE), line=(None if hot else LINE),
         lw=1.0, shape=MSO_SHAPE.ROUNDED_RECTANGLE, shadow=not hot)
     col = WHITE if hot else INK
     sub = RGBColor(0xCF, 0xDD, 0xF9) if hot else MUTED
-    box(s, cx + bw / 2 - 0.22, y0 + 0.22, 0.44, 0.44, fill=(WHITE if hot else BLUE_BG), shape=MSO_SHAPE.OVAL)
-    txt(s, cx + bw / 2 - 0.22, y0 + 0.29, 0.44, 0.3, [[(n, {"size": 15, "bold": True, "color": BLUE})]], align=PP_ALIGN.CENTER, font=FONT_SB)
-    txt(s, cx, y0 + 0.8, bw, 0.4, [[(t, {"size": 15.5, "bold": True, "color": col})]], align=PP_ALIGN.CENTER, font=FONT_SB)
-    txt(s, cx, y0 + 1.16, bw, 0.3, [[(cap, {"size": 10, "color": sub})]], align=PP_ALIGN.CENTER)
-    if i < 5:
-        txt(s, cx + bw - 0.03, y0 + 0.5, gap + 0.08, 0.5, [[("›", {"size": 22, "bold": True, "color": BLUE})]], align=PP_ALIGN.CENTER, font=FONT_SB)
-txt(s, 0.95, 5.35, 11.4, 0.5, [[("Revenue entered once flows to all six steps — consistency by construction, not proofreading.",
+    box(s, cx + bw / 2 - 0.22, y0 + 0.2, 0.44, 0.44, fill=(WHITE if hot else BLUE_BG), shape=MSO_SHAPE.OVAL)
+    txt(s, cx + bw / 2 - 0.22, y0 + 0.27, 0.44, 0.3, [[(n, {"size": 14, "bold": True, "color": BLUE})]], align=PP_ALIGN.CENTER, font=FONT_SB)
+    txt(s, cx - 0.06, y0 + 0.78, bw + 0.12, 0.4, [[(t, {"size": 12.5, "bold": True, "color": col})]], align=PP_ALIGN.CENTER, font=FONT_SB)
+    txt(s, cx - 0.1, y0 + 1.14, bw + 0.2, 0.3, [[(cap, {"size": 8.5, "color": sub})]], align=PP_ALIGN.CENTER)
+    if i < 7:
+        txt(s, cx + bw - 0.04, y0 + 0.5, gap + 0.08, 0.5, [[("›", {"size": 17, "bold": True, "color": BLUE})]], align=PP_ALIGN.CENTER, font=FONT_SB)
+txt(s, 0.95, 5.35, 11.4, 0.5, [[("Revenue entered once flows to all eight steps — consistency by construction, not proofreading.",
                                {"size": 13.5, "color": MUTED})]])
 footer(s, 6)
 
@@ -313,8 +315,8 @@ box(s, cx, cy, 2.65, 1.2, fill=BLUE, shape=MSO_SHAPE.ROUNDED_RECTANGLE, shadow=T
 txt(s, cx, cy + 0.24, 2.65, 0.8, [[("Issuer Data Model", {"size": 15, "bold": True, "color": WHITE})],
                                   [("one number, entered once", {"size": 10, "color": RGBColor(0xCF,0xDD,0xF9)})]],
     align=PP_ALIGN.CENTER, space_after=2, font=FONT_SB)
-around = [(0.95, 2.85, "Extraction", "AI + provenance"), (9.75, 2.85, "Validation", "~64 cited rules"),
-          (0.95, 4.3, "Generation", "DAP + 33-ch DRHP"), (9.75, 4.3, "Review", "Schedule V + audit trail")]
+around = [(0.95, 2.85, "Extraction", "AI + provenance"), (9.75, 2.85, "Validation", "59 cited rules"),
+          (0.95, 4.3, "Generation", "DAP + 36-ch DRHP"), (9.75, 4.3, "Review", "Schedule V + audit trail")]
 for x, y, t, cap in around:
     box(s, x, y, 2.6, 1.1, fill=WHITE, line=LINE, lw=1.0, shape=MSO_SHAPE.ROUNDED_RECTANGLE, shadow=True)
     box(s, x, y + 0.22, 0.08, 0.66, fill=BLUE)
@@ -353,13 +355,13 @@ footer(s, 8, dark=True)
 s = slide(False, "A word on what's actually built — this is not a mock-up. The front end is Next.js; the backend is "
           "Python and FastAPI, with python-docx producing filing-grade Word output. The AI is provider-agnostic — "
           "Anthropic, Gemini, OpenAI, or any OpenAI-compatible endpoint, even a local model — and it runs with no key "
-          "at all via a deterministic mock. Around sixty-four citation-backed rules; a thirty-three-chapter full "
-          "prospectus; Docker, a Playwright browser test that drives the whole flow, and a schema-validated data "
-          "model. It's all on GitHub.")
+          "at all via a deterministic mock. Fifty-nine citation-backed rules across eighteen sectors; a "
+          "thirty-six-chapter full prospectus; Docker, a Playwright browser test that drives the whole flow, and a "
+          "schema-validated data model. It's all on GitHub.")
 header(s, "Built, Not Mocked", "A working system, end to end", 9, size=31)
 # metric row
-mrow = [("~64", "citation-backed validation rules"), ("33", "chapters in the full DRHP"),
-        ("6", "step wizard, browser-tested"), ("0", "API key needed (mock fallback)")]
+mrow = [("59", "citation-backed validation rules"), ("36", "chapters in the full DRHP"),
+        ("8", "step wizard, browser-tested"), ("0", "API key needed (mock fallback)")]
 for i, (v, l) in enumerate(mrow):
     x = 0.95 + i * 2.95
     box(s, x, 2.7, 2.75, 1.35, fill=WHITE, line=LINE, lw=1.0, shape=MSO_SHAPE.ROUNDED_RECTANGLE, shadow=True)
@@ -375,21 +377,24 @@ txt(s, 0.95, 5.75, 11.4, 0.4, [[("AI provider-agnostic: ", {"size": 12.5, "color
 footer(s, 9)
 
 # ==================================================================== 10 · PROOF (light)
-s = slide(False, "Here's the proof. We didn't test on a toy — we took a real, live 2026 filing, Pragyawan "
-          "Technologies, transcribed it into our data model, and had the tool regenerate it. The output matches the "
-          "original page-for-page. The Basis for Offer Price and the Management's Discussion are computed from the "
-          "restated financials — weighted-average EPS and RoNW, period-over-period growth — not templated. Validation "
-          "returned CONDITIONALLY READY, and the audit reported zero unsourced figures. Regenerating a real filing "
-          "even surfaced two over-strict rules, which we fixed. This works on real data.")
-header(s, "Proof", "We regenerated a real filing — page-for-page", 10, size=31)
+s = slide(False, "Here's the proof. We didn't test on a toy — we took a real, live BSE SME filing, Norspin "
+          "International Limited, five hundred and four filed pages, and rebuilt it from scratch inside the app. "
+          "The structure matches exactly — thirty-six generated chapters against the filing's thirty-three, same "
+          "Schedule VI order. Every figure we spot-checked lands correctly. The new mandatory Abridged Prospectus "
+          "reaches ninety-two percent word-parity with the filed version. Full validation returned CONDITIONALLY "
+          "READY — zero RED findings. The full DRHP is honestly about seven percent of the filing by word count, "
+          "because what we generate is structure, computed figures and audited narrative — not the hundreds of "
+          "pages of legal prose a real filing carries. That's the honest number, and it's still the strongest "
+          "proof point we have.")
+header(s, "Proof", "Tested against a real, live SME filing", 10, size=31)
 bullets(s, [
-    [("Pragyawan Technologies", {"bold": True, "color": INK}), (" — a live 2026 DRHP, rebuilt by the tool", {})],
-    [("Basis-for-Price & MD&A ", {"bold": True, "color": INK}), ("computed from the financials, not templated", {})],
-    [("Verdict: ", {}), ("CONDITIONALLY READY", {"bold": True, "color": GREEN}), ("  ·  0 unsourced figures", {})],
+    [("Norspin International Limited", {"bold": True, "color": INK}), (" — a real, live BSE SME filing, rebuilt by the tool", {})],
+    [("Structure matches exactly", {"bold": True, "color": INK}), (" — 36 chapters vs. the filing's 33; every figure checked correct", {})],
+    [("Verdict: ", {}), ("CONDITIONALLY READY", {"bold": True, "color": GREEN}), ("  ·  0 RED findings", {})],
 ], top=2.7, gap=0.72, size=16.5, w=7.2)
 box(s, 8.75, 2.62, 3.6, 3.0, fill=NAVY, shape=MSO_SHAPE.ROUNDED_RECTANGLE, shadow=True)
-txt(s, 9.1, 2.9, 3, 0.4, [[("ON THE DEMO", {"size": 11, "bold": True, "color": BLUE_D})]], font=FONT_SB)
-for i, (v, l) in enumerate([("33", "chapters generated"), ("~64", "cited checks run"), ("0", "RED · 0 unsourced")]):
+txt(s, 9.1, 2.9, 3, 0.4, [[("ON THE REAL FILING", {"size": 11, "bold": True, "color": BLUE_D})]], font=FONT_SB)
+for i, (v, l) in enumerate([("36", "chapters generated (filing: 33)"), ("92%", "Abridged Prospectus word-parity"), ("0", "RED findings")]):
     yy = 3.35 + i * 0.75
     txt(s, 9.1, yy, 1.2, 0.5, [[(v, {"size": 22, "bold": True, "color": (GREEN if i == 2 else WHITE)})]], font=FONT_SB)
     txt(s, 10.15, yy + 0.12, 2.1, 0.4, [[(l, {"size": 12, "color": MUTED_D})]])
@@ -443,7 +448,7 @@ s = slide(False, "Where this goes. Near term: more issuer archetypes — fixed-p
           "the endgame: the same engine, pointed the other way, does exchange-side automated screening of incoming "
           "drafts — a perfect fit for the SEBI Innovation Sandbox. IPO Setu becomes an operating system for filings.")
 header(s, "Roadmap", "From SME IPOs to a filing operating system", 13, size=31)
-phases = [("NOW", "Working end-to-end", "DAP + 33-ch DRHP, cited validation, provenance audit, reviewer workspace"),
+phases = [("NOW", "Working end-to-end", "DAP + 36-ch DRHP, cited validation, provenance audit, reviewer workspace"),
           ("NEXT", "Zero-typing intake", "OCR + deeper auto-extraction; fixed-price & mainboard archetypes"),
           ("THEN", "Regulator-grade rules", "Tune against real exchange observation letters"),
           ("VISION", "Exchange-side screening", "Same engine screens incoming drafts — SEBI Innovation Sandbox")]

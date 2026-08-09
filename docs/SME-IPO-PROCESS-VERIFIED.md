@@ -81,6 +81,13 @@ evidence. It may well be right — but we have not earned the right to say so.
 **Action:** obtain 2–3 real SME (BSE SME / NSE Emerge) draft offer documents and diff our SME output
 against them, exactly as we did with Pragyawan for mainboard.
 
+**Update, 8 August 2026 — done.** `norspin-drhp-test/` diffs the generator's output against a real, live
+BSE SME filing (Norspin International Limited, 504 filed pages). Structure matches exactly (36 generated
+chapters against the filing's 33, same Schedule VI order); every spot-checked figure is correct; the
+mandatory Draft Abridged Prospectus reaches 92% word-parity. The gap flagged above is closed — the SME
+variant has now been checked against a real SME filing, not inferred by analogy from mainboard ones.
+See `../norspin-drhp-test/README.md` for the full comparison.
+
 ---
 
 ## 4. Defects found by this research

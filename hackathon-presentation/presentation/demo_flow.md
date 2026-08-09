@@ -19,7 +19,7 @@ the network. Backend `uvicorn api:app --port 8471`; frontend `npm run dev` → l
    flips to HALLUCINATION FLAGGED. This is the accuracy bar a regulator needs — the tool catches its own AI lying."
 
 4. **Generate** (20s) — download the **DRHP**. Open it.
-   *Say:* "A 33-chapter offer document — and the Basis for Price and MD&A are *computed* from the financials,
+   *Say:* "A 36-chapter offer document — and the Basis for Price and MD&A are *computed* from the financials,
    not templated. Each AI chapter carries an audit footnote."
 
 5. **Review** (20s) — open the Review step.
@@ -28,7 +28,8 @@ the network. Backend `uvicorn api:app --port 8471`; frontend `npm run dev` → l
    prepares; the banker certifies."
 
 **Fallback if live fails:** show the pre-rendered PNGs (assets/) and the generated `.docx`/`.pdf` in
-`ipo-setu/backend/out/`, and the real-filing regeneration (Pragyawan) side-by-side with the original PDF.
+`ipo-setu/backend/out/`, and the real-filing regeneration (`norspin-drhp-test/`) side-by-side with the
+original Norspin DRHP.
 
 **One-liner to end the demo:** "That whole flow — upload to certify — is the four-to-six-month process, in
 an afternoon."
