@@ -546,6 +546,30 @@ textarea.ui-input { height: auto; min-height: 92px; padding: var(--s-2) var(--s-
 .ui-selarrow { position: absolute; right: var(--s-3); top: 50%; translate: 0 -50%;
   pointer-events: none; color: var(--muted); font-size: 11px; }
 
+.ui-gsel { position: relative; display: block; }
+.ui-gsel-trigger {
+  display: flex; align-items: center; text-align: left; padding-right: var(--s-8);
+}
+.ui-gsel-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-gsel-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-gsel-list {
+  position: absolute; z-index: 20; top: calc(100% + var(--s-1)); left: 0; right: 0;
+  max-height: 280px; overflow-y: auto; margin: 0; padding: var(--s-1) 0; list-style: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md);
+  box-shadow: var(--e2);
+}
+.ui-gsel-grouplabel {
+  padding: var(--s-2) var(--s-3) 4px; font-size: var(--fs-caption); font-weight: 600;
+  letter-spacing: .02em; text-transform: uppercase; color: var(--muted);
+}
+.ui-gsel-opt {
+  padding: var(--s-2) var(--s-3); font-size: var(--fs-body); color: var(--ink);
+  cursor: pointer; border-radius: var(--r-sm); margin: 0 var(--s-1);
+}
+.ui-gsel-opt.is-active { background: var(--hover-wash); }
+.ui-gsel-opt.is-selected { background: var(--accent-tint); color: var(--accent); font-weight: 550; }
+.ui-gsel-opt.is-selected.is-active { background: var(--accent-tint); }
+
 /* ---------------------------------------------------------------------- card */
 .ui-card {
   background: var(--panel); border: 1px solid var(--line);

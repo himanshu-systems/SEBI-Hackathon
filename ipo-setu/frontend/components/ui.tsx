@@ -7,7 +7,7 @@
    so the whole system stays inspectable in one file rather than scattered
    across component-local styles.
    ========================================================================== */
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 const cx = (...v: (string | false | null | undefined)[]) => v.filter(Boolean).join(" ");
 
@@ -71,6 +71,99 @@ export function Select({ invalid, className, children, ...rest }:
         {children}
       </select>
       <span className="ui-selarrow" aria-hidden>▾</span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- grouped select */
+/* A native <select>'s CLOSED box can be styled (see .ui-select above) but its
+   OPEN dropdown is drawn by the OS, not the browser page — no CSS reaches it.
+   For a single-level list that's a reasonable trade against a native control's
+   free keyboard/screen-reader support. Once options are grouped (this app's
+   document-kind picker groups by data category), the OS popup starts showing
+   raw internal group keys with no styling hook to fix them, which is what
+   this replaces: full visual control, built to the same aria-listbox pattern
+   a native select gives you for free, so nothing is lost accessibility-wise. */
+export interface GroupedSelectOption { value: string; label: string; }
+export interface GroupedSelectGroup { label: string; options: GroupedSelectOption[]; }
+
+export function GroupedSelect({ value, onChange, groups, ariaLabel, id, placeholder }: {
+  value: string; onChange: (v: string) => void; groups: GroupedSelectGroup[];
+  ariaLabel: string; id?: string; placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const flat = groups.flatMap((g) => g.options);
+  const selected = flat.find((o) => o.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    setActive(Math.max(0, flat.findIndex((o) => o.value === value)));
+    listRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.querySelector<HTMLElement>(`[data-idx="${active}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active, open]);
+
+  const commit = (v: string) => { onChange(v); setOpen(false); };
+
+  let cursor = -1;
+  return (
+    <div className="ui-gsel" ref={rootRef}>
+      <button type="button" id={id} className="ui-input ui-select ui-gsel-trigger"
+              aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel}
+              onClick={() => setOpen((o) => !o)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+                  e.preventDefault(); setOpen(true);
+                }
+              }}>
+        <span className="ui-gsel-value">{selected?.label ?? placeholder ?? "Select…"}</span>
+      </button>
+      <span className="ui-selarrow" aria-hidden>▾</span>
+      {open && (
+        <ul className="ui-gsel-list" role="listbox" aria-label={ariaLabel}
+            tabIndex={-1} ref={listRef}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(flat.length - 1, i + 1)); }
+              else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+              else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (flat[active]) commit(flat[active].value); }
+              else if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+              else if (e.key === "Tab") { setOpen(false); }
+            }}>
+          {groups.map((g) => (
+            <React.Fragment key={g.label}>
+              <li role="presentation" className="ui-gsel-grouplabel">{g.label}</li>
+              {g.options.map((o) => {
+                cursor++;
+                const idx = cursor;
+                return (
+                  <li key={o.value} role="option" aria-selected={o.value === value} data-idx={idx}
+                      className={cx("ui-gsel-opt", idx === active && "is-active", o.value === value && "is-selected")}
+                      onMouseEnter={() => setActive(idx)} onClick={() => commit(o.value)}>
+                    {o.label}
+                  </li>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { api, loadIssuer, fileToBase64, ExtractorKind, ExtractionFragment, Evide
 import { AppShell } from "@/components/AppShell";
 import { Working, STAGES } from "@/components/Loading";
 import { FirstRun } from "@/components/Explain";
-import { Badge, Button, Card, Empty, Skeleton, Select } from "@/components/ui";
+import { Badge, Button, Card, Empty, Skeleton, GroupedSelect } from "@/components/ui";
 import "./documents.css";
 
 /* ---------------------------------------------------------------------------
@@ -44,6 +44,17 @@ const STATE_LABEL: Record<VersionState, string> = {
 };
 const STATE_TONE: Record<VersionState, "neutral" | "accent" | "green" | "red"> = {
   reading: "neutral", extracting: "accent", done: "green", failed: "red",
+};
+
+// The backend's extractor groups are internal keys, not copy — map them to what a
+// promoter actually reads on this page.
+const GROUP_LABEL: Record<string, string> = {
+  financials: "Financials",
+  identity: "Company identity",
+  capitalStructure: "Capital structure",
+  people: "People",
+  objects: "Objects of the issue",
+  legal: "Legal & regulatory",
 };
 
 export default function DocumentsPage() {
@@ -208,19 +219,22 @@ export default function DocumentsPage() {
                      onChange={(e) => { if (e.target.files) ingest(e.target.files); e.target.value = ""; }} />
             </div>
 
-            <label className="dc-kind">
+            <label className="dc-kind" htmlFor="dc-kind-select">
               <span className="dc-kindlabel">Read this as</span>
-              <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-                {Object.entries(
+              <GroupedSelect
+                id="dc-kind-select"
+                ariaLabel="Read this as"
+                value={kind}
+                onChange={setKind}
+                groups={Object.entries(
                   kinds.reduce<Record<string, ExtractorKind[]>>((acc, k) => {
                     (acc[k.group] ??= []).push(k); return acc;
                   }, {})
-                ).map(([group, list]) => (
-                  <optgroup key={group} label={group}>
-                    {list.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
-                  </optgroup>
-                ))}
-              </Select>
+                ).map(([group, list]) => ({
+                  label: GROUP_LABEL[group] ?? group,
+                  options: list.map((k) => ({ value: k.kind, label: k.label })),
+                }))}
+              />
             </label>
 
             {/* -------------------------------------------------- version list */}
