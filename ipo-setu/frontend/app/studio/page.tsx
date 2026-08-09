@@ -13,6 +13,19 @@ const SEV_COLOR: Record<Severity, string> = {
   RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
   GREEN: "var(--green)", INFO: "var(--info)",
 };
+// Same plain-language vocabulary the Overview dashboard uses for these severities
+// (app/dashboard/page.tsx SEV_LABEL) — the Diligence step is the same underlying
+// data and should read like the same product, not a second one with its own jargon.
+const SEV_LABEL: Record<Severity, string> = {
+  RED: "BLOCKING", NEEDS_INPUT: "NEEDS INPUT", AMBER: "CONFIRM", GREEN: "PASSED", INFO: "NOTE",
+};
+const TILE_LABEL: Record<Severity, string> = {
+  RED: "Blocking findings", NEEDS_INPUT: "Open questions", AMBER: "To confirm",
+  GREEN: "Passed", INFO: "Notes",
+};
+// Actionable severities first, so a first-time reader hits the things that need a
+// person before the informational or already-passing ones (dashboard uses the same order).
+const SEV_ORDER: Severity[] = ["RED", "NEEDS_INPUT", "AMBER", "INFO", "GREEN"];
 const CAT_LABEL: Record<string, string> = {
   ELIGIBILITY: "Eligibility (ICDR Chapter IX + exchange criteria)",
   OFFER_STRUCTURE: "Offer structure", CONSISTENCY: "Consistency (arithmetic ties)",
@@ -112,7 +125,7 @@ const STEP_HELP: { title: string; body: React.ReactNode; next: string }[] = [
   },
   {
     title: "What the exchange will pick up on",
-    next: "Work down the red and blue items — green ones need nothing from you.",
+    next: "Open questions are answered in the Worklist, not here — use the button near the top of this page to jump there.",
     body: (
       <>
         <p>
@@ -281,7 +294,8 @@ export default function Page() {
       {step === 3 && <DocumentsStep issuer={issuer} setIssuer={setIssuer} guard={guard}
         onNext={() => { markDone(3); setStep(4); }} />}
       {step === 4 && <DiligenceStep issuer={issuer} guard={guard}
-        onNext={() => { markDone(4); setStep(5); }} />}
+        onNext={() => { markDone(4); setStep(5); }}
+        onGoToWorklist={() => setStep(1)} />}
       {step === 5 && <NarrativeStep issuer={issuer} guard={guard} ai={ai}
         onNext={() => { markDone(5); setStep(6); }} />}
       {step === 6 && <GenerateStep issuer={issuer} guard={guard} onDone={() => markDone(6)} />}
@@ -1418,7 +1432,7 @@ function EvidenceRow({ it, onSet, extractor, onUpload }: {
   );
 }
 
-function DiligenceStep({ issuer, guard, onNext }: any) {
+function DiligenceStep({ issuer, guard, onNext, onGoToWorklist }: any) {
   const [res, setRes] = useState<ValidationResult | null>(null);
   const [busy, setBusy] = useState(false);
   const run = () => guard(async () => {
@@ -1434,14 +1448,21 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
   const cats = [...ORDER.filter((c) => present.includes(c)),
                 ...present.filter((c) => !ORDER.includes(c))];
   const grouped = (c: string) => (res?.findings || []).filter((f) => f.category === c);
+  // Within a category, actionable findings surface first (see SEV_ORDER above) instead
+  // of whatever order the backend happened to return them in.
+  const groupedSorted = (c: string) =>
+    grouped(c).filter((f) => f.severity !== "GREEN")
+      .sort((a, b) => SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity));
   const vColor = res && (res.summary.counts.RED ? "var(--red)" : res.summary.counts.NEEDS_INPUT ? "var(--needs)"
     : res.summary.counts.AMBER ? "var(--amber)" : "var(--green)");
+  const openQuestions = res?.summary.counts.NEEDS_INPUT ?? 0;
   return (
     <div className="card">
       <h2>5 · Diligence dashboard</h2>
-      <div className="sub">Every check cites its regulation. RED = blocking, NEEDS_INPUT = you still need to
-        provide this, AMBER = confirm before filing, GREEN = passed. This is the review surface the merchant
-        banker signs off on.</div>
+      <div className="sub">Every check cites its regulation. <b>Blocking</b> means you cannot file until it is
+        fixed. <b>Needs input</b> is a question, not a mistake — somebody has to answer it. <b>Confirm</b> is
+        correct so far but unverified. <b>Passed</b> needs nothing further. This is the review surface the
+        merchant banker signs off on.</div>
       <div className="btnrow">
         <button className="btn" disabled={busy} onClick={run}>{busy ? "Checking…" : "Re-run checks"}</button>
       </div>
@@ -1451,22 +1472,33 @@ function DiligenceStep({ issuer, guard, onNext }: any) {
             <div className="verdict" style={{ color: vColor!, borderColor: vColor! + "66",
                  background: vColor! + "14" }}>{res.summary.verdict}</div>
           </div>
+          {openQuestions > 0 && (
+            <div className="diligence-cta">
+              <span>
+                <b>{openQuestions} open question{openQuestions === 1 ? "" : "s"}</b> came out of these checks —
+                they are answered in your Worklist, field by field, not here.
+              </span>
+              <button type="button" className="btn" onClick={onGoToWorklist}>
+                Open the Worklist →
+              </button>
+            </div>
+          )}
           <div className="tiles">
             {(["RED", "NEEDS_INPUT", "AMBER", "GREEN", "INFO"] as Severity[]).map((s) => (
               <div className="tile" key={s}>
                 <div className="n" style={{ color: SEV_COLOR[s] }}>{res.summary.counts[s]}</div>
-                <div className="l">{s}</div>
+                <div className="l">{TILE_LABEL[s]}</div>
               </div>
             ))}
           </div>
           {cats.map((c) => grouped(c).length > 0 && (
             <div key={c}>
               <div className="catrow">{CAT_LABEL[c] ?? c}</div>
-              {grouped(c).filter((f) => f.severity !== "GREEN").map((f, i) => (
+              {groupedSorted(c).map((f, i) => (
                 <div className="finding" key={i}>
                   <div className="top">
                     <span className="pill" style={{ background: SEV_COLOR[f.severity] + "22", color: SEV_COLOR[f.severity] }}>
-                      {f.severity}</span>
+                      {SEV_LABEL[f.severity]}</span>
                     <span className="rid">{f.rule_id}</span><b>{f.title}</b>
                   </div>
                   <div className="msg">{f.message}</div>

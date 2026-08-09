@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, loadIssuer, fileToBase64, ExtractorKind, ExtractionFragment, EvidenceResult } from "@/lib/api";
+import Link from "next/link";
+import { api, loadIssuer, fileToBase64, ExtractorKind, ExtractionFragment, EvidenceResult, DRAFT_KEY } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { Working, STAGES } from "@/components/Loading";
 import { FirstRun } from "@/components/Explain";
@@ -367,8 +368,20 @@ function Fragment({ f }: { f: ExtractionFragment }) {
 
       <p className="dc-fragnote">
         Nothing here is written to the issuer. Accept it in the studio, field by field,
-        where each value can be checked against the document it came from.
+        where each value can be checked against the document it came from —{" "}
+        <Link href="/studio" onClick={goToStudioWorklist}>open the Worklist step →</Link>
       </p>
     </div>
   );
+}
+
+/* Jumps straight to the Worklist step (index 1 of STEPS in app/studio/page.tsx) rather
+   than wherever the studio was last left — the studio reads its active step from the
+   same DRAFT_KEY draft it always persists to, so writing it here is enough to steer
+   the next page load without touching the studio's own routing logic. */
+function goToStudioWorklist() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...saved, step: 1 }));
+  } catch {}
 }

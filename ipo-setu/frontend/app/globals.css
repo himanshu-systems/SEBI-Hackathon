@@ -249,6 +249,15 @@ input[type="date"]:focus { outline: 2px solid var(--accent); outline-offset: 1px
   font-weight: 650; font-size: var(--fs-lg); margin: var(--s-3) 0;
   letter-spacing: -0.01em;
 }
+/* Diligence step: a pointer from "here's what's wrong" to "here's where you fix it" —
+   the Worklist is a different step, so this needs to be a real link, not just prose. */
+.diligence-cta {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  flex-wrap: wrap; padding: var(--s-3) var(--s-4); margin: var(--s-3) 0;
+  border-radius: var(--r-md); border: 1px solid var(--needs-edge); background: var(--needs-tint);
+}
+.diligence-cta span { color: var(--ink-2); font-size: var(--fs-md); max-width: var(--measure); }
+.diligence-cta b { color: var(--needs); }
 
 /* ---------------------------------------------------------------- findings */
 .finding { border-top: 1px solid var(--line); padding: var(--s-3) 0; }
