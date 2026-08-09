@@ -1506,6 +1506,30 @@ def cs_related_party_tie(iss):
                                f"{len(stated)} period(s).")
 
 
+@rule("CS-12", "COMPLETENESS", "ICDR Schedule VI (Capital Structure) — details of shares pledged",
+      "Promoter shareholding pledge status disclosed")
+def cs_pledge_disclosed(iss):
+    meta = cs_pledge_disclosed._meta
+    if "pledgedShares" not in iss.capital:
+        return make(meta, "NEEDS_INPUT",
+                    "A real filing states affirmatively whether any Promoter or Promoter Group "
+                    "shareholding is pledged or otherwise encumbered, even to say none is. This has "
+                    "not been recorded either way. Record capitalStructure.pledgedShares — an empty "
+                    "list confirms none.",
+                    ["capitalStructure.pledgedShares"])
+    pledges = iss.capital.get("pledgedShares") or []
+    if not pledges:
+        return make(meta, "GREEN", "No Promoter or Promoter Group shares are recorded as pledged.")
+    subsisting = [p for p in pledges if (p.get("status") or "subsisting") == "subsisting"]
+    if not subsisting:
+        return make(meta, "GREEN", f"{len(pledges)} pledge(s) recorded, all released.")
+    return make(meta, "AMBER",
+                f"{len(subsisting)} pledge(s) of Promoter/Promoter Group shares are recorded as "
+                f"subsisting. This is a required Capital Structure disclosure and typically also a "
+                f"standalone risk factor — confirm it is addressed in Risk Factors.",
+                ["capitalStructure.pledgedShares", "riskFactors"])
+
+
 @rule("XD-12", "EXCHANGE_REVIEW", _XD_CITE,
       "Technical terms used in the document are defined")
 def xd_undefined_terms(iss):
@@ -1597,18 +1621,12 @@ def sec_licences(iss):
                     ["business.overview", "business.verticals"])
 
     required = SEC.required_approvals(iss)
-    # legal.governmentApprovals is the schema field (see extract.py / issuer-data-model.schema.json)
-    # — this previously read the wrong key (legal.approvals, which nothing else in the codebase
-    # writes to) and so never matched anything an issuer actually recorded. Entries carry no
-    # structured id, only a free-text `approval` title; matching that against the sector catalogue's
-    # id (e.g. "gst", "factory.licence") needs a real id field on the schema, not a text heuristic —
-    # a false "already declared" match here would silently hide a genuinely missing approval, which
-    # is the one failure mode this registry exists to avoid (see sectors.py assumption 4). Until the
-    # schema carries that id, this rule is honest about what it can check: whether the sector was
-    # identified at all, not yet whether each specific approval is on file.
-    declared = {str(a.get("id") or "").strip().lower()
-                for a in ((iss.d.get("legal") or {}).get("governmentApprovals") or [])
-                if isinstance(a, dict)}
+    # SEC.declared_approval_ids matches an explicit id where the record carries one, else a
+    # number-format match (GSTIN/PAN/TAN/EPF) — deliberately not a free-text title match, since a
+    # false "already declared" here would silently hide a genuinely missing approval (see
+    # sectors.py assumption 4). A recorded approval whose number format isn't recognised, or whose
+    # id was never tagged, still reads as missing — under-crediting is the safe direction to err in.
+    declared = SEC.declared_approval_ids(iss)
     missing = [(sec, ap) for sec, ap in required
                if ap.mandatory and ap.id.lower() not in declared]
     names = ", ".join(x.label for x in detected)

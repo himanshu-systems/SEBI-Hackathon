@@ -667,6 +667,39 @@ def _ch_capital_structure(doc, iss: Issuer):
               f"The specific Equity Shares proposed to be locked in and the exact number will be finalised prior to filing of the "
               f"{iss.doc_name_final} with the RoC.")
 
+    _pledged_shares(doc, iss)
+
+
+def _pledged_shares(doc, iss: Issuer):
+    """Encumbrance on Promoter/Promoter Group shareholding. Renders only when the issuer has
+    actually addressed the question (the key is present, even as an empty list) — an absent
+    key is a gap for CS-12 to flag, not a licence to assert 'none pledged' on the issuer's
+    behalf."""
+    cap = iss.capital
+    if "pledgedShares" not in cap:
+        return
+    from .docx_helpers import _fill_cell
+    _sub(doc, "Details of Shares Pledged by our Promoters and Promoter Group")
+    pledges = cap.get("pledgedShares") or []
+    if not pledges:
+        para(doc, "As on the date of this " + iss.doc_name_final + ", none of the Equity Shares held by our "
+                  "Promoters or Promoter Group are pledged or otherwise encumbered.", align="left")
+        return
+    headers = ["S. No.", "Name", "Equity Shares pledged", "Pledgee", "Date of pledge", "Status"]
+    t = table(doc, headers, [], widths_in=[0.5, 2.0, 1.6, 2.0, 1.3, 1.1], size=BODY_PT - 1,
+              align_cells=["center", "left"] + ["center"] * 4)
+    for i, p in enumerate(pledges, 1):
+        cells = t.add_row().cells
+        vals = [f"{i}.", p.get("holderName", PLACEHOLDER), fmt_shares(p.get("sharesPledged")),
+                p.get("pledgee", PLACEHOLDER),
+                fmt_date_long(p.get("dateOfPledge")) if p.get("dateOfPledge") else PLACEHOLDER,
+                (p.get("status") or PLACEHOLDER).capitalize()]
+        for j, v in enumerate(vals):
+            _fill_cell(cells[j], v, size=BODY_PT - 1, align="left" if j == 1 else "center")
+    if any(p.get("purpose") for p in pledges):
+        footnote(doc, "The purpose of each pledge is set out in “Our Promoters and Promoter Group”.",
+                 italic=True)
+
 
 def _shareholding_table(doc, iss: Issuer):
     from .docx_helpers import _fill_cell

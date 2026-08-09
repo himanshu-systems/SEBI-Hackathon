@@ -278,7 +278,19 @@
           } },
           "description": "Build-up of the equity share capital since incorporation. A real filing devotes several pages to this and it is certified by an independent CA (cert.share-capital-buildup)."
         },
-        "corporateActions": { "type": "array", "items": { "type": "object", "properties": { "kind": { "enum": ["bonus", "split", "rights", "preferential", "esop", "buyback"] }, "date": { "type": "string", "format": "date" }, "detail": { "type": "string" } } }, "description": "Drives 'after giving effect of bonus and split' footnotes; WACA adjustments" },
+        "corporateActions": { "type": "array", "items": { "type": "object", "properties": { "kind": { "enum": ["bonus", "split", "rights", "preferential", "esop", "buyback", "warrant", "debenture", "ncd"] }, "date": { "type": "string", "format": "date" }, "detail": { "type": "string" } } }, "description": "Drives 'after giving effect of bonus and split' footnotes; WACA adjustments" },
+        "pledgedShares": {
+          "type": "array",
+          "items": { "type": "object", "required": ["holderName", "sharesPledged", "pledgee"], "properties": {
+            "holderName": { "type": "string", "description": "Must match a name in holders[]" },
+            "sharesPledged": { "type": "integer" },
+            "pledgee": { "type": "string", "description": "The lender or entity holding the pledge" },
+            "dateOfPledge": { "type": ["string", "null"], "format": "date" },
+            "purpose": { "type": ["string", "null"], "description": "e.g. security for a loan availed by the Company or a Promoter Group entity" },
+            "status": { "enum": ["subsisting", "released"] }
+          } },
+          "description": "Encumbrance on Promoter/Promoter Group shareholding — a real filing states this affirmatively either way, not just when non-empty. Key ABSENT (vs. an empty list) means the question has not been addressed at all; CS-12 tells the two apart."
+        },
         "periodWaca": {
           "type": "object",
           "properties": {
@@ -453,6 +465,7 @@
           "type": "array",
           "items": { "type": "object", "required": ["approval"], "properties": {
             "approval": { "type": "string" },
+            "id": { "type": "string", "description": "Optional catalogue id from ipo_setu.sectors (e.g. 'gst', 'factory.licence') — tags this record so SEC-01 can credit it explicitly rather than inferring one from the registration number's format." },
             "status": { "enum": ["obtained", "applied", "not_yet_applied"] },
             "category": { "enum": ["incorporation", "tax", "labour", "environment", "business_specific", "intellectual_property"], "description": "Groups the approval in the chapter, as filings do" },
             "authority": { "type": "string", "description": "Issuing authority" },

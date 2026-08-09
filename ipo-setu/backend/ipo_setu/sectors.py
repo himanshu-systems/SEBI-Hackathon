@@ -762,6 +762,61 @@ def detect(iss: Issuer) -> list[Sector]:
     return hits
 
 
+# --------------------------------------------------------- matching a held approval to the catalogue
+
+# A handful of Indian registration numbers are checksum-structured enough that their SHAPE alone
+# identifies the scheme, with no risk of the false-positive failure a text match has (see the note
+# on SEC-01 in validation/rules.py: a wrong "already declared" match hides a genuinely missing
+# approval, which is worse than not matching at all). Deliberately narrow — only formats verified
+# against a real record (norspin-drhp-test) rather than assumed from memory. PAN and the modern IEC
+# share exactly the same 10-character shape (AAAAA9999A); the schema's own `category` breaks that
+# tie (PAN -> "tax", IEC -> "business_specific").
+_PAN_RE = re.compile(r"^[A-Z]{5}\d{4}[A-Z]$")
+_TAN_RE = re.compile(r"^[A-Z]{4}\d{5}[A-Z]$")
+_GSTIN_RE = re.compile(r"^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$")
+_EPF_RE = re.compile(r"^[A-Z]{2}[A-Z]{3}\d{7,13}$")
+
+
+def classify_registration_number(number: str, category: str = "") -> str | None:
+    """Best-effort catalogue id for a held approval, from its registration number's own
+    shape rather than its free-text title (titles vary too much to match safely — "Goods
+    and Services Tax registration" shares no substring with the catalogue's "GST
+    registration"). Returns None rather than a low-confidence guess: a missed match is
+    recoverable by the promoter tagging the record explicitly; a wrong one is not."""
+    n = re.sub(r"\s+", "", (number or "").strip().upper())
+    if not n:
+        return None
+    if _GSTIN_RE.match(n):
+        return "gst"
+    if _TAN_RE.match(n):
+        return "tan"
+    if _PAN_RE.match(n):
+        return "iec" if category == "business_specific" else "pan"
+    if _EPF_RE.match(n):
+        return "epf"
+    return None
+
+
+def declared_approval_ids(iss: Issuer) -> set[str]:
+    """Catalogue ids the issuer's own legal.governmentApprovals array already covers: an
+    explicit `id` where the record carries one (the schema allows but does not yet require
+    it), else a number-format match. Shared by `to_dict` (the /api/sectors view) and SEC-01
+    so the two cannot silently disagree about what counts as declared."""
+    out: set[str] = set()
+    for a in ((iss.d.get("legal") or {}).get("governmentApprovals") or []):
+        if not isinstance(a, dict):
+            continue
+        explicit = str(a.get("id") or "").strip().lower()
+        if explicit:
+            out.add(explicit)
+            continue
+        guessed = classify_registration_number(str(a.get("registrationNumber") or ""),
+                                               str(a.get("category") or ""))
+        if guessed:
+            out.add(guessed)
+    return out
+
+
 def required_approvals(iss: Issuer) -> list[tuple[Sector | None, Approval]]:
     """Everything this issuer needs, universal baseline first, de-duplicated."""
     out: list[tuple[Sector | None, Approval]] = [(None, a) for a in UNIVERSAL]
@@ -778,12 +833,7 @@ def required_approvals(iss: Issuer) -> list[tuple[Sector | None, Approval]]:
 def to_dict(iss: Issuer) -> dict:
     detected = detect(iss)
     req = required_approvals(iss)
-    # legal.governmentApprovals is the schema field — entries carry no structured id (see the note
-    # in validation/rules.py's SEC-01), only a free-text title, so "declared" below only lights up
-    # for a record that happens to carry one anyway; it will not yet match Norspin-style records.
-    held = {str(a.get("id") or a.get("number") or "").lower()
-            for a in ((iss.d.get("legal") or {}).get("governmentApprovals") or [])
-            if isinstance(a, dict)}
+    held = declared_approval_ids(iss)
     return {
         "detected": [{"id": s.id, "label": s.label, "note": s.note,
                       "riskThemes": list(s.risk_themes), "metrics": list(s.metrics)}
