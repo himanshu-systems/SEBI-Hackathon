@@ -61,7 +61,7 @@ const GROUP_LABEL: Record<string, string> = {
 export default function DocumentsPage() {
   const [kinds, setKinds] = useState<ExtractorKind[]>([]);
   const [ev, setEv] = useState<EvidenceResult | null>(null);
-  const [issuerName, setIssuerName] = useState("");
+  const [issuerName, setIssuerName] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [kind, setKind] = useState("");
   const [versions, setVersionsRaw] = useState<Version[]>([]);
@@ -168,7 +168,7 @@ export default function DocumentsPage() {
   return (
     <AppShell
       current="/documents" mainId="documents-main"
-      crumb={<><b>{issuerName || "Loading…"}</b>{ev && ` · ${ev.summary.received}/${ev.summary.dueNow} evidence in`}</>}
+      crumb={<><b>{issuerName === null ? "Loading…" : (issuerName || "Unnamed issuer")}</b>{ev && ` · ${ev.summary.received}/${ev.summary.dueNow} evidence in`}</>}
       badge={versions.length > 0
         ? <Badge tone="accent" dot>{versions.length} uploaded this session</Badge>
         : undefined}>

@@ -56,7 +56,7 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 
 export default function AssetsPage() {
   const [res, setRes] = useState<AssetResult | null>(null);
-  const [issuerName, setIssuerName] = useState("");
+  const [issuerName, setIssuerName] = useState<string | null>(null);
   const [err, setErr] = useState("");
   /* Filenames attached per slot — never the file bytes themselves, only the name, so
      this is cheap to keep in localStorage. Persists under ASSETS_ATTACHED_KEY (see
@@ -135,7 +135,7 @@ export default function AssetsPage() {
   return (
     <AppShell
       current="/assets" mainId="assets-main"
-      crumb={<><b>{issuerName || "Loading…"}</b>{s && ` · ${s.applicable} image slots`}</>}
+      crumb={<><b>{issuerName === null ? "Loading\u2026" : (issuerName || "Unnamed issuer")}</b>{s && ` \u00b7 ${s.applicable} image slots`}</>}
       badge={s && (s.requiredMissing > 0
         ? <Badge tone="needs" dot>{s.requiredMissing} required missing</Badge>
         : <Badge tone="green" dot>all required in hand</Badge>)}>

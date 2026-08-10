@@ -35,7 +35,7 @@ export default function Dashboard() {
   const [val, setVal] = useState<ValidationResult | null>(null);
   const [work, setWork] = useState<WorklistResult | null>(null);
   const [ev, setEv] = useState<EvidenceResult | null>(null);
-  const [issuerName, setIssuerName] = useState("");
+  const [issuerName, setIssuerName] = useState<string | null>(null);
   const [fromDraft, setFromDraft] = useState(false);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Severity | "ALL">("ALL");
@@ -122,7 +122,7 @@ export default function Dashboard() {
   return (
     <AppShell
       current="/dashboard" mainId="dash-main" openTasks={work?.summary.total}
-      crumb={<><b>{issuerName || "Loading…"}</b>{issuerName && (fromDraft ? " · from the studio" : " · demo issuer")}</>}
+      crumb={<><b>{issuerName === null ? "Loading…" : (issuerName || "Unnamed issuer")}</b>{issuerName && (fromDraft ? " · from the studio" : " · demo issuer")}</>}
       badge={ai && <Badge tone={ai.live ? "green" : "amber"} dot>
         {ai.live ? ai.provider : "AI offline"}
       </Badge>}

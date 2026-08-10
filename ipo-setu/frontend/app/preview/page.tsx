@@ -48,7 +48,7 @@ const countBlanks = (b: PreviewBlock): number => {
 export default function PreviewPage() {
   const [doc, setDoc] = useState<PreviewResult | null>(null);
   const [val, setVal] = useState<ValidationResult | null>(null);
-  const [issuerName, setIssuerName] = useState("");
+  const [issuerName, setIssuerName] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [active, setActive] = useState(0);        // index into the outline
   const [busy, setBusy] = useState(false);
@@ -147,7 +147,7 @@ export default function PreviewPage() {
   return (
     <AppShell
       current="/preview" mainId="preview-main"
-      crumb={<><b>{issuerName || "Loading…"}</b>{doc && ` · ${doc.chapters.filter(c => c.level === 1).length} chapters`}</>}
+      crumb={<><b>{issuerName === null ? "Loading…" : (issuerName || "Unnamed issuer")}</b>{doc && ` · ${doc.chapters.filter(c => c.level === 1).length} chapters`}</>}
       badge={doc && (totalBlanks > 0
         ? <Badge tone="needs" dot>{totalBlanks} unfilled</Badge>
         : <Badge tone="green" dot>nothing unfilled</Badge>)}>

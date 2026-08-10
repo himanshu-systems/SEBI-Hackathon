@@ -42,7 +42,7 @@ const OVERSCAN = 6;
 
 export default function FindingsPage() {
   const [val, setVal] = useState<ValidationResult | null>(null);
-  const [issuerName, setIssuerName] = useState("");
+  const [issuerName, setIssuerName] = useState<string | null>(null);
   const [err, setErr] = useState("");
 
   const [q, setQ] = useState("");
@@ -152,7 +152,7 @@ export default function FindingsPage() {
   return (
     <AppShell
       current="/findings" mainId="findings-main"
-      crumb={<><b>{issuerName || "Loading…"}</b>{val && ` · ${val.summary.total} checks`}</>}
+      crumb={<><b>{issuerName === null ? "Loading…" : (issuerName || "Unnamed issuer")}</b>{val && ` · ${val.summary.total} checks`}</>}
       badge={val && <Badge tone={val.summary.counts.RED ? "red" : "green"} dot>
         {val.summary.counts.RED ? `${val.summary.counts.RED} blocking` : "no blockers"}
       </Badge>}>
