@@ -11,6 +11,7 @@ import { AppShell } from "@/components/AppShell";
 import { humanisePath, UNSOURCED_HINT } from "@/lib/humanise";
 import { FirstRun, Term, ReplayExplainers } from "@/components/Explain";
 import { Working, STAGES } from "@/components/Loading";
+import { GroupedSelect } from "@/components/ui";
 
 const SEV_COLOR: Record<Severity, string> = {
   RED: "var(--red)", NEEDS_INPUT: "var(--needs)", AMBER: "var(--amber)",
@@ -389,13 +390,13 @@ function IssuerStep({ issuer, setIssuer, guard, onNext }: any) {
             <button className="btn" disabled={!!loading} onClick={startBlank}>
               {loading === "blank" ? "Starting…" : "Start a new company"}</button>
             <button className="btn ghost" disabled={!!loading} onClick={load}>
-              {loading === "demo" ? "Loading…" : "Load demo issuer (Meridian Precision Components)"}</button>
+              {loading === "demo" ? "Loading…" : "Load demo issuer (Norspin International)"}</button>
           </div>
           <div className="note">
             Starting new gives you an empty issuer: nothing is asserted about your company, every
             disclosure renders as <code>[●]</code>, and the diligence dashboard lists exactly what is
-            still needed. The demo is a fictional issuer for exploring the output — anything you do
-            not edit stays Meridian&apos;s.
+            still needed. The demo is a real BSE SME issuer for exploring the output — anything you do
+            not edit stays Norspin&apos;s.
           </div>
         </>
       ) : (
@@ -1277,6 +1278,48 @@ function FinancialsStep({ issuer, setIssuer, guard, ai, onNext }: any) {
    the promoter that register — what they already hold, what a professional must sign,
    and which chapter each item supports — so the missing evidence is visible as work,
    not discovered as an exchange observation.                                        */
+// Extractor group -> what a promoter reads on this page, not the internal key.
+const DOC_GROUP_LABEL: Record<string, string> = {
+  financials: "Financials", identity: "Company identity", capitalStructure: "Capital structure",
+  people: "People", objects: "Objects of the issue", legal: "Legal & regulatory",
+};
+
+/* Shared by the per-evidence-item uploader (ingest, below) and the generic "read this
+   as" uploader (GenericUpload): reads a fragment onto issuer[group], recording where
+   each merged key came from. Pulled out because two upload paths need to apply the
+   same fragment the same way, and drifting the merge logic between them would let one
+   silently miss a field the other keeps. */
+function mergeExtractionFragment(issuer: any, group: string, frag: ExtractionFragment,
+                                 documentRef: string): { next: any; merged: string[] } {
+  const next = structuredClone(issuer);
+  next[group] = next[group] || {};
+  next.meta = next.meta || {}; next.meta.fieldProvenance = next.meta.fieldProvenance || {};
+  const skip = new Set(["kind", "group", "provenance", "checks"]);
+  const merged: string[] = [];
+  for (const [key, val] of Object.entries(frag)) {
+    if (skip.has(key) || val === null || val === undefined) continue;
+    next[group][key] = val;
+    next.meta.fieldProvenance[`${group}.${key}`] = {
+      source: "upload", documentRef, approvedAt: new Date().toISOString(),
+    };
+    merged.push(key);
+  }
+  return { next, merged };
+}
+
+function extractionNote(fileName: string, group: string, merged: string[], frag: ExtractionFragment): string {
+  const bad = (frag.checks || []).filter((c) => !c.ok);
+  const eb = frag.provenance.extractedBy;
+  const providerNote = eb.degradedFrom
+    ? ` ⚠ ${eb.degradedFrom} failed on this call (${eb.degradedReason ?? "no reason given"}) — these`
+      + " are mock values, not read from your file."
+    : ` Extracted by ${eb.provider}` + (eb.live ? "." : " (mock — no API key set).");
+  return `Read ${fileName} → ${group}: ${merged.join(", ") || "nothing extracted"}. `
+    + (bad.length ? `${bad.length} check(s) need attention: ${bad.map((c) => c.check).join("; ")}.`
+                  : `${(frag.checks || []).length} check(s) passed.`)
+    + providerNote;
+}
+
 function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
   const [res, setRes] = useState<EvidenceResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1291,7 +1334,11 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
   useEffect(() => { if (issuer && !res) load(); /* eslint-disable-next-line */ }, []);
   useEffect(() => { api.extractKinds().then((r) => setKinds(r.kinds)).catch(() => setKinds([])); }, []);
 
-  // evidence id -> the extractor that reads that document
+  // evidence id -> the extractor that reads that document. Two kinds (currently
+  // "people" and "objects") share one evidenceId ("doc.board-resolution" — both are
+  // plausibly the same board resolution), so this can only ever surface ONE of them
+  // per evidence row; whichever kind is not picked stays reachable only through the
+  // generic uploader below, which selects by kind, not by evidence row.
   const extractorFor = (id: string) => kinds.find((k) => k.evidenceId === id);
 
   /* Upload a source document, read it, merge what it yields into the model, and mark the
@@ -1303,19 +1350,7 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
     setBusy(true); setNote("");
     try {
       const frag: ExtractionFragment = await api.extract(k.kind, { pdfBase64: await fileToBase64(file) });
-      const next = structuredClone(issuer);
-      next[k.group] = next[k.group] || {};
-      next.meta = next.meta || {}; next.meta.fieldProvenance = next.meta.fieldProvenance || {};
-      const skip = new Set(["kind", "group", "provenance", "checks"]);
-      const merged: string[] = [];
-      for (const [key, val] of Object.entries(frag)) {
-        if (skip.has(key) || val === null || val === undefined) continue;
-        next[k.group][key] = val;
-        next.meta.fieldProvenance[`${k.group}.${key}`] = {
-          source: "upload", documentRef: item.id, approvedAt: new Date().toISOString(),
-        };
-        merged.push(key);
-      }
+      const { next, merged } = mergeExtractionFragment(issuer, k.group, frag, item.id);
       const bucket = item.kind + "s";
       next.evidence = next.evidence || {}; next.evidence[bucket] = next.evidence[bucket] || [];
       const arr = next.evidence[bucket];
@@ -1324,16 +1359,24 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
       if (i === -1) arr.push(rec); else arr[i] = { ...arr[i], ...rec };
       setIssuer(next);
       setRes(await api.evidence(next));
-      const bad = (frag.checks || []).filter((c) => !c.ok);
-      const eb = frag.provenance.extractedBy;
-      const providerNote = eb.degradedFrom
-        ? ` ⚠ ${eb.degradedFrom} failed on this call (${eb.degradedReason ?? "no reason given"}) — these`
-          + " are mock values, not read from your file."
-        : ` Extracted by ${eb.provider}` + (eb.live ? "." : " (mock — no API key set).");
-      setNote(`Read ${file.name} → ${k.group}: ${merged.join(", ") || "nothing extracted"}. `
-        + (bad.length ? `${bad.length} check(s) need attention: ${bad.map((c) => c.check).join("; ")}.`
-                      : `${(frag.checks || []).length} check(s) passed.`)
-        + providerNote);
+      setNote(extractionNote(file.name, k.group, merged, frag));
+    } finally { setBusy(false); }
+  });
+
+  /* Any of the 6 extractable kinds, chosen explicitly rather than found via an evidence
+     row — the path for "objects" and "legal", which have no evidence item they win
+     (see extractorFor's note above). Does not touch evidence status: there is no single
+     catalogue item that unambiguously corresponds to what was uploaded, and guessing
+     one would mark something "received" that nobody actually confirmed. */
+  const ingestAs = (kind: string, file: File) => guard(async () => {
+    const k = kinds.find((x) => x.kind === kind);
+    if (!k) return;
+    setBusy(true); setNote("");
+    try {
+      const frag: ExtractionFragment = await api.extract(k.kind, { pdfBase64: await fileToBase64(file) });
+      const { next, merged } = mergeExtractionFragment(issuer, k.group, frag, `upload:${kind}`);
+      setIssuer(next);
+      setNote(extractionNote(file.name, k.group, merged, frag));
     } finally { setBusy(false); }
   });
 
@@ -1385,6 +1428,8 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
         </>
       )}
 
+      {kinds.length > 0 && <GenericUpload kinds={kinds} busy={busy} onUpload={ingestAs} />}
+
       {(["document", "certificate", "consent", "agreement"] as EvidenceKind[]).map((kind) => {
         const group = shown.filter((i) => i.kind === kind);
         if (!group.length) return null;
@@ -1406,6 +1451,48 @@ function DocumentsStep({ issuer, setIssuer, guard, onNext }: any) {
 
       <div className="btnrow"><span className="spacer" />
         <button className="btn" onClick={onNext}>Continue to diligence →</button></div>
+    </div>
+  );
+}
+
+/* A second way in, beside the per-evidence-item uploads above: pick what a document IS,
+   rather than hoping it lines up with one particular evidence row. Exists because two
+   extractor kinds ("people", "objects") currently share one evidence row's id — only one
+   of them can ever be the row's "readable" upload target — so without this, the other has
+   no upload path in the studio at all. Kept available for every kind, not just the
+   colliding ones, since picking explicitly is never wrong, only sometimes redundant. */
+function GenericUpload({ kinds, busy, onUpload }: {
+  kinds: ExtractorKind[]; busy: boolean; onUpload: (kind: string, file: File) => void;
+}) {
+  const [kind, setKind] = useState(kinds[0]?.kind ?? "");
+  const groups = Object.entries(
+    kinds.reduce<Record<string, ExtractorKind[]>>((acc, k) => {
+      (acc[k.group] ??= []).push(k); return acc;
+    }, {})
+  ).map(([group, list]) => ({
+    label: DOC_GROUP_LABEL[group] ?? group,
+    options: list.map((k) => ({ value: k.kind, label: k.label })),
+  }));
+  return (
+    <div className="subcard">
+      <div className="catrow">Or: upload any source document and tell us what it is</div>
+      <div className="note" style={{ marginTop: 0 }}>
+        For a document that does not match one specific evidence item below — a board
+        resolution covering objects of the issue, say — pick what it is and drop it here.
+      </div>
+      <div className="btnrow">
+        <GroupedSelect id="doc-generic-kind" ariaLabel="Read this as" value={kind}
+          onChange={setKind} groups={groups} />
+        <label className="btn ghost tiny filelabel">
+          {busy ? "Reading…" : "⬆ Upload"}
+          <input type="file" accept="application/pdf" style={{ display: "none" }} disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f && kind) onUpload(kind, f);
+              e.target.value = "";
+            }} />
+        </label>
+      </div>
     </div>
   );
 }

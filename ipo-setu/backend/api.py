@@ -15,7 +15,7 @@ import traceback
 from pathlib import Path
 
 def _load_env():
-    for p in [Path(__file__).parents[1] / ".env", Path(__file__).parent / ".env"]:
+    for p in [Path(__file__).parents[2] / ".env", Path(__file__).parents[1] / ".env", Path(__file__).parent / ".env"]:
         if p.is_file():
             for line in p.read_text(encoding="utf-8").splitlines():
                 line = line.strip()
@@ -114,7 +114,7 @@ def get_schema():
 
 @app.get("/api/demo")
 def get_demo():
-    return json.loads((DATA_DIR / "demo-meridian.json").read_text(encoding="utf-8"))
+    return json.loads((DATA_DIR / "demo-norspin.json").read_text(encoding="utf-8"))
 
 
 @app.post("/api/evidence")

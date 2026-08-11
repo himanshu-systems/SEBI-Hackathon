@@ -791,7 +791,8 @@
     "rangeLow": 10.0,
     "rangeHigh": 130.0
    }
-  }
+  },
+  "pledgedShares": []
  },
  "people": {
   "promoters": [
