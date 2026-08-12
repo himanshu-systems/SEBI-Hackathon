@@ -13,6 +13,7 @@ accelerates; it does not disintermediate.
 
 *Setu* (सेतु) means **bridge** — the bridge from an SME to a listed company.
 
+
 ---
 
 ## What it does
