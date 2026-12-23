@@ -1,0 +1,597 @@
+"""One interface over every kind of file an issuer hands over.
+
+``open_document(path)`` returns a ``Reader`` whose ``pages()`` yields one ``Page`` at a time, so
+a 2,000-page filing costs the memory of a single page. Each page says *how* it was read —
+text layer, OCR, spreadsheet rows — and anything that could not be read says why.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import zipfile
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Iterator
+
+from . import ocr
+from .pdftext import PdfError, PdfFile, PdfPage
+from .textnorm import clean, is_legacy_font, language, unreadable
+
+ROWS_PER_PAGE = 60
+CHARS_PER_PAGE = 3200
+MAX_UNZIPPED = 600 * 1024 * 1024        # a .docx/.xlsx that inflates past this is refused
+IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
+
+
+class UnreadableFile(ValueError):
+    """The file cannot be read at all. The message is for the person who uploaded it."""
+
+
+@dataclass
+class Block:
+    kind: str                   # heading | para | row
+    text: str
+    bold: bool = False
+
+
+@dataclass
+class Page:
+    number: int
+    label: str                  # "page 12", "Sheet1 rows 1-60"
+    blocks: list[Block] = field(default_factory=list)
+    method: str = "text"        # text | ocr | table | unread
+    language: str = "en"
+    confidence: float | None = None
+    problem: str | None = None  # why it is unread, or a warning worth showing
+
+    @property
+    def text(self) -> str:
+        return "\n".join(b.text for b in self.blocks)
+
+
+class Reader:
+    kind = "document"
+    count: int | None = None        # pages, when known in advance
+
+    def pages(self, start: int = 1) -> Iterator[Page]:
+        raise NotImplementedError
+
+    def close(self) -> None:
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def sniff(path: Path, name: str) -> str:
+    """The real type, from the bytes. An extension is a claim, not evidence."""
+    ext = Path(name).suffix.lower()
+    with open(path, "rb") as f:
+        head = f.read(4096)
+    if not head:
+        raise UnreadableFile("This file is empty.")
+    if b"%PDF-" in head[:1024]:
+        return "pdf"
+    if head.startswith(b"PK\x03\x04"):
+        try:
+            with zipfile.ZipFile(path) as z:
+                names = set(z.namelist())
+                if sum(i.file_size for i in z.infolist()) > MAX_UNZIPPED:
+                    raise UnreadableFile("This file expands to an unreasonable size and was refused.")
+        except zipfile.BadZipFile:
+            raise UnreadableFile("This Office file is damaged or only partly downloaded.") from None
+        if "word/document.xml" in names:
+            return "docx"
+        if "xl/workbook.xml" in names:
+            return "xlsx"
+        raise UnreadableFile("This archive is not a Word or Excel file. Upload the documents inside it separately.")
+    if head.startswith(b"\xd0\xcf\x11\xe0"):
+        raise UnreadableFile("This is an old-format Office file (.doc or .xls). Save it as .docx, .xlsx or PDF "
+                             "and upload it again.")
+    if head[:8] == b"\x89PNG\r\n\x1a\n" or head[:3] == b"\xff\xd8\xff" or head[:4] in (b"II*\x00", b"MM\x00*") \
+            or head[:2] == b"BM" or (head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
+        return "image"
+    if b"\x00" in head[:512] and not head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        raise UnreadableFile("This file type is not supported. Use PDF, Word, Excel, CSV, HTML, text or a photo.")
+    lower = head.lower()
+    if ext in (".html", ".htm") or b"<html" in lower or b"<!doctype html" in lower:
+        return "html"
+    if ext in (".csv", ".tsv"):
+        return "csv"
+    return "text"
+
+
+def open_document(path: str | Path, name: str | None = None, *, password: str | None = None,
+                  languages: list[str] | None = None) -> Reader:
+    path = Path(path)
+    kind = sniff(path, name or path.name)
+    if kind == "pdf":
+        try:
+            return PdfReader(path, password, languages)
+        except PdfError as e:
+            raise UnreadableFile(str(e)) from None
+    if kind == "docx":
+        return DocxReader(path)
+    if kind == "xlsx":
+        return XlsxReader(path)
+    if kind == "csv":
+        return CsvReader(path)
+    if kind == "html":
+        return HtmlReader(path)
+    if kind == "image":
+        return ImageReader(path, languages)
+    return TextReader(path)
+
+
+# ------------------------------------------------------------------ PDF
+
+class PdfReader(Reader):
+    kind = "pdf"
+
+    def __init__(self, path: Path, password: str | None = None, languages: list[str] | None = None):
+        self._pdf = PdfFile(path, password)
+        self.count = self._pdf.count
+        self._languages = languages
+        self._furniture = self._running_lines()
+
+    def close(self) -> None:
+        self._pdf.close()
+
+    def _running_lines(self) -> set[str]:
+        """Headers and footers: lines repeated at the edge of many pages. Digits are masked, so
+        a running page number does not make every footer look unique."""
+        if self.count < 6:
+            return set()
+        step = max(1, self.count // 24)
+        seen: dict[str, int] = {}
+        sampled = 0
+        for n in range(1, self.count + 1, step):
+            pg = self._pdf.page(n)
+            sampled += 1
+            edge = [l for l in pg.lines if l.y < pg.height * 0.09 or l.y > pg.height * 0.92]
+            for k in {_mask(l.text) for l in edge}:
+                seen[k] = seen.get(k, 0) + 1
+        return {k for k, c in seen.items() if k and c >= max(3, sampled * 0.4)}
+
+    def pages(self, start: int = 1) -> Iterator[Page]:
+        for n in range(start, self.count + 1):
+            yield self.page(n)
+
+    def page(self, n: int) -> Page:
+        pg = self._pdf.page(n)
+        page = Page(n, f"page {n}")
+        text = pg.text
+        why = None
+        if any(is_legacy_font(f) for f in pg.fonts):
+            why = "the page uses a pre-Unicode Indian font"
+        why = why or unreadable(text)
+        scanned = len(text.strip()) < 40 and pg.images
+        if not why and not scanned:
+            page.blocks = self._blocks(pg)
+            page.language = language(text)
+            if not page.blocks:
+                page.problem = "blank page"
+            return page
+        reason = why or "the page is a scanned image"
+        if not ocr.available():
+            page.method, page.problem = "unread", f"{reason}, and no OCR engine is installed"
+            return page
+        try:
+            got = ocr.read_image(self._pdf.render(n, 300 / 72 if pg.width < 900 else 2.0),
+                                 ocr.choose_languages(self._languages))
+        except Exception as e:
+            page.method, page.problem = "unread", f"{reason}, and OCR failed: {str(e)[:120]}"
+            return page
+        page.method, page.confidence = "ocr", round(got.confidence, 1)
+        page.blocks = [Block("para", l) for l in clean(got.text).split("\n") if l.strip()]
+        page.language = language(got.text)
+        if not page.blocks:
+            page.problem = f"{reason}, and OCR found no text on it"
+        elif got.confidence < 70:
+            page.problem = f"{reason}; read by OCR with low confidence ({got.confidence:.0f}%). Check it by eye."
+        return page
+
+    def _blocks(self, pg: PdfPage) -> list[Block]:
+        sizes: dict[float, int] = {}
+        for l in pg.lines:
+            sizes[round(l.size)] = sizes.get(round(l.size), 0) + len(l.text)
+        body = max(sizes, key=sizes.get) if sizes else 10
+        spacing = sorted(b.y - a.y for a, b in zip(pg.lines, pg.lines[1:]))
+        normal = spacing[len(spacing) // 2] if spacing else 12
+        out: list[Block] = []
+        prev = None
+        for l in pg.lines:
+            t = clean(l.text)
+            edge = l.y < pg.height * 0.09 or l.y > pg.height * 0.92
+            if not t or t in ("st", "nd", "rd", "th") or (edge and (_mask(t) in self._furniture or t.isdigit())):
+                continue
+            if len(l.cells) >= 2 or _column_heads(t):
+                out.append(Block("row", t, l.bold))
+            elif _is_heading(t, l.bold, l.size, body):
+                if out and out[-1].kind == "heading" and prev and l.y - prev.y < 1.6 * normal \
+                        and len(out[-1].text) + len(t) < 420 and not _ITEM.match(t):
+                    out[-1].text += " " + t
+                else:
+                    out.append(Block("heading", t, True))
+            elif out and out[-1].kind == "para" and prev is not None and _continues(out[-1].text, t, l, prev, normal):
+                out[-1].text += ("" if out[-1].text.endswith("-") else " ") + t
+            else:
+                out.append(Block("para", t, l.bold))
+            prev = l
+        return out
+
+
+def _mask(t: str) -> str:
+    return re.sub(r"\d+", "#", t.strip().lower())
+
+
+def _column_heads(t: str) -> bool:
+    """"For FY ended on For FY ended on" is a row of column headings printed too close together
+    to show as separate cells, not a section heading."""
+    w = t.lower().split()
+    return 6 <= len(w) <= 40 and len(set(w)) / len(w) < 0.62
+
+
+_ITEM = re.compile(r"^(?:\(?(?:\d{1,3}|[a-z]{1,2}|[ivx]{1,5}|[A-Z])[.)]\s|[•●▪➢✓]|Provided\b|Explanation\b)")
+_ENDS = tuple(".:;?!।")
+
+
+def _continues(before: str, t: str, line, prev, normal: float) -> bool:
+    if _ITEM.match(t) or line.bold != prev.bold:
+        return False
+    if line.y - prev.y > 1.55 * normal:
+        return False
+    return not before.endswith(_ENDS) or line.x0 <= prev.x0 + 1 and prev.x1 > line.x0 + 200 and t[:1].islower()
+
+
+def _is_heading(t: str, bold: bool, size: float, body: float) -> bool:
+    if len(t) > 140 or len(t) < 3 or t[-1] in ",;" or not any(c.isalpha() for c in t):
+        return False
+    letters = [c for c in t if c.isalpha()]
+    latin = [c for c in letters if c.isascii()]
+    caps = len(latin) > 3 and sum(c.isupper() for c in latin) / len(letters) > 0.85
+    if size >= body + 1.5 and len(t) < 110:
+        return True
+    if bold and not t.endswith(".") and len(t) < 110:
+        return True
+    return caps and len(t) > 6 and not t.endswith(".") and len(t) < 110
+
+
+# ------------------------------------------------------------------ Word
+
+class DocxReader(Reader):
+    kind = "docx"
+
+    def __init__(self, path: Path):
+        import docx
+        try:
+            self._doc = docx.Document(str(path))
+        except Exception:
+            raise UnreadableFile("This Word file could not be opened. It may be damaged or encrypted.") from None
+
+    def pages(self, start: int = 1) -> Iterator[Page]:
+        """Word files store no page numbers, only the breaks Word last rendered. Those are used
+        when present; otherwise pages are cut by length and labelled as parts."""
+        from docx.oxml.ns import qn
+        from docx.table import Table
+        from docx.text.paragraph import Paragraph
+        body = self._doc.element.body
+        rendered = bool(body.findall(".//" + qn("w:lastRenderedPageBreak")))
+        word = "page" if rendered else "part"
+        n, page, size = 1, Page(1, f"{word} 1"), 0
+        for child in body.iterchildren():
+            if child.tag == qn("w:p"):
+                p = Paragraph(child, self._doc)
+                breaks = len(child.findall(".//" + qn("w:lastRenderedPageBreak"))) if rendered else \
+                    int(any(b.get(qn("w:type")) == "page" for b in child.findall(".//" + qn("w:br"))))
+                t = clean(p.text)
+                if (breaks or (not rendered and size > CHARS_PER_PAGE)) and page.blocks:
+                    if n >= start:
+                        yield _finish(page)
+                    n += max(1, breaks)
+                    page, size = Page(n, f"{word} {n}"), 0
+                if t:
+                    style = (p.style.name or "").lower() if p.style is not None else ""
+                    bold = bool(p.runs) and all(r.bold for r in p.runs if r.text.strip())
+                    head = style.startswith(("heading", "title")) or _is_heading(t, bold, 0, 0) and bold
+                    page.blocks.append(Block("heading" if head else "para", t, bold))
+                    size += len(t)
+            elif child.tag == qn("w:tbl"):
+                for cells in _table_rows(Table(child, self._doc)):
+                    page.blocks.append(Block("row", " | ".join(cells)))
+                    size += sum(map(len, cells))
+                    if not rendered and size > 2 * CHARS_PER_PAGE:
+                        if n >= start:
+                            yield _finish(page)
+                        n += 1
+                        page, size = Page(n, f"{word} {n}"), 0
+        if page.blocks and n >= start:
+            yield _finish(page)
+
+
+def _table_rows(table) -> Iterator[list[str]]:
+    for row in table.rows:
+        cells, last = [], None
+        for c in row.cells:                 # merged cells repeat the same element
+            if c._tc is last:
+                continue
+            last = c._tc
+            cells.append(clean(c.text).replace("\n", " "))
+        if any(cells):
+            yield cells
+
+
+def _finish(page: Page) -> Page:
+    page.language = language(page.text)
+    return page
+
+
+# ------------------------------------------------------------------ spreadsheets
+
+class _RowReader(Reader):
+    def _paged(self, sheet: str, rows, start: int, n0: int = 1) -> Iterator[Page]:
+        """Rows in blocks of ROWS_PER_PAGE. The header row is repeated on each block so a row
+        read on its own still says what its columns are."""
+        header: list[str] | None = None
+        page: Page | None = None
+        n, first = n0, 0
+        for i, row in enumerate(rows, 1):
+            cells = [_cell(v) for v in row]
+            while cells and not cells[-1]:
+                cells.pop()
+            if not any(cells):
+                continue
+            if header is None and sum(bool(c) for c in cells) >= 2 and not any(_numeric(c) for c in cells):
+                header = cells
+            if page is None:
+                first = i
+                page = Page(n, "", method="table")
+                if header and cells is not header:
+                    page.blocks.append(Block("row", " | ".join(header), True))
+            page.blocks.append(Block("row", " | ".join(cells), cells is header))
+            if len(page.blocks) >= ROWS_PER_PAGE:
+                page.label = f"{sheet} rows {first}-{i}"
+                if n >= start:
+                    yield _finish(page)
+                page, n = None, n + 1
+            last = i
+        if page is not None:
+            page.label = f"{sheet} rows {first}-{last}"
+            if n >= start:
+                yield _finish(page)
+            n += 1
+        self._next = n
+
+
+class XlsxReader(_RowReader):
+    kind = "xlsx"
+
+    def __init__(self, path: Path):
+        import openpyxl
+        try:
+            self._wb = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
+        except Exception:
+            raise UnreadableFile("This Excel file could not be opened. It may be damaged or password-protected.") \
+                from None
+
+    def close(self) -> None:
+        self._wb.close()
+
+    def sheets(self):
+        for ws in self._wb.worksheets:
+            yield ws.title, ws.iter_rows(values_only=True)
+
+    def pages(self, start: int = 1) -> Iterator[Page]:
+        n = 1
+        for title, rows in self.sheets():
+            self._next = n
+            yield from self._paged(title, rows, start, n)
+            n = self._next
+
+
+class CsvReader(_RowReader):
+    kind = "csv"
+
+    def __init__(self, path: Path):
+        self._path = path
+        self._encoding = detect_encoding(path)
+
+    def sheets(self):
+        with open(self._path, encoding=self._encoding, errors="replace", newline="") as f:
+            sample = f.read(8192)
+            f.seek(0)
+            try:
+                dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+            except csv.Error:
+                dialect = csv.excel
+            yield "rows", csv.reader(f, dialect)
+
+    def pages(self, start: int = 1) -> Iterator[Page]:
+        for title, rows in self.sheets():
+            for pg in self._paged("", rows, start):
+                pg.label = pg.label.strip()
+                yield pg
+
+
+def _cell(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "Yes" if v else "No"
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else f"{v:.10g}"
+    if hasattr(v, "strftime"):
+        return v.strftime("%d %b %Y") if getattr(v, "hour", 0) == 0 else v.strftime("%d %b %Y %H:%M")
+    return clean(str(v)).replace("\n", " ").replace(" | ", " / ")
+
+
+def _numeric(c: str) -> bool:
+    return bool(re.fullmatch(r"[₹(\-]?\s*[\d,]+(?:\.\d+)?%?\)?", c.strip()))
+
+
+# ------------------------------------------------------------------ text, HTML, images
+
+def detect_encoding(path: Path) -> str:
+    """UTF-8 first: it is almost impossible for another encoding to be valid UTF-8 by accident."""
+    with open(path, "rb") as f:
+        raw = f.read(1 << 20)
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return "utf-8-sig"
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"
+    try:
+        raw.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError as e:
+        if e.start >= len(raw) - 4:         # only the cut at 1 MiB split a character
+            return "utf-8"
+    return "cp1252"
+
+
+class TextReader(Reader):
+    kind = "text"
+
+    def __init__(self, path: Path):
+        self._path = path
+        self._encoding = detect_encoding(path)
+
+    def _paragraphs(self) -> Iterator[Block]:
+        with open(self._path, encoding=self._encoding, errors="replace") as f:
+            buf: list[str] = []
+            for line in f:
+                t = clean(line)
+                head = re.match(r"^#{1,6}\s+(.*)$", t)
+                if head or not t or t.startswith("|") or _ITEM.match(t) or t.startswith(("- ", "* ")):
+                    if buf:
+                        yield Block("para", " ".join(buf))
+                        buf = []
+                    if head:
+                        yield Block("heading", head.group(1).strip(" #*"), True)
+                    elif t.startswith("|"):
+                        cells = [c.strip(" *`") for c in t.strip("|").split("|")]
+                        if not all(set(c) <= set("-: ") for c in cells):
+                            yield Block("row", " | ".join(cells))
+                    elif t:
+                        buf = [t]
+                    continue
+                buf.append(t)
+                if sum(map(len, buf)) > 2400:
+                    yield Block("para", " ".join(buf))
+                    buf = []
+            if buf:
+                yield Block("para", " ".join(buf))
+
+    def pages(self, start: int = 1) -> Iterator[Page]:
+        n, page, size = 1, Page(1, "part 1"), 0
+        for b in self._paragraphs():
+            if size and size + len(b.text) > CHARS_PER_PAGE:
+                if n >= start:
+                    yield _finish(page)
+                n += 1
+                page, size = Page(n, f"part {n}"), 0
+            page.blocks.append(b)
+            size += len(b.text)
+        if page.blocks and n >= start:
+            yield _finish(page)
+
+
+class HtmlReader(TextReader):
+    kind = "html"
+
+    def _paragraphs(self) -> Iterator[Block]:
+        p = _Html()
+        with open(self._path, encoding=self._encoding, errors="replace") as f:
+            for chunk in iter(lambda: f.read(65536), ""):
+                p.feed(chunk)
+        p.flush()
+        yield from p.blocks
+
+
+class _Html(HTMLParser):
+    SKIP = {"script", "style", "noscript", "nav", "svg", "head"}
+    BREAK = {"p", "div", "br", "li", "section", "article", "table", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocks: list[Block] = []
+        self._buf: list[str] = []
+        self._cells: list[str] | None = None
+        self._skip = 0
+        self._head = False
+
+    def flush(self) -> None:
+        t = clean("".join(self._buf)).replace("\n", " ").strip()
+        self._buf = []
+        if t:
+            self.blocks.append(Block("heading" if self._head else "para", t, self._head))
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self._skip += 1
+        elif tag == "tr":
+            self.flush()
+            self._cells = []
+        elif tag in ("td", "th") and self._cells is not None:
+            self._buf = []
+        elif tag in self.BREAK and self._cells is None:
+            self.flush()
+            self._head = tag[0] == "h" and tag[1:].isdigit()
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP:
+            self._skip = max(0, self._skip - 1)
+        elif tag in ("td", "th") and self._cells is not None:
+            self._cells.append(clean("".join(self._buf)).replace("\n", " "))
+            self._buf = []
+        elif tag == "tr" and self._cells is not None:
+            if any(self._cells):
+                self.blocks.append(Block("row", " | ".join(self._cells)))
+            self._cells = None
+        elif tag in self.BREAK and self._cells is None:
+            self.flush()
+            self._head = False
+
+    def handle_data(self, data):
+        if not self._skip:
+            self._buf.append(data)
+
+
+class ImageReader(Reader):
+    kind = "image"
+    count = 1
+
+    def __init__(self, path: Path, languages: list[str] | None = None):
+        self._path, self._languages = path, languages
+
+    def pages(self, start: int = 1) -> Iterator[Page]:
+        from PIL import Image, ImageOps
+        page = Page(1, "photo", method="ocr")
+        if not ocr.available():
+            page.method, page.problem = "unread", "this is a photo, and no OCR engine is installed"
+            yield page
+            return
+        Image.MAX_IMAGE_PIXELS = 120_000_000
+        try:
+            with Image.open(self._path) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")     # phones store rotation as metadata
+                if max(im.size) < 1500:
+                    k = 1500 / max(im.size)
+                    im = im.resize((int(im.width * k), int(im.height * k)))
+                got = ocr.read_image(im, ocr.choose_languages(self._languages))
+        except Exception as e:
+            page.method, page.problem = "unread", f"the photo could not be read: {str(e)[:120]}"
+            yield page
+            return
+        page.confidence = round(got.confidence, 1)
+        page.blocks = [Block("para", l) for l in clean(got.text).split("\n") if l.strip()]
+        page.language = language(got.text)
+        if not page.blocks:
+            page.problem = "OCR found no text in this photo"
+        elif got.confidence < 70:
+            page.problem = f"read by OCR with low confidence ({got.confidence:.0f}%). Check it by eye."
+        yield page

@@ -1,0 +1,65 @@
+{"lang": "en", "q": "What is the maximum post-issue paid-up capital for an SME IPO?", "expect": ["Reg 229(1)", "Reg 229(2)"]}
+{"lang": "en", "q": "minimum operating profit needed to file an SME IPO", "expect": ["Reg 229(6)"]}
+{"lang": "en", "q": "Can IPO money be used to repay a loan from the promoter?", "expect": ["Reg 230(1)(h)"]}
+{"lang": "en", "q": "limit on general corporate purposes", "expect": ["Reg 230(2)", "Reg 230(3)"]}
+{"lang": "en", "q": "how much of their holding can existing shareholders sell in the offer for sale", "expect": ["Reg 230(1)(f)", "Reg 230(1)(g)"]}
+{"lang": "en", "q": "how long are promoter shares locked in", "expect": ["Reg 238"]}
+{"lang": "en", "q": "lock-in for pre-issue shareholders who are not promoters", "expect": ["Reg 239"]}
+{"lang": "en", "q": "minimum promoters' contribution percentage", "expect": ["Reg 236"]}
+{"lang": "en", "q": "is underwriting compulsory and how much must the lead manager underwrite", "expect": ["Reg 260(1)", "Reg 260(2)"]}
+{"lang": "en", "q": "how long must market making continue after listing", "expect": ["Reg 261(1)"]}
+{"lang": "en", "q": "when do we need a monitoring agency", "expect": ["Reg 262(1)"]}
+{"lang": "en", "q": "auditor certificate for use of working capital funds", "expect": ["Reg 262(6)", "Reg 262(5)"]}
+{"lang": "en", "q": "minimum number of allottees", "expect": ["Reg 268(1)"]}
+{"lang": "en", "q": "minimum application size for investors", "expect": ["Reg 267(2)"]}
+{"lang": "en", "q": "how many days must the draft be open for public comments", "expect": ["Reg 247(1)"]}
+{"lang": "en", "q": "which newspapers must carry the announcement after filing the draft", "expect": ["Reg 247(2)"]}
+{"lang": "en", "q": "price band cap compared to floor price", "expect": ["Reg 250(2)"]}
+{"lang": "en", "q": "how many days can the issue stay open for subscription", "expect": ["Reg 266(1)"]}
+{"lang": "en", "q": "must directors' and employees' shares be in demat form before filing", "expect": ["Reg 230(1)(d)"]}
+{"lang": "en", "q": "company converted from a partnership firm: how long before it can do an IPO", "expect": ["Reg 229(4)"]}
+{"lang": "en", "q": "change of promoters before the IPO, waiting period", "expect": ["Reg 229(5)"]}
+{"lang": "en", "q": "who can be appointed as compliance officer", "expect": ["Reg 244(8)"]}
+{"lang": "en", "q": "can a company with a debarred director do an IPO", "expect": ["Reg 228"]}
+{"lang": "en", "q": "site visit report by the merchant banker", "expect": ["Reg 246(3)", "Reg 245(2)"]}
+{"lang": "en", "q": "provident fund and ESI disclosure in the offer document", "expect": ["Reg 245(2)"]}
+{"lang": "en", "q": "how old can the financial statements be when the issue opens", "expect": ["Reg 245(5)"]}
+{"lang": "en", "q": "interest payable if refund to applicants is delayed", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"lang": "en", "q": "reservation for employees in the issue", "expect": ["Reg 254"]}
+{"lang": "en", "q": "allocation between QIBs, non-institutional and individual investors", "expect": ["Reg 253(1)"]}
+{"lang": "en", "q": "moving from the SME exchange to the main board", "expect": ["Reg 277", "Reg 280(2)"]}
+{"lang": "en", "q": "bank finance must be tied up for 75% of the project", "expect": ["Reg 230(1)(e)"]}
+{"lang": "en", "q": "Regulation 230(2)", "expect": ["Reg 230(2)"]}
+{"lang": "en", "q": "what does reg 262(6) say", "expect": ["Reg 262(6)"]}
+{"lang": "en", "q": "due diligence certificate format Form A", "expect": ["Schedule V, Form A"]}
+{"lang": "en", "q": "minimum percentage of shares that must be offered to the public", "expect": ["Rule 19(2)", "Rule 19", "Reg 252"]}
+{"lang": "en", "q": "What did the SEBI board decide in December 2026 about SME IPO eligibility?", "expect": ["src:sebi-board-2026-12-22"]}
+{"lang": "en", "q": "is compulsory market making being removed", "expect": ["src:sebi-board-2026-12-22", "src:cp-sme-2026-10"]}
+{"lang": "en", "q": "transition period to choose between the existing and revised framework", "expect": ["src:sebi-board-2026-12-22", "src:cp-sme-2026-10"]}
+{"lang": "hi", "q": "एसएमई आईपीओ के लिए न्यूनतम परिचालन लाभ कितना होना चाहिए?", "expect": ["Reg 229(6)"]}
+{"lang": "hi", "q": "क्या आईपीओ के पैसे से प्रमोटर का कर्ज चुकाया जा सकता है?", "expect": ["Reg 230(1)(h)"]}
+{"lang": "hi", "q": "प्रमोटर के शेयर कितने समय तक लॉक-इन रहते हैं?", "expect": ["Reg 238"]}
+{"lang": "hi", "q": "कम से कम कितने आवंटी होने चाहिए?", "expect": ["Reg 268(1)"]}
+{"lang": "hi", "q": "मसौदा प्रस्ताव दस्तावेज़ जनता की टिप्पणियों के लिए कितने दिन रखा जाना चाहिए?", "expect": ["Reg 247(1)"]}
+{"lang": "hi", "q": "क्या अंडरराइटिंग अनिवार्य है?", "expect": ["Reg 260"]}
+{"lang": "hi", "q": "सामान्य कॉर्पोरेट उद्देश्यों के लिए कितनी राशि रखी जा सकती है?", "expect": ["Reg 230(2)", "Reg 230(3)"]}
+{"lang": "gu", "q": "એસએમઈ આઈપીઓ માટે ઓછામાં ઓછો ઓપરેટિંગ નફો કેટલો જોઈએ?", "expect": ["Reg 229(6)"]}
+{"lang": "gu", "q": "પ્રમોટરના શેર કેટલા સમય માટે લોક-ઇન રહે છે?", "expect": ["Reg 238"]}
+{"lang": "gu", "q": "શું આઈપીઓના નાણાંથી પ્રમોટરની લોન ચૂકવી શકાય?", "expect": ["Reg 230(1)(h)"]}
+{"lang": "gu", "q": "માર્કેટ મેકિંગ કેટલા વર્ષ ફરજિયાત છે?", "expect": ["Reg 261(1)"]}
+{"lang": "mr", "q": "एसएमई आयपीओसाठी किमान किती ऑपरेटिंग नफा आवश्यक आहे?", "expect": ["Reg 229(6)"]}
+{"lang": "mr", "q": "प्रवर्तकांचे शेअर्स किती काळ लॉक-इन असतात?", "expect": ["Reg 238"]}
+{"lang": "ta", "q": "எஸ்எம்இ ஐபிஓவுக்கு குறைந்தபட்ச செயல்பாட்டு லாபம் எவ்வளவு?", "expect": ["Reg 229(6)"]}
+{"lang": "ta", "q": "கண்காணிப்பு முகமை எப்போது தேவை?", "expect": ["Reg 262"]}
+{"lang": "bn", "q": "এসএমই আইপিও-র জন্য ন্যূনতম পরিচালন মুনাফা কত হতে হবে?", "expect": ["Reg 229(6)"]}
+{"lang": "hi-Latn", "q": "IPO ke paise se promoter ka loan chuka sakte hain kya", "expect": ["Reg 230(1)(h)"]}
+{"lang": "hi-Latn", "q": "promoter ke shares kitne saal lock-in rahenge", "expect": ["Reg 238"]}
+{"lang": "hi-Latn", "q": "SME IPO ke liye kitna profit chahiye", "expect": ["Reg 229(6)"]}
+{"lang": "hi-Latn", "q": "draft kitne din public comments ke liye rakhna hai", "expect": ["Reg 247(1)"]}
+{"lang": "hi-Latn", "q": "market maker kitne saal tak zaroori hai", "expect": ["Reg 261(1)"]}
+{"lang": "en", "q": "What is the capital of France?", "expect": []}
+{"lang": "en", "q": "best biryani recipe in Hyderabad", "expect": []}
+{"lang": "en", "q": "how do I renew my driving licence", "expect": []}
+{"lang": "en", "q": "India versus Australia cricket score", "expect": []}
+{"lang": "hi", "q": "कल मौसम कैसा रहेगा?", "expect": []}
+{"lang": "en", "q": "which phone has the best camera", "expect": []}

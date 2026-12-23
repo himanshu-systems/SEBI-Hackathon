@@ -22,3 +22,6 @@ Thumbs.db
 
 .playwright-mcp/
 playwright-report/
+# Downloaded once at build or first run (pinned and checksum-verified), and uploaded documents
+backend/data/models/
+backend/data/library/

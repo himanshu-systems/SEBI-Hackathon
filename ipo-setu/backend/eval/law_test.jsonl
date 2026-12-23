@@ -1,0 +1,77 @@
+{"lang": "en", "q": "must we apply to an SME exchange before making the offer", "expect": ["Reg 230(1)(a)"]}
+{"lang": "en", "q": "our shares are partly paid, is that a problem", "expect": ["Reg 230(1)(c)"]}
+{"lang": "en", "q": "can promoters pledge their locked-in shares to a bank", "expect": ["Reg 242"]}
+{"lang": "en", "q": "can locked-in shares be transferred between promoters", "expect": ["Reg 243"]}
+{"lang": "en", "q": "which shares do not count towards the promoters' contribution", "expect": ["Reg 237"]}
+{"lang": "en", "q": "one lead manager is related to the company, is that allowed", "expect": ["Reg 244(3)"]}
+{"lang": "en", "q": "who appoints the registrar to the issue", "expect": ["Reg 244(7)"]}
+{"lang": "en", "q": "can we do a fixed price issue instead of book building", "expect": ["Reg 249", "Reg 250(1)"]}
+{"lang": "en", "q": "how early must the price band be announced", "expect": ["Reg 250(4)"]}
+{"lang": "en", "q": "can the issue price be lower than the face value", "expect": ["Reg 250(3)"]}
+{"lang": "en", "q": "can employees get shares at a discount", "expect": ["Reg 251(1)"]}
+{"lang": "en", "q": "payment by ASBA", "expect": ["Reg 256"]}
+{"lang": "en", "q": "can brokers be given a gift for bringing applications", "expect": ["Reg 258"]}
+{"lang": "en", "q": "what happens if an underwriter does not honour its commitment", "expect": ["Reg 260(5)"]}
+{"lang": "en", "q": "can the market maker buy shares from promoters", "expect": ["Reg 261(6)"]}
+{"lang": "en", "q": "how often does the monitoring agency report", "expect": ["Reg 262(2)"]}
+{"lang": "en", "q": "gap between filing the prospectus with the ROC and opening of the issue", "expect": ["Reg 265"]}
+{"lang": "en", "q": "extend bidding period if price band is revised", "expect": ["Reg 266(2)"]}
+{"lang": "en", "q": "how much money must be paid with the application", "expect": ["Reg 267(4)"]}
+{"lang": "en", "q": "what if the exchange refuses listing permission", "expect": ["Reg 272(2)"]}
+{"lang": "en", "q": "reporting promoter share transactions before the issue closes", "expect": ["Reg 274(1)"]}
+{"lang": "en", "q": "can we raise more capital between filing the draft and listing", "expect": ["Reg 278"]}
+{"lang": "en", "q": "green shoe option for price stabilisation", "expect": ["Reg 279"]}
+{"lang": "en", "q": "exit offer for shareholders who disagree with changing the objects", "expect": ["Reg 281A"]}
+{"lang": "en", "q": "what goes into the abridged prospectus", "expect": ["Reg 255(1)", "Schedule VI, Part E"]}
+{"lang": "en", "q": "does SEBI give observations on an SME draft", "expect": ["Reg 246(2)"]}
+{"lang": "en", "q": "on which websites must the offer document be displayed", "expect": ["Reg 246(4)", "Reg 247(4)"]}
+{"lang": "en", "q": "post-issue report by lead manager", "expect": ["Reg 273", "Schedule XVII"]}
+{"lang": "en", "q": "related party transactions approval for a listed company", "expect": ["lodr-2015#Reg 23"]}
+{"lang": "en", "q": "how often must a listed company submit financial results", "expect": ["lodr-2015#Reg 33"]}
+{"lang": "en", "q": "regulation 268", "expect": ["Reg 268"]}
+{"lang": "en", "q": "deadline for allotment and refunds", "expect": ["Reg 269(1)", "Reg 269(2)"]}
+{"lang": "en", "q": "what is proposed about the trading lot size for SME shares", "expect": ["src:sebi-board-2026-12-22", "src:cp-sme-2026-10"]}
+{"lang": "en", "q": "new minimum number of allottees approved by SEBI", "expect": ["src:sebi-board-2026-12-22"]}
+{"lang": "en", "q": "will paid-up capital be replaced by market capitalisation", "expect": ["src:sebi-board-2026-12-22", "src:cp-sme-2026-10"]}
+{"lang": "hi", "q": "क्या निर्गम मूल्य अंकित मूल्य से कम हो सकता है?", "expect": ["Reg 250(3)"]}
+{"lang": "hi", "q": "लीड मैनेजर को कितना अंडरराइट करना होता है?", "expect": ["Reg 260(2)"]}
+{"lang": "hi", "q": "निगरानी एजेंसी कब नियुक्त करनी पड़ती है?", "expect": ["Reg 262(1)"]}
+{"lang": "hi", "q": "आवेदन की न्यूनतम राशि क्या है?", "expect": ["Reg 267(2)"]}
+{"lang": "hi", "q": "प्रमोटरों का न्यूनतम अंशदान कितना प्रतिशत है?", "expect": ["Reg 236"]}
+{"lang": "hi", "q": "कर्मचारियों के लिए आरक्षण कितना हो सकता है?", "expect": ["Reg 254"]}
+{"lang": "hi", "q": "क्या गिरवी रखे शेयर प्रमोटर योगदान में गिने जाते हैं?", "expect": ["Reg 237"]}
+{"lang": "hi", "q": "क्या कंपनी सचिव को अनुपालन अधिकारी बनाना जरूरी है?", "expect": ["Reg 244(8)"]}
+{"lang": "gu", "q": "ઓછામાં ઓછા કેટલા રોકાણકારોને શેર ફાળવવા જરૂરી છે?", "expect": ["Reg 268(1)"]}
+{"lang": "gu", "q": "ઇશ્યૂ કેટલા દિવસ ખુલ્લો રહેવો જોઈએ?", "expect": ["Reg 266(1)"]}
+{"lang": "gu", "q": "કયા અખબારોમાં જાહેરાત આપવી પડે?", "expect": ["Reg 247(2)", "Reg 250(4)"]}
+{"lang": "gu", "q": "ભાગીદારી પેઢીમાંથી બનેલી કંપની ક્યારે આઈપીઓ લાવી શકે?", "expect": ["Reg 229(4)"]}
+{"lang": "gu", "q": "વર્કિંગ કેપિટલ માટે ઓડિટરનું પ્રમાણપત્ર ક્યારે જોઈએ?", "expect": ["Reg 262(6)", "Reg 262(5)"]}
+{"lang": "mr", "q": "मसुदा दस्तऐवज जनतेच्या प्रतिक्रियेसाठी किती दिवस खुला ठेवावा?", "expect": ["Reg 247(1)"]}
+{"lang": "mr", "q": "आयपीओच्या पैशातून प्रवर्तकाचे कर्ज फेडता येते का?", "expect": ["Reg 230(1)(h)"]}
+{"lang": "mr", "q": "मार्केट मेकिंग किती वर्षे आवश्यक आहे?", "expect": ["Reg 261(1)"]}
+{"lang": "ta", "q": "விளம்பரதாரர் பங்குகள் எவ்வளவு காலம் லாக்-இன் செய்யப்படும்?", "expect": ["Reg 238"]}
+{"lang": "ta", "q": "குறைந்தபட்சம் எத்தனை பேருக்கு பங்கு ஒதுக்கீடு செய்ய வேண்டும்?", "expect": ["Reg 268(1)"]}
+{"lang": "te", "q": "ఎస్ఎంఈ ఐపీఓకు కనీస నిర్వహణ లాభం ఎంత ఉండాలి?", "expect": ["Reg 229(6)"]}
+{"lang": "te", "q": "ప్రమోటర్ రుణం తీర్చడానికి ఐపీఓ డబ్బు వాడవచ్చా?", "expect": ["Reg 230(1)(h)"]}
+{"lang": "bn", "q": "প্রবর্তকের শেয়ার কতদিন লক-ইন থাকে?", "expect": ["Reg 238"]}
+{"lang": "bn", "q": "ন্যূনতম কতজনকে শেয়ার বরাদ্দ করতে হবে?", "expect": ["Reg 268(1)"]}
+{"lang": "kn", "q": "ಪ್ರವರ್ತಕರ ಷೇರುಗಳು ಎಷ್ಟು ಕಾಲ ಲಾಕ್-ಇನ್ ಆಗಿರುತ್ತವೆ?", "expect": ["Reg 238"]}
+{"lang": "ml", "q": "മാർക്കറ്റ് മേക്കിംഗ് എത്ര വർഷം നിർബന്ധമാണ്?", "expect": ["Reg 261(1)"]}
+{"lang": "pa", "q": "ਕੀ ਆਈਪੀਓ ਦੇ ਪੈਸੇ ਨਾਲ ਪ੍ਰਮੋਟਰ ਦਾ ਕਰਜ਼ਾ ਮੋੜਿਆ ਜਾ ਸਕਦਾ ਹੈ?", "expect": ["Reg 230(1)(h)"]}
+{"lang": "hi-Latn", "q": "kya partnership firm se bani company turant IPO la sakti hai", "expect": ["Reg 229(4)"]}
+{"lang": "hi-Latn", "q": "price band kitne din pehle announce karna padta hai", "expect": ["Reg 250(4)"]}
+{"lang": "hi-Latn", "q": "minimum kitne logo ko shares allot karne honge", "expect": ["Reg 268(1)"]}
+{"lang": "hi-Latn", "q": "OFS me kitna hissa bech sakte hai", "expect": ["Reg 230(1)(f)", "Reg 230(1)(g)"]}
+{"lang": "hi-Latn", "q": "general corporate purpose me kitna paisa rakh sakte hain", "expect": ["Reg 230(2)", "Reg 230(3)"]}
+{"lang": "hi-Latn", "q": "underwriting 100 percent hona chahiye kya", "expect": ["Reg 260(1)"]}
+{"lang": "hi-Latn", "q": "compliance officer kaun ban sakta hai", "expect": ["Reg 244(8)"]}
+{"lang": "en", "q": "how to make paneer butter masala", "expect": []}
+{"lang": "en", "q": "who won the football world cup", "expect": []}
+{"lang": "en", "q": "best time to visit Goa", "expect": []}
+{"lang": "en", "q": "how do I apply for a passport", "expect": []}
+{"lang": "en", "q": "symptoms of dengue fever", "expect": []}
+{"lang": "hi", "q": "आज सोने का भाव क्या है?", "expect": []}
+{"lang": "gu", "q": "મારી ટ્રેન ક્યારે આવશે?", "expect": []}
+{"lang": "en", "q": "write a poem about the rain", "expect": []}
+{"lang": "en", "q": "what is the GST rate on cement", "expect": []}
+{"lang": "hi-Latn", "q": "aaj cricket match kaun jeeta", "expect": []}

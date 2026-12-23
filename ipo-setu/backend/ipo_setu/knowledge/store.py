@@ -1,0 +1,399 @@
+"""The document library: everything an issuer uploaded, page by page, in one SQLite file.
+
+One file because the whole product should run on a laptop or a small server with nothing else
+to install or operate. It holds the pages, the passages, a full-text index and the vectors.
+
+Each workspace is reached with a long random key that only its owner holds. The key itself is
+never stored — only its hash — so a copy of the database does not open anybody's workspace,
+and one company can never list, search or guess at another's documents.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import sqlite3
+import threading
+import time
+from collections import Counter, OrderedDict
+from pathlib import Path
+from typing import Iterable
+
+import numpy as np
+
+from . import embedder, query as Q
+from .rank import TOKENIZER, fuse, idf, match_any
+from .readers import Block, Page
+from .textnorm import fold
+
+_SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS workspace (id TEXT PRIMARY KEY, created REAL, used REAL);
+CREATE TABLE IF NOT EXISTS document (
+    id TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE,
+    name TEXT NOT NULL, kind TEXT, category TEXT, bytes INTEGER, sha256 TEXT,
+    state TEXT NOT NULL, error TEXT, pages INTEGER, read INTEGER DEFAULT 0,
+    passages INTEGER DEFAULT 0, vectors INTEGER DEFAULT 0, created REAL, finished REAL);
+CREATE UNIQUE INDEX IF NOT EXISTS document_once ON document(workspace, sha256);
+CREATE TABLE IF NOT EXISTS page (
+    doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE, number INTEGER NOT NULL, label TEXT,
+    method TEXT, language TEXT, confidence REAL, problem TEXT, blocks TEXT, PRIMARY KEY (doc, number)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS passage (
+    id INTEGER PRIMARY KEY, doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE,
+    first INTEGER, last INTEGER, label TEXT, kind TEXT, heading TEXT, language TEXT, body TEXT, vector BLOB);
+CREATE INDEX IF NOT EXISTS passage_doc ON passage(doc);
+CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(heading, body, tokenize="{TOKENIZER}");
+"""
+
+
+class NotFound(LookupError):
+    pass
+
+
+def folder() -> Path:
+    return Path(os.environ.get("LIBRARY_DIR") or Path(__file__).resolve().parents[2] / "data" / "library")
+
+
+class Store:
+    def __init__(self, where: Path | None = None):
+        self.where = Path(where or folder())
+        self.files = self.where / "files"
+        self.files.mkdir(parents=True, exist_ok=True)
+        self._local = threading.local()
+        self._write = threading.RLock()
+        self._matrix: OrderedDict[str, tuple] = OrderedDict()      # workspace -> (stamp, ids, vectors)
+        with self._write, self.db as db:
+            db.executescript(_SCHEMA)
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        """One connection a thread. WAL lets people search while a file is being read in."""
+        c = getattr(self._local, "db", None)
+        if c is None:
+            c = sqlite3.connect(self.where / "library.db", timeout=30)
+            c.row_factory = sqlite3.Row
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("PRAGMA synchronous=NORMAL")
+            c.execute("PRAGMA foreign_keys=ON")
+            self._local.db = c
+        return c
+
+    # -------------------------------------------------------------- workspaces
+
+    def open_workspace(self) -> str:
+        key = secrets.token_urlsafe(32)
+        now = time.time()
+        with self._write, self.db as db:
+            db.execute("INSERT INTO workspace VALUES (?,?,?)", (_hash(key), now, now))
+        return key
+
+    def workspace(self, key: str | None) -> str:
+        """The workspace a key opens. The same error whether the key is malformed or merely unknown."""
+        if key and 32 <= len(key) <= 128:
+            wid = _hash(key)
+            row = self.db.execute("SELECT used FROM workspace WHERE id=?", (wid,)).fetchone()
+            if row:
+                if time.time() - row["used"] > 3600:
+                    with self._write, self.db as db:
+                        db.execute("UPDATE workspace SET used=? WHERE id=?", (time.time(), wid))
+                return wid
+        raise NotFound("This workspace does not exist or has been erased.")
+
+    def erase_workspace(self, wid: str) -> int:
+        docs = [r["id"] for r in self.db.execute("SELECT id FROM document WHERE workspace=?", (wid,))]
+        for d in docs:
+            self.delete(wid, d)
+        with self._write, self.db as db:
+            db.execute("DELETE FROM workspace WHERE id=?", (wid,))
+        return len(docs)
+
+    def expire(self, days: float) -> int:
+        """Erase workspaces nobody has opened for this many days."""
+        old = [r["id"] for r in self.db.execute("SELECT id FROM workspace WHERE used < ?",
+                                                (time.time() - days * 86400,))]
+        for wid in old:
+            self.erase_workspace(wid)
+        return len(old)
+
+    # -------------------------------------------------------------- documents
+
+    def add(self, wid: str, name: str, source: Path, category: str = "") -> tuple[dict, bool]:
+        """Register a file already on disk. The same file twice in one workspace is one document."""
+        sha = _file_hash(source)
+        row = self.db.execute("SELECT * FROM document WHERE workspace=? AND sha256=?", (wid, sha)).fetchone()
+        if row and row["state"] != "failed":
+            Path(source).unlink(missing_ok=True)
+            return self.describe(row), False
+        if row:
+            self.delete(wid, row["id"])
+        doc = secrets.token_hex(8)
+        size = Path(source).stat().st_size
+        shutil.move(str(source), self.path(doc))
+        with self._write, self.db as db:
+            db.execute("INSERT INTO document(id,workspace,name,category,bytes,sha256,state,created) "
+                       "VALUES (?,?,?,?,?,?,'queued',?)", (doc, wid, name[:240], category, size, sha, time.time()))
+        return self.document(wid, doc), True
+
+    def path(self, doc: str) -> Path:
+        if not re.fullmatch(r"[0-9a-f]{16}", doc):
+            raise NotFound("No such document.")
+        return self.files / doc
+
+    def _row(self, wid: str, doc: str) -> sqlite3.Row:
+        row = self.db.execute("SELECT * FROM document WHERE id=? AND workspace=?", (doc, wid)).fetchone()
+        if not row:
+            raise NotFound("No such document in this workspace.")
+        return row
+
+    def document(self, wid: str, doc: str) -> dict:
+        return self.describe(self._row(wid, doc))
+
+    def documents(self, wid: str) -> list[dict]:
+        return [self.describe(r) for r in self.db.execute(
+            "SELECT * FROM document WHERE workspace=? ORDER BY created DESC", (wid,))]
+
+    def describe(self, row: sqlite3.Row) -> dict:
+        """What was read, how, and — just as prominently — what was not."""
+        d = {k: row[k] for k in ("id", "name", "kind", "category", "bytes", "state", "error", "pages", "read",
+                                 "passages", "vectors", "created", "finished")}
+        methods: Counter = Counter()
+        languages: Counter = Counter()
+        problems: list[dict] = []
+        for r in self.db.execute("SELECT number,label,method,language,problem FROM page WHERE doc=? ORDER BY number",
+                                 (row["id"],)):
+            methods[r["method"]] += 1
+            languages[r["language"]] += 1
+            if r["problem"] and r["problem"] != "blank page":
+                problems.append({"page": r["number"], "label": r["label"], "problem": r["problem"],
+                                 "unread": r["method"] == "unread"})
+        d["methods"] = dict(methods)
+        d["languages"] = [l for l, n in languages.most_common() if n >= max(1, 0.02 * sum(languages.values()))]
+        d["problems"] = problems[:200]
+        d["unread"] = methods.get("unread", 0)
+        total = row["pages"] or sum(methods.values())
+        d["coverage"] = round((sum(methods.values()) - methods.get("unread", 0)) / total, 4) if total else 0.0
+        return d
+
+    def delete(self, wid: str, doc: str) -> None:
+        self._row(wid, doc)
+        with self._write, self.db as db:
+            db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=?)", (doc,))
+            db.execute("DELETE FROM document WHERE id=?", (doc,))
+            self._touch(db, wid)
+        self.path(doc).unlink(missing_ok=True)
+
+    def update(self, doc: str, **fields) -> None:
+        names = ", ".join(f"{k}=?" for k in fields)
+        with self._write, self.db as db:
+            db.execute(f"UPDATE document SET {names} WHERE id=?", (*fields.values(), doc))
+
+    def unfinished(self) -> list[tuple[str, str]]:
+        return [(r["workspace"], r["id"]) for r in self.db.execute(
+            "SELECT id, workspace FROM document WHERE state NOT IN ('ready','failed') ORDER BY created")]
+
+    def without_vectors(self) -> list[str]:
+        return [r["id"] for r in self.db.execute(
+            "SELECT id FROM document WHERE state='ready' AND vectors < passages ORDER BY created")]
+
+    # -------------------------------------------------------------- pages and passages
+
+    def save_pages(self, doc: str, pages: Iterable[Page]) -> None:
+        rows = [(doc, p.number, p.label, p.method, p.language, p.confidence, p.problem,
+                 json.dumps([[b.kind[0], b.text, int(b.bold)] for b in p.blocks], ensure_ascii=False))
+                for p in pages]
+        with self._write, self.db as db:
+            db.executemany("INSERT OR REPLACE INTO page VALUES (?,?,?,?,?,?,?,?)", rows)
+            db.execute("UPDATE document SET read=(SELECT count(*) FROM page WHERE doc=?) WHERE id=?", (doc, doc))
+
+    def pages(self, doc: str, start: int = 1, count: int | None = None) -> Iterable[Page]:
+        sql = "SELECT * FROM page WHERE doc=? AND number>=? ORDER BY number" + (f" LIMIT {int(count)}" if count else "")
+        for r in self.db.execute(sql, (doc, start)):
+            yield _page(r)
+
+    def page(self, wid: str, doc: str, number: int) -> Page:
+        self._row(wid, doc)
+        r = self.db.execute("SELECT * FROM page WHERE doc=? AND number=?", (doc, number)).fetchone()
+        if not r:
+            raise NotFound("That page has not been read.")
+        return _page(r)
+
+    def clear_passages(self, doc: str) -> None:
+        with self._write, self.db as db:
+            db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=?)", (doc,))
+            db.execute("DELETE FROM passage WHERE doc=?", (doc,))
+
+    def save_passages(self, doc: str, passages: list) -> None:
+        with self._write, self.db as db:
+            for p in passages:
+                cur = db.execute("INSERT INTO passage(doc,first,last,label,kind,heading,language,body) "
+                                 "VALUES (?,?,?,?,?,?,?,?)",
+                                 (doc, p.page_from, p.page_to, p.label, p.kind, p.heading, p.language, p.text))
+                db.execute("INSERT INTO words(rowid,heading,body) VALUES (?,?,?)",
+                           (cur.lastrowid, fold(p.heading), fold(p.text)))
+            db.execute("UPDATE document SET passages=(SELECT count(*) FROM passage WHERE doc=?) WHERE id=?", (doc, doc))
+
+    def missing_vectors(self, doc: str, limit: int) -> list[tuple[int, str]]:
+        return [(r["id"], f"{(r['heading'] or '').split(' > ')[-1]}\n{r['body']}".strip()) for r in self.db.execute(
+            "SELECT id, heading, body FROM passage WHERE doc=? AND vector IS NULL LIMIT ?", (doc, limit))]
+
+    def save_vectors(self, doc: str, ids: list[int], vectors: np.ndarray) -> None:
+        packed = embedder.pack(vectors)
+        with self._write, self.db as db:
+            db.executemany("UPDATE passage SET vector=? WHERE id=?", [(packed[i].tobytes(), pid)
+                                                                      for i, pid in enumerate(ids)])
+            db.execute("UPDATE document SET vectors=(SELECT count(*) FROM passage WHERE doc=? AND vector IS NOT NULL) "
+                       "WHERE id=?", (doc, doc))
+
+    # -------------------------------------------------------------- searching
+
+    def search(self, wid: str, text: str, k: int = 8, *, docs: list[str] | None = None) -> dict:
+        started = time.perf_counter()
+        scope = [r["id"] for r in self.db.execute("SELECT id FROM document WHERE workspace=?", (wid,))
+                 if not docs or r["id"] in docs]
+        q = Q.parse(text, _sounds(), lambda w: self._count(scope, w) > 0)
+        if not scope:
+            return self._answer(q, [], started, "There are no documents in this workspace yet.")
+        marks = ",".join("?" * len(scope))
+        native = {r["language"] for r in self.db.execute(
+            f"SELECT DISTINCT language FROM passage WHERE doc IN ({marks})", scope)} - {"en", None}
+        words = list(q.words)
+        other = list(q.native)
+        for lang in native:                 # an English question, a Gujarati land record
+            for stem in Q.expand_to(q.words, lang):
+                other += Q.tokens(stem)
+        parts = [p for p in (match_any(words), match_any(other, prefix=True)) if p]
+        kw: list[int] = []
+        if parts:
+            kw = [r[0] for r in self.db.execute(
+                f"SELECT words.rowid FROM words JOIN passage ON passage.id = words.rowid WHERE words MATCH ? "
+                f"AND passage.doc IN ({marks}) ORDER BY bm25(words, 1.5, 1.0) LIMIT 80",
+                (" OR ".join(parts), *scope))]
+        exact = self._phrase(q, scope)
+        dense, top = self._dense(wid, q, set(scope))
+        scores = fuse([(kw, 1.0), (dense, 1.0), (exact, 1.2)])
+        best = sorted(scores, key=scores.get, reverse=True)[:k]
+        hits = self._load(best, scores)
+        return self._answer(q, hits, started, "", top, scope)
+
+    def _phrase(self, q: Q.Query, scope: list[str]) -> list[int]:
+        """Passages holding the question's own words next to each other: names, defined terms, line items."""
+        w = [x for x in Q.tokens(q.text) if x not in Q._STOP and x not in Q._STOP_INDIC][:8]
+        if len(w) < 2:
+            return []
+        pairs = " OR ".join(f'"{a} {b}"' for a, b in zip(w, w[1:]))
+        marks = ",".join("?" * len(scope))
+        return [r[0] for r in self.db.execute(
+            f"SELECT words.rowid FROM words JOIN passage ON passage.id = words.rowid WHERE words MATCH ? "
+            f"AND passage.doc IN ({marks}) ORDER BY bm25(words, 1.5, 1.0) LIMIT 40", (pairs, *scope))]
+
+    def _dense(self, wid: str, q: Q.Query, scope: set[str]) -> tuple[list[int], float]:
+        model = embedder.get()
+        if model is None:
+            return [], 0.0
+        ids, owners, matrix = self._vectors(wid)
+        if not len(ids):
+            return [], 0.0
+        v = model.query(q.text if q.language == "en" or not q.english else q.english)
+        s = matrix @ v
+        if q.language != "en":              # the documents may be in the asker's own language
+            s = np.maximum(s, matrix @ model.query(q.text))
+        if len(scope) < len(set(owners)):
+            s = np.where(np.isin(owners, list(scope)), s, -1.0)
+        take = min(80, len(ids))
+        order = np.argpartition(-s, take - 1)[:take]
+        order = order[np.argsort(-s[order])]
+        return [int(ids[i]) for i in order if s[i] > 0], float(s[order[0]])
+
+    def _vectors(self, wid: str):
+        """All vectors of a workspace as one matrix, kept until its documents change."""
+        stamp = self.db.execute("SELECT count(*), coalesce(sum(vectors),0), coalesce(max(created),0) FROM document "
+                                "WHERE workspace=?", (wid,)).fetchone()
+        stamp = tuple(stamp)
+        got = self._matrix.get(wid)
+        if got and got[0] == stamp:
+            self._matrix.move_to_end(wid)
+            return got[1:]
+        ids, owners, blobs = [], [], []
+        for r in self.db.execute("SELECT p.id, p.doc, p.vector FROM passage p JOIN document d ON d.id = p.doc "
+                                 "WHERE d.workspace=? AND p.vector IS NOT NULL", (wid,)):
+            ids.append(r["id"])
+            owners.append(r["doc"])
+            blobs.append(r["vector"])
+        matrix = np.frombuffer(b"".join(blobs), dtype=np.int8).reshape(len(ids), -1).astype(np.float32) / 127 \
+            if ids else np.zeros((0, embedder.DIM), dtype=np.float32)
+        self._matrix[wid] = (stamp, np.array(ids), np.array(owners), matrix)
+        while len(self._matrix) > 8:
+            self._matrix.popitem(last=False)
+        return self._matrix[wid][1:]
+
+    def _load(self, ids: list[int], scores: dict) -> list[dict]:
+        if not ids:
+            return []
+        marks = ",".join("?" * len(ids))
+        rows = {r["id"]: r for r in self.db.execute(
+            f"SELECT p.*, d.name AS doc_name FROM passage p JOIN document d ON d.id=p.doc WHERE p.id IN ({marks})", ids)}
+        return [{"id": i, "doc": rows[i]["doc"], "name": rows[i]["doc_name"], "page": [rows[i]["first"], rows[i]["last"]],
+                 "label": rows[i]["label"], "kind": rows[i]["kind"], "heading": rows[i]["heading"],
+                 "language": rows[i]["language"], "text": rows[i]["body"], "score": round(scores[i], 5)}
+                for i in ids if i in rows]
+
+    def _count(self, scope: list[str], word: str) -> int:
+        if not scope:
+            return 0
+        marks = ",".join("?" * len(scope))
+        return self.db.execute(f"SELECT count(*) FROM words JOIN passage ON passage.id=words.rowid WHERE words MATCH ? "
+                               f"AND passage.doc IN ({marks})", (match_any([word]), *scope)).fetchone()[0]
+
+    def _answer(self, q: Q.Query, hits: list[dict], started: float, why: str = "", top: float = 0.0,
+                scope: list[str] | None = None) -> dict:
+        ok = bool(hits)
+        score = 0.0
+        if hits and scope:
+            total = self.db.execute(f"SELECT count(*) FROM passage WHERE doc IN ({','.join('?' * len(scope))})",
+                                    scope).fetchone()[0]
+            content = [w for w in (Q.tokens(q.text) if q.language == "en" else q.words) if w not in Q._STOP]
+            weigh = {w: idf(self._count(scope, w), total) for w in dict.fromkeys(content)}
+            body = " ".join(fold(h["heading"] + " " + h["text"]) for h in hits[:3])
+            found = sum(v for w, v in weigh.items() if Q.present(w, body))
+            covered = found / (sum(weigh.values()) or 1.0)
+            meaning = min(1.0, max(0.0, (top - 0.80) / 0.10)) if top else covered
+            score = round(0.6 * covered + 0.4 * meaning, 2)
+            ok = score >= 0.45
+            if not ok:
+                lost = [w for w, v in weigh.items() if not Q.present(w, body)]
+                why = "Your documents do not seem to cover this" + (
+                    ": nothing found about " + ", ".join(f"“{w}”" for w in lost[:3]) if lost else "") + "."
+        return {"question": q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else "",
+                "hits": hits, "answerable": ok, "confidence": score, "why": why,
+                "ms": round(1000 * (time.perf_counter() - started), 1), "query": q}
+
+    @staticmethod
+    def _touch(db: sqlite3.Connection, wid: str) -> None:
+        db.execute("UPDATE workspace SET used=? WHERE id=?", (time.time(), wid))
+
+
+def _sounds() -> dict:
+    from .law import library
+    return library().sounds
+
+
+_KIND = {"h": "heading", "p": "para", "r": "row"}
+
+
+def _page(r: sqlite3.Row) -> Page:
+    return Page(r["number"], r["label"], [Block(_KIND[k], t, bool(b)) for k, t, b in json.loads(r["blocks"])],
+                r["method"], r["language"], r["confidence"], r["problem"])
+
+
+def _hash(key: str) -> str:
+    return hashlib.sha256(b"ipo-setu workspace\x00" + key.encode()).hexdigest()
+
+
+def _file_hash(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
