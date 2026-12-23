@@ -90,7 +90,7 @@ class Law:
         full = Counter(w for r in self.rows if r["scope"] == "sme" for w in set(re.findall(r"[a-z]{4,}", fold(r["text"]))))
         sounds: dict[str, list[str]] = {}
         for w, n in full.most_common():
-            if n >= 3:
+            if n >= (3 if len(w) > 4 else 20):          # "cimc" must not answer to संख्या
                 sounds.setdefault(Q.sound(w), []).append(w)
         self.sounds = sounds
         return counts
@@ -222,7 +222,7 @@ class Law:
         if (m := _OTHER_THAN.search(row["heading"])) and m.group(1).lower()[:7] in fold(q.english) \
                 and not re.search(r"\b(other|others|non|not|except|public|besides)\b", fold(q.english)):
             p *= 0.75
-        if q.expects:                       # "how long…" is answered by a period, "how much…" by a figure
+        if q.expects in ("duration", "amount"):     # "how long…" is answered by a period, "how much…" by a figure
             has = (Q.HAS_DURATION if q.expects == "duration" else Q.HAS_AMOUNT).search(row["text"])
             p *= 1.15 if has else 0.85
         return p

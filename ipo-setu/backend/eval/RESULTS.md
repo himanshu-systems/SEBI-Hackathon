@@ -1,5 +1,7 @@
 # Search quality: what was measured, and how far to trust it
 
+## Searching the regulations
+
 Each question has the regulation(s) that answer it. "First" means the right provision was the
 top result; "top 5" means it was among the first five. Run it yourself with `python eval/run.py`.
 
@@ -19,6 +21,25 @@ What a plain setup scores on the development questions, for comparison:
 | Keyword search alone | 11% | 28% |
 | Multilingual embeddings alone | 32% | 44% |
 | Both, the usual "hybrid RAG" | 25% | 49% |
+
+## Searching a company's own documents
+
+Asked of one real 504-page draft prospectus (`eval/filing.jsonl`). A question counts as answered
+only if a returned passage contains the actual fact, such as the figure or the name.
+Run it with `python eval/filing.py`, or `--held` for the held-out questions.
+
+| Question set | First | Top 3 | Top 5 |
+|---|---|---|---|
+| **Held-out** (12), 23 Dec 2026 | **75%** | **83%** | **83%** |
+| Development (25) — tuned on, so flattering | 60% | 88% | 96% |
+| Development, before the re-ranking step | 36% | 76% | 84% |
+
+* 12 questions is very few: one question moves the held-out score by 8 points.
+* The first held-out attempt stopped at a badly written pattern in the question file. The pattern was
+  corrected and the run repeated with no change to the search.
+* One held-out miss ("GST notices issued against the company") did return the right page. The notice's
+  number sits in the heading, which the check does not read. It is still counted as a miss.
+* It is one filing, in English. Results on scanned or regional-language files will differ.
 
 ## Read this before quoting a number
 

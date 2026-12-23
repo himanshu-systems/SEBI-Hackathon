@@ -139,6 +139,11 @@ def fold(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
+def fold_lines(text: str) -> str:
+    """``fold``, keeping the line breaks: in a table a line is a fact."""
+    return "\n".join(map(fold, text.split("\n")))
+
+
 # ------------------------------------------------------------------ unreadable text layers
 
 # Pre-Unicode Indian fonts: glyphs drawn over Latin code points. Name fragments, lower case.

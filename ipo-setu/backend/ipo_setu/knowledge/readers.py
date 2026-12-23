@@ -373,14 +373,17 @@ class XlsxReader(_RowReader):
 
     def __init__(self, path: Path):
         import openpyxl
+        self._file = open(path, "rb")       # a handle, because openpyxl refuses names without .xlsx
         try:
-            self._wb = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
+            self._wb = openpyxl.load_workbook(self._file, read_only=True, data_only=True)
         except Exception:
+            self._file.close()
             raise UnreadableFile("This Excel file could not be opened. It may be damaged or password-protected.") \
                 from None
 
     def close(self) -> None:
         self._wb.close()
+        self._file.close()
 
     def sheets(self):
         for ws in self._wb.worksheets:

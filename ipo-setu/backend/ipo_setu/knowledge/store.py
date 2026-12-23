@@ -25,9 +25,9 @@ from typing import Iterable
 import numpy as np
 
 from . import embedder, query as Q
-from .rank import TOKENIZER, fuse, idf, match_any
+from .rank import TOKENIZER, fuse, idf, is_column_word, match_any, rerank, row_labels
 from .readers import Block, Page
-from .textnorm import fold
+from .textnorm import fold, fold_lines
 
 _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS workspace (id TEXT PRIMARY KEY, created REAL, used REAL);
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS passage (
     id INTEGER PRIMARY KEY, doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE,
     first INTEGER, last INTEGER, label TEXT, kind TEXT, heading TEXT, language TEXT, body TEXT, vector BLOB);
 CREATE INDEX IF NOT EXISTS passage_doc ON passage(doc);
-CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(heading, body, tokenize="{TOKENIZER}");
+CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(heading, labels, body, tokenize="{TOKENIZER}");
 """
 
 
@@ -66,6 +66,11 @@ class Store:
         self._matrix: OrderedDict[str, tuple] = OrderedDict()      # workspace -> (stamp, ids, vectors)
         with self._write, self.db as db:
             db.executescript(_SCHEMA)
+            try:
+                db.execute("INSERT INTO words(words, rank) VALUES ('secure-delete', 1)")
+                self._scrubs = True
+            except sqlite3.OperationalError:                # SQLite before 3.42
+                self._scrubs = False
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -77,6 +82,7 @@ class Store:
             c.execute("PRAGMA journal_mode=WAL")
             c.execute("PRAGMA synchronous=NORMAL")
             c.execute("PRAGMA foreign_keys=ON")
+            c.execute("PRAGMA secure_delete=ON")            # erased means overwritten, not just unlisted
             self._local.db = c
         return c
 
@@ -181,8 +187,13 @@ class Store:
         with self._write, self.db as db:
             db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=?)", (doc,))
             db.execute("DELETE FROM document WHERE id=?", (doc,))
+            if not self._scrubs:
+                db.execute("INSERT INTO words(words) VALUES ('optimize')")
             self._touch(db, wid)
         self.path(doc).unlink(missing_ok=True)
+        self._matrix.pop(wid, None)
+        with self._write:                                   # the write-ahead log still holds the old pages
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     def update(self, doc: str, **fields) -> None:
         names = ", ".join(f"{k}=?" for k in fields)
@@ -230,8 +241,9 @@ class Store:
                 cur = db.execute("INSERT INTO passage(doc,first,last,label,kind,heading,language,body) "
                                  "VALUES (?,?,?,?,?,?,?,?)",
                                  (doc, p.page_from, p.page_to, p.label, p.kind, p.heading, p.language, p.text))
-                db.execute("INSERT INTO words(rowid,heading,body) VALUES (?,?,?)",
-                           (cur.lastrowid, fold(p.heading), fold(p.text)))
+                body = fold_lines(p.text)
+                db.execute("INSERT INTO words(rowid,heading,labels,body) VALUES (?,?,?,?)",
+                           (cur.lastrowid, fold(p.heading), " ; ".join(row_labels(body)), body))
             db.execute("UPDATE document SET passages=(SELECT count(*) FROM passage WHERE doc=?) WHERE id=?", (doc, doc))
 
     def missing_vectors(self, doc: str, limit: int) -> list[tuple[int, str]]:
@@ -258,24 +270,43 @@ class Store:
         marks = ",".join("?" * len(scope))
         native = {r["language"] for r in self.db.execute(
             f"SELECT DISTINCT language FROM passage WHERE doc IN ({marks})", scope)} - {"en", None}
-        words = list(q.words)
+        own = q.own_words                   # what was asked, before synonyms widen it
+        wider = [w for w in q.words if w not in own]
         other = list(q.native)
         for lang in native:                 # an English question, a Gujarati land record
             for stem in Q.expand_to(q.words, lang):
                 other += Q.tokens(stem)
-        parts = [p for p in (match_any(words), match_any(other, prefix=True)) if p]
-        kw: list[int] = []
-        if parts:
-            kw = [r[0] for r in self.db.execute(
+
+        def look(query: str) -> list[int]:
+            return [] if not query else [r[0] for r in self.db.execute(
                 f"SELECT words.rowid FROM words JOIN passage ON passage.id = words.rowid WHERE words MATCH ? "
-                f"AND passage.doc IN ({marks}) ORDER BY bm25(words, 1.5, 1.0) LIMIT 80",
-                (" OR ".join(parts), *scope))]
-        exact = self._phrase(q, scope)
+                f"AND passage.doc IN ({marks}) ORDER BY bm25(words, 1.5, 1.5, 1.0) LIMIT 80", (query, *scope))]
+
+        # A line of a table named after the thing asked: every word of it, in the label
+        line = [match_any(u) for u in q.units if not is_column_word(u)]
+        named = look("labels : (" + " AND ".join(f"({x})" for x in line) + ")") if 0 < len(line) <= 6 and q.expects != "name" else []
+
         dense, top = self._dense(wid, q, set(scope))
-        scores = fuse([(kw, 1.0), (dense, 1.0), (exact, 1.2)])
+        fused = fuse([(look(match_any(own)), 1.0), (look(match_any(wider)), 0.35),
+                      (look(match_any(other, prefix=True)), 1.0), (dense, 1.0), (self._phrase(q, scope), 1.2), (named, 1.5)])
+        pool = sorted(fused, key=fused.get, reverse=True)[:90]
+        total = self.db.execute(f"SELECT count(*) FROM passage WHERE doc IN ({marks})", scope).fetchone()[0]
+        seen: dict[str, float] = {}
+
+        def weight(unit: tuple[str, ...]) -> float:
+            for w in unit:
+                if w not in seen:
+                    seen[w] = idf(self._count(scope, w), total)
+            return max(seen[w] for w in unit)
+
+        rows = {r[0]: {"heading": r[1], "body": r[2]} for r in self.db.execute(
+            f"SELECT rowid, heading, body FROM words WHERE rowid IN ({','.join('?' * len(pool))})", pool)} if pool else {}
+        scores = rerank({i: fused[i] for i in pool}, rows, q.units, weight=weight, present=Q.present,
+                        tokens=Q.tokens, question=fold(q.text if q.language == "en" else q.english + " " + q.text),
+                        expects=q.expects, counted=q.counted)
         best = sorted(scores, key=scores.get, reverse=True)[:k]
         hits = self._load(best, scores)
-        return self._answer(q, hits, started, "", top, scope)
+        return self._answer(q, hits, started, "", top, weight)
 
     def _phrase(self, q: Q.Query, scope: list[str]) -> list[int]:
         """Passages holding the question's own words next to each other: names, defined terms, line items."""
@@ -286,7 +317,7 @@ class Store:
         marks = ",".join("?" * len(scope))
         return [r[0] for r in self.db.execute(
             f"SELECT words.rowid FROM words JOIN passage ON passage.id = words.rowid WHERE words MATCH ? "
-            f"AND passage.doc IN ({marks}) ORDER BY bm25(words, 1.5, 1.0) LIMIT 40", (pairs, *scope))]
+            f"AND passage.doc IN ({marks}) ORDER BY bm25(words, 1.5, 1.5, 1.0) LIMIT 40", (pairs, *scope))]
 
     def _dense(self, wid: str, q: Q.Query, scope: set[str]) -> tuple[list[int], float]:
         model = embedder.get()
@@ -347,24 +378,20 @@ class Store:
                                f"AND passage.doc IN ({marks})", (match_any([word]), *scope)).fetchone()[0]
 
     def _answer(self, q: Q.Query, hits: list[dict], started: float, why: str = "", top: float = 0.0,
-                scope: list[str] | None = None) -> dict:
+                weight=None) -> dict:
         ok = bool(hits)
         score = 0.0
-        if hits and scope:
-            total = self.db.execute(f"SELECT count(*) FROM passage WHERE doc IN ({','.join('?' * len(scope))})",
-                                    scope).fetchone()[0]
-            content = [w for w in (Q.tokens(q.text) if q.language == "en" else q.words) if w not in Q._STOP]
-            weigh = {w: idf(self._count(scope, w), total) for w in dict.fromkeys(content)}
-            body = " ".join(fold(h["heading"] + " " + h["text"]) for h in hits[:3])
-            found = sum(v for w, v in weigh.items() if Q.present(w, body))
-            covered = found / (sum(weigh.values()) or 1.0)
+        if hits and weight:
+            body = " ".join(fold(h["heading"] + " \n " + h["text"]) for h in hits[:3])
+            weights = {u: weight(u) for u in q.units}
+            lost = [u for u in weights if not Q.present(u, body)]
+            covered = 1 - sum(weights[u] for u in lost) / (sum(weights.values()) or 1.0) if weights else 0.0
             meaning = min(1.0, max(0.0, (top - 0.80) / 0.10)) if top else covered
             score = round(0.6 * covered + 0.4 * meaning, 2)
             ok = score >= 0.45
             if not ok:
-                lost = [w for w, v in weigh.items() if not Q.present(w, body)]
                 why = "Your documents do not seem to cover this" + (
-                    ": nothing found about " + ", ".join(f"“{w}”" for w in lost[:3]) if lost else "") + "."
+                    ": nothing found about " + ", ".join(f"“{' '.join(u)}”" for u in lost[:3]) if lost else "") + "."
         return {"question": q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else "",
                 "hits": hits, "answerable": ok, "confidence": score, "why": why,
                 "ms": round(1000 * (time.perf_counter() - started), 1), "query": q}

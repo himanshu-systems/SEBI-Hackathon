@@ -50,6 +50,8 @@ SYNONYMS = {
     "lawsuit": "litigation", "lawsuits": "litigation", "court case": "litigation", "court cases": "litigation",
     "valuation": "basis for issue price", "upi": "asba", "locked": "lock-in", "lockin": "lock-in",
     "profit": "operating profits", "profitability": "operating profits", "earn": "operating profits",
+    "cin": "corporate identity number", "din": "director identification number", "eps": "earnings per share",
+    "nav": "net asset value", "roce": "return on capital employed", "ronw": "return on net worth",
     "mainboard": "main board", "buyback": "buy-back", "ipo": "initial public offer",
     "underwriter": "underwriting", "allottee": "allottees", "website": "websites",
 }
@@ -70,6 +72,7 @@ _STOP_INDIC = {fold(w) for w in """
 होगा होगी चाहिए का के की को से में पर और या तक लिए ने भी ही तो यह वह ये वे इस उस एक सकता सकती सकते जाता जाती जाते किया करना
 करनी करने कर करें किये जा रहा रहे रहता रहते रहती पड़ता पड़ती पड़ते पड़ेगा लगता मेरा मेरी मेरे हम हमें हमारा हमारी हमारे आप अपने अपना
 बनाना बनाने रखा रखना रखे रखी जाना गिने गिना बिना साथ बाद पहले नहीं मुझे लगेगा मिल मिलेगा दिया देना देनी
+संख्या संख्येने સંખ્યા সংখ্যা எண்ணிக்கை సంఖ్య ಸಂಖ್ಯೆ എണ്ണം ਗਿਣਤੀ ସଂଖ୍ୟା
 आहे आहेत होते किती कधी कसे कसा कुठे कोण कोणते काय का च्या चे ची चा ला ने मध्ये साठी आणि किंवा असणे असावा असावी असावे असतात असते
 येते येतो करता करावे लागते लागतो पाहिजे तर हे ही हा ते ती तो मी आम्ही आमच्या आपल्या ठेवावा ठेवावे
 છે છો હતું કેટલા કેટલી કેટલો કેટલું ક્યારે કેવી કેમ ક્યાં કયા કયું કઈ કોણ શું શા ના ની નું નો ને થી માં માટે અને કે પણ તો આ તે એક હોય
@@ -109,6 +112,9 @@ _DURATION = re.compile(r"\b(how long|how (?:early|soon|old|often|late)|how many 
                        r"deadline|time ?limit|waiting period|by when|within what time|frequency|duration|gap between)\b", re.I)
 _AMOUNT = re.compile(r"\b(how (?:much|many|big|large|small)|what (?:percentage|share|amount|number)|percentage|limit|"
                      r"minimum|maximum|cap|fewest|largest|smallest|lowest|highest|ratio|size)\b", re.I)
+_NAME = re.compile(r"\b(who|whom|whose|names?|which (?:bank|person|company|firm|auditor)\w*)\b", re.I)
+_NAME_INDIC = re.compile(r"(?<!\w)(?:कौन|किसने|नाम|नाव|कोण|કોણ|નામ|কে|নাম|யார்|பெயர்|ఎవరు|పేరు|ಯಾರು|ಹೆಸರು|ആര്|പേര്|ਕੌਣ|ਨਾਮ|କିଏ|ନାମ|kaun|naam)(?!\w)", re.I)
+_COUNTED = re.compile(r"\b(?:how many|number of|no\. of)\s+(\w+)(?:\s+(\w+))?", re.I)
 _HOW_MUCH_INDIC = re.compile(r"कितन|किती|કેટલ|কত|எவ்வள|எத்தனை|ఎంత|ఎన్ని|ಎಷ್ಟ|എത്ര|ਕਿੰਨ|କେତେ|\bkitn", re.I)
 HAS_DURATION = re.compile(r"\b(?:days?|months?|years?|hours?|weeks?|quarter\w*|half.?year\w*)\b", re.I)
 HAS_AMOUNT = re.compile(r"per cent|%|crore|lakh|₹|\brupees\b|\bhundred\b|\blots?\b|\btimes\b|\bone.(?:third|fourth|half)\b|"
@@ -123,10 +129,28 @@ class Query:
     words: list[str] = field(default_factory=list)      # English keywords
     native: list[str] = field(default_factory=list)     # keywords in the original script
     concepts: list[str] = field(default_factory=list)   # glossary concepts recognised
+    gloss: list[str] = field(default_factory=list)      # the question, term by term, in English
     unknown: list[str] = field(default_factory=list)    # content words nothing recognised
     refs: list[tuple[str, str]] = field(default_factory=list)   # (source hint, "Reg 230(1)(d)")
     asks_change: bool = False                           # about proposals or decisions, not today's law
-    expects: str = ""                                   # "duration", "amount", or nothing in particular
+    expects: str = ""                                   # "duration", "amount", "name", or nothing in particular
+    counted: tuple[str, ...] = ()                       # "how many directors" -> ("directors",)
+
+    @property
+    def own_words(self) -> list[str]:
+        """The content words the person actually used, without the synonyms added for searching."""
+        if self.language != "en":
+            return self.words
+        return [w for w in dict.fromkeys(tokens(self.text)) if w not in _STOP and len(w) > 1]
+
+    @property
+    def units(self) -> list[tuple[str, ...]]:
+        """The things asked about. A word in English; a whole glossary concept otherwise, so that
+        राजस्व stands for "revenue from operations" and not for three separate words."""
+        if self.language == "en":
+            return [(w,) for w in self.own_words]
+        out = [tuple(w for w in tokens(g) if w not in _STOP) for g in self.gloss]
+        return [u for u in dict.fromkeys(out) if u] + [(w,) for w in self.unknown]
 
     @property
     def specific(self) -> bool:
@@ -211,7 +235,11 @@ def sound(word: str) -> str:
 
 def by_sound(word: str, vocabulary: dict[str, list[str]]) -> list[str]:
     s = sound(word).replace("m", "n")
-    return vocabulary.get(s, [])[:2] if len(s) >= 3 else []
+    for cut in range(3):                    # બોર્ડમાં is "board" with a case ending
+        stem = s[:len(s) - cut]
+        if len(stem) >= 3 and stem in vocabulary:
+            return vocabulary[stem][:2]
+    return []
 
 
 # ------------------------------------------------------------------ references
@@ -262,7 +290,10 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None)
     words = tokens(text)
     gloss: list[str] = []
     if lang == "en":
-        q.expects = "duration" if _DURATION.search(text) else "amount" if _AMOUNT.search(text) else ""
+        q.expects = "duration" if _DURATION.search(text) else "amount" if _AMOUNT.search(text) else \
+            "name" if _NAME.search(text) else ""
+        if m := _COUNTED.search(text):
+            q.counted = tuple(w.lower() for w in m.groups() if w and len(w) > 3 and w.lower() not in _STOP)
         content = [w for w in words if w not in _STOP and len(w) > 1]
         i = 0
         while i < len(words):
@@ -282,12 +313,15 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None)
         return q
 
     table = _phrases(lang)
-    i = 0
+    i, how_many = 0, False
     while i < len(words):
         w = words[i]
+        how_many = how_many or bool(_HOW_MUCH_INDIC.match(w))
         got = _match(words, i, table)
         if got:
             n, en = got
+            if how_many and not q.counted:
+                q.counted = tuple(x for x in tokens(en) if len(x) > 3)[:2]
             q.concepts.append(en)
             gloss.append(en)
             q.native += words[i:i + n]
@@ -312,21 +346,36 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None)
         else:
             q.unknown.append(w)
         q.native.append(w)
-    q.english = " ".join(dict.fromkeys(gloss))
+    q.gloss = list(dict.fromkeys(gloss))
+    q.english = " ".join(q.gloss)
     if _HOW_MUCH_INDIC.search(text):
         q.expects = "duration" if {"days", "months", "years", "period"} & set(q.concepts) else "amount"
+    elif _NAME_INDIC.search(text):
+        q.expects = "name"
     q.words = [w for w in dict.fromkeys(tokens(q.english)) if w not in _STOP]
     q.native = list(dict.fromkeys(q.native))
     return q
 
 
-def present(word: str, body: str) -> bool:
-    """Does folded text contain this word, an inflection of it, or what the law calls it?"""
+def _has(word: str, body: str) -> bool:
     stem = word if len(word) <= 4 else word[:max(4, len(word) - 2)]     # shares/share, renewal/renew
-    if re.search(rf"(?<!\w){re.escape(stem)}", body):
-        return True
-    return any(re.search(rf"(?<!\w){re.escape(w)}", body)
-               for w in tokens(SYNONYMS.get(word, "")) if w not in _STOP)
+    return re.search(rf"(?<!\w){re.escape(stem)}", body) is not None
+
+
+def _most(words: list[str] | tuple[str, ...], body: str) -> bool:
+    return bool(words) and sum(_has(w, body) for w in words) >= 0.6 * len(words)
+
+
+def present(word: str | tuple[str, ...], body: str) -> bool:
+    """Does folded text contain this word or concept, an inflection of it, or what the law calls it?
+
+    Most of a phrase must be there. Finding "tax" is not finding "earnings before interest,
+    depreciation and tax"."""
+    if isinstance(word, tuple):
+        if len(word) > 1:
+            return _most(word, body)
+        word = word[0]
+    return _has(word, body) or _most([w for w in tokens(SYNONYMS.get(word, "")) if w not in _STOP], body)
 
 
 def expand_to(words: list[str], lang: str) -> list[str]:

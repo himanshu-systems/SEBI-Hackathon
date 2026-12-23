@@ -1,0 +1,37 @@
+{"q": "What is the company's CIN?", "lang": "en", "must": "U18209HR2018PLC073551", "held": false}
+{"q": "when was the company incorporated", "lang": "en", "must": "April 13, 2018", "held": false}
+{"q": "who is the registrar to the issue", "lang": "en", "must": "Maashitla", "held": false}
+{"q": "who is the book running lead manager", "lang": "en", "must": "Jawa Capital", "held": true}
+{"q": "who is the company secretary and compliance officer", "lang": "en", "must": "Kajal\\s+Arora", "held": true}
+{"q": "which banks does the company use", "lang": "en", "must": "(?i)kotak|union bank of india", "held": false}
+{"q": "revenue from operations in financial year 2025", "lang": "en", "must": "10,?064\\.84", "held": false}
+{"q": "EBITDA for FY 2025", "lang": "en", "must": "1,?760\\.15", "held": false}
+{"q": "profit after tax for FY 2024-25", "lang": "en", "must": "1,?058\\.30", "held": true}
+{"q": "net worth as on March 31, 2025", "lang": "en", "must": "2,?038\\.07", "held": false}
+{"q": "installed capacity and capacity utilisation", "lang": "en", "must": "70,?000", "held": false}
+{"q": "how much revenue comes from the top five customers", "lang": "en", "must": "28\\.54|top ten customers have contributed", "held": false}
+{"q": "how many employees resigned during the period", "lang": "en", "must": "36\\.87", "held": false}
+{"q": "number of employees registered under provident fund", "lang": "en", "must": "3,73,795", "held": true}
+{"q": "does the company have a dividend policy", "lang": "en", "must": "does not have a formal dividend policy", "held": false}
+{"q": "inventory days compared with peers", "lang": "en", "must": "Inventory Days", "held": false}
+{"q": "diluted earnings per share for the financial year ended March 31, 2025", "lang": "en", "must": "10\\.62", "held": true}
+{"q": "how many directors are on the board", "lang": "en", "must": "5 \\(Five\\) Directors", "held": false}
+{"q": "does the company have any contingent liabilities", "lang": "en", "must": "(?i)contingent liabilit", "held": true}
+{"q": "unsecured loans taken from the promoters", "lang": "en", "must": "(?i)unsecured (borrowing|loan)", "held": false}
+{"q": "how much of the issue will go to general corporate purposes", "lang": "en", "must": "(?is)15%.{0,80}gross proceeds", "held": false}
+{"q": "Manoj Saini date of birth", "lang": "en", "must": "17/09/1988", "held": false}
+{"q": "bonus shares issued by the company", "lang": "en", "must": "98,74,810", "held": false}
+{"q": "GST notices issued against the company", "lang": "en", "must": "GST Notices|GSTIN", "held": true}
+{"q": "names of the listed peers used for comparison", "lang": "en", "must": "Kiaasa|Rajnandini", "held": false}
+{"q": "share application money was not kept in a separate bank account", "lang": "en", "must": "42\\(6\\)|separate bank account", "held": true}
+{"q": "कंपनी की स्थापना कब हुई थी?", "lang": "hi", "must": "April 13, 2018", "held": false}
+{"q": "वित्त वर्ष 2025 में परिचालन से राजस्व कितना था?", "lang": "hi", "must": "10,?064\\.84", "held": false}
+{"q": "रजिस्ट्रार कौन है?", "lang": "hi", "must": "Maashitla", "held": false}
+{"q": "कंपनी सचिव का नाम क्या है?", "lang": "hi", "must": "Kajal\\s+Arora", "held": true}
+{"q": "કંપનીના બોર્ડમાં કેટલા ડિરેક્ટર છે?", "lang": "gu", "must": "5 \\(Five\\) Directors", "held": false}
+{"q": "સ્થાપિત ક્ષમતા કેટલી છે?", "lang": "gu", "must": "(?i)70,?000|installed capacity", "held": true}
+{"q": "कंपनीचे लाभांश धोरण काय आहे?", "lang": "mr", "must": "(?i)dividend policy", "held": false}
+{"q": "promoter ne company ko kitna loan diya", "lang": "hi-Latn", "must": "(?i)unsecured (borrowing|loan)", "held": true}
+{"q": "kitne employees ne resign kiya", "lang": "hi-Latn", "must": "36\\.87", "held": true}
+{"q": "ஈவுத்தொகை கொள்கை உள்ளதா?", "lang": "ta", "must": "(?i)dividend policy", "held": false}
+{"q": "শীর্ষ গ্রাহকদের থেকে আয় কত শতাংশ?", "lang": "bn", "must": "(?i)top (ten|5|five) customers", "held": false}
