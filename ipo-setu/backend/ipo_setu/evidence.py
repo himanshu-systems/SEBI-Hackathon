@@ -115,11 +115,11 @@ def _has_litigation(iss: Issuer) -> bool:
 
 
 def _needs_monitoring(iss: Issuer) -> bool:
-    from .validation.rules import MONITORING_THRESHOLD_MN
+    from . import policy
     fi = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
     if iss.objects.get("monitoringAgencyRequired"):
         return True
-    return fi is not None and fi > MONITORING_THRESHOLD_MN
+    return fi is not None and fi > policy.mn("monitoring_threshold")
 
 
 def _is_sme(iss: Issuer) -> bool:

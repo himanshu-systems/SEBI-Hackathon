@@ -1,33 +1,18 @@
-"""All validation rules. Constants and citations from research/00-REGULATORY-RULEBOOK.md.
+"""Exchange criteria, consistency, completeness, evidence and exchange-review rules.
 
-Monetary constants are in ₹ million. Fiscal-only checks use periods with kind == 'fiscal'.
+The rules that turn on a number in the SEBI regulations are in ``offer_rules``. Exchange criteria
+here take their numbers from ``policy`` too. Fiscal-only checks use periods with kind == 'fiscal'.
 """
 from __future__ import annotations
 
 import datetime as dt
 import re
 
+from .. import policy
 from ..model import Issuer, money, fmt_mn, fmt_shares, is_independent_director
 from .engine import make, rule
+from .offer_rules import is_unidentified_acquisition
 
-# --- constants (₹ mn) -------------------------------------------------------
-MAX_POST_ISSUE_PAIDUP = 250.0          # ₹25 cr — Reg 229 ICDR
-MIN_OPERATING_PROFIT = 10.0            # ₹1 cr in 2 of 3 preceding FYs — Reg 229(6), gazette Mar 8, 2025
-OFS_MAX_PCT_OF_ISSUE = 0.20            # Reg 230(1) — OFS ≤ 20% of total issue size
-OFS_MAX_PCT_OF_HOLDING = 0.50          # Reg 230(1) — each seller ≤ 50% of pre-issue holding
-GCP_MAX_PCT = 0.15                     # SME GCP cap — 2025 amendment (15% or ₹10 cr, lower)
-GCP_MAX_ABS = 100.0                    # ₹10 cr
-MONITORING_THRESHOLD_MN = 500.0        # ₹50 cr fresh issue — Reg 262, reduced from ₹100 cr by 2025 amendment
-MIN_ISSUE_SIZE_MN = 100.0              # ₹10 cr — exchange norm (BSE SME / NSE Emerge), not an ICDR mandate
-CONVERSION_MIN_FULL_FYS = 1            # Reg 229(4) — 1 full FY as a company after conversion
-PROMOTER_CHANGE_COOLOFF_YEARS = 1      # exchange norm — 1 yr from complete promoter change / >50% acquisition
-MIN_ALLOTTEES_SME = 200                # Reg 268(1) — raised from 50
-MIN_APPLICATION_VALUE_MN = 0.2         # ₹2 lakh — SME minimum application (two lots)
-MAX_LEVERAGE = 3.0                     # debt : equity — exchange criterion, ex-financials
-PRE_IPO_MAX_PCT_OF_FI = 0.20
-MIN_TRACK_RECORD_YEARS = 3
-BSE_MIN_NET_WORTH = 10.0               # ₹1 cr in each of preceding 2 FYs
-BSE_MIN_NTA = 30.0                     # ₹3 cr last FY
 TOL = 0.011                            # ₹ mn tolerance for arithmetic ties (rounding)
 
 
@@ -36,70 +21,6 @@ def _fiscals(iss: Issuer) -> list[dict]:
 
 
 # ============================================================== ELIGIBILITY
-
-@rule("EL-01", "ELIGIBILITY", "Reg 229, Chapter IX, SEBI ICDR Regulations",
-      "Post-issue paid-up capital ≤ ₹25 crore")
-def el_paidup(iss, ):
-    meta = el_paidup._meta
-    if not iss.is_sme:
-        return make(meta, "INFO", "Mainboard offer under Regulation 6(1) of the SEBI ICDR Regulations — the SME "
-                    "post-issue paid-up capital cap (₹ 25 crore, Chapter IX) does not apply.")
-    pre = iss.latest_period().get("equityShareCapitalMn")
-    if pre is None:
-        return make(meta, "NEEDS_INPUT", "Equity share capital as at the latest period is needed before the ₹ 250.00 mn "
-                    "post-issue cap can be tested. Provide equityShareCapitalMn (₹ mn) for the latest period from the "
-                    "audited balance sheet.", ["financials.periods[0].equityShareCapitalMn"])
-    if pre > MAX_POST_ISSUE_PAIDUP:
-        return make(meta, "RED", f"Pre-issue paid-up capital {money(pre)} already exceeds ₹ 250.00 mn — "
-                                 f"not eligible for the SME platform.", ["financials.periods[0].equityShareCapitalMn"])
-    fi = ((iss.offer.get("components") or {}).get("freshIssue") or {})
-    floor = (iss.offer.get("priceBand") or {}).get("floor")
-    fv = float(iss.offer.get("faceValue") or 0)
-    if fi.get("amountMn") and floor:
-        new_shares = fi["amountMn"] * 1e6 / floor
-        post = pre + new_shares * fv / 1e6
-        sev = "GREEN" if post <= MAX_POST_ISSUE_PAIDUP else "RED"
-        return make(meta, sev, f"Post-issue paid-up capital at floor price ₹{floor}: {money(post)} "
-                               f"(limit ₹ 250.00 mn).")
-    return make(meta, "AMBER",
-                f"Pre-issue paid-up capital is {money(pre)}. Post-issue capital cannot be computed until "
-                f"the Price Band is fixed — ensure it remains ≤ ₹ 250.00 mn at the floor price (fresh issue of "
-                f"{money(fi.get('amountMn'))} ÷ floor price × face value ₹{fv:g} adds to capital).")
-
-
-@rule("EL-02", "ELIGIBILITY", "Reg 229(6) ICDR (as amended w.e.f. March 8, 2025)",
-      "Operating profit ≥ ₹1 crore in 2 of 3 preceding financial years")
-def el_operating_profit(iss):
-    meta = el_operating_profit._meta
-    fiscals = _fiscals(iss)
-    if len(fiscals) < 3:
-        return make(meta, "NEEDS_INPUT", f"Only {len(fiscals)} full financial year(s) are on record; the test looks at "
-                    f"the 3 preceding financial years. Provide the remaining year(s) under financials.periods "
-                    f"(kind 'fiscal') with operatingProfitMn, or pbtMn, financeCostsMn, "
-                    f"depreciationAmortisationMn and otherIncomeMn so operating profit can be derived.",
-                    ["financials.periods"])
-    vals = []
-    for p in fiscals:
-        op = p.get("operatingProfitMn")
-        if op is None:
-            op = iss.derived(p).get("ebitdaMn")
-        vals.append((p["periodId"], op))
-    passing = [pid for pid, v in vals if v is not None and v >= MIN_OPERATING_PROFIT]
-    unknown = [pid for pid, v in vals if v is None]
-    detail = ", ".join(f"{pid}: {money(v)}" for pid, v in vals)
-    if len(passing) >= 2:
-        return make(meta, "GREEN", f"Satisfied in {len(passing)} of 3 years ({detail}).")
-    if unknown:
-        return make(meta, "NEEDS_INPUT", f"Operating profit could not be computed for {', '.join(unknown)}, so this "
-                    f"test has not been run — it has not been failed ({detail}). For each of those years provide "
-                    f"operatingProfitMn, or provide pbtMn, financeCostsMn, depreciationAmortisationMn and "
-                    f"otherIncomeMn and operating profit (EBITDA) will be derived from them.",
-                    ["financials.periods[*].operatingProfitMn", "financials.periods[*].pbtMn",
-                     "financials.periods[*].financeCostsMn", "financials.periods[*].depreciationAmortisationMn",
-                     "financials.periods[*].otherIncomeMn"])
-    return make(meta, "RED", f"Operating profit (EBITDA) ≥ {money(MIN_OPERATING_PROFIT)} achieved in only {len(passing)} of the 3 "
-                             f"preceding financial years ({detail}). The issuer is not currently eligible.")
-
 
 @rule("EL-03", "ELIGIBILITY", "Reg 229 ICDR / exchange listing criteria",
       "Track record of at least 3 years")
@@ -113,45 +34,10 @@ def el_track_record(iss):
                     ["identity.incorporationDate"])
     years = ((dt.date.fromisoformat(draft) if draft else dt.date.today())
              - dt.date.fromisoformat(inc)).days / 365.25
-    if years >= MIN_TRACK_RECORD_YEARS:
+    if years >= policy.value("track_record_years"):
         return make(meta, "GREEN", f"Track record of {years:.1f} years since incorporation on {inc}.")
     return make(meta, "RED", f"Only {years:.1f} years since incorporation — 3 years required (predecessor-entity "
                              f"track record may count subject to conditions; provide details if applicable).")
-
-
-@rule("EL-04", "ELIGIBILITY", "Reg 230(1) ICDR (as amended w.e.f. March 8, 2025)",
-      "Offer-for-Sale caps: ≤20% of issue size; each seller ≤50% of holding")
-def el_ofs_caps(iss):
-    meta = el_ofs_caps._meta
-    ofs = (iss.offer.get("components") or {}).get("offerForSale") or []
-    if not ofs:
-        return make(meta, "GREEN", "No Offer for Sale component — caps not applicable.")
-    out = []
-    holders = {h.get("name"): h for h in (iss.capital.get("holders") or [])}
-    for s in ofs:
-        h = holders.get(s["sellerName"])
-        if not h:
-            out.append(make(meta, "NEEDS_INPUT", f"Selling shareholder {s['sellerName']} is not yet in the shareholder "
-                            f"register, so the 50%-of-holding cap could not be tested. Add {s['sellerName']} to "
-                            f"capitalStructure.holders with the pre-issue shares held (the register may legitimately "
-                            f"be partial at draft stage).", ["capitalStructure.holders"]))
-            continue
-        if s.get("shares"):
-            pct = s["shares"] / h["shares"]
-            sev = "GREEN" if pct <= OFS_MAX_PCT_OF_HOLDING else "RED"
-            out.append(make(meta, sev, f"{s['sellerName']} offers {fmt_shares(s['shares'])} of "
-                                       f"{fmt_shares(h['shares'])} shares held ({pct:.2%}; limit "
-                                       f"{OFS_MAX_PCT_OF_HOLDING:.0%})."))
-    fi_amt = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
-    ofs_amt = sum(s.get("amountMn") or 0 for s in ofs)
-    if ofs_amt and fi_amt:
-        pct = ofs_amt / (fi_amt + ofs_amt)
-        sev = "GREEN" if pct <= OFS_MAX_PCT_OF_ISSUE else "RED"
-        out.append(make(meta, sev, f"OFS is {pct:.2%} of total issue size (limit 20%)."))
-    else:
-        out.append(make(meta, "AMBER", "OFS share of total issue size cannot be computed until pricing — ensure "
-                                       "OFS ≤ 20% of total issue size at the Prospectus stage."))
-    return out
 
 
 @rule("EL-05", "ELIGIBILITY", "Reg 228 ICDR",
@@ -198,29 +84,6 @@ def el_declarations(iss):
     return out
 
 
-@rule("EL-06", "ELIGIBILITY", "BSE SME / NSE Emerge listing criteria (promoter stability, 1-year norm)",
-      "No change in promoters in the preceding year")
-def el_promoter_change(iss):
-    meta = el_promoter_change._meta
-    changed = (iss.legal.get("regulatoryDeclarations") or {}).get("promoterChangeLastYear")
-    if changed is None:
-        return make(meta, "AMBER", "Confirmation of no promoter change in the preceding one year not provided.",
-                    ["legal.regulatoryDeclarations.promoterChangeLastYear"])
-    if changed:
-        return make(meta, "RED", "Promoters changed within the preceding one year — cooling-off applies under "
-                                 "exchange norms.")
-    return make(meta, "GREEN", "No change in promoters in the preceding one year.")
-
-
-@rule("EL-07", "ELIGIBILITY", "Reg 230 ICDR / exchange norms", "Functional website and demat readiness")
-def el_website(iss):
-    meta = el_website._meta
-    if not iss.identity.get("website"):
-        return make(meta, "NEEDS_INPUT", "Issuer website address not yet provided — a functional website is required "
-                    "before filing. Provide identity.website.", ["identity.website"])
-    return make(meta, "GREEN", f"Website provided: {iss.identity.get("website", "")}.")
-
-
 @rule("EL-08", "ELIGIBILITY",
       citation="BSE SME / NSE Emerge issue-size norm (exchange criterion — confirm with the designated exchange)",
       title="Minimum issue size of ₹10 crore")
@@ -236,102 +99,15 @@ def el_min_issue_size(iss):
         return make(meta, "NEEDS_INPUT", "Issue size is not yet on record, so the minimum-size norm could not be "
                     "tested. Provide the fresh issue amount and any Offer for Sale amounts under offer.components.",
                     ["offer.components"])
-    if total >= MIN_ISSUE_SIZE_MN:
-        return make(meta, "GREEN", f"Issue size {money(total)} meets the {money(MIN_ISSUE_SIZE_MN)} "
+    norm = policy.mn("min_issue_size")
+    if total >= norm:
+        return make(meta, "GREEN", f"Issue size {money(total)} meets the {money(norm)} "
                                    f"indicative exchange minimum.")
     # Exchange practice rather than a codified ICDR threshold — flag, do not hard-block.
-    return make(meta, "AMBER", f"Issue size {money(total)} is below the {money(MIN_ISSUE_SIZE_MN)} "
+    return make(meta, "AMBER", f"Issue size {money(total)} is below the {money(norm)} "
                                f"size at or above which SME issues are ordinarily accepted. This is an "
                                f"exchange expectation rather than a codified ICDR threshold — confirm the current "
                                f"minimum with the designated stock exchange before filing.")
-
-
-@rule("EL-10", "ELIGIBILITY", "Reg 229(4) ICDR — converted entity must complete 1 full FY as a company",
-      "Cooling-off for entity converted from proprietorship/partnership/LLP")
-def el_conversion_cooloff(iss):
-    meta = el_conversion_cooloff._meta
-    if "priorEntityType" not in iss.identity:
-        return make(meta, "NEEDS_INPUT", "Confirm whether the issuer was converted from a proprietorship, "
-                    "partnership or LLP. A converted entity must have completed at least one full financial year "
-                    "as a company before filing (Reg 229(4)); its earlier operational track record may still count "
-                    "towards the 3-year test.", ["identity.priorEntityType"])
-    prior = iss.identity.get("priorEntityType") or "none"
-    if prior == "none":
-        return make(meta, "GREEN", "Issuer was not converted from a proprietorship, partnership or LLP.")
-    conv_date = iss.identity.get("conversionFromPriorEntityDate")
-    if not conv_date:
-        return make(meta, "NEEDS_INPUT", f"Issuer was converted from a {prior}, but the date of conversion is not on "
-                    f"record, so the Reg 229(4) one-full-financial-year test could not be run. Provide "
-                    f"identity.conversionFromPriorEntityDate (per the fresh Certificate of Incorporation).",
-                    ["identity.conversionFromPriorEntityDate"])
-    conv = dt.date.fromisoformat(conv_date)
-    # The Indian FY runs 1 April – 31 March. A mid-year conversion means the FY already in progress is not a
-    # *full* financial year as a company, so the count starts from the next FY to begin.
-    fy_start = dt.date(conv.year if conv.month >= 4 else conv.year - 1, 4, 1)
-    first_full_fy_start = fy_start if conv <= fy_start else dt.date(fy_start.year + 1, 4, 1)
-    eligible_after = dt.date(first_full_fy_start.year + CONVERSION_MIN_FULL_FYS, 3, 31)
-    draft = (iss.offer.get("documentDates") or {}).get("draftDate")
-    if not draft:
-        return make(meta, "AMBER", f"Issuer was converted from a {prior} on {conv_date}; the first full financial "
-                    f"year as a company ends {eligible_after:%d %B %Y}. The draft filing date is not on record, so "
-                    f"elapsed time could not be measured — ensure filing occurs on or after that date.",
-                    ["offer.documentDates.draftDate"])
-    ref_date = dt.date.fromisoformat(draft)
-    if ref_date >= eligible_after:
-        return make(meta, "GREEN", f"Converted from a {prior} on {conv_date}; one full financial year as a company "
-                                   f"completed on {eligible_after:%d %B %Y}, before the draft filing date.")
-    return make(meta, "RED", f"Converted from a {prior} on {conv_date}. One full financial year as a company is "
-                             f"not completed until {eligible_after:%d %B %Y}, which is after the draft filing date "
-                             f"of {ref_date:%d %B %Y} — the issuer is not yet eligible under Reg 229(4).")
-
-
-@rule("EL-11", "ELIGIBILITY",
-      citation="BSE SME / NSE Emerge norm — 1 year from a complete promoter change or >50% acquisition",
-      title="Cooling-off after complete change of promoters or >50% acquisition")
-def el_promoter_change_cooloff(iss):
-    meta = el_promoter_change_cooloff._meta
-    decl = iss.legal.get("regulatoryDeclarations") or {}
-    change_date = decl.get("promoterChangeDate")
-    if not change_date:
-        # EL-06 already asks whether a change occurred; only add a finding once a date is on record,
-        # or where the issuer has affirmed a change but withheld the date.
-        if decl.get("promoterChangeLastYear"):
-            return make(meta, "NEEDS_INPUT", "A change of promoters in the preceding year has been affirmed, but the "
-                        "date of that change is not on record, so the one-year cooling-off could not be measured. "
-                        "Provide legal.regulatoryDeclarations.promoterChangeDate.",
-                        ["legal.regulatoryDeclarations.promoterChangeDate"])
-        return None
-    changed = dt.date.fromisoformat(change_date)
-    draft = (iss.offer.get("documentDates") or {}).get("draftDate")
-    if not draft:
-        return make(meta, "AMBER", f"Promoters changed on {change_date}; the draft filing date is not on record, so "
-                    f"the one-year cooling-off could not be measured.", ["offer.documentDates.draftDate"])
-    ref = dt.date.fromisoformat(draft)
-    years = (ref - changed).days / 365.25
-    if years >= PROMOTER_CHANGE_COOLOFF_YEARS:
-        return make(meta, "GREEN", f"Promoters changed on {change_date}; {years:.1f} years elapsed by the draft "
-                                   f"filing date ({PROMOTER_CHANGE_COOLOFF_YEARS} required).")
-    return make(meta, "RED", f"Promoters changed on {change_date}; only {years:.1f} years elapsed by the draft "
-                             f"filing date. A complete change of promoters, or an acquisition of more than 50% of "
-                             f"the shareholding, requires one year to elapse before the draft may be filed.")
-
-
-@rule("EL-12", "ELIGIBILITY",
-      citation="Reg 5(2) ICDR read with Chapter IX — outstanding convertibles converted before filing",
-      title="All outstanding convertible securities converted before DRHP (except ESOPs)")
-def el_convertibles(iss):
-    meta = el_convertibles._meta
-    if not iss.is_sme:
-        return make(meta, "INFO", "Already required for mainboard under Reg 5(2).")
-    status = iss.capital.get("allConvertiblesConverted")
-    if status is None:
-        return make(meta, "NEEDS_INPUT",
-                     "Confirm whether all convertible securities have been converted.",
-                     ["capitalStructure.allConvertiblesConverted"])
-    if status:
-        return make(meta, "GREEN", "All convertible securities confirmed converted.")
-    return make(meta, "RED",
-                 "Outstanding convertible securities exist. Must be converted before DRHP filing (ESOPs excepted).")
 
 
 @rule("BSE-01", "ELIGIBILITY", "BSE SME listing criteria", "BSE SME: net worth and NTA thresholds")
@@ -357,7 +133,7 @@ def bse_criteria(iss):
         out.append(make(meta, "NEEDS_INPUT", f"Net worth is not on record for both of the preceding 2 FYs "
                         f"({'; '.join(why)}), so the ₹1 crore net-worth test could not be run. Provide "
                         f"netWorthMn (₹ mn) for each of those years.", ["financials.periods[*].netWorthMn"]))
-    elif all(v >= BSE_MIN_NET_WORTH for _, v in nws):
+    elif all(v >= policy.mn("bse_net_worth") for _, v in nws):
         out.append(make(meta, "GREEN", "Net worth ≥ ₹ 10.00 mn in each of the preceding 2 FYs ("
                         + ", ".join(f"{pid}: {money(v)}" for pid, v in nws) + ")."))
     else:
@@ -369,7 +145,7 @@ def bse_criteria(iss):
         out.append(make(meta, "AMBER", "Net Tangible Assets for the last FY not provided — BSE SME requires "
                                        "≥ ₹ 30.00 mn.", ["financials.periods[0].netTangibleAssetsMn"]))
     else:
-        sev = "GREEN" if nta >= BSE_MIN_NTA else "RED"
+        sev = "GREEN" if nta >= policy.mn("bse_net_tangible_assets") else "RED"
         out.append(make(meta, sev, f"Net Tangible Assets {money(nta)} (requirement ≥ ₹ 30.00 mn)."))
     return out
 
@@ -418,103 +194,6 @@ def nse_fcfe(iss):
 
 # ============================================================== OFFER STRUCTURE
 
-@rule("OS-01", "OFFER_STRUCTURE", "SEBI ICDR (Amendment) Regulations, 2025 — SME GCP cap",
-      "General corporate purposes ≤ 15% of issue size or ₹10 crore (lower)")
-def os_gcp(iss):
-    meta = os_gcp._meta
-    fi_amt = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn") or 0
-    ofs_amt = sum(s.get("amountMn") or 0 for s in ((iss.offer.get("components") or {}).get("offerForSale") or []))
-    issue_size = fi_amt + ofs_amt
-    cap = min(GCP_MAX_PCT * issue_size, GCP_MAX_ABS) if issue_size else GCP_MAX_ABS
-    gcp_items = [o for o in (iss.objects.get("items") or []) if o.get("kind") == "general_corporate"]
-    if not gcp_items:
-        return make(meta, "INFO", "No general corporate purposes object included.")
-    amt = gcp_items[0].get("amountMn")
-    if amt is None:
-        return make(meta, "AMBER", f"GCP amount is [●] at draft stage. Based on the disclosed issue size of "
-                                   f"{money(issue_size)}, GCP must not exceed {money(cap)} at the "
-                                   f"Prospectus stage.")
-    sev = "GREEN" if amt <= cap else "RED"
-    return make(meta, sev, f"GCP {money(amt)} against a cap of {money(cap)}.")
-
-
-@rule("OS-02", "OFFER_STRUCTURE", "SEBI ICDR (Amendment) Regulations, 2025",
-      "No repayment of promoter/promoter-group/related-party loans from proceeds")
-def os_promoter_loans(iss):
-    meta = os_promoter_loans._meta
-    debt_objects = [o for o in (iss.objects.get("items") or []) if o.get("kind") in ("debt_repayment", "subsidiary_investment")]
-    if not debt_objects:
-        return make(meta, "GREEN", "Objects contain no borrowing-repayment component.")
-    suspicious = [o for o in debt_objects
-                  if any(w in (o.get("particulars", "") + o.get("briefDescription", "")).lower()
-                         for w in ("promoter", "related part", "director"))]
-    if suspicious:
-        return make(meta, "RED", "A repayment object references promoters/related parties — repayment of loans "
-                                 "from promoters, promoter group or related parties out of issue proceeds is "
-                                 "prohibited for SME issues.")
-    return make(meta, "AMBER", "Objects include borrowing repayment. Confirm (with lender certificates) that no "
-                               "repaid facility is a loan from promoters, the promoter group or related parties, "
-                               "directly or indirectly.")
-
-
-@rule("OS-03", "OFFER_STRUCTURE", "Reg 236/238 ICDR", "Minimum promoter contribution 20% with lock-in")
-def os_mpc(iss):
-    meta = os_mpc._meta
-    prom_holders = [h for h in (iss.capital.get("holders") or []) if h.get("category") == "promoter"]
-    pre_total = iss.capital.get("sharesOutstanding")
-    if not prom_holders:
-        return make(meta, "NEEDS_INPUT", "No holder in the shareholder register is tagged as a promoter, so the 20% "
-                    "minimum promoter contribution could not be tested. Provide each promoter's pre-issue "
-                    "shareholding under capitalStructure.holders with category 'promoter'.",
-                    ["capitalStructure.holders"])
-    if not pre_total:
-        return make(meta, "NEEDS_INPUT", "Pre-issue shares outstanding are not on record, so the promoters' "
-                    "percentage holding could not be computed. Provide capitalStructure.sharesOutstanding.",
-                    ["capitalStructure.sharesOutstanding"])
-    prom = sum(h.get("shares") or 0 for h in prom_holders)
-    ofs_prom = sum(s.get("shares") or 0 for s in ((iss.offer.get("components") or {}).get("offerForSale") or [])
-                   if "Promoter" in s.get("sellerType", ""))
-    post_prom = prom - ofs_prom
-    fi = (iss.offer.get("components") or {}).get("freshIssue") or {}
-    floor = (iss.offer.get("priceBand") or {}).get("floor")
-    if fi.get("amountMn") and floor:
-        new_shares = fi["amountMn"] * 1e6 / floor
-        post_total = pre_total + new_shares
-        pct = post_prom / post_total
-        sev = "GREEN" if pct >= 0.20 else "RED"
-        return make(meta, sev, f"Promoters would hold {pct:.2%} post-issue at the floor price (minimum promoter "
-                               f"contribution 20%, locked in per Reg 238 including phased release).")
-    return make(meta, "AMBER", f"Promoters hold {fmt_shares(post_prom)} shares net of OFS "
-                               f"({post_prom / pre_total:.2%} of pre-issue capital). Post-issue percentage depends "
-                               f"on pricing — ensure ≥ 20% of post-issue capital is contributed and locked in.")
-
-
-@rule("OS-04", "OFFER_STRUCTURE", "Reg 260 ICDR", "100% underwriting (≥15% by Lead Manager)")
-def os_underwriting(iss):
-    if not iss.is_sme:
-        return None
-    meta = os_underwriting._meta
-    if iss.intermediaries.get("underwriters"):
-        return make(meta, "AMBER", "Underwriters appointed. Ensure the underwriting agreement covers 100% of the "
-                                   "issue and the Lead Manager underwrites at least 15% on its own account.")
-    return make(meta, "NEEDS_INPUT", "No underwriter is on record yet. SME issues must be 100% underwritten (≥15% by "
-                "the Lead Manager on its own account) before filing — record each underwriter under "
-                "intermediaries.underwriters once appointed.", ["intermediaries.underwriters"])
-
-
-@rule("OS-05", "OFFER_STRUCTURE", "Reg 261 ICDR", "Market maker appointed (3-year obligation)")
-def os_market_maker(iss):
-    if not iss.is_sme:
-        return None
-    meta = os_market_maker._meta
-    if iss.intermediaries.get("marketMaker"):
-        return make(meta, "GREEN", f"Market maker appointed: {(iss.intermediaries.get("marketMaker") or {}).get("name", "[●]")} "
-                                   f"(compulsory market making for at least 3 years).")
-    return make(meta, "NEEDS_INPUT", "No market maker is on record yet. A market maker is mandatory for an SME issue "
-                "(compulsory market making for at least 3 years) — provide intermediaries.marketMaker (name and SEBI "
-                "registration number) once appointed.", ["intermediaries.marketMaker"])
-
-
 @rule("OS-09", "OFFER_STRUCTURE", "Standard Pre-IPO placement conditions (Rule 19(2)(b) SCRR interplay)",
       "Pre-IPO placement ≤ 20% of fresh issue")
 def os_pre_ipo(iss):
@@ -526,9 +205,10 @@ def os_pre_ipo(iss):
     cap = pp.get("capMn")
     if cap is None or fi_amt is None:
         return make(meta, "AMBER", "Pre-IPO placement intended but cap or fresh-issue amount missing.")
-    sev = "GREEN" if cap <= PRE_IPO_MAX_PCT_OF_FI * fi_amt else "RED"
+    limit = policy.share("pre_ipo_share") * fi_amt
+    sev = "GREEN" if cap <= limit else "RED"
     return make(meta, sev, f"Pre-IPO placement cap {money(cap)} vs 20% of fresh issue "
-                           f"({money(PRE_IPO_MAX_PCT_OF_FI * fi_amt)}).")
+                           f"({money(limit)}).")
 
 
 @rule("OS-13", "OFFER_STRUCTURE", "Objects vs issue size (Schedule VI deployment disclosure)",
@@ -564,81 +244,6 @@ def os_objects_fit(iss):
     return make(meta, "GREEN", f"Quantified objects {money(known)} leave {money(headroom)} headroom "
                                f"for GCP and issue expenses within the {money(fi_amt)} fresh issue.")
 
-
-def _obj_text(obj: dict) -> str:
-    """All free text on an object, lower-cased — objects carry 'particulars', 'briefDescription' and 'detail'."""
-    return " ".join(str(obj.get(k) or "") for k in ("particulars", "briefDescription", "detail")).lower()
-
-
-def _is_unidentified_acquisition(obj: dict) -> bool:
-    return obj.get("kind") == "inorganic_growth" and any(
-        phrase in _obj_text(obj) for phrase in ("unidentified", "to be identified", "yet to be identified"))
-
-
-@rule("OS-17", "OFFER_STRUCTURE", "SEBI ICDR (Amendment) Regulations, 2025 — combined GCP + unidentified acquisitions",
-      "General corporate purposes plus unidentified acquisitions ≤ 25% of issue size")
-def os_gcp_plus_unidentified(iss):
-    meta = os_gcp_plus_unidentified._meta
-    items = iss.objects.get("items") or []
-    unidentified = [o for o in items if _is_unidentified_acquisition(o)]
-    gcp_items = [o for o in items if o.get("kind") == "general_corporate"]
-    if not unidentified:
-        return make(meta, "INFO", "No object is stated as an unidentified acquisition, so only the standalone GCP cap "
-                                  "(OS-01) applies. Any acquisition target that remains unidentified at the "
-                                  "Prospectus stage brings this combined 25% cap into play.")
-    comp = iss.offer.get("components") or {}
-    fi_amt = ((comp.get("freshIssue") or {}).get("amountMn") or 0)
-    ofs_amt = sum(s.get("amountMn") or 0 for s in (comp.get("offerForSale") or []))
-    issue_size = fi_amt + ofs_amt
-    if not issue_size:
-        return make(meta, "NEEDS_INPUT", "Issue size is not on record, so the combined 25% cap could not be tested.",
-                    ["offer.components"])
-    named = ", ".join(o.get("particulars") or o.get("kind") or "unnamed object" for o in unidentified)
-    amounts = [o.get("amountMn") for o in unidentified + gcp_items]
-    if any(a is None for a in amounts):
-        return make(meta, "AMBER", f"Object(s) stated as an unidentified acquisition ({named}) are present alongside "
-                    f"general corporate purposes, but not every amount is quantified at draft stage. Their combined "
-                    f"total must not exceed {money(0.25 * issue_size)} (25% of the {money(issue_size)} "
-                    f"issue size) at the Prospectus stage.")
-    combined = sum(amounts)
-    cap = 0.25 * issue_size
-    if combined <= cap:
-        return make(meta, "GREEN", f"General corporate purposes plus unidentified acquisitions total "
-                                   f"{money(combined)} against a cap of {money(cap)} (25% of issue size).")
-    return make(meta, "RED", f"General corporate purposes plus unidentified acquisitions ({named}) total "
-                             f"{money(combined)}, exceeding the {money(cap)} cap (25% of the "
-                             f"{money(issue_size)} issue size).")
-
-
-@rule("OS-18", "OFFER_STRUCTURE", "Reg 262 ICDR (threshold reduced to ₹50 crore by the 2025 amendment)",
-      "Monitoring agency where fresh issue exceeds ₹50 crore")
-def os_monitoring_agency(iss):
-    meta = os_monitoring_agency._meta
-    fi_amt = (((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn"))
-    req = iss.objects.get("monitoringAgencyRequired")
-    if fi_amt is None:
-        return make(meta, "NEEDS_INPUT", "Fresh issue size is not on record, so the Regulation 262 monitoring-agency "
-                    "threshold could not be tested.", ["offer.components.freshIssue.amountMn"])
-    over = fi_amt > MONITORING_THRESHOLD_MN
-    if over and not req:
-        return make(meta, "RED", f"The fresh issue of {money(fi_amt)} exceeds {money(MONITORING_THRESHOLD_MN)} "
-                    f"so a credit rating agency must be appointed to monitor the use of proceeds under "
-                    f"Regulation 262, but objects.monitoringAgencyRequired is not set. Appoint a monitoring agency "
-                    f"and record it.", ["objects.monitoringAgencyRequired"])
-    if over:
-        return make(meta, "GREEN", f"Fresh issue of {money(fi_amt)} exceeds {money(MONITORING_THRESHOLD_MN)} "
-                                   f"and a monitoring agency is recorded as required.")
-    if req:
-        return make(meta, "GREEN", f"Fresh issue of {money(fi_amt)} is within the {money(MONITORING_THRESHOLD_MN)} "
-                                   f"threshold; a monitoring agency is being appointed voluntarily.")
-    return make(meta, "INFO", f"Fresh issue of {money(fi_amt)} is within the {money(MONITORING_THRESHOLD_MN)} "
-                              f"Regulation 262 threshold, so a monitoring agency is not required. A "
-                              f"statutory auditor's certificate on the utilisation of proceeds must instead be "
-                              f"submitted to the exchange with each half-yearly result until the proceeds are fully "
-                              f"utilised.")
-
-
-# ============================================================== CONSISTENCY
 
 @rule("CS-01", "CONSISTENCY", "Internal arithmetic tie", "Shareholder register sums to shares outstanding")
 def cs_captable(iss):
@@ -812,8 +417,9 @@ def cs_ofs_register(iss):
         return out
     if not checked:
         return None  # no seller could be matched to the register — EL-04 carries the ask
+    sellers = (iss.offer.get("components") or {}).get("offerForSale") or []
     return make(meta, "GREEN", f"OFS seller(s) reconciled to the shareholder register ({checked} of "
-                               f"{len((iss.offer.get("components") or {}).get('offerForSale') or [])} matched).")
+                               f"{len(sellers)} matched).")
 
 
 @rule("CS-08", "CONSISTENCY", "Internal tie", "Exports split sums to revenue")
@@ -965,17 +571,6 @@ def cp_intermediaries(iss):
     return out or make(meta, "GREEN", "Lead manager, registrar and peer-reviewed auditor recorded.")
 
 
-@rule("CP-04", "COMPLETENESS", "SME exchange norms (market making inventory)", "Market maker portion determined")
-def cp_mm_portion(iss):
-    if not iss.is_sme:
-        return None
-    meta = cp_mm_portion._meta
-    if (iss.offer.get("reservations") or {}).get("marketMakerPortionShares"):
-        return make(meta, "GREEN", "Market maker reservation portion specified.")
-    return make(meta, "AMBER", "Market maker reservation portion not yet specified — required in the offer "
-                               "structure before filing.", ["offer.reservations.marketMakerPortionShares"])
-
-
 # ============================================================== ADVISORY
 
 @rule("AD-01", "ADVISORY", "Risk factor adequacy (Schedule VI)", "Data-implied risks covered in top-10")
@@ -1063,46 +658,12 @@ def el_leverage(iss):
         return make(meta, "INFO", f"{detail} The 3:1 leverage criterion is applied excluding financial-sector "
                                   f"issuers, and this issuer appears to be one — confirm the position with the "
                                   f"designated stock exchange.")
-    if ratio <= MAX_LEVERAGE:
-        return make(meta, "GREEN", f"{detail} Within the {MAX_LEVERAGE:.0f}:1 exchange limit.")
-    return make(meta, "RED", f"{detail} This exceeds the {MAX_LEVERAGE:.0f}:1 leverage limit applied by the SME "
+    leverage_limit = policy.value("leverage")
+    if ratio <= leverage_limit:
+        return make(meta, "GREEN", f"{detail} Within the {leverage_limit:.0f}:1 exchange limit.")
+    return make(meta, "RED", f"{detail} This exceeds the {leverage_limit:.0f}:1 leverage limit applied by the SME "
                              f"platforms.")
 
-
-@rule("OS-07", "OFFER_STRUCTURE", "Reg 268(1) ICDR — minimum number of allottees (raised from 50)",
-      "Offer can achieve the minimum of 200 allottees")
-def os_min_allottees(iss):
-    meta = os_min_allottees._meta
-    if not iss.is_sme:
-        return make(meta, "INFO", "Chapter IX minimum of 200 allottees does not apply; a mainboard issue is "
-                                  "subject to its own minimum under Regulation 49.")
-    comp = iss.offer.get("components") or {}
-    fi = ((comp.get("freshIssue") or {}).get("amountMn") or 0)
-    ofs = sum(s.get("amountMn") or 0 for s in (comp.get("offerForSale") or []))
-    issue_size = fi + ofs
-    if not issue_size:
-        return make(meta, "NEEDS_INPUT", "Issue size is not on record, so it could not be tested whether the "
-                    "offer can reach 200 allottees.", ["offer.components"])
-    # Allotment is a post-issue fact, but the offer can be structurally incapable of reaching 200
-    # allottees: at the SME minimum application of ₹2 lakh, a small issue simply cannot be spread
-    # that widely. That much is testable now, and a failure here cannot be fixed after filing.
-    capacity = issue_size / MIN_APPLICATION_VALUE_MN
-    if capacity < MIN_ALLOTTEES_SME:
-        return make(meta, "RED",
-                    f"An issue of {money(issue_size)} can be allotted to at most {capacity:.0f} applicants "
-                    f"at the ₹{MIN_APPLICATION_VALUE_MN * 10:.0f} lakh minimum application size, so the "
-                    f"{MIN_ALLOTTEES_SME}-allottee minimum under Regulation 268(1) cannot be met. Increase the "
-                    f"issue size.")
-    if capacity < MIN_ALLOTTEES_SME * 2:
-        return make(meta, "AMBER",
-                    f"An issue of {money(issue_size)} allows at most {capacity:.0f} applicants at the "
-                    f"minimum application size, against the {MIN_ALLOTTEES_SME}-allottee minimum under "
-                    f"Regulation 268(1). The margin is thin — the offer will fail if applications skew towards "
-                    f"larger bids, and allotment cannot be completed below the minimum.")
-    return make(meta, "GREEN",
-                f"An issue of {money(issue_size)} can be spread across up to {capacity:.0f} applicants at "
-                f"the minimum application size, comfortably above the {MIN_ALLOTTEES_SME}-allottee minimum. "
-                f"Reaching it remains a condition of allotment.")
 
 # ============================================================== EVIDENCE
 # A disclosure the issuer cannot back is where the exchange's observations come from. These rules

@@ -68,9 +68,10 @@ def figures(text: str) -> list[Figure]:
         if any(a < m.end() and m.start() < b for a, b in taken):
             continue
         parts = [w for w in re.split(r"[\s-]+", m.group(1).lower()) if w != "and"]
-        if all(w in _SCALE for w in parts):             # "crores of rupees" states no figure
+        unit = _unit(m.group(3))
+        if all(w in _SCALE for w in parts) and not unit:    # "crores of rupees" states no figure
             continue
-        value, unit = _spoken(parts), _unit(m.group(3))
+        value = _spoken(parts)
         if m.group(2):
             value *= _PART[m.group(2).lower()]
         elif value == 1 and not unit:                   # "one of the promoters"

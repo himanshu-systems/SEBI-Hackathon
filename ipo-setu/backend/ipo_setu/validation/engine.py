@@ -26,6 +26,7 @@ class Finding:
     message: str
     citation: str
     fields: list[str] = field(default_factory=list)
+    refs: list[str] = field(default_factory=list)      # provisions in the law library, "icdr-2018#Reg 230(2)"
 
     def to_dict(self):
         return self.__dict__ | {}
@@ -34,11 +35,15 @@ class Finding:
 _REGISTRY: list = []
 
 
-def rule(rule_id: str, category: str, citation: str, title: str):
+def rule(rule_id: str, category: str, citation: str, title: str, ref: str | list[str] = ()):
     """Decorator: register a rule. The function receives the Issuer and returns
-    a Finding, a list of Findings, or None (rule not applicable)."""
+    a Finding, a list of Findings, or None (rule not applicable).
+
+    ``ref`` names the provisions behind it in the law library, so the reader can open the text
+    itself, and so a change to a provision can be traced to the checks that depend on it."""
     def wrap(fn):
-        fn._meta = dict(rule_id=rule_id, category=category, citation=citation, title=title)
+        fn._meta = dict(rule_id=rule_id, category=category, citation=citation, title=title,
+                        refs=[ref] if isinstance(ref, str) else list(ref))
         _REGISTRY.append(fn)
         return fn
     return wrap
@@ -47,11 +52,17 @@ def rule(rule_id: str, category: str, citation: str, title: str):
 def make(fn_meta: dict, severity: str, message: str, fields: list[str] | None = None) -> Finding:
     return Finding(rule_id=fn_meta["rule_id"], category=fn_meta["category"],
                    severity=severity, title=fn_meta["title"], message=message,
-                   citation=fn_meta["citation"], fields=fields or [])
+                   citation=fn_meta["citation"], fields=fields or [], refs=fn_meta["refs"])
+
+
+def registered() -> list[dict]:
+    """Every rule's id, category, citation, title and provisions."""
+    from . import offer_rules, rules  # noqa: F401  (populate _REGISTRY on import)
+    return [dict(fn._meta) for fn in _REGISTRY]
 
 
 def run_all(iss) -> list[Finding]:
-    from . import rules  # noqa: F401  (populates _REGISTRY on import)
+    from . import offer_rules, rules  # noqa: F401  (populate _REGISTRY on import)
     findings: list[Finding] = []
     for fn in _REGISTRY:
         try:
@@ -61,7 +72,7 @@ def run_all(iss) -> list[Finding]:
                                     severity="AMBER", title=fn._meta["title"],
                                     message=f"Check could not be evaluated ({e.__class__.__name__}: {e}). "
                                             f"Provide the underlying data and re-run.",
-                                    citation=fn._meta["citation"]))
+                                    citation=fn._meta["citation"], refs=fn._meta["refs"]))
             continue
         if out is None:
             continue

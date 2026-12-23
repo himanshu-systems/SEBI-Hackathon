@@ -17,10 +17,9 @@ import re
 
 from docx.shared import Inches, Pt
 
-from .. import boilerplate as dap_bp
+from .. import boilerplate as dap_bp, policy
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pct,
                      fmt_rupees, fmt_shares, join_names)
-from ..validation.rules import MONITORING_THRESHOLD_MN
 from . import prospectus_bp as pbp
 from .docx_helpers import (BANNER_PT, BODY_PT, CHAPTER_TITLE_PT, COLOR_LINK,
                            CONTENT_W_IN, SMALL_PT,
@@ -584,12 +583,12 @@ def _ch_general_information(doc, iss: Issuer):
     para(doc, f"{sa.get('firmName', PLACEHOLDER)}, Chartered Accountants (Firm Registration No.: "
               f"{sa.get('frn', PLACEHOLDER)}; Peer Review Certificate No.: {sa.get('peerReviewCertNo', PLACEHOLDER)}).")
     _sub(doc, "Monitoring Agency")
-    # Reg 262 threshold — reduced from ₹100 cr to ₹50 cr by the 2025 amendment. Kept in step with
-    # validation.rules.MONITORING_THRESHOLD_MN so the document and the diligence report cannot disagree.
+    # From the same register the checks use, so the document and the diligence report cannot disagree
+    threshold = policy.mn("monitoring_threshold")
     fresh_issue = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
     req = iss.objects.get("monitoringAgencyRequired")
     if req is None and fresh_issue is not None:
-        req = fresh_issue > MONITORING_THRESHOLD_MN
+        req = fresh_issue > threshold
     if req:
         para(doc, "A monitoring agency will be appointed prior to the filing of the offer document with the RoC, "
                   "in accordance with Regulation 262 of the SEBI ICDR Regulations.")
@@ -597,11 +596,11 @@ def _ch_general_information(doc, iss: Issuer):
         para(doc, f"The requirement to appoint a monitoring agency under Regulation 262 of the SEBI ICDR "
                   f"Regulations is {PLACEHOLDER}, pending determination of the Fresh Issue size.")
     else:
-        para(doc, f"As the Fresh Issue size does not exceed ₹ {MONITORING_THRESHOLD_MN:,.2f} million, the appointment "
+        para(doc, f"As the Fresh Issue size does not exceed ₹ {threshold:,.2f} million, the appointment "
                   f"of a monitoring agency is not required under Regulation 262 of the SEBI ICDR Regulations. The "
                   f"Audit Committee of our Company will monitor the utilisation of the Net Proceeds, and a statutory "
                   f"auditor's certificate on such utilisation will be submitted to the Stock Exchange along with each "
-                  f"half-yearly financial result until the Net Proceeds are fully utilised.")
+                  f"quarterly financial result until the Net Proceeds are fully utilised.")
     _sub(doc, "Green Shoe Option")
     para(doc, f"No green shoe option is contemplated in this {iss.offer_word}.")
     _sub(doc, "Credit Rating, IPO Grading and Debenture Trustee")

@@ -249,7 +249,9 @@
       "properties": {
         "authorizedCapitalMn": { "type": "number" },
         "sharesOutstanding": { "type": "integer" },
-        "allConvertiblesConverted": { "type": ["boolean", "null"], "description": "Whether all outstanding convertible securities (ESOPs excepted) have been converted before filing — Reg 5(2) read with Ch.IX (EL-12)" },
+        "allConvertiblesConverted": { "type": ["boolean", "null"], "description": "Whether all outstanding convertible securities (ESOPs excepted) have been converted before filing — Reg 228(e) (EL-12)" },
+        "partlyPaidShares": { "type": ["boolean", "null"], "description": "Whether any existing share is only partly paid up — Reg 230(1)(c) (EL-15)" },
+        "requiredHoldingsDematerialised": { "type": ["boolean", "null"], "description": "Whether every holding listed in Reg 230(1)(d) is in demat form: promoters, promoter group, selling shareholders, directors, KMP, senior management, QIBs, employees and others (EL-14)" },
         "holders": {
           "type": "array",
           "items": { "type": "object", "required": ["name", "category", "shares"], "properties": {
@@ -257,6 +259,7 @@
             "category": { "enum": ["promoter", "promoter_group", "public"] },
             "shares": { "type": ["integer", "null"] },
             "isSellingShareholder": { "type": "boolean" },
+            "dematerialised": { "type": ["boolean", "null"], "description": "Whether this holder's shares are in demat form (EL-14)" },
             "waca": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible"] }, { "type": "null" }] },
             "sharesAcquiredLast1Yr": { "type": ["integer", "null"] },
             "wacaLast1Yr": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible", "NA"] }, { "type": "null" }] },
@@ -382,6 +385,8 @@
         },
         "issueExpensesMn": { "type": ["number", "null"] },
         "monitoringAgencyRequired": { "type": "boolean" },
+        "otherFinanceMn": { "type": ["number", "null"], "description": "What the project needs from sources other than this issue and internal accruals, ₹ mn; 0 if none — Reg 230(1)(e) (OS-20)" },
+        "firmlyArrangedMn": { "type": ["number", "null"], "description": "How much of otherFinanceMn is firmly arranged, ₹ mn — Reg 230(1)(e) (OS-20)" },
         "issueExpenses": {
           "type": "array",
           "items": { "type": "object", "required": ["particulars"], "properties": {

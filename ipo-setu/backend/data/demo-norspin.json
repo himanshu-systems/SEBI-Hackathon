@@ -630,6 +630,7 @@
   "authorizedCapitalMn": 150.0,
   "sharesOutstanding": 10072581,
   "allConvertiblesConverted": true,
+  "partlyPaidShares": false,
   "holders": [
    {
     "name": "Manoj Saini",
@@ -1038,6 +1039,7 @@
    }
   ],
   "monitoringAgencyRequired": true,
+  "otherFinanceMn": 0,
   "issueExpenses": [
    {
     "particulars": "Fees payable to the Book Running Lead Manager",
