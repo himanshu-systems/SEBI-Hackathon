@@ -1,8 +1,6 @@
 """What an approved change would do to one issuer: the same checks, run under both regimes."""
 from __future__ import annotations
 
-import re
-
 from . import registry
 from ..validation.engine import SEVERITY_ORDER, run_all, summary
 
@@ -58,11 +56,5 @@ def rules_for(refs: list[str]) -> list[dict]:
     """The checks that depend on any of these provisions ("icdr-2018#Reg 230(2)")."""
     from ..validation.engine import registered
 
-    def touches(a: str, b: str) -> bool:
-        return a == b or a.startswith(b + "(") or b.startswith(a + "(")
-    return [r for r in registered() if any(touches(a, b) for a in r["refs"] for b in refs)]
+    return [r for r in registered() if any(registry.touches(a, b) for a in r["refs"] for b in refs)]
 
-
-def short(ref: str) -> str:
-    """ "icdr-2018#Reg 230(2)" as people write it."""
-    return re.sub(r"^.*#", "", ref)

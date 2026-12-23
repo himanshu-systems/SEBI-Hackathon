@@ -72,8 +72,18 @@ _NAMED = re.compile(r"\b(?:mr|ms|mrs|shri|smt|dr|m/s)\b\.?|contact person|e-?mai
                     r"pvt\.? ltd|& (?:co|associates)\b|bank (?:ltd|limited)|श्री|શ્રી")
 
 
+_YEAR_WORD = re.compile(r"(?:fy)?'?(?:20)?\d\d|(?:fy)?20\d{4}")
+
+
 def is_column_word(unit: tuple[str, ...]) -> bool:
-    return all(x in _NOT_LINE or x.isdigit() for x in unit)
+    return all(x in _NOT_LINE or x.isdigit() or _YEAR_WORD.fullmatch(x) for x in unit)
+
+
+def says(unit: tuple[str, ...], text: str, years: set[int], present: Callable[[tuple, str], bool]) -> bool:
+    """``present``, except that a year is found however it is written: FY2025 in "March 31, 2025"."""
+    if years and len(unit) == 1 and _YEAR_WORD.fullmatch(unit[0]):
+        return bool(years & fiscal_years(text, loose=True))
+    return present(unit, text)
 
 
 _COUNT = r"(?:\d[\d,]*|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|no|nil)"
@@ -106,7 +116,7 @@ def rerank(fused: dict, rows: dict, units: list[tuple[str, ...]], *, weight: Cal
             continue
         body = row["body"]
         whole = row["heading"].rsplit(" > ", 1)[-1] + " \n " + body
-        score = 0.55 * base / top + sum(w[u] for u in units if present(u, whole)) / total
+        score = 0.55 * base / top + sum(w[u] for u in units if says(u, whole, asked_years, present)) / total
         if pairs:
             score += 0.35 * sum(re.search(rf"(?<!\w){_stem(a)}\w*\W+(?:\w+\W+)?{_stem(b)}", whole) is not None
                                 for a, b in pairs) / len(pairs)

@@ -126,7 +126,7 @@ def parameter(pid: str, regime: Regime | None = None) -> dict:
     item = next((p for p in _shipped()[0] if p["id"] == pid), None)
     if item is None:
         raise KeyError(f"unknown policy number '{pid}'")
-    out = copy.deepcopy(item)
+    out = {**copy.deepcopy(item), "provision": item["ref"]}
     on = (regime.on or dt.date.today()).isoformat()
     if out["from"] and on < out["from"] and "before" in out:
         out.update(value=out["before"], quote="", superseded=True)
@@ -178,8 +178,17 @@ def transition() -> dict:
     return _shipped()[1]["transition"]
 
 
+def touches(a: str, b: str) -> bool:
+    """ "Reg 230" covers "Reg 230(2)", and the reverse."""
+    return bool(a and b) and (a == b or a.startswith(b + "(") or b.startswith(a + "("))
+
+
+def numbers(*refs: str) -> list[dict]:
+    """The numbers these provisions set, as they stand now. ``approvedBy`` marks one that changed after
+    the text in the library was published, so an old quotation is never shown as if it were current."""
+    return [p for p in parameters() if any(touches(p["provision"], r) for r in refs)]
+
+
 def coming(*refs: str) -> list[dict]:
-    """Approved changes that touch any of these provisions. "Reg 230" covers "Reg 230(2)" and the reverse."""
-    def touches(a: str, b: str) -> bool:
-        return a == b or a.startswith(b + "(") or b.startswith(a + "(")
+    """Approved changes that touch any of these provisions."""
     return [c for c in changes() if not c["notified"] and any(touches(a, r) for a in c["affects"] for r in refs if r)]

@@ -1,15 +1,18 @@
 """Find every figure in a text, however it is written, and say whether a source supports it.
 
-    12,34,567   1,234,567   ₹4.2 crore   15%   १५ प्रतिशत   fifteen per cent.   two-thirds
+    12,34,567   1,234,567   ₹4.2 crore   15%   १५ प्रतिशत   fifteen per cent.   two-thirds   तीन साल
 
 A check that only sees digits is easy to walk past: "fifteen customers account for half of our
 revenue" contains two invented figures and no digit at all.
 """
 from __future__ import annotations
 
+import functools
+import json
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 
 from .knowledge.textnorm import ascii_digits
 
@@ -81,7 +84,38 @@ def figures(text: str) -> list[Figure]:
         if not any(f.start < m.end() and m.start() < f.end for f in out):
             word = m.group(1).split()[-1].lower()
             out.append(Figure(m.start(1), m.end(1), text[m.start(1):m.end(1)], _PART[word], "", True))
+    if not text.isascii():
+        out += _native(text, out)
     return sorted(out, key=lambda f: f.start)
+
+
+@functools.lru_cache(maxsize=1)
+def _native_words() -> tuple[dict[str, tuple[int, bool]], re.Pattern]:
+    """word -> (value, multiplies what came before), and a pattern for a run of them."""
+    table = json.loads((Path(__file__).resolve().parents[1] / "data" / "number_words.json").read_text("utf-8"))["words"]
+    words = {w: (int(n.lstrip("x")), n.startswith("x")) for lang in table.values() for n, ws in lang.items() for w in ws}
+    one = "|".join(sorted(map(re.escape, words), key=len, reverse=True))
+    inside = "\u0900-\u0DFF\u200c\u200d\\w"            # vowel signs are not \\w, so \\b would cut words in half
+    return words, re.compile(rf"(?<![{inside}])((?:{one})(?:\s+(?:{one}))*)(?:টি|টা|জন)?(?![{inside}])(?:\s*({_UNIT})(?![{inside}]))?")
+
+
+def _native(text: str, taken: list[Figure]) -> list[Figure]:
+    words, pattern = _native_words()
+    out = []
+    for m in pattern.finditer(text):
+        if any(f.start < m.end() and m.start() < f.end for f in taken):
+            continue
+        total = current = 0
+        for w in m.group(1).split():
+            n, multiplies = words[w]
+            if multiplies:
+                current = (current or 1) * n
+                if n >= 1000:
+                    total, current = total + current, 0
+            else:
+                current += n
+        out.append(Figure(m.start(), m.end(), m.group(), Decimal(total + current), _unit(m.group(2)), True))
+    return out
 
 
 def _unit(u: str | None) -> str:

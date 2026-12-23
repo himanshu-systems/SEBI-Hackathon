@@ -36,6 +36,9 @@ FOLDER = Path(__file__).resolve().parents[2] / "data" / "law"
 LANES = {"in_force": "law", "approved": "coming", "proposed": "coming", "notes": "notes"}
 _TAKE = 60
 _OTHER_THAN = re.compile(r"\bother than (?:the )?(\w{5,})", re.I)
+_NEEDED = re.compile(r"^(?!\W*(?:which|who|what|how|where)\b).*\b(?:need(?:ed|s)?|requir\w+|compulsory|mandatory|necessary|"
+                     r"appl(?:y|ies|icable)|have to|must)\b", re.I | re.S)
+_ACT = re.compile(r"\bcompanies act\b|\bsections? \d|\bs\. ?\d|कंपनी अधिनियम|कंपनी कायदा|કંપની અધિનિયમ|কোম্পানি আইন|நிறுவனங்கள் சட்ட", re.I)
 
 
 class Law:
@@ -63,6 +66,7 @@ class Law:
             source, ref = t["ref"].split("#")
             t["passages"] = self.find(source, ref)
         self._variants = [(i, text) for i, t in enumerate(self.topics) for text in [t["topic"], *t["ask"]]]
+        self._is_note = np.array([self.sources[r["source"]]["status"] == "notes" for r in self.rows])
         self._lock = threading.Lock()
         self._db = self._index()
         self._counts = self._vocabulary()
@@ -165,9 +169,15 @@ class Law:
             if len(lanes[lane]) >= k or (row["scope"] != "sme" and not wide and i not in exact):
                 continue
             lanes[lane].append(self.present(i, scores.get(i, 0.0), topic_hits.get(i), i in exact))
-        trust = self._trust(q, best, lanes, exact)
+        leads = "coming" if q.asks_change and lanes["coming"] and not exact else "law"
+        trust = self._trust(q, best["law"], lanes[leads] or lanes["coming"] or lanes["notes"], exact)
+        act = bool(_ACT.search(q.text)) and not exact
+        if act or not trust["ok"]:                  # the Companies Act is only in the notes
+            other = self._trust(q, best["notes"], lanes["notes"], [])
+            if other["ok"] and (act or other["score"] >= 0.6):
+                leads, trust = "notes", other
         return {"question": q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else "",
-                "lanes": lanes, "leads": "coming" if q.asks_change and lanes["coming"] and not exact else "law",
+                "lanes": lanes, "leads": leads,
                 "answerable": trust["ok"], "why": trust["why"], "confidence": trust["score"],
                 "ms": round(1000 * (time.perf_counter() - started), 1), "query": q}
 
@@ -179,7 +189,7 @@ class Law:
                 if words else []
             kt = [r[0] - 1 for r in self._db.execute(
                 "SELECT rowid FROM t WHERE t MATCH ? ORDER BY bm25(t, 2.5, 1.0) LIMIT 25", (words,))] if words else []
-        best = {"topic": 0.0, "passage": 0.0}
+        best = {"law": 0.0, "notes": 0.0}           # closest meaning found, by lane
         dense: list[int] = []
         dt: list[int] = []
         model = embedder.get()
@@ -187,13 +197,13 @@ class Law:
             v = model.query(q.english)
             s = self._vectors @ v
             dense = np.argsort(-s)[:4 * _TAKE].tolist()
-            best["passage"] = float(s[dense[0]])
+            best = {"law": float(s[~self._is_note].max()), "notes": float(s[self._is_note].max(initial=0.0))}
             st = self._topic_vectors @ v
             seen: dict[int, float] = {}
             for j in np.argsort(-st)[:60]:
                 seen.setdefault(self._variants[j][0], float(st[j]))
             dt = list(seen)[:25]
-            best["topic"] = float(st.max())
+            best["law"] = max(best["law"], float(st.max()))
         topic_hits: dict[int, int] = {}
 
         def spread(topics: list[int]) -> list[int]:
@@ -222,16 +232,19 @@ class Law:
         if (m := _OTHER_THAN.search(row["heading"])) and m.group(1).lower()[:7] in fold(q.english) \
                 and not re.search(r"\b(other|others|non|not|except|public|besides)\b", fold(q.english)):
             p *= 0.75
+        # "Do we need one?" is answered where the requirement is laid down, which is sub-regulation (1).
+        # What follows it says how, when and by whom.
+        if row["ref"].endswith("(1)") and not q.expects and _NEEDED.search(q.english):
+            p *= 1.25
         if q.expects in ("duration", "amount"):     # "how long…" is answered by a period, "how much…" by a figure
             has = (Q.HAS_DURATION if q.expects == "duration" else Q.HAS_AMOUNT).search(row["text"])
             p *= 1.15 if has else 0.85
         return p
 
-    def _trust(self, q: Q.Query, best: dict, lanes: dict, exact: list[int]) -> dict:
+    def _trust(self, q: Q.Query, meaning: float, lead: list[dict], exact: list[int]) -> dict:
         """Is there an answer here at all? Judged on what the top passages say, not on how they ranked."""
         if exact:
             return {"ok": True, "score": 1.0, "why": ""}
-        lead = lanes["coming" if q.asks_change and lanes["coming"] else "law"] or lanes["coming"] or lanes["notes"]
         if not lead:
             return {"ok": False, "score": 0.0, "why": "Nothing in the library matches this question."}
         body = " ".join(fold(f"{h['ref']} {h['heading']} {h['topic']} {h['text']}") for h in lead[:3])
@@ -241,7 +254,6 @@ class Law:
         covered = 1 - sum(weights[w] for w in lost) / (sum(weights.values()) or 1.0)
         if not weights:
             covered = 0.0
-        meaning = max(best["topic"], best["passage"])
         meaning = min(1.0, max(0.0, (meaning - 0.82) / 0.08)) if meaning else covered
         score = round(0.65 * covered + 0.35 * meaning, 2)
         if q.language != "en" and not q.specific:       # only everyday words were recognised
@@ -259,7 +271,8 @@ class Law:
         src = self.sources[row["source"]]
         return {"id": i, "ref": row["ref"], "refs": row["refs"], "heading": row["heading"], "text": row["text"],
                 "page": row["page"], "kind": row["kind"], "meta": row.get("meta", {}), "score": round(score, 5),
-                "topic": self.topics[topic]["topic"] if topic is not None else "", "exact": exact,
+                "topic": self.topics[topic]["topic"] if topic is not None else "",
+                "topicRef": self.topics[topic]["ref"].split("#")[1] if topic is not None else "", "exact": exact,
                 "source": {k: src[k] for k in ("id", "title", "short", "status", "as_of", "url", "page")}}
 
 

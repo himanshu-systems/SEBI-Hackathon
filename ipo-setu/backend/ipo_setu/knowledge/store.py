@@ -25,7 +25,7 @@ from typing import Iterable
 import numpy as np
 
 from . import embedder, query as Q
-from .rank import TOKENIZER, fuse, idf, is_column_word, match_any, rerank, row_labels
+from .rank import TOKENIZER, fiscal_years, fuse, idf, is_column_word, match_any, rerank, row_labels, says
 from .readers import Block, Page
 from .textnorm import fold, fold_lines
 
@@ -384,7 +384,8 @@ class Store:
         if hits and weight:
             body = " ".join(fold(h["heading"] + " \n " + h["text"]) for h in hits[:3])
             weights = {u: weight(u) for u in q.units}
-            lost = [u for u in weights if not Q.present(u, body)]
+            years = fiscal_years(fold(q.text), loose=True)
+            lost = [u for u in weights if not says(u, body, years, Q.present)]
             covered = 1 - sum(weights[u] for u in lost) / (sum(weights.values()) or 1.0) if weights else 0.0
             meaning = min(1.0, max(0.0, (top - 0.80) / 0.10)) if top else covered
             score = round(0.6 * covered + 0.4 * meaning, 2)

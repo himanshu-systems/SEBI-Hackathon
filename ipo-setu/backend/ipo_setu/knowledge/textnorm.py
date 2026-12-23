@@ -125,6 +125,9 @@ def clean(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
+_IZE = re.compile(r"\b\w{3,}(?:i|ly)z(?=e[drs]?\b|ers\b|ing\b|ations?\b|able\b)", re.I)     # Authorized = authorised
+
+
 def fold(text: str) -> str:
     """Canonical form for *matching*: search tokens, quote checks, duplicate checks.
 
@@ -136,6 +139,7 @@ def fold(text: str) -> str:
     text = _RUPEE.sub("rs ", text)
     text = _GROUPED.sub(lambda m: m.group().replace(",", ""), text)
     text = re.sub(r"(?<=\d)\s*(?:per\s*cent\.?|percent|%|प्रतिशत|ટકા|टक्के)", " %", text, flags=re.I)
+    text = _IZE.sub(lambda m: m.group().replace("z", "s").replace("Z", "S"), text)
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
