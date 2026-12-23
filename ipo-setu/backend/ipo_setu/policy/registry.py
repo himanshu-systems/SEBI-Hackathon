@@ -71,6 +71,18 @@ def _shipped() -> tuple[list[dict], dict]:
             json.loads((FOLDER / "changes.json").read_text("utf-8")))
 
 
+def stamp() -> str:
+    """Changes whenever something worked out from the law could change: a new day, an approved number,
+    a new or adopted text. Remembered results carry it, so none outlives the law it was computed from."""
+    parts = [dt.date.today().isoformat()]
+    for path in (_updates_path(), _updates_path().parent / "law" / "watch.json"):
+        try:
+            parts.append(str(path.stat().st_mtime_ns))
+        except OSError:
+            parts.append("")
+    return "|".join(parts)
+
+
 def updates() -> list[dict]:
     """Values a person approved after this version was shipped, oldest first."""
     try:

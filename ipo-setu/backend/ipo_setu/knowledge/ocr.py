@@ -22,6 +22,7 @@ from dataclasses import dataclass
 # UI language code -> Tesseract model name
 MODEL = {"en": "eng", "hi": "hin", "mr": "mar", "gu": "guj", "bn": "ben", "ta": "tam", "te": "tel",
          "kn": "kan", "ml": "mal", "pa": "pan", "or": "ori", "ur": "urd"}
+_INDIC = set(MODEL.values()) - {"eng"}
 _TIMEOUT_S = 90
 
 
@@ -74,6 +75,36 @@ def choose_languages(hints: list[str] | None = None) -> str:
         if l in have and l not in picked:
             picked.append(l)
     return "+".join(picked[:3]) or have[0]
+
+
+def languages() -> list[str]:
+    """The languages this server can read from a scan, by their two-letter codes."""
+    have = (engine() or {}).get("languages", [])
+    return [code for code, model in MODEL.items() if model in have]
+
+
+def read_scan(image, hints: list[str] | None = None) -> tuple[OcrText, list[str]]:
+    """Read a scan when nobody has said what language it is in.
+
+    With the wrong model a Tamil deed comes out as confident-looking nonsense, so when the usual
+    languages read badly, every other installed one tries a strip from the middle of the page and the
+    best of them reads all of it. Returns the hints that worked: the next page is probably the same."""
+    usual = choose_languages(hints)
+    first = read_image(image, usual)
+    if first.confidence >= 75:
+        return first, hints or []
+    others = [m for m in (engine() or {}).get("languages", []) if m in _INDIC and m not in usual.split("+")]
+    if not others:
+        return first, hints or []
+    w, h = image.size
+    strip = image.crop((int(w * 0.05), int(h * 0.12), int(w * 0.95), int(h * 0.45)))
+    scores = {m: read_image(strip, m).confidence for m in others}
+    best = max(scores, key=scores.get)
+    if scores[best] < first.confidence + 15:
+        return first, hints or []
+    code = next(c for c, m in MODEL.items() if m == best)
+    again = read_image(image, choose_languages([code]))
+    return (again, [code]) if again.confidence > first.confidence else (first, hints or [])
 
 
 def read_image(image, languages: str = "eng") -> OcrText:

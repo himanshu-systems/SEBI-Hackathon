@@ -8,21 +8,22 @@ from __future__ import annotations
 
 import re
 
-from docx.shared import Inches, Pt
+from docx.shared import Inches
 
 from .. import boilerplate as bp
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
                      fmt_pct, fmt_shares, join_names)
-from .docx_helpers import (BANNER_PT, BODY_PT, COLOR_LINK, CONTENT_W_IN, FONT, SMALL_PT,
-                           add_group_row, footnote, heading, new_document,
-                           page_break, para, qr_image, table, title_bar)
+from .docx_helpers import (BANNER_PT, BODY_PT, COLOR_LINK, CONTENT_W_IN, SMALL_PT,
+                           add_group_row, asset_frame, footnote, heading, new_document,
+                           page_break, para, qr_beside, table, title_bar)
 from .prospectus_bp import _draft, declaration as _declaration_text
 
 XREF = "For further details, see “{chapter}” on page {pg} of the {doc}."
 
 
-def build_dap(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False) -> str:
-    doc = new_document(iss)
+def build_dap(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False, doc=None) -> str:
+    """Write the abridged prospectus to `out_path`, or say it to `doc` (see preview.Record)."""
+    doc = doc if doc is not None else new_document(iss)
     narr = None
     if use_ai_narrative:
         from ..ai import narrative as narrative_mod
@@ -198,34 +199,12 @@ def _preamble(doc, iss: Issuer):
     para(doc, bp.preamble_title(iss), bold=True, align="center", space_after=8)
     p1, p2 = bp.preamble_paras(iss)
     qr_caption = bp.qr_caption(iss)
-    buf = qr_image(doc, iss.offer.get("qrCodeUrl", ""), qr_caption)
-    if buf is not None:
-        # Real build only: qr_image() returns a buffer here, never under preview.py's
-        # _StubDoc (its recorder only logs a note and returns None — see the `else`
-        # below). A raw add_table is used, not the table() helper, because embedding
-        # a picture into one specific cell isn't something table()'s text-only cell
-        # API supports; that's safe here only because this branch never runs when
-        # doc is a stub with no add_table method.
-        t = doc.add_table(rows=1, cols=2)
-        from .docx_helpers import _fill_cell, _set_table_borders  # internal reuse
-        _set_table_borders(t)
-        qr_cell, txt_cell = t.rows[0].cells
-        qr_cell.width, txt_cell.width = Inches(1.7), Inches(CONTENT_W_IN - 1.7)
-        qp = qr_cell.paragraphs[0]
-        qp.alignment = 1  # center
-        qp.add_run().add_picture(buf, width=Inches(1.15))
-        cap = qr_cell.add_paragraph()
-        cap.alignment = 1
-        r = cap.add_run(qr_caption)
-        r.font.size = Pt(SMALL_PT + 0.5)
-        r.font.name = FONT
-        _fill_cell(txt_cell, p1, size=BODY_PT, align="justify")
+    url = iss.offer.get("qrCodeUrl")
+    if url:
+        qr_beside(doc, url, qr_caption, p1)
     else:
-        # preview.py's stub: qr_image's recorder already logged qr_caption as its
-        # own note block, so only p1 remains to render — through the one patchable
-        # primitive available, so the text sequence still matches the real build's
-        # (one string for the caption, then one for p1, either way).
-        para(doc, p1, align="justify")
+        asset_frame(doc, "QR code to the draft offer document", "the Company, once the draft is hosted")
+        para(doc, p1)
     para(doc, p2, space_before=6)
 
 

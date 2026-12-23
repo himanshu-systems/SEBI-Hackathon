@@ -77,8 +77,22 @@ def run_all(iss) -> list[Finding]:
         if out is None:
             continue
         findings.extend(out if isinstance(out, list) else [out])
+    _doubt(findings)
     findings.sort(key=lambda f: (SEVERITY_ORDER[f.severity], f.category, f.rule_id))
     return findings
+
+
+def _doubt(findings: list[Finding]) -> None:
+    """A pass or a failure measured against words SEBI has since changed is neither. Until somebody has
+    read the change it is something to confirm, and it says so."""
+    from ..policy import registry, watch
+    for d in watch.doubts():
+        changed = [f"{d['source']}#{ref}" for ref in d["refs"]]
+        for f in findings:
+            if f.severity in ("RED", "GREEN") and any(registry.touches(a, b) for a in f.refs for b in changed):
+                f.severity = "AMBER"
+                f.message += (f" But SEBI amended this provision ({d['title']}, amended on {d['on']}) and {d['why']}, "
+                              "so check it against the new text.")
 
 
 def summary(findings: list[Finding]) -> dict:

@@ -5,14 +5,14 @@ The Next.js frontend consumes these endpoints; they are also directly demo-able 
 """
 from __future__ import annotations
 
-import os
 import json
+import logging
 import os
 import re
 import tempfile
-import logging
 import traceback
 from pathlib import Path
+
 
 def _load_env():
     for p in [Path(__file__).parents[2] / ".env", Path(__file__).parents[1] / ".env", Path(__file__).parent / ".env"]:
@@ -27,29 +27,39 @@ def _load_env():
 
 _load_env()
 
-from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
-from starlette.requests import Request
 
-from ipo_setu.model import Issuer, SCHEMA_PATH, fmt_date_long
-from ipo_setu.docgen.dap import build_dap
-from ipo_setu.docgen.prospectus import build_prospectus
-from ipo_setu.docgen import preview as preview_mod
 from ipo_setu import assets as assets_mod
-from ipo_setu import sectors as sectors_mod
 from ipo_setu import cache
-from ipo_setu.validation.engine import run_all, summary
-from ipo_setu.validation import report
-from ipo_setu.ai.llm import LLM, LLMUnavailable
+from ipo_setu import evidence as evidence_mod
+from ipo_setu import sectors as sectors_mod
+from ipo_setu import worklist as worklist_mod
 from ipo_setu.ai import extract as extract_mod
 from ipo_setu.ai import narrative as narrative_mod
-from ipo_setu.review import workspace as review_ws
-from ipo_setu import evidence as evidence_mod
-from ipo_setu import worklist as worklist_mod
+from ipo_setu.ai.llm import LLM, LLMError
+from ipo_setu.docgen import preview as preview_mod
+from ipo_setu.docgen.dap import build_dap
+from ipo_setu.docgen.prospectus import build_prospectus
+from ipo_setu.model import SCHEMA_PATH, fmt_date_long
+from ipo_setu.routes import common, documents, law, review
+from ipo_setu.routes.common import AiLimit, BodyLimit, ai_limit, download, issuer as _issuer
+from ipo_setu.validation import report
+from ipo_setu.validation.engine import run_all, summary
 
-app = FastAPI(title="IPO Setu API", version="0.1.0",
-              description="SME IPO offer-document generation and compliance validation")
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    common.start()              # in the background, so the health check is answered at once
+    yield
+
+
+app = FastAPI(title="IPO Setu API", version="0.2.0", lifespan=_lifespan,
+              description="SME IPO offer documents: reading what the company has, checking it against the law as it stands, "
+                          "and writing the prospectus")
 
 # ---- CORS ----
 # Allow: localhost (dev), any *.netlify.app subdomain (Netlify deploy), and
@@ -62,7 +72,11 @@ app.add_middleware(
     allow_origin_regex=_ORIGIN_RE.pattern,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition", "X-Marked", "Retry-After"],
 )
+app.add_middleware(BodyLimit)
+for part in (documents, law, review):
+    app.include_router(part.router)
 
 logger = logging.getLogger("ipo_setu")
 
@@ -93,18 +107,7 @@ async def _global_exception_handler(request: Request, exc: Exception):
 DATA_DIR = Path(__file__).parent / "data"
 
 
-def _issuer(payload: dict) -> Issuer:
-    try:
-        iss = Issuer(payload)
-        # schema validation on demand (loud, structured errors)
-        import jsonschema
-        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-        jsonschema.validate(payload, schema)
-        return iss
-    except jsonschema.ValidationError as e:
-        raise HTTPException(422, detail={"schemaError": e.message, "path": list(e.absolute_path)})
-    except KeyError as e:
-        raise HTTPException(422, detail={"schemaError": f"missing key {e}"})
+DOCX_SUFFIX = {True: "DRHP", False: "Draft-Prospectus"}
 
 
 @app.get("/api/schema")
@@ -152,20 +155,20 @@ def validate_html(payload: dict):
     return report.to_html(findings, iss.identity["legalName"], draft)
 
 
+def _docx(build, iss, ai: bool, suffix: str) -> Response:
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "out.docx"
+        build(iss, str(out), use_ai_narrative=ai)
+        return download(out.read_bytes(), f"{iss.identity['legalName'].replace(' ', '-')}-{suffix}.docx")
+
+
 @app.post("/api/generate/dap")
-def generate_dap(payload: dict, ai: bool = False):
+def generate_dap(payload: dict, request: Request, ai: bool = False):
     """Generate the Draft Abridged Prospectus. Pass ?ai=true to draft the Business
     Overview and Risk Factors sections with the numeric-audit-guarded AI narrative."""
-    iss = _issuer(payload)
-    with tempfile.TemporaryDirectory() as td:
-        out = Path(td) / "dap.docx"
-        build_dap(iss, str(out), use_ai_narrative=ai)
-        data = out.read_bytes()
-    name = iss.identity["legalName"].replace(" ", "-")
-    return Response(
-        content=data,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": f'attachment; filename="{name}-DAP.docx"'})
+    if ai:
+        ai_limit(request)
+    return _docx(build_dap, _issuer(payload), ai, "DAP")
 
 
 @app.get("/api/cache/stats")
@@ -204,46 +207,41 @@ def assets(payload: dict):
 
 
 @app.post("/api/preview/prospectus")
-def preview_prospectus(payload: dict, ai: bool = False):
+def preview_prospectus(payload: dict, request: Request, ai: bool = False):
     """The prospectus as structured blocks, for on-screen reading.
 
     This runs the same chapter functions as /api/generate/prospectus against a
     recording sink instead of a .docx writer, so the preview cannot drift from the
     file you download. tests/preview_matches_docx.py asserts the two agree string
     for string, in document order. Body = full issuer JSON."""
-    iss = _issuer(payload)
-    return preview_mod.render(iss, use_ai_narrative=ai)
+    if ai:
+        ai_limit(request)
+    return preview_mod.render(_issuer(payload), use_ai_narrative=ai)
 
 
 @app.post("/api/preview/dap")
-def preview_dap(payload: dict, ai: bool = False):
+def preview_dap(payload: dict, request: Request, ai: bool = False):
     """The Draft Abridged Prospectus as structured blocks, for on-screen reading.
 
     Same guarantee as /api/preview/prospectus: runs the real dap.build_dap against a
     recording sink, so this cannot drift from the file /api/generate/dap returns.
     tests/preview_matches_dap_docx.py asserts the two agree string for string.
     """
-    iss = _issuer(payload)
-    return preview_mod.render_dap(iss, use_ai_narrative=ai)
+    if ai:
+        ai_limit(request)
+    return preview_mod.render_dap(_issuer(payload), use_ai_narrative=ai)
 
 
 @app.post("/api/generate/prospectus")
-def generate_prospectus(payload: dict, ai: bool = False):
+def generate_prospectus(payload: dict, request: Request, ai: bool = False):
     """Generate the full Draft (Red Herring) Prospectus — SEBI ICDR Schedule VI, all
-    ten sections / ~33 chapters, with computed Basis-for-Price and MD&A. Pass ?ai=true
+    ten sections / 36 chapters, with computed Basis-for-Price and MD&A. Pass ?ai=true
     to draft the Risk Factors and Our Business chapters with the numeric-audit-guarded
     AI narrative engine. Body = full issuer JSON."""
+    if ai:
+        ai_limit(request)
     iss = _issuer(payload)
-    with tempfile.TemporaryDirectory() as td:
-        out = Path(td) / "prospectus.docx"
-        build_prospectus(iss, str(out), use_ai_narrative=ai)
-        data = out.read_bytes()
-    name = iss.identity["legalName"].replace(" ", "-")
-    suffix = "DRHP" if iss.is_book_built else "Draft-Prospectus"
-    return Response(
-        content=data,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": f'attachment; filename="{name}-{suffix}.docx"'})
+    return _docx(build_prospectus, iss, ai, DOCX_SUFFIX[bool(iss.is_book_built)])
 
 
 # ---------------------------------------------------------------- AI (any provider)
@@ -275,7 +273,7 @@ def extract_kinds():
                       for k, v in extract_mod.EXTRACTORS.items()]}
 
 
-@app.post("/api/extract/{kind}")
+@app.post("/api/extract/{kind}", dependencies=[AiLimit])
 def extract_any(kind: str, payload: dict):
     """Body: {text} or {pdfBase64}. Dispatches to the named extractor and returns the model
     fragment, its provenance and rule-based checks. Deterministic mock when no key is set."""
@@ -286,7 +284,7 @@ def extract_any(kind: str, payload: dict):
     text = _extractor_text(payload, spec["label"])
     try:
         return {"kind": kind, "group": spec["group"], **spec["fn"](text)}
-    except LLMUnavailable as e:
+    except LLMError as e:
         raise HTTPException(503, detail=str(e))
 
 
@@ -323,31 +321,9 @@ def get_blank():
     }
 
 
-@app.post("/api/extract/financials")
-def extract_financials(payload: dict):
-    """Body: {text} or {pdfBase64}. Returns structured periods + provenance + rule-based
-    tie checks. Uses whichever provider key is set; deterministic mock otherwise."""
-    text = _extractor_text(payload, "pasted statement or uploaded financials PDF")
-    try:
-        return extract_mod.extract_financials(text)
-    except LLMUnavailable as e:
-        raise HTTPException(503, detail=str(e))
-
-
-@app.post("/api/extract/identity")
-def extract_identity(payload: dict):
-    """Body: {text} or {pdfBase64} (MOA / Certificate of Incorporation). Returns identity
-    fields + provenance."""
-    text = _extractor_text(payload, "MOA / Certificate of Incorporation")
-    try:
-        return extract_mod.extract_identity(text)
-    except LLMUnavailable as e:
-        raise HTTPException(503, detail=str(e))
-
-
 # ------------------------------------------------ AI narrative + numeric audit
 
-@app.post("/api/narrative/draft")
+@app.post("/api/narrative/draft", dependencies=[AiLimit])
 def narrative_draft(payload: dict, adversarial: bool = False):
     """Draft the Business Overview + Risk Factors from the Issuer Data Model.
 
@@ -359,77 +335,13 @@ def narrative_draft(payload: dict, adversarial: bool = False):
     return narrative_mod.draft(iss, adversarial=adversarial)
 
 
-@app.post("/api/narrative/business")
+@app.post("/api/narrative/business", dependencies=[AiLimit])
 def narrative_business(payload: dict, adversarial: bool = False):
     iss = _issuer(payload)
     return narrative_mod.draft_business_overview(iss, adversarial=adversarial)
 
 
-@app.post("/api/narrative/risks")
+@app.post("/api/narrative/risks", dependencies=[AiLimit])
 def narrative_risks(payload: dict, adversarial: bool = False):
     iss = _issuer(payload)
     return narrative_mod.draft_risk_factors(iss, adversarial=adversarial)
-
-
-# ------------------------------------------------ merchant-banker reviewer workspace
-
-def _with_gate(session: dict) -> dict:
-    return {**session, "gate": review_ws.gate(session)}
-
-
-@app.post("/api/review/init")
-def review_init(payload: dict, reset: bool = False):
-    """Create (or refresh) a reviewer session from an issuer. Body = full issuer JSON.
-    Seeds the offer-document chapters, the ICDR Schedule V due-diligence checklist and a
-    live validation snapshot. Pass ?reset=true to start a fresh review."""
-    iss = _issuer(payload)
-    return _with_gate(review_ws.store().init(iss, reset=reset))
-
-
-@app.get("/api/review/{sid}")
-def review_get(sid: str):
-    session = review_ws.store().get(sid)
-    if session is None:
-        raise HTTPException(404, detail=f"No review session {sid!r}. POST the issuer to /api/review/init first.")
-    return _with_gate(session)
-
-
-@app.post("/api/review/{sid}/section/{section_id}")
-def review_section(sid: str, section_id: str, payload: dict | None = None):
-    """Body: {status?: pending|in_review|approved|flagged, comment?: str, actor?: str}."""
-    body = payload or {}
-    try:
-        session = review_ws.store().update_section(
-            sid, section_id, status=body.get("status"), comment=body.get("comment"),
-            actor=body.get("actor", "reviewer"))
-    except KeyError as e:
-        raise HTTPException(404, detail=f"Not found: {e}")
-    except ValueError as e:
-        raise HTTPException(422, detail=str(e))
-    return _with_gate(session)
-
-
-@app.post("/api/review/{sid}/checklist/{item_id}")
-def review_checklist(sid: str, item_id: str, payload: dict | None = None):
-    """Body: {checked: bool, actor?: str}."""
-    body = payload or {}
-    try:
-        session = review_ws.store().toggle_checklist(
-            sid, item_id, bool(body.get("checked")), actor=body.get("actor", "reviewer"))
-    except KeyError as e:
-        raise HTTPException(404, detail=f"Not found: {e}")
-    return _with_gate(session)
-
-
-@app.post("/api/review/{sid}/certify")
-def review_certify(sid: str, payload: dict | None = None):
-    """Record the merchant banker's due-diligence certification. Blocked unless every
-    section is approved, every checklist item is ticked and there are no RED findings."""
-    body = payload or {}
-    try:
-        session = review_ws.store().certify(sid, actor=body.get("actor", "reviewer"))
-    except KeyError as e:
-        raise HTTPException(404, detail=f"Not found: {e}")
-    except ValueError as e:
-        raise HTTPException(409, detail=str(e))
-    return _with_gate(session)

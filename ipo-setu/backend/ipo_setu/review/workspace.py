@@ -1,244 +1,218 @@
-"""Reviewer workspace state: section-wise sign-off, a due-diligence checklist mapped
-to the SEBI ICDR Schedule V certificate, and an append-only audit trail.
+"""The merchant banker's review: sign-off chapter by chapter, the statutory checklist, a record of who did what.
 
-A review session is created from an issuer, seeded with the offer document's chapters
-(as review items), the standard due-diligence checklist, and the current output of the
-validation engine so the banker sees every citation-backed flag in one place. Every
-mutation — approving a section, flagging it, ticking a checklist item — appends an
-immutable audit entry (actor, action, timestamp). Sessions persist as JSON so the
-trail survives a restart.
+IPO Setu assembles and checks. The merchant banker reviews, certifies and signs, and this keeps that
+accountability intact in three ways:
 
-This preserves exactly the accountability chain SEBI's problem statement protects:
-IPO Setu assembles and checks; the merchant banker reviews, certifies and signs.
+  * an approval belongs to the words that were approved. When the data changes, the chapters whose text
+    changed go back for review, the others stay approved, and a certification is withdrawn;
+  * the checklist restates the certificate the banker actually signs (Schedule V, Forms A and G), item by
+    item, with the results of our checks beside it;
+  * each entry in the record is sealed with a hash of everything before it, so a later edit shows.
 """
 from __future__ import annotations
 
 import datetime
+import functools
+import hashlib
 import json
-import re
-import threading
+import secrets
 from pathlib import Path
 
+from .. import cache
+from ..docgen import preview
+from ..docgen.prospectus import OUTLINE, issue_title
+from ..knowledge.store import NotFound, Store
 from ..model import Issuer
+from ..policy.registry import touches
 from ..validation.engine import run_all, summary
-from ..docgen.prospectus import TOC
-
-_DIR = Path(__file__).resolve().parents[1].parent / "data" / "reviews"
-_LOCK = threading.Lock()
 
 VALID_STATUS = ("pending", "in_review", "approved", "flagged")
+_CHECKLIST = Path(__file__).resolve().parents[2] / "data" / "due_diligence.json"
 
 
 def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
-def _slug(s: str) -> str:
-    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", (s or "").lower())).strip("-")
+@functools.lru_cache(maxsize=1)
+def checklist() -> tuple[dict, ...]:
+    return tuple(json.loads(_CHECKLIST.read_text("utf-8"))["items"])
 
 
-# ---- review sections derived from the offer-document chapter structure ------
+class Reviews:
+    """Reviews are kept with the company's documents, behind the same key, and are erased with them."""
 
-def _sections_from_toc() -> list[dict]:
-    out, group = [], "General"
-    for title, num in TOC:
-        if num is None:
-            group = title
-        else:
-            out.append({"id": f"ch-{num}", "num": num, "title": title, "group": group})
-    return out
+    def __init__(self, library: Store):
+        self.library = library
 
+    # ------------------------------------------------------------------ opening
 
-# ---- due-diligence checklist (SEBI ICDR Schedule V / Chapter IX) -------------
+    def open(self, wid: str, iss: Issuer, *, actor: str = "system", reset: bool = False) -> dict:
+        """Start a review, or bring the one in progress up to date with the data as it is now."""
+        now = _state_of(iss)
+        old = None if reset else next(iter(self.library.records(wid, "review")), None)
+        sid = old["id"] if old else secrets.token_hex(8)
+        if reset:
+            self.library.forget(wid, "review")
 
-DD_CHECKLIST = [
-    ("dd-1", "Due diligence certificate in the format prescribed under Schedule V has been / will be filed "
-             "with the draft offer document.", "SEBI ICDR Schedule V; Reg 246(3)"),
-    ("dd-2", "The issuer is eligible to make the offer under Chapter IX and satisfies the conditions of "
-             "Regulation 230.", "ICDR Reg 229 & 230"),
-    ("dd-3", "Minimum promoters' contribution and lock-in requirements are complied with.", "ICDR Reg 236 & 238"),
-    ("dd-4", "The objects of the offer and the means of finance have been verified; no proceeds are applied to "
-             "repay loans to promoters/related parties; GCP is within the cap.", "ICDR Reg 230; SME GCP cap"),
-    ("dd-5", "Restated financial information has been examined by a peer-reviewed statutory auditor and the "
-             "restatement is in accordance with the ICDR and the ICAI Guidance Note.", "ICDR Schedule VI; ICAI GN"),
-    ("dd-6", "Related-party transactions and contingent liabilities are disclosed.", "Ind AS 24; Schedule VI"),
-    ("dd-7", "Outstanding litigation has been disclosed applying the board-approved materiality policy.",
-             "ICDR Schedule VI (Litigation)"),
-    ("dd-8", "Key Performance Indicators have been certified and approved by the Audit Committee; no KPIs "
-             "were selectively disclosed to investors earlier.", "ICDR (KPI disclosure)"),
-    ("dd-9", "Weighted average cost of acquisition of shares by promoters/selling shareholders is certified.",
-             "ICDR (WACA)"),
-    ("dd-10", "Declarations obtained that no promoter/director is debarred, a wilful defaulter or a fugitive "
-              "economic offender.", "ICDR Reg 230(1); Sch VI"),
-    ("dd-11", "100% underwriting is arranged and, for an SME offer, market-making for at least three years is "
-              "in place.", "ICDR Reg 260; SME market making"),
-    ("dd-12", "All numerical disclosures in the draft offer document tie to the audited/restated source data "
-              "(supported by the IPO Setu numeric audit).", "Accuracy / no misstatement"),
-]
-
-
-def _checklist_items() -> list[dict]:
-    return [{"id": i, "text": t, "citation": c, "checked": False, "checkedBy": None, "checkedAt": None}
-            for i, t, c in DD_CHECKLIST]
-
-
-# ---- store ------------------------------------------------------------------
-
-class ReviewStore:
-    def __init__(self, directory: Path = _DIR):
-        self.dir = directory
-        self.dir.mkdir(parents=True, exist_ok=True)
-
-    def _path(self, sid: str) -> Path:
-        return self.dir / f"{sid}.json"
-
-    def _read(self, sid: str) -> dict | None:
-        p = self._path(sid)
-        if not p.exists():
-            return None
-        return json.loads(p.read_text(encoding="utf-8"))
-
-    def _write(self, session: dict) -> None:
-        self._path(session["id"]).write_text(json.dumps(session, ensure_ascii=False, indent=2),
-                                              encoding="utf-8")
-
-    def _audit(self, session: dict, actor: str, action: str, detail: str) -> None:
-        session["audit"].append({"at": _now(), "actor": actor or "reviewer",
-                                 "action": action, "detail": detail})
-
-    # -- lifecycle ----------------------------------------------------------
-    def init(self, iss: Issuer, *, actor: str = "system", reset: bool = False) -> dict:
-        sid = _slug(iss.identity.get("cin") or iss.identity["legalName"])
-        with _LOCK:
-            existing = self._read(sid)
-            if existing and not reset:
-                # refresh live validation snapshot, keep review state + audit
-                findings = run_all(iss)
-                existing["validation"] = {"summary": summary(findings),
-                                          "findings": [f.to_dict() for f in findings]}
-                self._write(existing)
-                return existing
-            findings = run_all(iss)
-            session = {
-                "id": sid,
-                "issuer": iss.identity["legalName"],
-                "cin": iss.identity.get("cin"),
-                "docType": "DRHP" if iss.is_book_built else "Draft Prospectus",
-                "createdAt": _now(),
-                "sections": [{**s, "status": "pending", "comments": [], "updatedAt": None,
-                              "updatedBy": None} for s in _sections_from_toc()],
-                "checklist": _checklist_items(),
-                "validation": {"summary": summary(findings),
-                               "findings": [f.to_dict() for f in findings]},
-                "audit": [],
-            }
-            self._audit(session, actor, "init", f"Review session created for {session['issuer']} "
-                        f"({session['docType']}).")
-            self._write(session)
+        def bring_up_to_date(session: dict | None) -> dict:
+            if session is None:
+                session = {"id": sid, "createdAt": _now(), "sections": [], "checklist": [], "audit": []}
+                _log(session, actor, "init", f"Review started for {now['issuer']} ({now['docType']}).")
+            changed = session.get("dataKey") not in (None, now["dataKey"])
+            session.update({k: now[k] for k in ("issuer", "cin", "docType", "validation", "dataKey", "lawAsOn")})
+            _merge_sections(session, now["sections"], actor)
+            _merge_checklist(session, now["validation"]["findings"])
+            if changed and session.get("certifiedAt"):
+                _log(session, actor, "certification_withdrawn",
+                     f"The data changed after {session['certifiedBy']} certified on {session['certifiedAt'][:10]}. Certify again.")
+                session["certifiedAt"] = session["certifiedBy"] = None
             return session
+        return self.library.change(wid, "review", sid, bring_up_to_date)
 
-    def get(self, sid: str) -> dict | None:
-        with _LOCK:
-            return self._read(sid)
+    def get(self, wid: str, sid: str) -> dict:
+        return self._existing(self.library.record(wid, "review", sid))
 
-    def update_section(self, sid: str, section_id: str, *, status: str | None = None,
+    @staticmethod
+    def _existing(session: dict | None) -> dict:
+        if session is None:
+            raise NotFound("No such review in this workspace.")
+        return session
+
+    # ------------------------------------------------------------------ reviewing
+
+    def update_section(self, wid: str, sid: str, section_id: str, *, status: str | None = None,
                        comment: str | None = None, actor: str = "reviewer") -> dict:
-        with _LOCK:
-            session = self._read(sid)
-            if session is None:
-                raise KeyError(sid)
-            sec = next((s for s in session["sections"] if s["id"] == section_id), None)
-            if sec is None:
-                raise KeyError(section_id)
+        if status is not None and status not in VALID_STATUS:
+            raise ValueError(f"The status must be one of {', '.join(VALID_STATUS)}.")
+
+        def update(session):
+            sec = _item(self._existing(session)["sections"], section_id, "chapter")
             if status is not None:
-                if status not in VALID_STATUS:
-                    raise ValueError(f"invalid status {status!r}")
-                prev = sec["status"]
-                sec["status"] = status
-                sec["updatedAt"] = _now()
-                sec["updatedBy"] = actor
-                self._audit(session, actor, "section_status",
-                            f"{sec['num']}. {sec['title']}: {prev} → {status}.")
-            if comment:
-                sec["comments"].append({"author": actor, "text": comment, "at": _now()})
-                self._audit(session, actor, "section_comment",
-                            f"Comment on {sec['num']}. {sec['title']}.")
-            self._write(session)
+                before, sec["status"] = sec["status"], status
+                sec.update(updatedAt=_now(), updatedBy=actor, approvedText=sec["text"] if status == "approved" else None)
+                _log(session, actor, "section_status", f"{sec['num']}. {sec['title']}: {before} → {status}.")
+            if comment and comment.strip():
+                sec["comments"].append({"author": actor, "text": comment.strip()[:4000], "at": _now()})
+                _log(session, actor, "section_comment", f"Comment on {sec['num']}. {sec['title']}.")
             return session
+        return self.library.change(wid, "review", sid, update)
 
-    def toggle_checklist(self, sid: str, item_id: str, checked: bool,
-                         actor: str = "reviewer") -> dict:
-        with _LOCK:
-            session = self._read(sid)
-            if session is None:
-                raise KeyError(sid)
-            item = next((i for i in session["checklist"] if i["id"] == item_id), None)
-            if item is None:
-                raise KeyError(item_id)
-            item["checked"] = bool(checked)
-            item["checkedBy"] = actor if checked else None
-            item["checkedAt"] = _now() if checked else None
-            self._audit(session, actor, "checklist",
-                        f"DD item {item_id} {'ticked' if checked else 'un-ticked'}.")
-            self._write(session)
+    def tick(self, wid: str, sid: str, item_id: str, checked: bool, *, actor: str = "reviewer") -> dict:
+        def update(session):
+            item = _item(self._existing(session)["checklist"], item_id, "checklist item")
+            item.update(checked=bool(checked), checkedBy=actor if checked else None, checkedAt=_now() if checked else None)
+            _log(session, actor, "checklist", f"{item['ref']}: {'confirmed' if checked else 'confirmation removed'} — {item['text']}")
             return session
+        return self.library.change(wid, "review", sid, update)
 
-    def certify(self, sid: str, actor: str = "reviewer") -> dict:
-        """Record a certification attempt; only allowed when the gate is met."""
-        with _LOCK:
-            session = self._read(sid)
-            if session is None:
-                raise KeyError(sid)
-            g = gate(session)
-            if not g["ready"]:
-                self._audit(session, actor, "certify_blocked",
-                            f"Certification blocked: {', '.join(g['blockers'])}.")
-                self._write(session)
-                raise ValueError("; ".join(g["blockers"]))
-            session["certifiedAt"] = _now()
-            session["certifiedBy"] = actor
-            self._audit(session, actor, "certified",
-                        "Merchant banker recorded due-diligence certification.")
-            self._write(session)
+    def certify(self, wid: str, sid: str, *, actor: str = "reviewer") -> dict:
+        """Record the certification. Refused, and the refusal recorded, unless everything is done."""
+        blockers: list[str] = []
+
+        def update(session):
+            blockers[:] = gate(self._existing(session))["blockers"]
+            if blockers:
+                _log(session, actor, "certify_blocked", f"Certification refused: {', '.join(blockers)}.")
+            else:
+                session.update(certifiedAt=_now(), certifiedBy=actor)
+                _log(session, actor, "certified",
+                     f"Due diligence certified for the draft with fingerprint {session['dataKey']}, "
+                     f"checked against the regulations as on {session['lawAsOn']}.")
             return session
+        session = self.library.change(wid, "review", sid, update)
+        if blockers:
+            raise ValueError("; ".join(blockers))
+        return session
+
+
+# ---------------------------------------------------------------------- pieces
+
+def _state_of(iss: Issuer) -> dict:
+    """Everything about the draft that a review depends on."""
+    from ..knowledge.law import library as law
+    findings = run_all(iss)
+    texts = preview.fingerprints(preview.render(iss)["blocks"])
+    sections = [{"title": issue_title(iss, t), "group": group, "text": ""} for group, titles in OUTLINE.items() for t in titles]
+    for n, s in enumerate(sections, 1):
+        s.update(id=f"ch-{n}", num=n, text=texts.get(n, ""))
+    return {"issuer": iss.identity.get("legalName", ""), "cin": iss.identity.get("cin"), "docType": iss.doc_name,
+            "validation": {"summary": summary(findings), "findings": [f.to_dict() for f in findings]}, "sections": sections,
+            "dataKey": cache.issuer_key(iss.d)[:16], "lawAsOn": law().sources["icdr-2018"]["as_of"]}
+
+
+def _merge_sections(session: dict, now: list[dict], actor: str) -> None:
+    before = {s["title"]: s for s in session["sections"]}
+    reopened, merged = [], []
+    for s in now:
+        old = before.get(s["title"], {})
+        row = {"status": "pending", "comments": [], "updatedAt": None, "updatedBy": None, "approvedText": None, **old, **s}
+        row["changed"] = bool(old.get("changed")) and row["status"] != "approved"
+        if row["status"] == "approved" and row["approvedText"] != s["text"]:
+            row.update(status="in_review", changed=True, approvedText=None)
+            reopened.append(f"{s['num']}. {s['title']} (approved by {old.get('updatedBy')})")
+        merged.append(row)
+    session["sections"] = merged
+    if reopened:
+        _log(session, actor, "text_changed", "The text changed after approval, so these need another look: " + "; ".join(reopened) + ".")
+
+
+def _merge_checklist(session: dict, findings: list[dict]) -> None:
+    before = {i["id"]: i for i in session["checklist"]}
+    session["checklist"] = [{
+        "checked": False, "checkedBy": None, "checkedAt": None,
+        **{k: v for k, v in before.get(i["id"], {}).items() if k.startswith("checked")},
+        "id": i["id"], "text": i["text"], "ref": i["ref"], "citation": f"SEBI ICDR Regulations, {i['ref']}",
+        "findings": [{"rule_id": f["rule_id"], "severity": f["severity"], "title": f["title"]} for f in findings
+                     if any(touches(a.split("#")[-1], c) for a in f["refs"] for c in i["checks"])],
+    } for i in checklist()]
+
+
+def _item(rows: list[dict], id: str, what: str) -> dict:
+    row = next((r for r in rows if r["id"] == id), None)
+    if row is None:
+        raise NotFound(f"No such {what} in this review.")
+    return row
+
+
+def _log(session: dict, actor: str, action: str, detail: str) -> None:
+    entry = {"at": _now(), "actor": (actor or "reviewer").strip()[:120], "action": action, "detail": detail}
+    entry["hash"] = _seal(session["audit"][-1]["hash"] if session["audit"] else "", entry)
+    session["audit"].append(entry)
+
+
+def _seal(before: str, entry: dict) -> str:
+    said = json.dumps({k: entry[k] for k in ("at", "actor", "action", "detail")}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256((before + said).encode()).hexdigest()
+
+
+def altered_at(audit: list[dict]) -> int | None:
+    """The first entry that no longer matches its seal, or None when the record is intact."""
+    before = ""
+    for n, entry in enumerate(audit):
+        if entry.get("hash") != _seal(before, entry):
+            return n
+        before = entry["hash"]
+    return None
 
 
 def gate(session: dict) -> dict:
-    """Compute whether the offer document is ready for certification."""
-    secs = session["sections"]
-    approved = sum(1 for s in secs if s["status"] == "approved")
-    flagged = [s for s in secs if s["status"] == "flagged"]
-    pending = [s for s in secs if s["status"] in ("pending", "in_review")]
-    checked = sum(1 for i in session["checklist"] if i["checked"])
+    """Whether the draft can be certified and, if not, everything that stands in the way."""
+    secs, ticks = session["sections"], session["checklist"]
     counts = session["validation"]["summary"]["counts"]
-    red = counts.get("RED", 0)
-    # sessions persisted before NEEDS_INPUT existed hold a frozen 4-key counts dict
-    needs_input = counts.get("NEEDS_INPUT", 0)
-    blockers = []
-    if flagged:
-        blockers.append(f"{len(flagged)} section(s) flagged")
-    if pending:
-        blockers.append(f"{len(pending)} section(s) not yet reviewed")
-    if checked < len(session["checklist"]):
-        blockers.append(f"{len(session['checklist']) - checked} due-diligence item(s) open")
-    if red:
-        blockers.append(f"{red} RED validation finding(s)")
-    if needs_input:
-        # not a compliance failure — a disclosure the issuer has not answered yet
-        blockers.append(f"{needs_input} disclosure(s) awaiting an answer")
-    return {
-        "ready": not blockers,
-        "blockers": blockers,
-        "approved": approved, "flagged": len(flagged), "pending": len(pending),
-        "sectionsTotal": len(secs),
-        "checklistDone": checked, "checklistTotal": len(session["checklist"]),
-        "redFindings": red,
-        "needsInput": needs_input,
-    }
+    n = {s: sum(1 for x in secs if x["status"] == s) for s in VALID_STATUS}
+    waiting = n["pending"] + n["in_review"]
+    open_items = sum(1 for i in ticks if not i["checked"])
+    red, needed = counts.get("RED", 0), counts.get("NEEDS_INPUT", 0)
 
-
-_store = ReviewStore()
-
-
-def store() -> ReviewStore:
-    return _store
+    def some(k: int, one: str, many: str) -> str:
+        return f"{k} {one if k == 1 else many}"
+    blockers = [text for k, text in [
+        (n["flagged"], some(n["flagged"], "chapter flagged", "chapters flagged")),
+        (waiting, some(waiting, "chapter not yet approved", "chapters not yet approved")),
+        (open_items, some(open_items, "due-diligence item open", "due-diligence items open")),
+        (red, some(red, "check failing", "checks failing")),
+        (needed, some(needed, "answer missing", "answers missing"))] if k]         # not a failure: a question still open
+    return {"ready": not blockers, "blockers": blockers, "approved": n["approved"], "flagged": n["flagged"], "pending": waiting,
+            "sectionsTotal": len(secs), "checklistDone": len(ticks) - open_items, "checklistTotal": len(ticks),
+            "redFindings": red, "needsInput": needed}

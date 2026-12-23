@@ -42,19 +42,25 @@ _ACT = re.compile(r"\bcompanies act\b|\bsections? \d|\bs\. ?\d|कंपनी �
 
 
 class Law:
-    def __init__(self, folder: Path = FOLDER):
-        self.folder = folder
+    """``adopted`` is where newer texts live that a person accepted after this version was shipped
+    (``policy.watch``). Each replaces the shipped text of the same law until a release catches up."""
+
+    def __init__(self, folder: Path = FOLDER, adopted: Path | None = None):
+        self.folder, self.adopted = folder, adopted
         manifest = json.loads((folder / "manifest.json").read_text("utf-8"))
         self.built = manifest["built"]
         self.sources = {s["id"]: s for s in manifest["sources"]}
         self.rows: list[dict] = []
-        for sid in self.sources:
-            with open(folder / f"{sid}.jsonl", encoding="utf-8") as f:
-                for line in f:
-                    row = json.loads(line)
-                    row["source"] = sid
-                    row["id"] = len(self.rows)
-                    self.rows.append(row)
+        for sid, src in self.sources.items():
+            newer = self._adopted_text(sid, src["as_of"])
+            if newer:
+                self.sources[sid] = {**src, **newer["info"]}
+                rows = newer["rows"]
+            else:
+                with open(folder / f"{sid}.jsonl", encoding="utf-8") as f:
+                    rows = [json.loads(line) for line in f]
+            for row in rows:
+                self.rows.append({**row, "source": sid, "id": len(self.rows)})
         with open(folder / "topics.jsonl", encoding="utf-8") as f:
             self.topics = [json.loads(line) for line in f]
         self._by_ref: dict[tuple[str, str], list[int]] = {}
@@ -73,6 +79,16 @@ class Law:
         self._vectors, self._topic_vectors = self._load_vectors()
 
     # -------------------------------------------------------------- building
+
+    def _adopted_text(self, sid: str, shipped: str) -> dict | None:
+        try:
+            got = json.loads((self.adopted / f"{sid}.json").read_text("utf-8")) if self.adopted else None
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):
+            log.exception("the adopted text of %s cannot be read, so the shipped one is used", sid)
+            return None
+        return got if got and got["info"]["as_of"] > shipped else None
 
     def _index(self) -> sqlite3.Connection:
         db = sqlite3.connect(":memory:", check_same_thread=False)
@@ -105,17 +121,17 @@ class Law:
     def _load_vectors(self):
         """Vectors are matched to passages by a hash of the text, so a passage edited after the
         vectors were computed simply has none — it can never be found by its old meaning."""
-        path = self.folder / "vectors.npz"
         n = len(self.rows)
-        if not path.exists():
+        files = [p for p in (self.folder / "vectors.npz", self.adopted and self.adopted / "vectors.npz") if p and p.exists()]
+        if not files:
             return None, None
-        z = np.load(path, allow_pickle=False)
-        where = {k: i for i, k in enumerate(z["keys"].tolist())}
+        loaded = [np.load(p, allow_pickle=False) for p in files]
+        where = {k: i for i, k in enumerate(k for z in loaded for k in z["keys"].tolist())}
         at = [where.get(k, -1) for k in map(_key, self._texts())]
-        stale = sum(i < 0 for i in at)
-        if stale:
-            log.warning("%d law passages have no vector; run scripts/build_law_corpus.py --vectors", stale)
-        table = np.vstack([z["vectors"], np.zeros((1, embedder.DIM), dtype=np.int8)]).astype(np.float32) / 127
+        self.without_vector = [i for i, v in enumerate(at) if v < 0]
+        if self.without_vector:
+            log.warning("%d law passages have no vector and are found by their words only", len(self.without_vector))
+        table = np.vstack([*(z["vectors"] for z in loaded), np.zeros((1, embedder.DIM), dtype=np.int8)]).astype(np.float32) / 127
         got = table[at]
         return got[:n], got[n:]
 
@@ -283,7 +299,27 @@ def _embed_text(row: dict) -> str:
 
 @functools.lru_cache(maxsize=1)
 def library() -> Law:
-    return Law()
+    from ..policy import watch
+    return Law(adopted=watch.folder())
+
+
+def add_vectors() -> None:
+    """Give the passages of an adopted text their meaning vectors, then start using them."""
+    law = library()
+    model = embedder.get(wait=True) if law.adopted and getattr(law, "without_vector", []) else None
+    if model is None:
+        return
+    texts = law._texts()
+    todo = [texts[i] for i in law.without_vector]
+    path = law.adopted / "vectors.npz"
+    keys, vectors = [_key(t) for t in todo], embedder.pack(model.passages(todo))
+    if path.exists():
+        z = np.load(path, allow_pickle=False)
+        keys, vectors = z["keys"].tolist() + keys, np.vstack([z["vectors"], vectors])
+    with open(path.with_suffix(".tmp"), "wb") as f:
+        np.savez_compressed(f, keys=np.array(keys), vectors=vectors)
+    path.with_suffix(".tmp").replace(path)
+    library.cache_clear()
 
 
 def build_vectors(folder: Path = FOLDER) -> None:

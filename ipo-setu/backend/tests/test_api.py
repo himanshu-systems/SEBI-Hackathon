@@ -1,0 +1,167 @@
+"""The server over HTTP: large uploads, private files, sources that can be opened, and limits."""
+import io
+import json
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("EMBEDDINGS", "off")
+
+from conftest import make_pdf
+
+NORSPIN = json.loads((Path(__file__).resolve().parents[1] / "data" / "demo-norspin.json").read_text("utf-8"))
+DEED = make_pdf(["Lease deed", "This lease is made on 4 May 2024 for the factory at Plot 14, Ambad."],
+                ["Rent", "The monthly rent is Rs. 2,40,000 and rises by 5% every year."])
+
+
+@pytest.fixture
+def me(client):
+    return {"X-Workspace": client.post("/api/workspace").json()["key"]}
+
+
+def ready(client, me, doc, seconds=60):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        d = client.get(f"/api/documents/{doc}", headers=me).json()
+        if d["state"] in ("ready", "failed"):
+            return d
+        time.sleep(0.05)
+    raise AssertionError("not read in time")
+
+
+def put(client, me, name, data):
+    got = client.post("/api/documents", params={"name": name}, content=data, headers=me)
+    assert got.status_code == 201, got.text
+    return ready(client, me, got.json()["document"]["id"])
+
+
+def test_an_upload_survives_a_dropped_connection(client, me, filing):
+    data = filing.read_bytes()
+    up = client.post("/api/uploads", params={"name": "filing.pdf", "size": len(data)}, headers=me).json()
+    at, step = 0, 3_000_000
+    while at < len(data):
+        got = client.patch(f"/api/uploads/{up['id']}", params={"at": at}, content=data[at:at + step], headers=me)
+        assert got.status_code == 200, got.text
+        if at == step:      # the reply to this part never reached the browser, so it sends the part again
+            again = client.patch(f"/api/uploads/{up['id']}", params={"at": at}, content=data[at:at + step], headers=me)
+            assert again.status_code == 409 and again.json()["detail"]["have"] == 2 * step
+            assert client.get(f"/api/uploads/{up['id']}", headers=me).json()["have"] == 2 * step
+        at += step
+    doc = got.json()["document"]
+    assert client.get(f"/api/uploads/{up['id']}", headers=me).status_code == 404        # finished
+    d = ready(client, me, doc["id"])
+    assert d["pages"] == 504 and d["bytes"] == len(data)
+    assert client.get(f"/api/documents/{doc['id']}/file", headers=me).content == data
+    hits = client.post("/api/search", json={"question": "restated revenue from operations 10,064.84"}, headers=me).json()
+    assert any("10,064.84" in h["text"] for h in hits["hits"])
+
+
+def test_a_source_opens_at_the_words_it_quotes(client, me):
+    from PIL import Image
+    d = put(client, me, "deed.pdf", DEED)
+    a = client.post("/api/ask", json={"question": "What is the monthly rent?", "where": "documents", "write": False}, headers=me).json()
+    src = a["sources"][0]
+    assert a["status"] == "answered" and src["doc"] == d["id"] and src["page"] == 2 and "2,40,000" in src["text"]
+    page = client.get(f"/api/documents/{d['id']}/pages/2", headers=me).json()
+    assert "2,40,000" in " ".join(b["text"] for b in page["blocks"])
+    url = f"/api/documents/{d['id']}/pages/2/image"
+    plain = client.get(url, headers=me)
+    marked = client.get(url, params={"quote": src["find"]}, headers=me)
+    assert plain.headers["x-marked"] == "0" and marked.headers["x-marked"] == "1"
+    a, b = (Image.open(io.BytesIO(r.content)).convert("RGB") for r in (plain, marked))
+    assert a.size == b.size and a.tobytes() != b.tobytes()
+    assert client.get(url, params={"quote": "The monthly rent is Rs. 9,99,999"}, headers=me).headers["x-marked"] == "0"
+    assert client.get(f"/api/documents/{d['id']}/pages/3/image", headers=me).status_code == 404
+
+
+def test_nobody_reaches_another_companys_files(client, me):
+    d = put(client, me, "deed.pdf", DEED)
+    other = {"X-Workspace": client.post("/api/workspace").json()["key"]}
+    for path in ("", "/file", "/pages/1", "/pages/1/image"):
+        assert client.get(f"/api/documents/{d['id']}{path}", headers=other).status_code == 404
+        assert client.get(f"/api/documents/{d['id']}{path}").status_code == 401
+        assert client.get(f"/api/documents/{d['id']}{path}", headers={"X-Workspace": "guess"}).status_code == 401
+    assert client.post("/api/search", json={"question": "monthly rent"}, headers=other).json()["hits"] == []
+    assert client.delete(f"/api/documents/{d['id']}", headers=other).status_code == 404
+    up = client.post("/api/uploads", params={"name": "x.pdf", "size": 10}, headers=me).json()["id"]
+    assert client.patch(f"/api/uploads/{up}", params={"at": 0}, content=b"1", headers=other).status_code == 404
+    for bad in ("..", "%2e%2e%2f%2e%2e", "0" * 16):
+        assert client.get(f"/api/uploads/{bad}", headers=me).status_code in (404, 405)
+
+
+def test_erasing_a_workspace_removes_the_files(client, me, tmp_path):
+    put(client, me, "deed.pdf", DEED)
+    assert client.delete("/api/workspace", headers=me).json() == {"erasedDocuments": 1}
+    assert client.get("/api/documents", headers=me).status_code == 401
+    left = b"".join(p.read_bytes() for p in (tmp_path / "library").rglob("*") if p.is_file())
+    assert b"2,40,000" not in left and b"Ambad" not in left
+
+
+def test_too_much_is_refused_before_it_fills_the_disk(client, me, monkeypatch):
+    from ipo_setu.routes import common, documents
+    monkeypatch.setattr(common, "MAX_UPLOAD", 1000)
+    monkeypatch.setattr(documents, "MAX_UPLOAD", 1000)
+    assert client.post("/api/documents", params={"name": "a.pdf"}, content=b"x" * 2000, headers=me).status_code == 413
+    assert client.post("/api/uploads", params={"name": "a.pdf", "size": 2000}, headers=me).status_code == 413
+    unsized = client.post("/api/documents", params={"name": "a.pdf"}, content=(b"x" * 400 for _ in range(9)), headers=me)
+    assert unsized.status_code == 413
+    assert list(common.incoming().iterdir()) == [] and client.get("/api/documents", headers=me).json() == {"documents": []}
+    monkeypatch.setattr(common, "MAX_JSON", 1000)
+    assert client.post("/api/validate", json=NORSPIN).status_code == 413
+
+
+def test_more_than_was_announced_is_refused(client, me):
+    up = client.post("/api/uploads", params={"name": "a.pdf", "size": 10}, headers=me).json()["id"]
+    assert client.patch(f"/api/uploads/{up}", params={"at": 0}, content=b"x" * 11, headers=me).status_code == 422
+    assert client.post("/api/documents", params={"name": "empty.pdf"}, content=b"", headers=me).status_code == 422
+
+
+def test_the_law_can_be_asked_without_an_account(client):
+    a = client.post("/api/ask", json={"question": "How much can go to general corporate purposes?", "write": False}).json()
+    assert a["status"] == "answered" and a["sources"][0]["ref"] == "Reg 230(2)" and "fifteen per cent" in a["sources"][0]["text"]
+    assert a["sources"][0]["url"].endswith(".pdf#page=175")
+    p = client.get("/api/law/provision", params={"source": "icdr-2018", "ref": "Reg 230(2)"}).json()
+    assert {n["id"] for n in p["numbers"]} >= {"gcp_share", "gcp_ceiling"} and "OS-01" in {c["rule_id"] for c in p["checks"]}
+    assert client.get("/api/law/provision", params={"source": "icdr-2018", "ref": "Reg 9999"}).status_code == 404
+    assert client.post("/api/ask", json={"question": "Best biryani in Hyderabad?", "write": False}).json()["status"] == "not_covered"
+
+
+def test_both_frameworks_can_be_compared(client):
+    got = client.post("/api/law/compare", json=NORSPIN).json()
+    assert got["rows"] and got["transition"]["days"] == 90
+    assert len(client.get("/api/law/changes").json()["changes"]) == 16
+
+
+def test_ai_calls_are_limited_per_visitor(client, me, monkeypatch):
+    from ipo_setu.routes import common
+    monkeypatch.setattr(common, "AI_PER_MINUTE", 3)
+    ask = lambda h: client.post("/api/ask", json={"question": "What is lock-in?", "write": False}, headers=h).status_code
+    assert [ask(me) for _ in range(4)] == [200, 200, 200, 429] and ask({}) == 200
+
+
+def test_a_name_in_any_script_can_be_downloaded(client):
+    for name in ("नॉरस्पिन इंजीनियरिंग लिमिटेड", 'A/B "Quoted"\r\nX: y Limited'):
+        r = client.post("/api/generate/dap", json={**NORSPIN, "identity": {**NORSPIN["identity"], "legalName": name}})
+        assert r.status_code == 200 and r.content[:2] == b"PK" and "x" not in r.headers
+        assert "filename*=UTF-8''" in r.headers["content-disposition"]
+
+
+def test_a_review_needs_the_companys_key(client, me):
+    s = client.post("/api/review/init", json=NORSPIN, headers=me).json()
+    assert s["recordIntact"] and s["gate"]["sectionsTotal"] == 36
+    assert client.get(f"/api/review/{s['id']}").status_code == 401
+    assert client.get(f"/api/review/{s['id']}", headers={"X-Workspace": client.post("/api/workspace").json()["key"]}).status_code == 404
+    one = client.post(f"/api/review/{s['id']}/section/{s['sections'][0]['id']}", json={"status": "approved", "actor": "B"}, headers=me)
+    assert one.json()["gate"]["approved"] == 1
+    assert client.post(f"/api/review/{s['id']}/section/nope", json={"status": "approved"}, headers=me).status_code == 404
+    assert client.post(f"/api/review/{s['id']}/section/ch-1", json={"status": "great"}, headers=me).status_code == 422
+    refused = client.post(f"/api/review/{s['id']}/certify", json={"actor": "B", "issuer": NORSPIN}, headers=me)
+    assert refused.status_code == 409 and "chapter" in refused.json()["detail"].lower()
+
+
+def test_a_bad_issuer_is_refused_with_the_place(client):
+    bad = {**NORSPIN, "offer": {**NORSPIN["offer"], "platform": "NASDAQ"}}
+    got = client.post("/api/validate", json=bad)
+    assert got.status_code == 422 and got.json()["detail"]["path"] == ["offer", "platform"]

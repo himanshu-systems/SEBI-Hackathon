@@ -18,8 +18,9 @@ from ..ai.llm import LLM, LLMError
 from ..model import Issuer
 from ..policy.registry import coming, numbers, touches
 from . import facts, quote
+from . import query as Q
 from .law import library
-from .textnorm import LANGUAGE_NAMES, language
+from .textnorm import LANGUAGE_NAMES, fold, language
 
 LONGEST = 600           # characters of a question
 _OWN = re.compile(r"\b(?:our|ours|my|we|us|the company|hamari|hamara|humari|humara|meri|mera)\b|हमार|मेर[ाी]|आमच|आपल्या|અમાર|માર[ાીુ]|"
@@ -77,6 +78,11 @@ def answer(question: str, *, store=None, workspace: str = "", docs: list[str] | 
     }
     if write and llm.live and out["status"] == "answered":
         out.update(_write(llm, question, out, reply_in or found["language"]))
+        files = {s["n"]: s for s in sources if s["kind"] == "document"}
+        for said in (out["written"] or {}).get("sentences", []):
+            if said["source"] in files:
+                f = files[said["source"]]
+                said["page"], said["find"] = _on_page(store, f["doc"], f["pages"], said["quote"], q)
     elif write and llm.problem:
         out["writtenProblem"] = llm.problem
     out["ms"] = round(1000 * (time.perf_counter() - started))
@@ -94,7 +100,7 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
                 "language": language(question), "understoodAs": "", "query": library().search(question, k=1)["query"]}
     q = base["query"]
     legal, refs = _legal(law, q) if law else ([], [])
-    files = [_file(h, own["query"]) for h in own["hits"][:3]] if own else []
+    files = [_file(h, own["query"], store) for h in own["hits"][:3]] if own else []
     law_ok, own_ok = bool(law and law["answerable"]), bool(own and own["answerable"])
     if law_ok and own_ok:
         rule = _is_rule(question, q) or law["leads"] == "coming"
@@ -134,8 +140,8 @@ def _legal(law: dict, q) -> tuple[list[dict], list[str]]:
         ref = next((r for r in asked if any(touches(r, x) for x in h["refs"])), "") or h["topicRef"] or h["ref"]
         src = h["source"]
         out.append({"kind": "law", "id": h["id"], "title": src["title"], "short": src["short"], "ref": h["ref"], "heading": h["heading"],
-                    "status": src["status"], "asOf": src["as_of"], "page": h["page"], "link": src["page"],
-                    "url": f"{src['url']}#page={h['page']}" if src["url"] and h["page"] else src["url"], "topic": h["topic"],
+                    "status": src["status"], "asOf": src["as_of"], "page": h["page"][0], "link": src["page"],
+                    "url": f"{src['url']}#page={h['page'][0]}" if src["url"] and h["page"][0] else src["url"], "topic": h["topic"],
                     "amendments": h["meta"].get("amendments", []), "text": h["text"],
                     "quote": quote.from_provision(h["text"], ref, q) if h["kind"] == "provision"
                     else quote.from_document(h["text"], h["kind"], q)})
@@ -144,10 +150,29 @@ def _legal(law: dict, q) -> tuple[list[dict], list[str]]:
     return out, list(dict.fromkeys(refs))
 
 
-def _file(h: dict, q) -> dict:
+def _file(h: dict, q, store) -> dict:
+    marks = quote.from_document(h["text"], h["kind"], q)
+    page, words = _on_page(store, h["doc"], h["page"], "\n".join(h["text"][a:b] for a, b in marks), q)
     return {"kind": "document", "id": h["id"], "doc": h["doc"], "title": h["name"], "short": h["name"], "ref": h["label"],
-            "heading": h["heading"], "status": "document", "page": h["page"][0], "pages": h["page"], "language": h["language"],
-            "text": h["text"], "quote": quote.from_document(h["text"], h["kind"], q)}
+            "heading": h["heading"], "status": "document", "page": page, "pages": h["page"], "find": words,
+            "language": h["language"], "text": h["text"], "quote": marks}
+
+
+def _on_page(store, doc: str, pages: list[int], words: str, q) -> tuple[int, str]:
+    """A passage can run over a page end. The source must open where the words that answer are, so of its
+    pages this takes the one whose part of the quotation says most about the question, and that part."""
+    first, last = pages[0], pages[-1]
+    lines = [l for l in words.split("\n") if l.strip()]
+    best = ((0, 0), first, lines)
+    if last > first:
+        for p in store.pages(doc, first, last - first + 1):
+            body = quote.flat(" ".join(b.text for b in p.blocks))
+            here = [l for l in lines if quote.flat(l)[:80] in body]
+            said = fold(" ".join(here))
+            score = (sum(Q.present(w, said) for w in q.words), len(here))
+            if score > best[0]:
+                best = (score, p.number, here)
+    return best[1], "\n".join(best[2])[:900]
 
 
 def _number(p: dict) -> dict:

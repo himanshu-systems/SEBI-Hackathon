@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator
 
-from .readers import Block, Page
+from .readers import Page
 from .textnorm import language
 
 TARGET = 1100           # characters; about 250 tokens of English, 350 of Hindi

@@ -7,7 +7,6 @@ text layer, OCR, spreadsheet rows — and anything that could not be read says w
 from __future__ import annotations
 
 import csv
-import io
 import re
 import zipfile
 from dataclasses import dataclass, field
@@ -182,8 +181,7 @@ class PdfReader(Reader):
             page.method, page.problem = "unread", f"{reason}, and no OCR engine is installed"
             return page
         try:
-            got = ocr.read_image(self._pdf.render(n, 300 / 72 if pg.width < 900 else 2.0),
-                                 ocr.choose_languages(self._languages))
+            got, self._languages = ocr.read_scan(self._pdf.render(n, 300 / 72 if pg.width < 900 else 2.0), self._languages)
         except Exception as e:
             page.method, page.problem = "unread", f"{reason}, and OCR failed: {str(e)[:120]}"
             return page
@@ -565,31 +563,40 @@ class _Html(HTMLParser):
 
 
 class ImageReader(Reader):
+    """A photo, or a scan saved as an image. A TIFF from an office scanner holds a page per frame."""
     kind = "image"
-    count = 1
 
     def __init__(self, path: Path, languages: list[str] | None = None):
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = 120_000_000
         self._path, self._languages = path, languages
+        try:
+            with Image.open(path) as im:
+                self.count = getattr(im, "n_frames", 1)
+        except Exception as e:
+            raise UnreadableFile(f"This image cannot be opened ({type(e).__name__}).") from None
 
     def pages(self, start: int = 1) -> Iterator[Page]:
+        for n in range(start, self.count + 1):
+            yield self._page(n)
+
+    def _page(self, n: int) -> Page:
         from PIL import Image, ImageOps
-        page = Page(1, "photo", method="ocr")
+        page = Page(n, "photo" if self.count == 1 else f"p. {n}", method="ocr")
         if not ocr.available():
             page.method, page.problem = "unread", "this is a photo, and no OCR engine is installed"
-            yield page
-            return
-        Image.MAX_IMAGE_PIXELS = 120_000_000
+            return page
         try:
             with Image.open(self._path) as im:
+                im.seek(n - 1)
                 im = ImageOps.exif_transpose(im).convert("RGB")     # phones store rotation as metadata
                 if max(im.size) < 1500:
                     k = 1500 / max(im.size)
                     im = im.resize((int(im.width * k), int(im.height * k)))
-                got = ocr.read_image(im, ocr.choose_languages(self._languages))
+                got, self._languages = ocr.read_scan(im, self._languages)
         except Exception as e:
             page.method, page.problem = "unread", f"the photo could not be read: {str(e)[:120]}"
-            yield page
-            return
+            return page
         page.confidence = round(got.confidence, 1)
         page.blocks = [Block("para", l) for l in clean(got.text).split("\n") if l.strip()]
         page.language = language(got.text)
@@ -597,4 +604,6 @@ class ImageReader(Reader):
             page.problem = "OCR found no text in this photo"
         elif got.confidence < 70:
             page.problem = f"read by OCR with low confidence ({got.confidence:.0f}%). Check it by eye."
-        yield page
+        return page
+
+

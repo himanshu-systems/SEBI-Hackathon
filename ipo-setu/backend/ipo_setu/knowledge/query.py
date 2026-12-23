@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .textnorm import fold, language, script_of
+from .textnorm import fold, language
 
 _DATA = Path(__file__).resolve().parents[2] / "data"
 _WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0DFF]+[^\W_]*)*", re.U)

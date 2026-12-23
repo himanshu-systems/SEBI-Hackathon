@@ -6,15 +6,16 @@ Page geometry (US Letter, narrow margins) is intentionally unchanged from the or
 measured sample — see that spec's "Out of scope" section."""
 from __future__ import annotations
 
+import functools
+import re
 from typing import TYPE_CHECKING
 
 from docx import Document
-from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Emu, Inches, Pt, RGBColor
+from docx.shared import Inches, Pt, RGBColor
 
 if TYPE_CHECKING:
     from ..model import Issuer
@@ -30,6 +31,21 @@ FILL_TABLE_HEADER = "92D050"
 PAGE_W_IN, PAGE_H_IN = 8.5, 11.0
 MARGIN_IN = 0.55
 CONTENT_W_IN = PAGE_W_IN - 2 * MARGIN_IN
+
+
+def recordable(fn):
+    """Hand the call to the document itself when it only keeps a record (docgen.preview.Record).
+
+    The preview and the .docx then come from the same calls in the same chapter functions, and what
+    differs is the object passed in. Nothing shared is changed, so requests cannot disturb each other.
+    """
+    name = "on_" + fn.__name__.lstrip("_")
+
+    @functools.wraps(fn)
+    def call(target, *args, **kw):
+        own = getattr(target, name, None)
+        return own(*args, **kw) if own else fn(target, *args, **kw)
+    return call
 
 
 def new_document(iss: "Issuer | None" = None) -> Document:
@@ -98,26 +114,16 @@ def _add_running_header(section, iss: "Issuer | None") -> None:
 
 
 def _add_page_number_footer(section) -> None:
-    footer_para = section.footer.paragraphs[0]
-    footer_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = footer_para.add_run()
-    for fld in ("begin", None, "end"):
-        if fld:
-            el = OxmlElement("w:fldChar")
-            el.set(qn("w:fldCharType"), fld)
-            run._r.append(el)
-        else:
-            instr = OxmlElement("w:instrText")
-            instr.set(qn("xml:space"), "preserve")
-            instr.text = " PAGE "
-            run._r.append(instr)
-    run.font.size = Pt(9)
-    run.font.name = FONT
+    p = section.footer.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    _field(p, " PAGE ", "1", 9)
 
 
+@recordable
 def para(doc, text: str, *, size: float = BODY_PT, bold: bool = False, italic: bool = False,
          underline: bool = False, align: str = "justify", space_after: float = 3,
-         space_before: float = 0):
+         space_before: float = 0, level: int | None = None, mark: str = ""):
+    """`level` puts the paragraph in Word's navigation pane; `mark` lets a page number point at it."""
     p = doc.add_paragraph()
     p.alignment = {
         "left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
@@ -125,23 +131,93 @@ def para(doc, text: str, *, size: float = BODY_PT, bold: bool = False, italic: b
     }[align]
     p.paragraph_format.space_after = Pt(space_after)
     p.paragraph_format.space_before = Pt(space_before)
+    done = 0
+    for m in _ON_PAGE.finditer(text):
+        target = getattr(doc, "chapter_marks", {}).get(m.group(1).split(" – ")[0])
+        if target:                              # a page of this same document: let Word fill it in
+            _run(p, text[done:m.start(2)], size, bold, italic, underline)
+            _field(p, f" PAGEREF {target} \\h ", m.group(2), size)
+            done = m.end(2)
+    _run(p, text[done:], size, bold, italic, underline)
+    if level is not None:
+        el = OxmlElement("w:outlineLvl")
+        el.set(qn("w:val"), str(level))
+        p._p.get_or_add_pPr().append(el)
+    if mark:
+        _bookmark(p, mark)
+    return p
+
+
+#: “Risk Factors” on page [●]
+_ON_PAGE = re.compile(r"“([^”]+)”,? on page (\[●\])")
+
+
+def _run(p, text: str, size: float, bold: bool, italic: bool, underline: bool) -> None:
     r = p.add_run(text)
     r.font.size = Pt(size)
     r.font.bold = bold
     r.font.italic = italic
     r.font.underline = underline
     r.font.name = FONT
-    return p
 
 
+def _bookmark(p, name: str) -> None:
+    number = str(len(p._p.getroottree().getroot().findall(".//" + qn("w:bookmarkStart"))) + 1)
+    start, end = OxmlElement("w:bookmarkStart"), OxmlElement("w:bookmarkEnd")
+    start.set(qn("w:id"), number)
+    start.set(qn("w:name"), name)
+    end.set(qn("w:id"), number)
+    p._p.insert(1 if p._p.pPr is not None else 0, start)
+    p._p.append(end)
+
+
+def _field(p, instruction: str, shown: str, size: float):
+    """A field Word works out when it opens the file. `shown` stands there until it does."""
+    for kind, text in (("begin", ""), ("instr", instruction), ("separate", ""), ("shown", shown), ("end", "")):
+        r = p.add_run(text if kind == "shown" else "")
+        r.font.size, r.font.name = Pt(size), FONT
+        if kind == "shown":
+            continue
+        el = OxmlElement("w:instrText" if kind == "instr" else "w:fldChar")
+        if kind == "instr":
+            el.set(qn("xml:space"), "preserve")
+            el.text = text
+        else:
+            el.set(qn("w:fldCharType"), kind)
+        r._r.append(el)
+
+
+@recordable
+def page_number_of(cell, mark: str, *, size: float = BODY_PT):
+    """The page a marked paragraph is on."""
+    p = cell.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    _tight_cell(cell)
+    _field(p, f" PAGEREF {mark} \\h ", "[\u25cf]", size)
+
+
+def fill_in_fields_on_opening(doc) -> None:
+    """Page numbers are known only once the document is laid out, so ask Word to work them out."""
+    settings = doc.settings.element
+    el = OxmlElement("w:updateFields")
+    el.set(qn("w:val"), "true")
+    later = [qn(f"w:{t}") for t in ("hdrShapeDefaults", "footnotePr", "endnotePr", "compat", "docVars", "rsids", "themeFontLang",
+                                    "clrSchemeMapping", "doNotIncludeSubdocsInStats", "shapeDefaults", "decimalSymbol", "listSeparator")]
+    before = next((c for c in settings if c.tag in later), None)
+    settings.append(el) if before is None else before.addprevious(el)
+
+
+@recordable
 def footnote(doc, text: str, *, italic: bool = False):
     return para(doc, text, size=SMALL_PT, italic=italic, align="justify", space_after=1)
 
 
+@recordable
 def heading(doc, text: str, *, size: float = HEAD_PT, space_before: float = 8):
     return para(doc, text, size=size, bold=True, align="left", space_before=space_before, space_after=4)
 
 
+@recordable
 def title_bar(doc, text: str, *, shaded: bool = True):
     """Full-width single-cell bold centered caps bar (section separators in header block).
 
@@ -166,6 +242,7 @@ def title_bar(doc, text: str, *, shaded: bool = True):
     return t
 
 
+@recordable
 def table(doc, headers: list[str], rows: list[list[str]], *,
           widths_in: list[float] | None = None, header_bold: bool = True,
           size: float = BODY_PT, align_cells: list[str] | None = None,
@@ -201,6 +278,7 @@ def table(doc, headers: list[str], rows: list[list[str]], *,
     return t
 
 
+@recordable
 def merge_row(t, row_idx: int, text: str, *, bold: bool = True, size: float = BODY_PT,
               align: str = "left"):
     """Merge an entire existing row and set text (group separator rows like 'Promoters')."""
@@ -213,6 +291,7 @@ def merge_row(t, row_idx: int, text: str, *, bold: bool = True, size: float = BO
     return merged
 
 
+@recordable
 def add_group_row(t, text: str, *, bold: bool = True, size: float = BODY_PT):
     cells = t.add_row().cells
     merged = cells[0]
@@ -222,6 +301,7 @@ def add_group_row(t, text: str, *, bold: bool = True, size: float = BODY_PT):
     return merged
 
 
+@recordable
 def _fill_cell(cell, text: str, *, bold: bool = False, italic: bool = False,
                underline: bool = False, size: float = BODY_PT, align: str = "left",
                color: RGBColor | None = None):
@@ -284,24 +364,40 @@ def _fix_layout(t, widths_in: list[float] | None, ncols: int):
         grid.append(col)
 
 
+@recordable
 def page_break(doc):
     from docx.enum.text import WD_BREAK
     p = doc.add_paragraph()
     p.add_run().add_break(WD_BREAK.PAGE)
 
 
-def qr_image(doc, url: str, caption: str, *, size_in: float = 1.1):
-    """QR code + caption in a small 2-col borderless-ish table (QR left, caption/paras right)."""
+def _qr_png(url: str) -> bytes:
     import io
     import qrcode
-    img = qrcode.make(url or "https://example.invalid/draft")
-    pil = img.get_image() if hasattr(img, "get_image") else img
     buf = io.BytesIO()
-    pil.save(buf, format="PNG")
-    buf.seek(0)
-    return buf
+    qrcode.make(url).save(buf, format="PNG")
+    return buf.getvalue()
 
 
+@recordable
+def qr_beside(doc, url: str, caption: str, text: str):
+    """QR code and its caption on the left, a paragraph on the right."""
+    import io
+    t = doc.add_table(rows=1, cols=2)
+    _set_table_borders(t)
+    left, right = t.rows[0].cells
+    left.width, right.width = Inches(1.7), Inches(CONTENT_W_IN - 1.7)
+    left.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    left.paragraphs[0].add_run().add_picture(io.BytesIO(_qr_png(url)), width=Inches(1.15))
+    cap = left.add_paragraph()
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = cap.add_run(caption)
+    r.font.size = Pt(SMALL_PT + 0.5)
+    r.font.name = FONT
+    _fill_cell(right, text, size=BODY_PT, align="justify")
+
+
+@recordable
 def asset_frame(doc, label: str, owner: str, *, height_in: float = 1.5):
     """A labelled frame standing in for an image that has not been supplied.
 
@@ -330,6 +426,7 @@ def asset_frame(doc, label: str, owner: str, *, height_in: float = 1.5):
     return t_
 
 
+@recordable
 def asset_image(doc, data, caption: str = "", *, width_in: float = 3.0):
     """Insert a supplied image. `data` is a data: URL or raw bytes.
 

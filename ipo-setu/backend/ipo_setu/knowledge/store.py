@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS passage (
     id INTEGER PRIMARY KEY, doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE,
     first INTEGER, last INTEGER, label TEXT, kind TEXT, heading TEXT, language TEXT, body TEXT, vector BLOB);
 CREATE INDEX IF NOT EXISTS passage_doc ON passage(doc);
+CREATE TABLE IF NOT EXISTS record (
+    workspace TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE, kind TEXT NOT NULL, id TEXT NOT NULL,
+    body TEXT NOT NULL, changed REAL, PRIMARY KEY (workspace, kind, id));
 CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(heading, labels, body, tokenize="{TOKENIZER}");
 """
 
@@ -122,6 +125,36 @@ class Store:
         for wid in old:
             self.erase_workspace(wid)
         return len(old)
+
+    # -------------------------------------------------------------- other things kept with the documents
+
+    def record(self, wid: str, kind: str, id: str) -> dict | None:
+        row = self.db.execute("SELECT body FROM record WHERE workspace=? AND kind=? AND id=?", (wid, kind, id)).fetchone()
+        return json.loads(row["body"]) if row else None
+
+    def records(self, wid: str, kind: str) -> list[dict]:
+        """Newest first."""
+        return [json.loads(r["body"]) for r in self.db.execute(
+            "SELECT body FROM record WHERE workspace=? AND kind=? ORDER BY changed DESC", (wid, kind))]
+
+    def change(self, wid: str, kind: str, id: str, fn) -> dict:
+        """Read, change and write one record in a single step, so two people working at once both count."""
+        with self._write:
+            db = self.db
+            db.execute("BEGIN IMMEDIATE")           # other processes wait here too
+            try:
+                body = fn(self.record(wid, kind, id))
+                db.execute("INSERT OR REPLACE INTO record VALUES (?,?,?,?,?)",
+                           (wid, kind, id, json.dumps(body, ensure_ascii=False), time.time()))
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
+        return body
+
+    def forget(self, wid: str, kind: str, id: str | None = None) -> None:
+        with self._write, self.db as db:
+            db.execute("DELETE FROM record WHERE workspace=? AND kind=? AND (id=? OR ? IS NULL)", (wid, kind, id, id))
 
     # -------------------------------------------------------------- documents
 

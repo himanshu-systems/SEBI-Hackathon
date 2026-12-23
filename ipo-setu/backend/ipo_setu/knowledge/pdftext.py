@@ -11,6 +11,7 @@ from __future__ import annotations
 import ctypes
 import re
 import threading
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
@@ -120,7 +121,6 @@ class PdfFile:
 
     def locate(self, number: int, quote: str) -> list[tuple[float, float, float, float]]:
         """Boxes (left, top, right, bottom in points) covering a quotation, for highlighting."""
-        from .textnorm import fold
         with LOCK:
             pg = self._doc[number - 1]
             try:
@@ -128,28 +128,40 @@ class PdfFile:
                 chars, _ = _chars(pg, h)
             finally:
                 pg.close()
-        want = "".join(fold(quote).split())
-        if len(want) < 4:
-            return []
-        # fold characters one by one so each folded character still knows its box
         have, owner = [], []
         for i, ch in enumerate(chars):
-            for f in fold(ch.c).replace("rs ", "₹") if ch.c != "₹" else "₹":
-                if not f.isspace():
-                    have.append(f); owner.append(i)
-        hay = "".join(have).replace(",", "\x00")
-        keep = [k for k, c in enumerate(hay) if c != "\x00"]
-        hay = "".join(hay[k] for k in keep)
-        want = want.replace("rs", "₹") if "rs" in want and "₹" in hay else want
-        at = hay.find(want.replace(",", ""))
-        if at < 0:
-            return []
-        hit = [chars[owner[keep[k]]] for k in range(at, at + len(want.replace(",", "")))]
+            for c in _solid(ch.c):                      # a ligature is one box and two letters
+                have.append(c)
+                owner.append(i)
+        hay = "".join(have)
+
+        def span(text: str) -> list[int]:
+            want = "".join(_solid(text))
+            at = hay.find(want) if len(want) >= 4 else -1
+            return list(range(at, at + len(want))) if at >= 0 else []
+        found = span(quote)
+        if not found:                                   # a table is not drawn in reading order: find it cell by cell
+            found = [k for piece in re.split(r"\n| \| ", quote) for k in span(piece)]
         rows: dict[int, list[Char]] = {}
-        for c in hit:
+        for c in (chars[owner[k]] for k in found):
             rows.setdefault(round(c.y / 3), []).append(c)
-        return [(min(c.x0 for c in r) - 1, min(c.y - c.size * 0.82 for c in r),
-                 max(c.x1 for c in r) + 1, max(c.y + c.size * 0.24 for c in r)) for r in rows.values()]
+        return [box for r in rows.values() for box in _boxes(r)]
+
+
+def _solid(text: str) -> list[str]:
+    """Letters, digits and vowel signs. Line breaks, commas, quotation marks and hyphens differ between
+    a page and the text read from it, so they take no part in finding one in the other."""
+    return [c for c in unicodedata.normalize("NFKC", text).casefold() if c.isalnum() or unicodedata.category(c)[0] == "M"]
+
+
+def _boxes(line: list[Char]) -> list[tuple[float, float, float, float]]:
+    """One box for each run of a line, so a highlight does not cross the gap between two columns."""
+    line = sorted(line, key=lambda c: c.x0)
+    runs = [[line[0]]]
+    for c in line[1:]:
+        runs[-1].append(c) if c.x0 - runs[-1][-1].x1 < 1.5 * c.size else runs.append([c])
+    return [(r[0].x0 - 1, min(c.y - c.size * 0.82 for c in r), max(c.x1 for c in r) + 1, max(c.y + c.size * 0.24 for c in r))
+            for r in runs]
 
 
 def _chars(page, height: float) -> tuple[list[Char], set[str]]:

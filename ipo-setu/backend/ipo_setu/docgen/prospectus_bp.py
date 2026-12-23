@@ -13,7 +13,7 @@ assembler in ``prospectus.py`` controls the actual DOCX styling.
 """
 from __future__ import annotations
 
-from ..model import Issuer, PLACEHOLDER, fmt_date_long, fmt_mn, fmt_rupees, join_names
+from ..model import Issuer, PLACEHOLDER, fmt_date_long, fmt_mn, join_names
 
 # The abridged-prospectus legends are reused verbatim on the cover / disclaimers.
 from .. import boilerplate as dap_bp
