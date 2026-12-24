@@ -11,7 +11,6 @@ this module exists to prevent is a scanned page being treated as an empty one.
 """
 from __future__ import annotations
 
-import csv
 import functools
 import io
 import os
@@ -28,8 +27,12 @@ _TIMEOUT_S = 90
 
 @dataclass
 class OcrText:
-    text: str
+    lines: list[tuple[float, list[tuple[float, float, str]]]]       # (y, cells), a cell being (left, right, text)
     confidence: float       # 0..100, word-weighted
+
+    @property
+    def text(self) -> str:
+        return "\n".join(" | ".join(t for _, _, t in cells) for _, cells in self.lines)
 
 
 @functools.lru_cache(maxsize=1)
@@ -124,31 +127,69 @@ def _program(exe: str, image, languages: str) -> OcrText:
                          env={**os.environ, "OMP_THREAD_LIMIT": "1"})
     if out.returncode != 0:
         raise RuntimeError(out.stderr.decode("utf-8", "replace")[:200])
-    rows = csv.DictReader(io.StringIO(out.stdout.decode("utf-8", "replace")), delimiter="\t",
-                          quoting=csv.QUOTE_NONE)
-    lines: list[list[str]] = []
-    key = None
-    conf = weight = 0.0
-    for r in rows:
-        word = (r.get("text") or "").strip()
-        if not word:
-            continue
-        k = (r["block_num"], r["par_num"], r["line_num"])
-        if k != key:
-            lines.append([])
-            key = k
-        lines[-1].append(word)
-        c = float(r["conf"])
-        if c >= 0:
-            conf += c * len(word)
-            weight += len(word)
-    return OcrText("\n".join(" ".join(l) for l in lines), conf / weight if weight else 0.0)
+    return _lines(out.stdout.decode("utf-8", "replace").split("\n")[1:])
 
 
 def _module(path: str, image, languages: str) -> OcrText:
     import tesserocr
     with tesserocr.PyTessBaseAPI(path=path, lang=languages, psm=tesserocr.PSM.AUTO) as api:
         api.SetImage(image)
-        text = api.GetUTF8Text() or ""
-        return OcrText("\n".join(l.strip() for l in text.splitlines() if l.strip()),
-                       float(api.MeanTextConf()))
+        api.Recognize()
+        return _lines(api.GetTSVText(0).split("\n"))
+
+
+def _lines(tsv: list[str]) -> OcrText:
+    """Words with their places, put back into lines and columns.
+
+    Tesseract reads a printed table one column at a time. Words that sit side by side are joined again
+    when one side is figures, so a scanned balance sheet keeps each amount beside its label."""
+    lines: dict[tuple, list[tuple[float, float, float, float, str]]] = {}
+    conf = weight = 0.0
+    for row in tsv:
+        f = row.rstrip("\r").split("\t")
+        if len(f) < 12 or f[0] != "5" or not f[11].strip():
+            continue
+        x, y, w, h = map(float, f[6:10])
+        word = f[11].strip()
+        lines.setdefault(tuple(f[2:5]), []).append((x, x + w, y + h / 2, h, word))
+        if (c := float(f[10])) >= 0:
+            conf, weight = conf + c * len(word), weight + len(word)
+    got = [_Line(sorted(words)) for words in lines.values()]
+    out: list[_Line] = []
+    for l in got:
+        beside = next((o for o in out if abs(o.y - l.y) < 0.5 * min(o.h, l.h) and (o.x1 < l.x0 or l.x1 < o.x0)
+                       and (o.figures or l.figures)), None)
+        if beside:
+            beside.join(l)
+        else:
+            out.append(l)
+    if any(o.figures for o in out):
+        out.sort(key=lambda o: o.y)
+    return OcrText([(o.y, o.cells()) for o in out], conf / weight if weight else 0.0)
+
+
+class _Line:
+    def __init__(self, words):
+        self.words = words
+        self._measure()
+
+    def _measure(self) -> None:
+        self.x0, self.x1 = self.words[0][0], max(w[1] for w in self.words)
+        self.y = sorted(w[2] for w in self.words)[len(self.words) // 2]
+        self.h = sorted(w[3] for w in self.words)[len(self.words) // 2]
+        text = "".join(w[4] for w in self.words)
+        self.figures = sum(c.isdigit() for c in text) > 0.45 * len(text)
+
+    def join(self, other: "_Line") -> None:
+        self.words, figures = sorted(self.words + other.words), self.figures or other.figures
+        self._measure()
+        self.figures = figures
+
+    def cells(self) -> list[tuple[float, float, str]]:
+        out: list[list] = []
+        for x0, x1, _, _, word in self.words:
+            if out and x0 - out[-1][1] <= 1.7 * self.h:
+                out[-1][1], out[-1][2] = max(x1, out[-1][1]), out[-1][2] + " " + word
+            else:
+                out.append([x0, x1, word])
+        return [tuple(c) for c in out]

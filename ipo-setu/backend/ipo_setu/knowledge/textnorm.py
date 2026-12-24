@@ -115,8 +115,15 @@ def ascii_digits(text: str) -> str:
                    and unicodedata.digit(c, None) is not None else c for c in text)
 
 
+# Symbol fonts keep their pictures in the private-use area, where no other font can show them.
+_SYMBOLS = str.maketrans({"\uf0b7": "•", "\uf0a7": "▪", "\uf0d8": "➢", "\uf0fc": "✓", "\uf09f": "●", "\uf06c": "●", "\uf06e": "■",
+                          "\uf0a8": "□", "\uf02d": "-", "\uf0e0": "→", "\uf02a": "*", "\uf020": " ", "\x02": "-"})
+
+
 def clean(text: str) -> str:
     """Tidy extracted text for storage and display. Keeps the original script and wording."""
+    if "\x02" in text or any("\uf000" <= c <= "\uf0ff" for c in text):
+        text = text.translate(_SYMBOLS)
     text = unicodedata.normalize("NFC", text).translate(_INVISIBLE if text.isascii() else
                                                         {k: None for k in (0xFEFF, 0x00AD, 0x2060, 0x200B)})
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")

@@ -19,6 +19,8 @@ from typing import Iterator
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
+from . import grid
+
 # PDFium is not thread-safe, not even across separate documents. Every call goes through here.
 LOCK = threading.RLock()
 
@@ -63,10 +65,16 @@ class PdfPage:
     lines: list[TextLine]
     fonts: set[str]
     images: int             # raster images covering a real part of the page
+    grids: list[grid.Grid] = field(default_factory=list)    # tables with drawn borders; their text is not in ``lines``
 
     @property
     def text(self) -> str:
-        return "\n".join(l.text for l in self.lines)
+        return "\n".join([l.text for l in self.lines] + [CELL.join(c.text for c in row if c.text) for g in self.grids for row in g.lines()])
+
+    @property
+    def items(self) -> list["TextLine | grid.Grid"]:
+        """Lines and tables from top to bottom."""
+        return sorted([*self.lines, *self.grids], key=lambda i: i.y if isinstance(i, TextLine) else i.top)
 
 
 class PdfFile:
@@ -95,16 +103,21 @@ class PdfFile:
     def __exit__(self, *exc) -> None:
         self.close()
 
-    def page(self, number: int, *, superscripts: bool = False) -> PdfPage:
+    def page(self, number: int, *, superscripts: bool = False, tables: bool = False) -> PdfPage:
         with LOCK:
             pg = self._doc[number - 1]
             try:
                 w, h = pg.get_size()
                 chars, fonts = _chars(pg, h)
                 images = _image_count(pg, w, h)
+                rules = _rules(pg, h) if tables and chars else None
             finally:
                 pg.close()
-        return PdfPage(number, w, h, _lines(chars, superscripts), fonts, images)
+        grids: list[grid.Grid] = []
+        if rules and all(rules):
+            grids, used = grid.find([c for c in chars if not c.c.isspace()], *rules, _line)
+            chars = [c for c in chars if id(c) not in used]
+        return PdfPage(number, w, h, _lines(chars, superscripts), fonts, images, grids)
 
     def pages(self, start: int = 1) -> Iterator[PdfPage]:
         for n in range(start, self.count + 1):
@@ -209,6 +222,64 @@ def _chars(page, height: float) -> tuple[list[Char], set[str]]:
         tp.close()
 
 
+def _rules(page, height: float) -> tuple[list[grid.Rule], list[grid.Rule]]:
+    """The straight lines drawn on a page: (across, down). A border is either a very thin filled box
+    (Word), a stroked line, or the edge of a stroked box."""
+    across: list[grid.Rule] = []
+    down: list[grid.Rule] = []
+    l, b, r, t = (ctypes.c_float() for _ in range(4))
+    m = raw.FS_MATRIX()
+    stroke, fill = ctypes.c_int(), ctypes.c_int()
+
+    def add(x0: float, y0: float, x1: float, y1: float) -> None:
+        x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
+        if y1 - y0 <= 2.2 < x1 - x0 - 1:
+            across.append((height - (y0 + y1) / 2, x0, x1))
+        elif x1 - x0 <= 2.2 < y1 - y0 - 1:
+            down.append(((x0 + x1) / 2, height - y1, height - y0))
+
+    def walk(count: int, get, outer: tuple[float, ...], depth: int) -> None:
+        a, c_, d, e = outer[0], outer[1], outer[2], outer[3]        # scale and shift; tables are never skewed
+        for i in range(count):
+            o = get(i)
+            kind = raw.FPDFPageObj_GetType(o)
+            if kind == raw.FPDF_PAGEOBJ_FORM and depth < 3:
+                raw.FPDFPageObj_GetMatrix(o, m)
+                walk(raw.FPDFFormObj_CountObjects(o), lambda k, o=o: raw.FPDFFormObj_GetObject(o, k),
+                     (a * m.a, c_ * m.d, a * m.e + d, c_ * m.f + e), depth + 1)
+            if kind != raw.FPDF_PAGEOBJ_PATH or not raw.FPDFPageObj_GetBounds(o, l, b, r, t):
+                continue
+            x0, y0, x1, y1 = a * l.value + d, c_ * b.value + e, a * r.value + d, c_ * t.value + e
+            if abs(x1 - x0) <= 2.2 or abs(y1 - y0) <= 2.2:
+                add(x0, y0, x1, y1)
+            elif raw.FPDFPath_GetDrawMode(o, fill, stroke) and stroke.value and 2 <= raw.FPDFPath_CountSegments(o) <= 400:
+                raw.FPDFPageObj_GetMatrix(o, m)
+                for p, q in _strokes(o, m):
+                    add(a * p[0] + d, c_ * p[1] + e, a * q[0] + d, c_ * q[1] + e)
+    try:
+        walk(raw.FPDFPage_CountObjects(page), lambda k: raw.FPDFPage_GetObject(page, k), (1.0, 1.0, 0.0, 0.0), 0)
+    except Exception:           # a malformed drawing must not stop the text being read
+        return [], []
+    return across, down
+
+
+def _strokes(path, m) -> Iterator[tuple[tuple[float, float], tuple[float, float]]]:
+    x, y = ctypes.c_float(), ctypes.c_float()
+    first = last = None
+    for i in range(raw.FPDFPath_CountSegments(path)):
+        seg = raw.FPDFPath_GetPathSegment(path, i)
+        raw.FPDFPathSegment_GetPoint(seg, x, y)
+        at = (m.a * x.value + m.c * y.value + m.e, m.b * x.value + m.d * y.value + m.f)
+        kind = raw.FPDFPathSegment_GetType(seg)
+        if kind == raw.FPDF_SEGMENT_MOVETO:
+            first = at
+        elif kind == raw.FPDF_SEGMENT_LINETO and last:
+            yield last, at
+        if raw.FPDFPathSegment_GetClose(seg) and first:
+            yield at, first
+        last = at
+
+
 def _image_count(page, w: float, h: float) -> int:
     n = 0
     try:
@@ -308,7 +379,7 @@ def _stitch(lines: list[TextLine]) -> list[TextLine]:
     if len(lines) < 3:
         return lines
     gaps = sorted(b.y - a.y for a, b in zip(lines, lines[1:]) if b.y > a.y)
-    normal = gaps[len(gaps) // 2] if gaps else 12
+    normal = min(gaps[len(gaps) // 2], 2 * max(l.size for l in lines)) if gaps else 12     # few lines are left between ruled tables
     out: list[TextLine] = []
     i = 0
     while i < len(lines):

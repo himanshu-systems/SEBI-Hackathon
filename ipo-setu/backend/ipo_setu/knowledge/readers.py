@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Iterator
 
 from . import ocr
+from .grid import Grid, GridCell
 from .pdftext import PdfError, PdfFile, PdfPage
 from .textnorm import clean, is_legacy_font, language, unreadable
 
@@ -44,6 +45,9 @@ class Page:
     language: str = "en"
     confidence: float | None = None
     problem: str | None = None  # why it is unread, or a warning worth showing
+    #: Kept only for pages with a table: from top to bottom, ``[y, [[left, right, text], ...]]`` for each printed
+    #: line and ``[y, {"rows", "cols", "cells"}]`` for each table whose cells are known. See ``intake.tables``.
+    layout: list | None = None
 
     @property
     def text(self) -> str:
@@ -162,7 +166,7 @@ class PdfReader(Reader):
             yield self.page(n)
 
     def page(self, n: int) -> Page:
-        pg = self._pdf.page(n)
+        pg = self._pdf.page(n, tables=True)
         page = Page(n, f"page {n}")
         text = pg.text
         why = None
@@ -172,6 +176,7 @@ class PdfReader(Reader):
         scanned = len(text.strip()) < 40 and pg.images
         if not why and not scanned:
             page.blocks = self._blocks(pg)
+            page.layout = _layout(((i.top, i) if isinstance(i, Grid) else (i.y, i.cells) for i in pg.items), page.blocks)
             page.language = language(text)
             if not page.blocks:
                 page.problem = "blank page"
@@ -185,9 +190,7 @@ class PdfReader(Reader):
         except Exception as e:
             page.method, page.problem = "unread", f"{reason}, and OCR failed: {str(e)[:120]}"
             return page
-        page.method, page.confidence = "ocr", round(got.confidence, 1)
-        page.blocks = [Block("para", l) for l in clean(got.text).split("\n") if l.strip()]
-        page.language = language(got.text)
+        _take_scan(page, got)
         if not page.blocks:
             page.problem = f"{reason}, and OCR found no text on it"
         elif got.confidence < 70:
@@ -200,10 +203,14 @@ class PdfReader(Reader):
             sizes[round(l.size)] = sizes.get(round(l.size), 0) + len(l.text)
         body = max(sizes, key=sizes.get) if sizes else 10
         spacing = sorted(b.y - a.y for a, b in zip(pg.lines, pg.lines[1:]))
-        normal = spacing[len(spacing) // 2] if spacing else 12
+        normal = min(spacing[len(spacing) // 2], 2 * max(body, 6)) if spacing else 12
         out: list[Block] = []
         prev = None
-        for l in pg.lines:
+        for l in pg.items:
+            if isinstance(l, Grid):
+                out += _grid_blocks(l)
+                prev = None
+                continue
             t = clean(l.text)
             edge = l.y < pg.height * 0.09 or l.y > pg.height * 0.92
             if not t or t in ("st", "nd", "rd", "th") or (edge and (_mask(t) in self._furniture or t.isdigit())):
@@ -222,6 +229,35 @@ class PdfReader(Reader):
                 out.append(Block("para", t, l.bold))
             prev = l
         return out
+
+
+def _grid_blocks(g: Grid) -> list[Block]:
+    """A ruled table as text: one block a row, however many lines the row was printed on."""
+    out = []
+    for row in g.lines():
+        for c in row:
+            c.text = clean(c.text).replace("\n", " ").replace(" | ", " / ")
+        said = [c for c in row if c.text]
+        if said:
+            text = " | ".join(c.text for c in said)
+            bold = all(c.bold for c in said)
+            alone = len(said) == 1 and not _numeric(text)
+            out.append(Block("row" if not alone else "heading" if _is_heading(text, bold, 0, 0) else "para", text, bold))
+    return out
+
+
+def _layout(items, blocks: list[Block]) -> list | None:
+    """Where everything stands, kept only for pages with a table on them."""
+    if sum(b.kind == "row" for b in blocks) < 2:
+        return None
+    return [[round(y, 1), i.as_dict() if isinstance(i, Grid) else [[round(a, 1), round(b, 1), clean(t)] for a, b, t in i]] for y, i in items]
+
+
+def _take_scan(page: Page, got: ocr.OcrText) -> None:
+    page.method, page.confidence, page.language = "ocr", round(got.confidence, 1), language(got.text)
+    page.blocks = [Block("row" if len(cells) > 1 else "para", t) for _, cells in got.lines
+                   if (t := clean(" | ".join(c[2] for c in cells)))]
+    page.layout = _layout(got.lines, page.blocks)
 
 
 def _mask(t: str) -> str:
@@ -262,7 +298,13 @@ def _is_heading(t: str, bold: bool, size: float, body: float) -> bool:
 
 # ------------------------------------------------------------------ Word
 
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_SKIP = {_W + "del", _W + "moveFrom", _W + "instrText", "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"}
+
+
 class DocxReader(Reader):
+    """Read from the XML, not through ``paragraph.text``: that leaves out insertions still marked as
+    tracked changes, text boxes, form fields and tables inside tables."""
     kind = "docx"
 
     def __init__(self, path: Path):
@@ -275,56 +317,159 @@ class DocxReader(Reader):
     def pages(self, start: int = 1) -> Iterator[Page]:
         """Word files store no page numbers, only the breaks Word last rendered. Those are used
         when present; otherwise pages are cut by length and labelled as parts."""
-        from docx.oxml.ns import qn
-        from docx.table import Table
-        from docx.text.paragraph import Paragraph
         body = self._doc.element.body
-        rendered = bool(body.findall(".//" + qn("w:lastRenderedPageBreak")))
+        rendered = body.find(f".//{_W}lastRenderedPageBreak") is not None
         word = "page" if rendered else "part"
-        n, page, size = 1, Page(1, f"{word} 1"), 0
-        for child in body.iterchildren():
-            if child.tag == qn("w:p"):
-                p = Paragraph(child, self._doc)
-                breaks = len(child.findall(".//" + qn("w:lastRenderedPageBreak"))) if rendered else \
-                    int(any(b.get(qn("w:type")) == "page" for b in child.findall(".//" + qn("w:br"))))
-                t = clean(p.text)
+        n, page, size = 1, Page(1, f"{word} 1", layout=[]), 0
+        for t in self._letterhead():
+            _add(page, Block("para", t))
+        for el in _parts(body):
+            if el.tag == _W + "p":
+                t, breaks = _p_text(el), 0
+                if rendered:
+                    breaks = sum(1 for _ in el.iter(_W + "lastRenderedPageBreak"))
+                elif any(b.get(_W + "type") == "page" for b in el.iter(_W + "br")):
+                    breaks = 1
                 if (breaks or (not rendered and size > CHARS_PER_PAGE)) and page.blocks:
                     if n >= start:
                         yield _finish(page)
                     n += max(1, breaks)
-                    page, size = Page(n, f"{word} {n}"), 0
+                    page, size = Page(n, f"{word} {n}", layout=[]), 0
                 if t:
-                    style = (p.style.name or "").lower() if p.style is not None else ""
-                    bold = bool(p.runs) and all(r.bold for r in p.runs if r.text.strip())
-                    head = style.startswith(("heading", "title")) or _is_heading(t, bold, 0, 0) and bold
-                    page.blocks.append(Block("heading" if head else "para", t, bold))
+                    _add(page, self._paragraph(el, t))
                     size += len(t)
-            elif child.tag == qn("w:tbl"):
-                for cells in _table_rows(Table(child, self._doc)):
-                    page.blocks.append(Block("row", " | ".join(cells)))
-                    size += sum(map(len, cells))
-                    if not rendered and size > 2 * CHARS_PER_PAGE:
-                        if n >= start:
-                            yield _finish(page)
-                        n += 1
-                        page, size = Page(n, f"{word} {n}"), 0
+                continue
+            for g, breaks in _word_grids(el):
+                big = not rendered and size > 2 * CHARS_PER_PAGE
+                if (breaks or big) and page.blocks:
+                    if n >= start:
+                        yield _finish(page)
+                    n += max(1, breaks)
+                    page, size = Page(n, f"{word} {n}", layout=[]), 0
+                page.blocks += _grid_blocks(g)
+                page.layout.append([float(len(page.blocks)), g.as_dict()])
+                size += sum(len(c.text) for c in g.cells)
+        for t in self._footnotes():
+            _add(page, Block("para", t))
         if page.blocks and n >= start:
             yield _finish(page)
 
+    def _paragraph(self, el, t: str) -> Block:
+        from docx.text.paragraph import Paragraph
+        p = Paragraph(el, self._doc)
+        style = (p.style.name or "").lower() if p.style is not None else ""
+        bold = bool(p.runs) and all(r.bold for r in p.runs if r.text.strip())
+        head = style.startswith(("heading", "title")) or bold and _is_heading(t, bold, 0, 0)
+        return Block("heading" if head else "para", t, bold)
 
-def _table_rows(table) -> Iterator[list[str]]:
-    for row in table.rows:
-        cells, last = [], None
-        for c in row.cells:                 # merged cells repeat the same element
-            if c._tc is last:
+    def _letterhead(self) -> list[str]:
+        """Section 12 of the Companies Act puts the name, CIN and registered office on every letterhead."""
+        seen: list[str] = []
+        for s in self._doc.sections[:1]:
+            for part in (s.first_page_header, s.header, s.first_page_footer, s.footer):
+                if part.is_linked_to_previous:
+                    continue
+                for p in part._element.iter(_W + "p"):
+                    t = _p_text(p)
+                    if len(t) > 3 and not re.fullmatch(r"(?:page\s*)?[\d\s/|of-]+", t, re.I) and t not in seen:
+                        seen.append(t)
+        return seen
+
+    def _footnotes(self) -> list[str]:
+        from lxml import etree
+        for rel in self._doc.part.rels.values():
+            if rel.reltype.endswith("/footnotes") and not rel.is_external:
+                try:
+                    root = etree.fromstring(rel.target_part.blob, etree.XMLParser(resolve_entities=False, no_network=True))
+                except etree.XMLSyntaxError:
+                    return []
+                notes = ((f.get(_W + "id"), " ".join(filter(None, map(_p_text, f.iter(_W + "p"))))) for f in root.iter(_W + "footnote"))
+                return [f"Footnote {i}: {t}" for i, t in notes if t]
+        return []
+
+
+def _add(page: Page, b: Block) -> None:
+    page.blocks.append(b)
+    page.layout.append([float(len(page.blocks)), [[0.0, 900.0 if len(b.text) > 60 else 90.0, b.text]]])
+
+
+def _parts(el) -> Iterator:
+    """Paragraphs and tables in reading order, also inside content controls and tracked insertions."""
+    for child in el.iterchildren():
+        if child.tag in (_W + "p", _W + "tbl"):
+            yield child
+        elif child.tag in (_W + "sdt", _W + "sdtContent", _W + "ins", _W + "customXml", _W + "smartTag", _W + "moveTo"):
+            yield from _parts(child)
+
+
+def _p_text(p) -> str:
+    out: list[str] = []
+
+    def walk(el) -> None:
+        for c in el.iterchildren():
+            if c.tag in _SKIP or not isinstance(c.tag, str):
                 continue
-            last = c._tc
-            cells.append(clean(c.text).replace("\n", " "))
-        if any(cells):
-            yield cells
+            if c.tag == _W + "t":
+                out.append(c.text or "")
+            elif c.tag == _W + "noBreakHyphen":
+                out.append("-")
+            elif c.tag in (_W + "tab", _W + "br", _W + "cr"):
+                out.append(" ")
+            else:
+                walk(c)
+    walk(p)
+    return clean("".join(out)).replace("\n", " ")
+
+
+def _word_grids(tbl) -> Iterator[tuple[Grid, int]]:
+    """A Word table, merged cells in their columns, cut where a page ends or after 60 rows."""
+    rows: list[list[GridCell]] = []
+    above: dict[int, GridCell] = {}                 # cells still running down from an earlier row
+    turned = 0
+    for tr in _rows_of(tbl):
+        breaks = sum(1 for _ in tr.iter(_W + "lastRenderedPageBreak"))
+        if rows and (breaks or len(rows) >= ROWS_PER_PAGE):
+            yield _word_grid(rows), turned
+            rows, above, turned = [], {}, breaks
+        r, col, row = len(rows), 0, []
+        pr = tr.find(_W + "trPr")
+        skip = pr.find(_W + "gridBefore") if pr is not None else None
+        col += int(skip.get(_W + "val", 0)) if skip is not None else 0
+        for tc in (c for el in tr.iterchildren() for c in ([el] if el.tag == _W + "tc" else el.iter(_W + "tc") if el.tag == _W + "sdt" else [])):
+            pr = tc.find(_W + "tcPr")
+            span = pr.find(_W + "gridSpan") if pr is not None else None
+            down = pr.find(_W + "vMerge") if pr is not None else None
+            wide = max(1, int(span.get(_W + "val", 1))) if span is not None else 1
+            if down is not None and down.get(_W + "val") != "restart" and col in above:
+                above[col].row_end = r + 1
+            else:
+                ps = [q for q in tc.iter(_W + "p") if _p_text(q)]
+                bold = bool(ps) and all(q.find(f".//{_W}rPr/{_W}b") is not None for q in ps)
+                cell = GridCell(r, col, r + 1, col + wide, " ".join(map(_p_text, ps)), bold)
+                row.append(cell)
+                above[col] = cell
+            col += wide
+        rows.append(row)
+    if rows:
+        yield _word_grid(rows), turned
+
+
+def _rows_of(tbl) -> Iterator:
+    for el in tbl.iterchildren():
+        if el.tag == _W + "tr":
+            yield el
+        elif el.tag in (_W + "sdt", _W + "sdtContent", _W + "ins"):
+            yield from _rows_of(el)
+
+
+def _word_grid(rows: list[list[GridCell]]) -> Grid:
+    cells = [c for r in rows for c in r]
+    return Grid(0.0, 0.0, len(rows), max((c.col_end for c in cells), default=1), cells)
 
 
 def _finish(page: Page) -> Page:
+    if page.layout and not any(isinstance(i, dict) for _, i in page.layout):
+        page.layout = None
     page.language = language(page.text)
     return page
 
@@ -597,9 +742,7 @@ class ImageReader(Reader):
         except Exception as e:
             page.method, page.problem = "unread", f"the photo could not be read: {str(e)[:120]}"
             return page
-        page.confidence = round(got.confidence, 1)
-        page.blocks = [Block("para", l) for l in clean(got.text).split("\n") if l.strip()]
-        page.language = language(got.text)
+        _take_scan(page, got)
         if not page.blocks:
             page.problem = "OCR found no text in this photo"
         elif got.confidence < 70:
