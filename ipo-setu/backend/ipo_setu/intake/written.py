@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
-from ..ai.llm import LLM
+from ..ai.llm import LLM, LLMError
 from ..knowledge.quote import flat, is_verbatim
 from ..knowledge.readers import Page
 from ..knowledge.textnorm import ascii_digits
@@ -93,8 +93,8 @@ def fill(reading: dict, pages: list[Page], kinds: list[str], llm: LLM | None = N
         told["pages"] = [p.number for p in sent]
         try:
             reply = llm.complete(_SYSTEM, _prompt(kind, ask, sent), _schema(kind, ask), max_tokens=16000, effort="medium")
-        except Exception as e:                              # a provider's failure is reported, never papered over
-            told["problem"] = f"{type(e).__name__}: {e}"[:300]
+        except LLMError as e:                               # reported, never papered over
+            told["problem"] = str(e)
             continue
         by_page = {p.number: p for p in sent}
         for row in reply["rows"]:

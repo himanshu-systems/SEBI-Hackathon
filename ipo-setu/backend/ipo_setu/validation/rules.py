@@ -8,9 +8,12 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from .. import policy
+from .. import policy, risks
 from ..clock import today
 from ..model import Issuer, money, fmt_shares, is_independent_director
+from ..prose.check import boast
+from ..prose.facts import sheet
+from ..prose.section import SECTIONS, stored
 from .engine import make, rule
 
 TOL = 0.011                            # ₹ mn tolerance for arithmetic ties (rounding)
@@ -585,47 +588,63 @@ def cp_intermediaries(iss):
 
 # ============================================================== ADVISORY
 
-@rule("AD-01", "ADVISORY", "ICDR Schedule VI, Part A, item 5 (risk factors)",
-      "Data-implied risks covered in top-10",
-      ref="icdr-2018#Schedule VI, Part A, item 5")
+@rule("AD-01", "ADVISORY", "ICDR Schedule VI, Part A, item 5(G) (subjects the risk factors shall cover wherever applicable)",
+      "Risks shown by the company's own data are disclosed",
+      ref="icdr-2018#Schedule VI, Part A, item 5(G)")
 def ad_risk_coverage(iss):
     meta = ad_risk_coverage._meta
-    rfs = (iss.d.get("riskFactors") or {}).get("top10") or []
-    if not rfs:
-        return make(meta, "NEEDS_INPUT", "No risk factors are on record, so the risks implied by the issuer's own "
-                    "numbers could not be cross-checked against the top-10. Provide riskFactors.top10.",
-                    ["riskFactors.top10"])
-    top10 = " ".join(rf["text"].lower() for rf in rfs)
-    out, checked = [], []
-    conc = (iss.business.get("customerConcentration") or {}).get("byPeriod") or {}
-    latest = conc.get(iss.latest_period()["periodId"]) or {}
-    if latest.get("top10Pct") is not None:
-        checked.append("customer concentration")
-        if latest["top10Pct"] > 50 and "customer" not in top10:
-            out.append(make(meta, "AMBER", f"Top-10 customers contribute {latest['top10Pct']}% of revenue but no "
-                                           f"customer-concentration risk factor found."))
-    cf_periods = [p for p in iss.periods() if p.get("cashFlowOperatingMn") is not None]
-    if cf_periods:
-        checked.append("operating cash flows")
-        neg_cf = [p["periodId"] for p in cf_periods if p["cashFlowOperatingMn"] < 0]
-        if neg_cf and "cash flow" not in top10:
-            out.append(make(meta, "AMBER", f"Negative operating cash flows in {', '.join(neg_cf)} but no cash-flow "
-                                           f"risk factor found."))
-    lit = iss.legal.get("litigation")
-    if lit is not None:
-        checked.append("litigation")
-        if lit and "proceeding" not in top10 and "litigation" not in top10 and "legal" not in top10:
-            out.append(make(meta, "AMBER", "Outstanding litigation exists but no litigation risk factor found."))
-    if out:
-        return out
-    if not checked:
-        return make(meta, "NEEDS_INPUT", "No customer-concentration, operating cash-flow or litigation data is on "
-                    "record, so the top-10 risk factors could not be cross-checked against the issuer's own numbers. "
-                    "Provide business.customerConcentration, cashFlowOperatingMn per period and legal.litigation.",
-                    ["business.customerConcentration", "financials.periods[*].cashFlowOperatingMn",
-                     "legal.litigation"])
-    return make(meta, "GREEN", f"Risk archetypes implied by the {', '.join(checked)} data are covered in the top-10 "
-                               f"risk factors.")
+    due, said = [r for r in risks.applicable(iss) if r.ref], risks.recorded(iss)
+    if not said:
+        return make(meta, "NEEDS_INPUT", "No risk factors are on record. " + (
+            f"Your own data shows {len(due)} that have to be disclosed: {'; '.join(r.title.lower() for r in due)}." if due
+            else "Add them, the most material first."), ["riskFactors.top10", "business.riskFactors"])
+    if not due:
+        return make(meta, "NEEDS_INPUT", "The risk factors could not be compared with your data, because the data behind them is missing: "
+                    "the share of the largest customers, the operating cash flow of each period, outstanding litigation and the approvals still awaited.",
+                    ["business.customerConcentration", "financials.periods[*].cashFlowOperatingMn", "legal.litigation", "legal.governmentApprovals"])
+    absent = [r for r in due if not re.search(r.covered, said, re.I)]
+    return [make(meta, "AMBER", f"{r.title}: your data shows this risk, and none of your risk factors mentions it. {r.ref} requires it wherever it applies.",
+                 ["riskFactors.top10", "business.riskFactors"]) for r in absent] or make(
+        meta, "GREEN", f"All {len(due)} subjects that your own data calls for are among the risk factors: {'; '.join(r.title.lower() for r in due)}.")
+
+
+@rule("CS-13", "CONSISTENCY", "ICDR Schedule VI, Part A, instruction (a) (information shall be updated, and the basis of every statement disclosed)",
+      "Accepted text still agrees with the data",
+      ref="icdr-2018#Schedule VI, Part A, items (a) to (c)")
+def cs_accepted_text(iss):
+    meta = cs_accepted_text._meta
+    if not iss.d.get("narrative"):
+        return None
+    facts, out, n = sheet(iss), [], 0
+    for key, (name, title) in SECTIONS.items():
+        text = stored(iss, key, facts)
+        if not text:
+            continue
+        n += 1
+        at = [f"narrative.{name}"]
+        if gone := list(dict.fromkeys(text["audit"]["provenanceGaps"])):
+            out.append(make(meta, "NEEDS_INPUT", f"{title}: the text uses {len(gone)} figure(s) that your data no longer has ({', '.join(gone[:5])}). They are printed as [●].", at))
+        out += [make(meta, "AMBER", f"{title}: “{f['context']}” gives a figure that is not in your data.", at) for f in text["audit"]["findings"][:10]]
+        out += [make(meta, "AMBER", f"{title}: “{x['text'][:200]}”: {x['why']}.", at) for x in text["toConfirm"][:10]]
+    return out or (make(meta, "GREEN", f"Every figure in the {n} accepted section(s) of text comes from your data, and nothing in them contradicts it.") if n else None)
+
+
+@rule("AD-03", "ADVISORY", "ICDR Schedule VI, Part A, instruction (a) (terms such as “market leader” only with a source)",
+      "Claims of rank or quality name their source",
+      ref="icdr-2018#Schedule VI, Part A, items (a) to (c)")
+def ad_claims(iss):
+    meta, b = ad_claims._meta, iss.business
+    texts = [("business.overview", b.get("overview"), False), ("business.industriesServed", b.get("industriesServed"), False)]
+    texts += [(f"business.strengths[{i}]", s.get("text") if isinstance(s, dict) else s, isinstance(s, dict) and bool(s.get("sourcedClaim"))) for i, s in enumerate(b.get("strengths") or [])]
+    texts += [(f"business.strategies[{i}]", s.get("text") if isinstance(s, dict) else s, False) for i, s in enumerate(b.get("strategies") or [])]
+    texts = [(at, t, sourced) for at, t, sourced in texts if t]
+    if not texts:
+        return None
+    claims = [(at, said) for at, t, sourced in texts if not sourced and (said := boast(t))]
+    if not claims:
+        return make(meta, "GREEN", "No claim of rank or quality stands without a source in the overview, the strengths and the strategies.")
+    return make(meta, "AMBER", f"{len(claims)} claim(s) need a source or should be left out: {'; '.join(f'“{said}”' for _, said in claims[:8])}. "
+                "The regulations allow such terms only if a proper source that supports them is cited.", [at for at, _ in claims])
 
 
 @rule("AD-02", "ADVISORY", "Companies Act 2013 s.149 / LODR board composition", "Board composition")

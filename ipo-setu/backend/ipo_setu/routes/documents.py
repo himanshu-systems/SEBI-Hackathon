@@ -17,7 +17,7 @@ from ..intake.reading import KINDS, report
 from ..knowledge import apart, embedder, ocr
 from ..knowledge.answer import LONGEST, answer
 from ..knowledge.store import NotFound
-from .common import (KEEP_DAYS, MAX_UPLOAD, MAX_WORKSPACE, MB, AiLimit, MaybeWorkspace, Workspace, attachment, incoming, issuer,
+from .common import (KEEP_DAYS, MAX_UPLOAD, MAX_WORKSPACE, MB, AiLimit, MaybeWorkspace, Workspace, ai_limit, attachment, incoming, issuer,
                      library, worker)
 
 router = APIRouter(prefix="/api", tags=["documents"])
@@ -253,14 +253,16 @@ def search(question: str = Body(..., min_length=1, max_length=LONGEST), docs: li
     return {name: v for name, v in library().search(wid, question, k, docs=docs).items() if name != "query"}
 
 
-@router.post("/ask", dependencies=[AiLimit])
-def ask(question: str = Body(..., min_length=1, max_length=LONGEST), write: bool = Body(True), where: str = Body("all", pattern="^(all|law|documents)$"),
+@router.post("/ask")
+def ask(request: Request, question: str = Body(..., min_length=1, max_length=LONGEST), write: bool = Body(True), where: str = Body("all", pattern="^(all|law|documents)$"),
         reply_in: str = Body("", alias="replyIn", max_length=12), docs: list[str] | None = Body(None),
         company: dict | None = Body(None, alias="issuer"), wid: str = MaybeWorkspace):
     """Answer from the regulations, this company's files and its own data, in the asker's language.
 
     With `write: false` the sources are quoted and no model is called, in about 50 ms. Ask that way first and
     show it, then ask again with `write: true` for a written answer whose every sentence is checked."""
+    if write:
+        ai_limit(request)
     iss = issuer(company).d if company else None
     scope = {"question": question, "write": write, "where": where, "replyIn": reply_in, "docs": docs, "issuer": iss,
              "wid": wid, "files": [(d["id"], d["passages"], d["vectors"]) for d in library().documents(wid)] if wid else []}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import collections
+import contextlib
 import functools
 import json
 import logging
@@ -16,8 +17,10 @@ import jsonschema
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 
+from ..ai.llm import LLM
 from ..knowledge.jobs import Worker
 from ..knowledge.store import NotFound, Store
+from ..knowledge.textnorm import printable
 from ..model import SCHEMA_PATH, Issuer
 
 log = logging.getLogger("ipo_setu")
@@ -26,7 +29,7 @@ MAX_UPLOAD = int(float(os.environ.get("MAX_UPLOAD_MB") or 500) * MB)          # 
 MAX_WORKSPACE = int(float(os.environ.get("MAX_WORKSPACE_MB") or 3000) * MB)   # everything one company keeps here
 MAX_JSON = int(float(os.environ.get("MAX_JSON_MB") or 60) * MB)               # an issuer with its photographs
 KEEP_DAYS = float(os.environ.get("KEEP_DAYS") or 365)                         # erase a workspace nobody has opened for this long; 0 never
-AI_PER_MINUTE = int(os.environ.get("AI_CALLS_PER_MINUTE") or 20)              # per workspace or address
+AI_PER_MINUTE = int(os.environ.get("AI_CALLS_PER_MINUTE") or 20)              # one company; three times that from one address
 
 
 # ------------------------------------------------------------------ the library
@@ -108,8 +111,23 @@ def _validator():
     return jsonschema.validators.validator_for(schema)(schema)
 
 
+def _sound(value, path: tuple = ()):
+    """The posted data without characters that no document can hold: text copied from Word or a PDF brings them along.
+    A number that is none, or one no company can have, is refused here rather than in the middle of a calculation."""
+    if isinstance(value, str):
+        return value if value.startswith("data:") else printable(value)
+    if isinstance(value, (int, float)) and not abs(value) < 1e18:          # also false for NaN
+        raise HTTPException(422, detail={"schemaError": "This number cannot be right.", "path": list(path)})
+    if isinstance(value, dict):
+        return {k: _sound(v, (*path, k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_sound(v, (*path, i)) for i, v in enumerate(value)]
+    return value
+
+
 def issuer(payload: dict) -> Issuer:
     """The posted data model, checked against the schema, with a clear message when it does not fit."""
+    payload = _sound(payload)
     error = jsonschema.exceptions.best_match(_validator().iter_errors(payload))
     if error is not None:
         raise HTTPException(422, detail={"schemaError": error.message[:500], "path": list(error.absolute_path)})
@@ -126,19 +144,30 @@ _calls_lock = threading.Lock()
 
 
 def ai_limit(request: Request) -> None:
-    """Calls that may reach a paid AI service are counted, so one visitor cannot spend the whole budget."""
-    who = request.headers.get("x-workspace") or (request.client.host if request.client else "")
+    """Requests that reach a paid AI service are counted, so that one visitor cannot spend the whole budget: by company, and
+    by address too, because anybody can open another workspace. A key that opens nothing is no name to count under."""
+    if not LLM().live:
+        return
+    counted = [(f"from {request.client.host if request.client else ''}", 3 * AI_PER_MINUTE)]
+    if key := request.headers.get("x-workspace"):
+        with contextlib.suppress(NotFound):
+            counted.append((library().workspace(key), AI_PER_MINUTE))
+    if len(counted) == 1:
+        counted = [(counted[0][0], AI_PER_MINUTE)]
     now = time.monotonic()
     with _calls_lock:
         if len(_calls) > 10_000:
-            _calls.clear()
-        times = _calls.setdefault(who, collections.deque())
-        while times and now - times[0] > 60:
-            times.popleft()
-        if len(times) >= AI_PER_MINUTE:
-            raise HTTPException(429, detail=f"That is more than {AI_PER_MINUTE} AI requests in a minute. Try again shortly.",
-                                headers={"Retry-After": str(int(61 - (now - times[0])))})
-        times.append(now)
+            for who in [w for w, times in _calls.items() if not times or now - times[-1] > 60]:
+                del _calls[who]
+        for who, most in counted:
+            times = _calls.setdefault(who, collections.deque())
+            while times and now - times[0] > 60:
+                times.popleft()
+            if len(times) >= most:
+                raise HTTPException(429, detail=f"That is more than {most} AI requests in a minute. Try again shortly.",
+                                    headers={"Retry-After": str(int(61 - (now - times[0])))})
+        for who, _ in counted:
+            _calls[who].append(now)
 
 
 class BodyLimit:

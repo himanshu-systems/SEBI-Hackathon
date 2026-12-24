@@ -1030,7 +1030,7 @@
     "kind": "general_corporate",
     "amountMn": 40.0,
     "particulars": "General corporate purposes",
-    "briefDescription": "The amount deployed towards general corporate purposes shall not exceed 25% of the Gross Proceeds.",
+    "briefDescription": "The amount deployed towards general corporate purposes shall not exceed 15% of the amount raised by our Company through the Issue or ₹10 crore, whichever is lower.",
     "detail": {
      "deploymentScheduleMn": {
       "FY2027": 40.0

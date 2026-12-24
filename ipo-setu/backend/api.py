@@ -166,8 +166,8 @@ def _docx(build, iss, ai: bool, suffix: str) -> Response:
 
 @app.post("/api/generate/dap")
 def generate_dap(payload: dict, request: Request, ai: bool = False):
-    """Generate the Draft Abridged Prospectus. Pass ?ai=true to draft the Business
-    Overview and Risk Factors sections with the numeric-audit-guarded AI narrative."""
+    """Generate the Draft Abridged Prospectus. Accepted text is always printed; ?ai=true also drafts
+    the sections that have none, marked as drafts."""
     if ai:
         ai_limit(request)
     return _docx(build_dap, _issuer(payload), ai, "DAP")
@@ -237,9 +237,9 @@ def preview_dap(payload: dict, request: Request, ai: bool = False):
 @app.post("/api/generate/prospectus")
 def generate_prospectus(payload: dict, request: Request, ai: bool = False):
     """Generate the full Draft (Red Herring) Prospectus — SEBI ICDR Schedule VI, all
-    ten sections / 36 chapters, with computed Basis-for-Price and MD&A. Pass ?ai=true
-    to draft the Risk Factors and Our Business chapters with the numeric-audit-guarded
-    AI narrative engine. Body = full issuer JSON."""
+    ten sections / 36 chapters, with computed Basis-for-Price and MD&A. Accepted text is
+    always printed; ?ai=true also drafts the sections of running text that have none, marked
+    as drafts. Body = full issuer JSON."""
     if ai:
         ai_limit(request)
     iss = _issuer(payload)
@@ -307,27 +307,51 @@ def get_blank():
     }
 
 
-# ------------------------------------------------ AI narrative + numeric audit
+# ------------------------------------------------ running text: drafted, checked, accepted
 
 @app.post("/api/narrative/draft", dependencies=[AiLimit])
 def narrative_draft(payload: dict, adversarial: bool = False):
-    """Draft the Business Overview + Risk Factors from the Issuer Data Model.
+    """Draft the summary of the business, the risk factors and the industry section from the data.
 
-    Every figure in the prose is rendered from a fact token and carries provenance
-    (source field path); a deterministic numeric audit flags any figure that does not
-    trace to the data model. Pass ?adversarial=true to plant hallucinated numbers and
-    watch the audit catch them. Body = full issuer JSON (e.g. from /api/demo)."""
-    iss = _issuer(payload)
-    return narrative_mod.draft(iss, adversarial=adversarial)
+    Each figure is filled in from the data and says which field it came from. A sentence that fails
+    a check (a figure, a name or a claim that the data does not have, the wrong period, a forecast) is
+    left out and listed with the reason. ?adversarial=true slips false sentences in, to show that they
+    are caught. Body = full issuer JSON (e.g. from /api/demo)."""
+    return narrative_mod.draft(_issuer(payload), adversarial=adversarial)
+
+
+@app.post("/api/narrative/section/{key}", dependencies=[AiLimit])
+def narrative_section(key: str, payload: dict, adversarial: bool = False):
+    """One of the three: business-overview, risk-factors, industry-overview."""
+    _known_section(key)
+    return narrative_mod.draft_section(_issuer(payload), key, adversarial=adversarial)
 
 
 @app.post("/api/narrative/business", dependencies=[AiLimit])
 def narrative_business(payload: dict, adversarial: bool = False):
-    iss = _issuer(payload)
-    return narrative_mod.draft_business_overview(iss, adversarial=adversarial)
+    return narrative_mod.draft_section(_issuer(payload), "business-overview", adversarial=adversarial)
 
 
 @app.post("/api/narrative/risks", dependencies=[AiLimit])
 def narrative_risks(payload: dict, adversarial: bool = False):
-    iss = _issuer(payload)
-    return narrative_mod.draft_risk_factors(iss, adversarial=adversarial)
+    return narrative_mod.draft_section(_issuer(payload), "risk-factors", adversarial=adversarial)
+
+
+@app.post("/api/narrative/check")
+def narrative_check(payload: dict):
+    """Body: {issuer, section, paragraphs: [{topic, text}]}. A text as somebody has edited it: figures that are the company's
+    own are tied to their field, others are marked, and sentences that contradict the data are listed. No AI is involved.
+    What comes back as ``raw`` is what belongs into ``narrative`` of the data once the text is accepted."""
+    key = _known_section(payload.get("section"))
+    own = payload.get("issuer")
+    if not isinstance(own, dict):
+        raise HTTPException(422, detail="The company's data is missing (issuer).")
+    text = {"paragraphs": payload.get("paragraphs") or []}
+    iss = _issuer({**own, "narrative": {narrative_mod.SECTIONS[key][0]: text}})
+    return narrative_mod.review(iss, key, iss.d["narrative"][narrative_mod.SECTIONS[key][0]]["paragraphs"])
+
+
+def _known_section(key) -> str:
+    if not isinstance(key, str) or key not in narrative_mod.SECTIONS:
+        raise HTTPException(404, detail=f"There is no such section. There are: {', '.join(narrative_mod.SECTIONS)}.")
+    return key

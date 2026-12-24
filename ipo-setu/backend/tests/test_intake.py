@@ -11,6 +11,7 @@ import re
 import pytest
 from conftest import make_pdf, reading_of
 
+from ipo_setu.ai.llm import LLMError
 from ipo_setu.intake import draft, reading, tables, written
 from ipo_setu.intake.facts import from_dict
 from ipo_setu.knowledge import ocr
@@ -294,13 +295,13 @@ def test_the_ai_gets_the_pages_that_matter_wherever_they_are(filing):
 def test_a_failing_provider_loses_nothing(tmp_path):
     class Broken(Model):
         def complete(self, *a, **k):
-            raise TimeoutError("no answer in 60 s")
+            raise LLMError("The AI service did not answer in 180 seconds.")
     path = _write(tmp_path / "notes.txt", NOTES)
     with open_document(path) as r:
         pages = list(r.pages())
     before = reading.read(pages)
     got, account = written.fill(before, pages, ["financials"], Broken())
-    assert got == before and "TimeoutError" in account["financials"]["problem"]
+    assert got == before and account["financials"]["problem"] == "The AI service did not answer in 180 seconds."
 
 
 @pytest.mark.parametrize("kind,text,row,want", [

@@ -7,9 +7,9 @@ Analysis — are *computed* from the restated financials, not templated, so ever
 and every period-over-period movement provably ties to the data. Price/allotment-
 dependent values render ``[●]``.
 
-Optionally (`use_ai_narrative=True`) the Risk Factors and Our Business chapters are
-drafted by the AI narrative engine under its numeric-audit guarantee; without a key,
-the deterministic mock drafter is used, so the document builds offline.
+Running text a person has accepted (`narrative` in the data) is printed with the figures of the
+day. With `use_ai_narrative=True`, a section that has none is drafted (see ai/narrative.py) and
+marked as a draft; without a key it is written from the data by plain rules.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pc
 from . import prospectus_bp as pbp
 from .docx_helpers import (BANNER_PT, BODY_PT, CHAPTER_TITLE_PT, COLOR_LINK,
                            CONTENT_W_IN, SMALL_PT, _qr_png,
-                           add_group_row, asset_frame, asset_image, footnote,
+                           add_group_row, asset_frame, asset_image, draft_note, footnote,
                            fill_in_fields_on_opening, new_document, page_break, page_number_of, para,
                            recordable, table, title_bar)
 
@@ -34,10 +34,8 @@ def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = Fal
         doc = new_document(iss)
         doc.chapter_marks = {issue_title(iss, t): f"chapter_{n}" for t, n in CHAPTER_NUM.items()}
         fill_in_fields_on_opening(doc)
-    ctx = {"ai": use_ai_narrative, "narr": None}
-    if use_ai_narrative:
-        from ..ai import narrative as narrative_mod
-        ctx["narr"] = narrative_mod.draft(iss)
+    from ..ai import narrative as narrative_mod
+    narr = narrative_mod.for_document(iss, use_ai_narrative)
 
     _cover(doc, iss)
     _toc(doc, iss)
@@ -48,11 +46,11 @@ def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = Fal
     _ch_forward_looking(doc, iss)
 
     _section(doc, "SECTION II: RISK FACTORS")
-    _ch_risk_factors(doc, iss, ctx)
+    _ch_risk_factors(doc, iss, narr)
 
     _section(doc, "SECTION III: INTRODUCTION")
     _ch_the_offer(doc, iss)
-    _ch_summary(doc, iss)
+    _ch_summary(doc, iss, narr)
     _ch_summary_contingent(doc, iss)
     _ch_summary_related_party(doc, iss)
     _ch_general_information(doc, iss)
@@ -64,8 +62,8 @@ def build_prospectus(iss: Issuer, out_path: str, *, use_ai_narrative: bool = Fal
     _ch_tax_benefits(doc, iss)
 
     _section(doc, "SECTION V: ABOUT THE COMPANY")
-    _ch_industry(doc, iss, ctx)
-    _ch_business(doc, iss, ctx)
+    _ch_industry(doc, iss, narr)
+    _ch_business(doc, iss, narr)
     _ch_key_regulations(doc, iss)
     _ch_history(doc, iss)
     _ch_management(doc, iss)
@@ -393,7 +391,7 @@ def _ch_forward_looking(doc, iss: Issuer):
 
 # ==================================================================== SECTION II
 
-def _ch_risk_factors(doc, iss: Issuer, ctx: dict):
+def _ch_risk_factors(doc, iss: Issuer, narr: dict):
     _chapter(doc, iss, "Risk Factors")
     para(doc, f"An investment in equity shares involves a high degree of risk. Investors should carefully "
               f"consider all the information in the {iss.doc_name}, including the risks and uncertainties "
@@ -402,26 +400,35 @@ def _ch_risk_factors(doc, iss: Issuer, ctx: dict):
               f"occur, our business, results of operations, financial condition and cash flows could suffer, "
               f"the trading price of the Equity Shares could decline, and investors may lose all or part of "
               f"their investment.")
+    text = narr.get("risk-factors")
+    register = iss.business.get("riskFactors") or []
+    top10 = (iss.d.get("riskFactors") or {}).get("top10") or []
     n = 1
-    if ctx.get("ai") and ctx.get("narr"):
-        _sub(doc, "Internal Risk Factors")
-        rf = ctx["narr"]["sections"][1]  # risk-factors
-        for p in rf["paragraphs"]:
-            para(doc, f"{n}. {p['text']}", space_after=4)
+
+    def drafted(n):
+        for p in text["paragraphs"]:
+            if p["topic"]:
+                para(doc, f"{n}. {p['topic']}", bold=True, align="left", space_before=5, space_after=2)
+            para(doc, p["text"] if p["topic"] else f"{n}. {p['text']}", space_after=4)
             n += 1
-        _audit_note(doc, rf)
-    # The register carries the issuer's own filed risk factors and continues the same numbering,
-    # so an AI-drafted opening set and the recorded register cannot double-number.
+        draft_note(doc, text)
+        return n
+
+    if text and not text.get("adds") or not register and (top10 or text):
+        _sub(doc, "Internal Risk Factors")
+        if not text or text.get("adds"):                # the company's own words first
+            for rf in top10:
+                para(doc, f"{n}. {rf.get('text', PLACEHOLDER)}", space_after=4)
+                n += 1
+        if text:
+            n = drafted(n)
+    # The register carries the issuer's own filed risk factors and continues the same numbering.
     n = _risk_register(doc, iss, n)
+    if register and text and text.get("adds"):
+        _sub(doc, "Further Internal Risk Factors")
+        n = drafted(n)
     if n == 1:
-        top10 = ((iss.d.get("riskFactors") or {}).get("top10")) or []
-        if top10:
-            _sub(doc, "Internal Risk Factors")
-            for i, rf in enumerate(top10, 1):
-                para(doc, f"{i}. {rf.get('text', PLACEHOLDER)}", space_after=4)
-        else:
-            para(doc, f"For the top internal risk factors, see the summary at “Summary of the Offer Document”. "
-                      f"[Risk factors to be finalised in the {iss.doc_name_final}.]")
+        para(doc, f"[Risk factors to be finalised in the {iss.doc_name_final}.]")
 
 
 RISK_CATEGORY_HEADS = [
@@ -459,16 +466,6 @@ def _risk_register(doc, iss: Issuer, start: int = 1) -> int:
                 para(doc, rf["quantification"], italic=True, size=BODY_PT - 0.5, space_after=3)
             n += 1
     return n
-
-
-def _audit_note(doc, section: dict):
-    a = section.get("audit") or {}
-    if a.get("clean"):
-        footnote(doc, f"[IPO Setu numeric audit: {a.get('sourced', 0)} figures in this section trace to the "
-                      f"issuer data model; 0 unsourced.]", italic=True)
-    else:
-        footnote(doc, f"[IPO Setu numeric audit: {a.get('verdict', '')}. Review flagged figures before filing.]",
-                 italic=True)
 
 
 # ==================================================================== SECTION III
@@ -517,13 +514,14 @@ def _ch_the_offer(doc, iss: Issuer):
                   f"in consultation with the {iss.lm_abbrev}.", italic=True)
 
 
-def _ch_summary(doc, iss: Issuer):
+def _ch_summary(doc, iss: Issuer, narr: dict):
     _chapter(doc, iss, "Summary of the Offer Document")
     para(doc, "The following is a general summary of certain disclosures included in this offer document and "
               "is neither exhaustive, nor purports to contain a summary of all the disclosures in this offer "
               "document, nor all details relevant to prospective investors.")
     _sub(doc, "Primary Business")
-    para(doc, iss.business.get("overview", PLACEHOLDER))
+    text = narr.get("business-overview")
+    para(doc, text["paragraphs"][0]["text"] if text else iss.business.get("overview", PLACEHOLDER))
     _sub(doc, "Summary of the Industry")
     para(doc, f"For an overview of the industry in which we operate, see “Industry Overview” (Source: "
               f"{iss.industry.get('reportSource', PLACEHOLDER)}).")
@@ -896,7 +894,7 @@ def _ch_tax_benefits(doc, iss: Issuer):
 
 # ==================================================================== SECTION V
 
-def _ch_industry(doc, iss: Issuer, ctx: dict):
+def _ch_industry(doc, iss: Issuer, narr: dict):
     _chapter(doc, iss, "Industry Overview")
     ind = iss.industry
     para(doc, f"(Source: {ind.get('reportSource', PLACEHOLDER)} prepared by "
@@ -914,24 +912,21 @@ def _ch_industry(doc, iss: Issuer, ctx: dict):
     # 26-66 exhibits in the reference filings. They arrive with the commissioned
     # report, so the frame names the research agency rather than the Company.
     _asset_block(doc, iss, "chart.industry", width_in=4.6)
-    narr = (ctx or {}).get("narr")
-    if (ctx or {}).get("ai") and narr and len(narr.get("sections") or []) > 2:
-        io_sec = narr["sections"][2]
+    if text := narr.get("industry-overview"):
         _sub(doc, "Our Position within the Industry")
-        for p in io_sec["paragraphs"]:
-            para(doc, p["text"] if isinstance(p, dict) else str(p))
-        _audit_note(doc, io_sec)
+        for p in text["paragraphs"]:
+            para(doc, p["text"])
+        draft_note(doc, text)
 
 
-def _ch_business(doc, iss: Issuer, ctx: dict):
+def _ch_business(doc, iss: Issuer, narr: dict):
     _chapter(doc, iss, "Our Business")
     b = iss.business
     _sub(doc, "Overview")
-    if ctx.get("ai") and ctx.get("narr"):
-        bo = ctx["narr"]["sections"][0]
-        for p in bo["paragraphs"]:
+    if text := narr.get("business-overview"):
+        for p in text["paragraphs"]:
             para(doc, p["text"])
-        _audit_note(doc, bo)
+        draft_note(doc, text)
     else:
         para(doc, b.get("overview", PLACEHOLDER))
     _asset_block(doc, iss, "photo.product", width_in=4.2)

@@ -3,7 +3,9 @@ import io
 import json
 import os
 import time
+import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -135,10 +137,26 @@ def test_both_frameworks_can_be_compared(client):
 
 
 def test_ai_calls_are_limited_per_visitor(client, me, monkeypatch):
+    """Per company, and per address too: a new or invented key buys no new budget."""
     from ipo_setu.routes import common
-    monkeypatch.setattr(common, "AI_PER_MINUTE", 3)
-    ask = lambda h: client.post("/api/ask", json={"question": "What is lock-in?", "write": False}, headers=h).status_code
-    assert [ask(me) for _ in range(4)] == [200, 200, 200, 429] and ask({}) == 200
+    ask = lambda h, **more: client.post("/api/ask", json={"question": "What is lock-in?", **more}, headers=h).status_code
+    draft = lambda h: client.post("/api/narrative/business", json=NORSPIN, headers=h).status_code
+    monkeypatch.setattr(common, "AI_PER_MINUTE", 2)
+    assert [ask({}) for _ in range(5)] == [200] * 5, "without an AI there is nothing to save"
+
+    monkeypatch.setattr(common, "LLM", lambda: SimpleNamespace(live=True))
+    other = {"X-Workspace": client.post("/api/workspace").json()["key"]}
+    assert [ask(me), draft(me), draft(me), ask(me)] == [200, 200, 429, 429]
+    assert [ask(other), ask(other), ask(other)] == [200, 200, 429]
+    assert [ask(me, write=False) for _ in range(3)] == [200] * 3, "an answer in the words of the source costs nothing"
+    third = {"X-Workspace": client.post("/api/workspace").json()["key"]}
+    assert [ask(third), ask(third), ask(third)] == [200, 200, 429], "three times the budget from one address, and no more"
+    assert ask({"X-Workspace": client.post("/api/workspace").json()["key"]}) == 429
+
+    common._calls.clear()
+    assert [draft(h) for h in ({}, {"X-Workspace": "invented-1"}, {"X-Workspace": "invented-2"})] == [200, 200, 429]
+    late = client.post("/api/ask", json={"question": "What is lock-in?"})
+    assert late.status_code == 429 and 0 < int(late.headers["retry-after"]) <= 61
 
 
 def test_a_name_in_any_script_can_be_downloaded(client):
@@ -159,6 +177,26 @@ def test_a_review_needs_the_companys_key(client, me):
     assert client.post(f"/api/review/{s['id']}/section/ch-1", json={"status": "great"}, headers=me).status_code == 422
     refused = client.post(f"/api/review/{s['id']}/certify", json={"actor": "B", "issuer": NORSPIN}, headers=me)
     assert refused.status_code == 409 and "chapter" in refused.json()["detail"].lower()
+
+
+def test_text_pasted_from_anywhere_ends_up_in_a_word_file(client):
+    """Word, PDF viewers and phones leave marks in copied text that a .docx cannot hold: they used to be a server error."""
+    pasted = "We make garments\x0b in\x00 Pune\x1b,\u200b sold\ufffe under\ud800 our\x0c brand\u202e."
+    d = {**NORSPIN, "business": {**NORSPIN["business"], "overview": pasted, "strengths": [{"text": pasted}]}}
+    body = json.dumps(d).encode()                       # as a browser sends it: every one of these marks escaped
+    for path in ("/api/generate/prospectus", "/api/generate/dap"):
+        r = client.post(path, content=body, headers={"content-type": "application/json"})
+        assert r.status_code == 200, r.text[:300]
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            assert "We make garments" in z.read("word/document.xml").decode("utf-8")
+
+
+@pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity", "1e999", "1e30", "-1e18"])
+def test_a_number_no_company_can_have_is_refused_with_the_place(client, number):
+    body = json.dumps(NORSPIN).replace(str(NORSPIN["financials"]["periods"][0]["revenueFromOperationsMn"]), number, 1)
+    for path in ("/api/validate", "/api/generate/dap", "/api/narrative/draft"):
+        r = client.post(path, content=body, headers={"content-type": "application/json"})
+        assert r.status_code == 422 and "path" in r.json()["detail"], r.text[:200]
 
 
 def test_a_bad_issuer_is_refused_with_the_place(client):

@@ -215,6 +215,20 @@ def footnote(doc, text: str, *, italic: bool = False):
     return para(doc, text, size=SMALL_PT, italic=italic, align="justify", space_after=1)
 
 
+def draft_note(doc, section: dict):
+    """What somebody who reads the document has to know about a text: that nobody has accepted it yet, or that a check
+    objects to a part of it. An accepted text without objections needs no note."""
+    a, by, left = section["audit"], section["generatedBy"], len(section["leftOut"])
+    if not by.get("accepted"):
+        footnote(doc, f"[Draft written by {'an AI' if by.get('live') else 'the program'} from the Company's data. Read and accept it before filing. "
+                      f"{a['sourced']} figure{'s' * (a['sourced'] != 1)} in it come{'s' * (a['sourced'] == 1)} from that data"
+                      + (f"; {left} sentence{'s' * (left != 1)} that failed a check {'was' if left == 1 else 'were'} left out" if left else "") + ".]", italic=True)
+    elif not a["clean"]:
+        footnote(doc, f"[Check before filing: {a['verdict'][0].lower()}{a['verdict'][1:]}.]", italic=True)
+    for x in section["toConfirm"][:8]:
+        footnote(doc, f"[Check before filing: “{x['text'][:160]}{'…' * (len(x['text']) > 160)}”: {x['why']}.]", italic=True)
+
+
 @recordable
 def heading(doc, text: str, *, size: float = HEAD_PT, space_before: float = 8):
     return para(doc, text, size=size, bold=True, align="left", space_before=space_before, space_after=4)

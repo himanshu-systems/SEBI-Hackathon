@@ -58,12 +58,16 @@ def answer(question: str, *, store=None, workspace: str = "", docs: list[str] | 
     question = re.sub(r"\s+", " ", question).strip()[:LONGEST]
     llm = llm or LLM()
     found = _look(question, store, workspace, docs, where)
-    translated = ""
+    failed = ""
     if write and llm.live and found["language"] != "en" and not found["ok"]:
-        translated = _to_english(llm, question)         # words the glossary does not have
-        if translated:
-            again = _look(translated, store, workspace, docs, where)
-            found = {**again, "language": found["language"], "understoodAs": translated}
+        try:                                            # words the glossary does not have
+            translated = _to_english(llm, question)
+        except LLMError as e:
+            failed = f"The question was searched with the words we recognised, because the AI could not translate it. ({e})"
+        else:
+            if translated:
+                again = _look(translated, store, workspace, docs, where)
+                found = {**again, "language": found["language"], "understoodAs": translated}
     q = found["query"]
     told = facts.search(issuer, q) if issuer and where != "law" else []
     sources = found["sources"]
@@ -73,7 +77,7 @@ def answer(question: str, *, store=None, workspace: str = "", docs: list[str] | 
         "status": "answered" if found["ok"] or told else "not_covered", "why": "" if found["ok"] or told else found["why"],
         "note": found["note"], "leads": "answers" if told and not found["rule"] else found["leads"], "sources": sources, "answers": told,
         "numbers": [_number(p) for p in numbers(*refs)], "coming": coming(*refs),
-        "checks": _checks(issuer, refs) if issuer and found["ok"] else [], "written": None, "writtenProblem": "",
+        "checks": _checks(issuer, refs) if issuer and found["ok"] else [], "written": None, "writtenProblem": failed,
         "engine": llm.info(), "confidence": found["confidence"],
     }
     if write and llm.live and out["status"] == "answered":
@@ -192,13 +196,10 @@ def _checks(issuer: dict, refs: list[str]) -> list[dict]:
 # ------------------------------------------------------------------ writing
 
 def _to_english(llm: LLM, question: str) -> str:
-    try:
-        got = llm.complete("Translate this question about an Indian company's public issue into plain English. Only translate; do not "
-                           "answer it. Use the terms of Indian securities law where they fit.", f"<question>{_inert(question)}</question>",
-                           _ENGLISH, max_tokens=2000, effort="low")
-        return re.sub(r"\s+", " ", got["english"]).strip()[:LONGEST]
-    except Exception:           # searching with what was understood is still possible
-        return ""
+    got = llm.complete("Translate this question about an Indian company's public issue into plain English. Only translate; do not "
+                       "answer it. Use the terms of Indian securities law where they fit.", f"<question>{_inert(question)}</question>",
+                       _ENGLISH, max_tokens=2000, effort="low")
+    return re.sub(r"\s+", " ", got["english"]).strip()[:LONGEST]
 
 
 def _write(llm: LLM, question: str, found: dict, reply_in: str) -> dict:
@@ -220,9 +221,8 @@ def _write(llm: LLM, question: str, found: dict, reply_in: str) -> dict:
     name = LANGUAGE_NAMES.get(reply_in, "English")
     try:
         got = llm.complete(_SYSTEM.format(language=name), prompt, _REPLY, max_tokens=4000, effort="medium")
-    except Exception as e:      # the quoted answer stands; say why there is no written one
-        said = str(e) if isinstance(e, LLMError) else f"{type(e).__name__}: {e}"
-        return {"writtenProblem": f"The AI service did not answer, so the sources are quoted instead. ({said[:200]})"}
+    except LLMError as e:       # the quoted answer stands; say why there is no written one
+        return {"writtenProblem": f"There is no written answer, so the sources are quoted instead. ({e})"}
     kept, dropped = [], []
     for s in got["sentences"][:8]:
         why = quote.why_not(s["text"], s["quote"], texts[s["source"]], question) if s["source"] in texts else "it names a source that was not given"

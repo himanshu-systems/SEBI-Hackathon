@@ -536,6 +536,17 @@
       }
     },
 
+    "narrative": {
+      "type": "object",
+      "description": "Running text a person has read and accepted. It comes before any draft, and its figures are ids ({{revenue.FY2026}}) that are filled in from this data each time a document is made.",
+      "properties": {
+        "businessOverview": { "$ref": "#/$defs/draftedText" },
+        "riskFactors": { "$ref": "#/$defs/draftedText" },
+        "industryOverview": { "$ref": "#/$defs/draftedText" }
+      },
+      "additionalProperties": false
+    },
+
     "evidence": {
       "type": "object",
       "description": "What backs the disclosures. A draft offer document is an assembly in which every disclosure should trace to a certificate, a consent, an executed agreement or a source document; the exchange's observations are largely about disclosures that do not. The catalogue (ipo_setu/evidence.py) supplies titles, issuing parties, citations and applicability — this records only what has actually been obtained.",
@@ -557,6 +568,19 @@
   },
 
   "$defs": {
+    "draftedText": {
+      "type": "object",
+      "properties": {
+        "paragraphs": { "type": "array", "maxItems": 80, "items": { "type": "object", "required": ["text"], "properties": {
+          "topic": { "type": "string", "maxLength": 200 },
+          "text": { "type": "string", "maxLength": 8000, "description": "With an id in double braces wherever a figure of the company stands" }
+        } } },
+        "draftedBy": { "type": "string", "maxLength": 200, "description": "Which AI or program wrote the first draft; absent if a person did" },
+        "draftedAt": { "type": "string", "maxLength": 40 },
+        "acceptedBy": { "type": "string", "maxLength": 200 },
+        "acceptedAt": { "type": "string", "maxLength": 40 }
+      }
+    },
     "address": {
       "type": "object",
       "_draftNote": "No sub-field is required: a partly-known address is normal before filing and is reported by the completeness rules, not rejected at the API boundary.",

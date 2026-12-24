@@ -120,6 +120,20 @@ _SYMBOLS = str.maketrans({"\uf0b7": "•", "\uf0a7": "▪", "\uf0d8": "➢", "\u
                           "\uf0a8": "□", "\uf02d": "-", "\uf0e0": "→", "\uf02a": "*", "\uf020": " ", "\x02": "-"})
 
 
+_LINE_ENDS = re.compile("\r\n?|[\x0b\x0c\x85\u2028\u2029]")
+_UNPRINTABLE = re.compile("[\x00-\x08\x0e-\x1f\x7f-\x9f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\ufffe\uffff"
+                          "\ud800-\udfff\U000e0000-\U000e0fff]")
+
+
+def printable(text: str) -> str:
+    """The text without what a Word file, the database or a JSON reply cannot hold: control characters and halves of
+    characters. Also without marks nobody can see, which can turn a line around or carry a hidden message to an AI.
+    Joiners stay, because Indian scripts are written with them."""
+    if text.isprintable() and text.isascii():
+        return text
+    return _UNPRINTABLE.sub("", _LINE_ENDS.sub("\n", text))
+
+
 def clean(text: str) -> str:
     """Tidy extracted text for storage and display. Keeps the original script and wording."""
     if "\x02" in text or any("\uf000" <= c <= "\uf0ff" for c in text):

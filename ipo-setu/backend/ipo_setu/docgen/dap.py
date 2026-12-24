@@ -14,7 +14,7 @@ from .. import boilerplate as bp
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
                      fmt_pct, fmt_shares, join_names)
 from .docx_helpers import (BANNER_PT, BODY_PT, COLOR_LINK, CONTENT_W_IN, SMALL_PT,
-                           add_group_row, asset_frame, footnote, heading, new_document,
+                           add_group_row, asset_frame, draft_note, footnote, heading, new_document,
                            page_break, para, qr_beside, table, title_bar)
 from .prospectus_bp import _draft, declaration as _declaration_text
 
@@ -24,10 +24,8 @@ XREF = "For further details, see “{chapter}” on page {pg} of the {doc}."
 def build_dap(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False, doc=None) -> str:
     """Write the abridged prospectus to `out_path`, or say it to `doc` (see preview.Record)."""
     doc = doc if doc is not None else new_document(iss)
-    narr = None
-    if use_ai_narrative:
-        from ..ai import narrative as narrative_mod
-        narr = narrative_mod.draft(iss)
+    from ..ai import narrative as narrative_mod
+    narr = narrative_mod.for_document(iss, use_ai_narrative)
     _header_block(doc, iss)
     page_break(doc)
     _preamble(doc, iss)
@@ -47,15 +45,6 @@ def build_dap(iss: Issuer, out_path: str, *, use_ai_narrative: bool = False, doc
     _closing(doc, iss)
     doc.save(out_path)
     return out_path
-
-
-def _ai_audit_footnote(doc, section: dict):
-    a = (section or {}).get("audit") or {}
-    if a.get("clean"):
-        footnote(doc, f"[IPO Setu numeric audit: {a.get('sourced', 0)} figures traced to source; 0 unsourced.]",
-                 italic=True)
-    elif a:
-        footnote(doc, f"[IPO Setu numeric audit: {a.get('verdict', '')}.]", italic=True)
 
 
 def _xref(doc, chapter: str, iss: Issuer, pg: str = PLACEHOLDER):
@@ -210,14 +199,13 @@ def _preamble(doc, iss: Issuer):
 
 # ---------------------------------------------------------------- sections 1-12
 
-def _s1_business(doc, iss: Issuer, narr: dict | None = None):
+def _s1_business(doc, iss: Issuer, narr: dict):
     b = iss.business
     heading(doc, "1. Summary of the primary business")
-    if narr:
-        bo = narr["sections"][0]
-        for p in bo["paragraphs"]:
+    if text := narr.get("business-overview"):
+        for p in text["paragraphs"]:
             para(doc, p["text"])
-        _ai_audit_footnote(doc, bo)
+        draft_note(doc, text)
     else:
         para(doc, b.get("overview", PLACEHOLDER))
 
@@ -507,18 +495,17 @@ def _s7_kpis(doc, iss: Issuer):
     _xref(doc, "Definitions and Abbreviations – Key Performance Indicators", iss)
 
 
-def _s8_risks(doc, iss: Issuer, narr: dict | None = None):
+def _s8_risks(doc, iss: Issuer, narr: dict):
     heading(doc, "8. Risk Factors")
     para(doc, f"The following are the top 10 internal risk factors as disclosed in the {iss.doc_name}:")
-    if narr:
-        rf = narr["sections"][1]
-        for i, p in enumerate(rf["paragraphs"][:10], 1):
-            para(doc, f"{i}. {p['text']}", space_after=3)
-        _ai_audit_footnote(doc, rf)
-    else:
-        top10 = ((iss.d.get("riskFactors") or {}).get("top10")) or []
-        for i, rf in enumerate(top10[:10], 1):
-            para(doc, f"{i}. {rf.get('text', PLACEHOLDER)}", space_after=3)
+    text = narr.get("risk-factors")
+    told = [] if text and not text.get("adds") else [r.get("text") or PLACEHOLDER for r in (iss.d.get("riskFactors") or {}).get("top10") or []]
+    own = len(told)
+    told += [p["text"] for p in text["paragraphs"]] if text else []
+    for i, risk in enumerate(told[:10], 1):
+        para(doc, f"{i}. {risk}", space_after=3)
+    if text and own < min(10, len(told)):
+        draft_note(doc, text)
     para(doc, f"For further details of the risks applicable to us, see “Risk Factors” on page {PLACEHOLDER} of "
               f"the {iss.doc_name}. Investors are advised to read the risk factors carefully before making an "
               f"investment decision in the {iss.offer_word}.", space_before=2)
