@@ -134,6 +134,19 @@ def printable(text: str) -> str:
     return _UNPRINTABLE.sub("", _LINE_ENDS.sub("\n", text))
 
 
+DRAWN = "-_=*~—–─━═"
+_DRAWN_LINE = re.compile(rf"([{DRAWN}])\1{{7,}}")
+_ONLY_DRAWN = re.compile(rf"[\s|+:.{DRAWN}]*([{DRAWN}])\1{{3}}[\s|+:.{DRAWN}]*")
+
+
+def undrawn(line: str) -> str:
+    """The line without borders typed with dashes, everything else at its place. They say nothing, and they part
+    the figures of a table from the headings above them."""
+    if not any(c * 4 in line for c in DRAWN):
+        return line
+    return " " * len(line) if _ONLY_DRAWN.fullmatch(line) else _DRAWN_LINE.sub(lambda m: " " * len(m.group()), line)
+
+
 def clean(text: str) -> str:
     """Tidy extracted text for storage and display. Keeps the original script and wording."""
     if "\x02" in text or any("\uf000" <= c <= "\uf0ff" for c in text):
@@ -141,6 +154,7 @@ def clean(text: str) -> str:
     text = unicodedata.normalize("NFC", text).translate(_INVISIBLE if text.isascii() else
                                                         {k: None for k in (0xFEFF, 0x00AD, 0x2060, 0x200B)})
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
+    text = "\n".join(map(undrawn, text.split("\n")))
     text = re.sub(r"[ \t\u00a0]+", " ", text)
     text = re.sub(r" ?\n ?", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()

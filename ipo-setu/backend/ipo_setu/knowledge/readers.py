@@ -19,7 +19,7 @@ from typing import Iterator
 from . import ocr, plain
 from .grid import Grid, GridCell
 from .pdftext import PdfError, PdfFile, PdfPage
-from .textnorm import clean, is_legacy_font, language, unreadable
+from .textnorm import clean, is_legacy_font, language, undrawn, unreadable
 
 log = logging.getLogger(__name__)
 
@@ -681,6 +681,9 @@ class TextReader(Reader):
             for line in f:
                 if not line.strip():
                     gap = bool(group)
+                    continue
+                line = undrawn(line)
+                if not line.strip():
                     continue
                 if group and (gap and not plain.together(group[-1], line) or len(group) >= 400):
                     yield group

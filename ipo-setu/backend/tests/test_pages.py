@@ -1,10 +1,13 @@
 """PDF pages that are turned, tilted or stamped. Read across its lines, 471.10 upside down becomes 01.174, which looks like a real figure."""
 import papers
 import pytest
+from conftest import make_pdf
 
 from ipo_setu.intake import reading
+from ipo_setu.knowledge.chunker import passages
 from ipo_setu.knowledge.pdftext import PdfFile
 from ipo_setu.knowledge.readers import open_document
+from ipo_setu.knowledge.textnorm import undrawn
 
 LINES = [" | ".join(r) for r in papers.ROWS]
 
@@ -42,3 +45,45 @@ def test_a_crooked_text_layer(tmp_path, degrees, stamped):
         lines = r.page(1).text.split("\n")
     assert lines[:len(LINES)] == LINES, "the rows are mixed up, or the stamp got into them"
     assert (lines[len(LINES):] != []) is stamped
+
+
+# ------------------------------------------------------------------ borders typed with dashes
+
+REGISTER = """SHAREHOLDING PATTERN
+----------------------------------------------------------------
+Name of shareholder  Category         Shares       Percent
+================================================================
+Manoj Saini          Promoter         5,900,000    58.57%
+Sunita Saini         Promoter Group     300,000     2.98%
+----------------------------------------------------------------
+Total                                 6,200,000    61.55%
+________________________________________________________________
+"""
+
+
+def _pieces(path):
+    with open_document(path) as r:
+        return list(passages(list(r.pages())))
+
+
+def test_typed_borders_do_not_part_a_table_from_its_headings(tmp_path):
+    (tmp_path / "register.txt").write_text(REGISTER)
+    (table,) = _pieces(tmp_path / "register.txt")
+    assert table.kind == "table" and table.text.split("\n") == [
+        "SHAREHOLDING PATTERN", "Name of shareholder | Category | Shares | Percent", "Manoj Saini | Promoter | 5,900,000 | 58.57%",
+        "Sunita Saini | Promoter Group | 300,000 | 2.98%", "Total | 6,200,000 | 61.55%"]
+
+
+def test_a_typed_border_does_not_run_into_the_words_of_a_pdf(tmp_path):
+    (tmp_path / "register.pdf").write_bytes(make_pdf(["Capital", "-" * 60, "Cumulative shares in issue 1,00,72,581", "-" * 60 + "Prepared by the Secretary"]))
+    text = "\n".join(p.text for p in _pieces(tmp_path / "register.pdf"))
+    assert "--" not in text
+    for words in ("Capital", "Cumulative shares in issue 1,00,72,581", "Prepared by the Secretary"):
+        assert words in text
+
+
+@pytest.mark.parametrize("line", ["Borrowings  -  -  12.50", "Provision -- see note 4", "Interest (net) | --- | 4.10", "2024-25 pre-IPO placement", "PAN: AAAPL1234C - - -",
+                                  "Risk factors ........ 23"])
+def test_dashes_that_mean_something_stay(line):
+    """A dash in a table is a nil, and dots lead to a page number."""
+    assert undrawn(line) == line

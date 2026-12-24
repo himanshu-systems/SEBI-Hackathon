@@ -24,6 +24,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from . import grid
+from .textnorm import DRAWN
 
 log = logging.getLogger(__name__)
 
@@ -118,6 +119,7 @@ class PdfFile:
                 rules = _rules(pg, turn) if tables and chars else None
             finally:
                 pg.close()
+        chars = _undrawn(chars)
         grids: list[grid.Grid] = []
         if rules and all(rules):
             grids, used = grid.find([c for c in chars if not c.c.isspace()], *rules, _line)
@@ -390,6 +392,15 @@ def _image_count(page, w: float, h: float) -> int:
     except Exception as e:              # a malformed image must not stop the text being read
         log.debug("an image on this page could not be measured: %s", e)
     return n
+
+
+def _undrawn(chars: list[Char]) -> list[Char]:
+    """Without borders typed with dashes. Their line often lies so close to the next one that the two are read as one."""
+    drop: set[int] = set()
+    for (c, _, _), run in groupby(chars, lambda c: (c.c, round(c.y), c.c in DRAWN)):
+        if c in DRAWN and len(run := list(run)) >= 8:
+            drop.update(map(id, run))
+    return [c for c in chars if id(c) not in drop] if drop else chars
 
 
 def _lines(chars: list[Char], superscripts: bool) -> list[TextLine]:
