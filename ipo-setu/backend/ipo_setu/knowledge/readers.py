@@ -14,7 +14,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Iterator
 
-from . import ocr
+from . import ocr, plain
 from .grid import Grid, GridCell
 from .pdftext import PdfError, PdfFile, PdfPage
 from .textnorm import clean, is_legacy_font, language, unreadable
@@ -48,6 +48,8 @@ class Page:
     #: Kept only for pages with a table: from top to bottom, ``[y, [[left, right, text], ...]]`` for each printed
     #: line and ``[y, {"rows", "cols", "cells"}]`` for each table whose cells are known. See ``intake.tables``.
     layout: list | None = None
+    #: On a scan: figures whose digits are not certain, with the other ways they were read.
+    unsure: dict[str, list[str]] | None = None
 
     @property
     def text(self) -> str:
@@ -258,6 +260,12 @@ def _take_scan(page: Page, got: ocr.OcrText) -> None:
     page.blocks = [Block("row" if len(cells) > 1 else "para", t) for _, cells in got.lines
                    if (t := clean(" | ".join(c[2] for c in cells)))]
     page.layout = _layout(got.lines, page.blocks)
+    page.unsure = got.unsure or None
+    if got.coarse:
+        page.problem = "The scan is too coarse for its figures to be relied on. Scan it again at 200 dpi or more."
+    elif got.unsure:
+        some = ", ".join(list(got.unsure)[:4])
+        page.problem = f"{len(got.unsure)} figure{'s are' if len(got.unsure) > 1 else ' is'} unclear on this scan: {some}. Check {'them' if len(got.unsure) > 1 else 'it'} by eye."
 
 
 def _mask(t: str) -> str:
@@ -606,56 +614,99 @@ class TextReader(Reader):
         self._path = path
         self._encoding = detect_encoding(path)
 
-    def _paragraphs(self) -> Iterator[Block]:
+    def _groups(self) -> Iterator[list[str]]:
+        """Lines that stand together. An empty line ends a group, except inside a table."""
         with open(self._path, encoding=self._encoding, errors="replace") as f:
-            buf: list[str] = []
+            group, gap = [], False
             for line in f:
-                t = clean(line)
-                head = re.match(r"^#{1,6}\s+(.*)$", t)
-                if head or not t or t.startswith("|") or _ITEM.match(t) or t.startswith(("- ", "* ")):
-                    if buf:
-                        yield Block("para", " ".join(buf))
-                        buf = []
-                    if head:
-                        yield Block("heading", head.group(1).strip(" #*"), True)
-                    elif t.startswith("|"):
-                        cells = [c.strip(" *`") for c in t.strip("|").split("|")]
-                        if not all(set(c) <= set("-: ") for c in cells):
-                            yield Block("row", " | ".join(cells))
-                    elif t:
-                        buf = [t]
+                if not line.strip():
+                    gap = bool(group)
                     continue
-                buf.append(t)
-                if sum(map(len, buf)) > 2400:
-                    yield Block("para", " ".join(buf))
-                    buf = []
-            if buf:
+                if group and (gap and not plain.together(group[-1], line) or len(group) >= 400):
+                    yield group
+                    group = []
+                group.append(line)
+                gap = False
+            if group:
+                yield group
+
+    def _parts(self) -> Iterator[tuple[Block, list | dict | None]]:
+        """Each block, and where its cells stand when it is a line of a table."""
+        for group in self._groups():
+            placed = plain.columns(group)
+            if placed is None:
+                yield from ((b, None) for b in self._prose(group))
+                continue
+            for item in placed:
+                if isinstance(item, dict):
+                    for i in range(item["rows"]):
+                        row = [c for c in item["cells"] if c[0] == i]
+                        if row:
+                            yield Block("row", " | ".join(c[4] for c in row)), {"cols": item["cols"], "row": row}
+                elif item:
+                    yield Block("row" if len(item) > 1 else "para", " | ".join(c[2].replace(" | ", " / ") for c in item)), item
+
+    def _prose(self, lines: list[str]) -> Iterator[Block]:
+        buf: list[str] = []
+        for t in filter(None, map(clean, lines)):
+            head = re.match(r"^#{1,6}\s+(.*)$", t)
+            if buf and (head or t.startswith(("|", "- ", "* ")) or _ITEM.match(t) or sum(map(len, buf)) > 2400):
                 yield Block("para", " ".join(buf))
+                buf = []
+            if head:
+                yield Block("heading", head.group(1).strip(" #*"), True)
+            elif t.startswith("|"):
+                cells = [c.strip(" *`") for c in t.strip("|").split("|")]
+                if not all(set(c) <= set("-: ") for c in cells):
+                    yield Block("row", " | ".join(cells))
+            else:
+                buf.append(t)
+        if buf:
+            yield Block("para", " ".join(buf))
 
     def pages(self, start: int = 1) -> Iterator[Page]:
-        n, page, size = 1, Page(1, "part 1"), 0
-        for b in self._paragraphs():
+        n, page, size, places = 1, Page(1, "part 1"), 0, []
+        for b, place in self._parts():
             if size and size + len(b.text) > CHARS_PER_PAGE:
                 if n >= start:
-                    yield _finish(page)
+                    yield _placed(page, places)
                 n += 1
-                page, size = Page(n, f"part {n}"), 0
+                page, size, places = Page(n, f"part {n}"), 0, []
             page.blocks.append(b)
+            places.append(place)
             size += len(b.text)
         if page.blocks and n >= start:
-            yield _finish(page)
+            yield _placed(page, places)
+
+
+def _placed(page: Page, places: list) -> Page:
+    """The page with its layout, when some of its lines are lines of a table."""
+    _finish(page)
+    if sum(p is not None and b.kind == "row" for b, p in zip(page.blocks, places)) >= 2:
+        out: list = []
+        for i, (b, p) in enumerate(zip(page.blocks, places)):
+            if isinstance(p, dict):
+                if not (out and isinstance(out[-1][1], dict)):
+                    out.append([12.0 * i, {"rows": 0, "cols": 0, "cells": []}])
+                g = out[-1][1]
+                g["cells"] += [[g["rows"], c[1], g["rows"] + 1, c[3], c[4]] for c in p["row"]]
+                g["rows"], g["cols"] = g["rows"] + 1, max(g["cols"], p["cols"])
+            else:
+                out.append([12.0 * i, p or [[0.0, min(6.0 * len(b.text), 990.0), b.text]]])
+        page.layout = out
+    return page
 
 
 class HtmlReader(TextReader):
     kind = "html"
 
-    def _paragraphs(self) -> Iterator[Block]:
+    def _parts(self) -> Iterator[tuple[Block, None]]:
         p = _Html()
         with open(self._path, encoding=self._encoding, errors="replace") as f:
             for chunk in iter(lambda: f.read(65536), ""):
                 p.feed(chunk)
         p.flush()
-        yield from p.blocks
+        yield from ((b, None) for b in p.blocks)
 
 
 class _Html(HTMLParser):

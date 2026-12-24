@@ -567,6 +567,10 @@
       "properties": {
         "source": { "enum": ["wizard", "upload", "derived", "reviewer", "demo"] },
         "documentRef": { "type": "string", "description": "Evidence catalogue id or data-room reference the value was read from" },
+        "document": { "type": "string", "description": "Id of the uploaded file in the document library" },
+        "page": { "type": "integer", "minimum": 1, "description": "Page of that file, counted from its first page" },
+        "quote": { "type": "string", "description": "The printed words the value stands in" },
+        "shown": { "type": "string", "description": "The value as printed, before conversion: 10,064.84 lakh" },
         "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Extraction confidence; absent for hand-entered values" },
         "approvedBy": { "type": "string" },
         "approvedAt": { "type": "string", "format": "date-time" }

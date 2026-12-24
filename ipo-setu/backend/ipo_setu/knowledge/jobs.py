@@ -15,7 +15,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 from . import chunker, embedder, readers
-from .store import Store
+from .store import NotFound, Store
 
 log = logging.getLogger(__name__)
 MAX_PAGES = int(os.environ.get("MAX_PAGES", 5000))
@@ -92,6 +92,7 @@ def process(store: Store, doc: str) -> None:
             store.update(doc, state="failed", finished=time.time(),
                          error=f"This file could not be read ({type(e).__name__}). Try saving it as PDF again.")
             return
+        _facts(store, row["workspace"], doc)
     _embed(store, doc)
 
 
@@ -125,6 +126,17 @@ def _read(store: Store, doc: str, name: str) -> None:
             batch = []
     store.save_passages(doc, batch)
     store.update(doc, state="ready", finished=time.time())
+
+
+def _facts(store: Store, wid: str, doc: str) -> None:
+    """Figures, names and dates, so they are there when somebody opens the file. If it fails the file can still be searched."""
+    from ..intake import kept
+    try:
+        kept.facts(store, wid, doc)
+    except NotFound:
+        pass                                        # deleted meanwhile
+    except Exception:
+        log.exception("could not read facts from %s", doc)
 
 
 def _ordered(r: readers.Reader, done: set[int]):

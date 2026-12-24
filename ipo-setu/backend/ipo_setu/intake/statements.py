@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from .facts import Fact
 from .periods import Period
-from .tables import IN_MILLION, Row, Table, amount, is_percent, period_of, unit_of
+from .tables import IN_MILLION, Row, Table, amount, doubt, is_percent, period_of, unit_of
 
 _LOSS = r"(?:\s*/?\s*\(?\s*loss(?:es)?\s*\)?)?"
 _WHO = r"(?:\s+(?:attributable to|of|for) (?:the )?(?:equity )?(?:share|owners?|parent|equity)\w*.*)?"
@@ -65,11 +65,27 @@ def label_of(text: str) -> str:
     return re.sub(r"\s+", " ", t.replace("’", "'")).strip(" .-:")
 
 
+_WORDS = set(("other total income revenue from operations operation finance financing costs cost depreciation and amortisation amortization expense expenses profit loss before after tax "
+              "for the year period net worth trade receivables payables share shares equity capital borrowings inventories inventory cash flow operating investing activities basic diluted "
+              "earnings per restated return on tangible assets asset value weighted average number of").split())
+
+
+def _apart(word: str) -> str | None:
+    """"Otherincome", as a scan often gives it, in its own words."""
+    if word.lower() in _WORDS:
+        return word
+    for i in range(len(word) - 2, 1, -1):
+        if word[:i].lower() in _WORDS and (rest := _apart(word[i:])):
+            return f"{word[:i]} {rest}"
+    return None
+
+
 def field_of(text: str) -> tuple[str, str] | None:
     name = label_of(text)
-    for f, unit, rx in _ROWS:
-        if rx.fullmatch(name):
-            return f, unit
+    for name in (name, " ".join(_apart(w) or w for w in name.split())):
+        for f, unit, rx in _ROWS:
+            if rx.fullmatch(name):
+                return f, unit
     return None
 
 
@@ -135,7 +151,8 @@ def _figures(t: Table, when: list[Period | None], weight: int) -> list[Fact]:
                 continue
             seen.add((name, p.id))
             value = v * IN_MILLION[unit] if unit else v
-            out.append(Fact("financials", name, _tidy(value, kind), _shown(r.cells[j], unit), t.page, r.quote, p.id, period_end=p.end, weight=weight))
+            out.append(Fact("financials", name, _tidy(value, kind), _shown(r.cells[j], unit), t.page, r.quote, p.id, period_end=p.end, months=p.months, weight=weight,
+                            problem=(why := doubt(t, j, r.cells[j])), unsure=bool(why)))
     return out
 
 
@@ -195,7 +212,7 @@ def _sums(facts: list[Fact], found: list[Table]) -> list[Fact]:
                     continue
                 have.add((name, p.id))
                 out.append(Fact("financials", name, _tidy((x + y) * IN_MILLION[t.unit], "money"),
-                                f"{a.cells[j]} + {b.cells[j]} {t.unit}", t.page, f"{a.quote}\n{b.quote}", p.id, period_end=p.end, how="added", weight=3))
+                                f"{a.cells[j]} + {b.cells[j]} {t.unit}", t.page, f"{a.quote}\n{b.quote}", p.id, period_end=p.end, months=p.months, how="added", weight=3))
     return out
 
 
@@ -221,9 +238,14 @@ def _statement(kind: str, parts: list[tuple[Table, list[Period | None]]]) -> dic
             if not r.heading:
                 row["values"] = {p.id: (float(v) if (v := amount(c)) is not None else None) for p, c in zip(periods, r.cells) if p}
             rows.append(row)
+    first: dict[int, str] = {}                      # a line of figures on each page, to find the table by
+    for t, _ in best:
+        if t.page not in first and (line := next((r.quote for r in t.rows if not r.heading), None)):
+            first[t.page] = line
     unit = {"lakh": "₹ in lakhs", "crore": "₹ in crores", "million": "₹ mn", "thousand": "₹ in thousands", "hundred": "₹ in hundreds", "rupee": "₹"}[t0.unit]
     return {"title": STATEMENTS[kind][0], "unit": unit, "rows": rows,
-            "pages": sorted({t.page for t, _ in best}), "periods": [p.id for p in when if p], "ties": _ties(kind, rows)}
+            "pages": sorted(first), "quotes": [first[p] for p in sorted(first)], "periods": [p.id for p in when if p], "ties": _ties(kind, rows),
+            "unsure": [f"{r.label}: {c}" for t, _ in best for r in t.rows for j, c in enumerate(r.cells) if c and doubt(t, j, c)][:40]}
 
 
 def _ties(kind: str, rows: list[dict]) -> list[dict]:

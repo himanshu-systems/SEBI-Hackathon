@@ -25,12 +25,14 @@ class Fact:
     quote: str              # the printed words the value stands in
     period: str = ""        # FY2025
     period_end: date | None = None
+    months: int = 0         # 12 for a year, 10 for "ten months ended January 31, 2026"
     of: str = ""            # whose value it is, inside a list: a director, a shareholder
     how: str = "read"       # read (by rule) | added (sum of printed rows) | ai
     weight: int = 1         # how good a place this is to read it from: a statement beats a summary
     also: list[dict] = field(default_factory=list)          # other pages saying the same
     differs: list[dict] = field(default_factory=list)       # other pages saying something else
     problem: str = ""
+    unsure: bool = False    # read from a scan that is unclear just here: shown to a person, never filled in
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -39,7 +41,7 @@ class Fact:
     def as_dict(self) -> dict:
         d = asdict(self)
         d["value"], d["period_end"] = _plain(self.value), _plain(self.period_end)
-        return {k: v for k, v in d.items() if v not in ("", [], None) or k in ("value", "shown", "quote")}
+        return {k: v for k, v in d.items() if v not in ("", [], None) and (k not in ("months", "unsure") or v) or k in ("value", "shown", "quote")}
 
 
 def from_dict(d: dict) -> Fact:
@@ -57,7 +59,7 @@ def settle(facts: list[Fact]) -> list[Fact]:
     for same in groups.values():
         said = [sum(alike(f.value, g.value, f.shown, g.shown) for g in same) for f in same]
         full = [sum(v not in _EMPTY for v in f.value.values()) if isinstance(f.value, dict) else 0 for f in same]
-        best = max(range(len(same)), key=lambda i: (same[i].weight, said[i], full[i], -same[i].page))
+        best = max(range(len(same)), key=lambda i: (not same[i].unsure, same[i].weight, said[i], full[i], -same[i].page))
         f = same[best]
         for g in same:
             if g is f or (g.page == f.page and g.quote == f.quote):
@@ -65,6 +67,8 @@ def settle(facts: list[Fact]) -> list[Fact]:
             place = {"page": g.page, "shown": g.shown, "quote": g.quote}
             if alike(f.value, g.value, f.shown, g.shown):
                 f.also.append(place)
+                if f.unsure and g.page != f.page:       # two pages read apart say the same
+                    f.unsure, f.problem = False, ""
                 if isinstance(f.value, dict):           # one table has the shares, another the category
                     f.value = f.value | {k: v for k, v in g.value.items() if f.value.get(k) in _EMPTY and v not in _EMPTY}
             else:

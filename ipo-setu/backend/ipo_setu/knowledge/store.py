@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS document (
 CREATE UNIQUE INDEX IF NOT EXISTS document_once ON document(workspace, sha256);
 CREATE TABLE IF NOT EXISTS page (
     doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE, number INTEGER NOT NULL, label TEXT,
-    method TEXT, language TEXT, confidence REAL, problem TEXT, blocks TEXT, layout BLOB, PRIMARY KEY (doc, number)) WITHOUT ROWID;
+    method TEXT, language TEXT, confidence REAL, problem TEXT, blocks TEXT, layout BLOB, unsure TEXT, PRIMARY KEY (doc, number)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS passage (
     id INTEGER PRIMARY KEY, doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE,
     first INTEGER, last INTEGER, label TEXT, kind TEXT, heading TEXT, language TEXT, body TEXT, vector BLOB);
@@ -70,8 +70,10 @@ class Store:
         self._matrix: OrderedDict[str, tuple] = OrderedDict()      # workspace -> (stamp, ids, vectors)
         with self._write, self.db as db:
             db.executescript(_SCHEMA)
-            if "layout" not in {r["name"] for r in db.execute("PRAGMA table_info(page)")}:      # made by an earlier version
-                db.execute("ALTER TABLE page ADD COLUMN layout BLOB")
+            have = {r["name"] for r in db.execute("PRAGMA table_info(page)")}
+            for name, kind in (("layout", "BLOB"), ("unsure", "TEXT")):
+                if name not in have:                        # made by an earlier version
+                    db.execute(f"ALTER TABLE page ADD COLUMN {name} {kind}")
             try:
                 db.execute("INSERT INTO words(words, rank) VALUES ('secure-delete', 1)")
                 self._scrubs = True
@@ -223,6 +225,7 @@ class Store:
         with self._write, self.db as db:
             db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=?)", (doc,))
             db.execute("DELETE FROM document WHERE id=?", (doc,))
+            db.execute("DELETE FROM record WHERE workspace=? AND id=? AND kind IN ('facts','found')", (wid, doc))
             if not self._scrubs:
                 db.execute("INSERT INTO words(words) VALUES ('optimize')")
             self._touch(db, wid)
@@ -249,10 +252,11 @@ class Store:
     def save_pages(self, doc: str, pages: Iterable[Page]) -> None:
         rows = [(doc, p.number, p.label, p.method, p.language, p.confidence, p.problem,
                  json.dumps([[b.kind[0], b.text, int(b.bold)] for b in p.blocks], ensure_ascii=False),
-                 zlib.compress(json.dumps(p.layout, ensure_ascii=False).encode()) if p.layout else None)
+                 zlib.compress(json.dumps(p.layout, ensure_ascii=False).encode()) if p.layout else None,
+                 json.dumps(p.unsure) if p.unsure else None)
                 for p in pages]
         with self._write, self.db as db:
-            db.executemany("INSERT OR REPLACE INTO page VALUES (?,?,?,?,?,?,?,?,?)", rows)
+            db.executemany("INSERT OR REPLACE INTO page(doc, number, label, method, language, confidence, problem, blocks, layout, unsure) VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
             db.execute("UPDATE document SET read=(SELECT count(*) FROM page WHERE doc=?) WHERE id=?", (doc, doc))
 
     def pages(self, doc: str, start: int = 1, count: int | None = None) -> Iterable[Page]:
@@ -450,7 +454,7 @@ _KIND = {"h": "heading", "p": "para", "r": "row"}
 def _page(r: sqlite3.Row) -> Page:
     return Page(r["number"], r["label"], [Block(_KIND[k], t, bool(b)) for k, t, b in json.loads(r["blocks"])],
                 r["method"], r["language"], r["confidence"], r["problem"],
-                json.loads(zlib.decompress(r["layout"])) if r["layout"] else None)
+                json.loads(zlib.decompress(r["layout"])) if r["layout"] else None, json.loads(r["unsure"]) if r["unsure"] else None)
 
 
 def _hash(key: str) -> str:

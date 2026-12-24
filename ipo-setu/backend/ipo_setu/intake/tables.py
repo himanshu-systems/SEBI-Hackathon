@@ -38,6 +38,7 @@ IN_MILLION = {"lakh": Decimal("0.1"), "crore": Decimal(10), "million": Decimal(1
               "hundred": Decimal("0.0001"), "rupee": Decimal("0.000001")}
 _UNIT = re.compile(r"(?:\bin\b|₹|\brs\b\.?|\binr\b|\bamounts?\b|\brupees\b|रु\.?)[\s().,:–-]*(?:in\s+)?(?:₹|rs\.?|inr|rupees|indian rupees)?"
                    r"[\s().,:–-]*(?:in\s+)?['’]?(lakh|lac|crore|cr|million|mn|thousand|000|hundred|लाख|करोड़|લાખ|કરોડ)s?\b", re.I)
+_STATED = re.compile(r"\b(lakh|lac|crore|million|thousand|hundred)s?\)?\s*,?\s*(?:unless|except|if not)\b.{0,20}\b(?:otherwise|stated|specified)", re.I)     # on a scan "Rs. in" may be unreadable
 _RUPEES = re.compile(r"\b(?:amounts?|figures?|values?)\b[^a-z]{0,4}(?:are\s+)?(?:in\s+)?\(?\s*(?:₹|rs\.?|inr|rupees)(?!\w)|\bin\s+(?:₹|rs\.?|inr|rupees)\s*[).]", re.I)
 
 Cell = tuple[float, float, str]
@@ -69,6 +70,8 @@ class Table:
     caption: str = ""                   # this page's own title, when the headings are the page before's
     continued: bool = False             # headings taken over from the page before
     reaches_end: bool = False           # nothing but a footer after it, so it may go on over the page
+    scan: bool = False
+    unsure: tuple[str, ...] = ()        # figures of a scan whose digits are not certain
 
 
 @dataclass
@@ -88,6 +91,8 @@ def tables(pages: Iterable[Page]) -> Iterator[Table]:
         got = _on_page(page, before)
         for t in got:
             t.unit = t.unit or (before.unit if t.continued and before else None)
+        for t in got:
+            t.scan, t.unsure = page.method == "ocr", tuple(page.unsure or ())
         yield from got
         before = got[-1] if got and got[-1].reaches_end else None
 
@@ -111,12 +116,24 @@ def printed(cell: str | None) -> Decimal | None:
     return amount(re.sub(r"^\s*up\s?to\s*", "", cell, flags=re.I) if cell else None)
 
 
+def doubt(t: Table, j: int, cell: str) -> str:
+    """Why a figure of a scan cannot be relied on, or ""."""
+    if not t.scan:
+        return ""
+    if any(u in cell for u in t.unsure):
+        return "The scan is unclear here. Compare the figure with the page."
+    column = [c for r in t.rows if (c := r.cells[j]) and re.search(r"\d\d", c)]
+    if len(column) >= 4 and not re.search(r"\.\d", cell) and re.search(r"\d\d", cell) and sum(bool(re.search(r"\.\d\d\D*$", c)) for c in column) >= 0.7 * len(column):
+        return "The other figures in this column have decimals and this one has none. The scan may have lost the point."
+    return ""
+
+
 def is_percent(cell: str) -> bool:
     return "%" in cell
 
 
 def unit_in(text: str) -> str | None:
-    m = _UNIT.search(text)
+    m = _UNIT.search(text) or _STATED.search(text)
     if m:
         return _UNITS[m.group(1).lower()]
     return "rupee" if _RUPEES.search(text) else None

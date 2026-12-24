@@ -40,10 +40,11 @@ from ipo_setu import sectors as sectors_mod
 from ipo_setu import worklist as worklist_mod
 from ipo_setu.ai import extract as extract_mod
 from ipo_setu.ai import narrative as narrative_mod
-from ipo_setu.ai.llm import LLM, LLMError
+from ipo_setu.ai.llm import LLM
 from ipo_setu.docgen import preview as preview_mod
 from ipo_setu.docgen.dap import build_dap
 from ipo_setu.docgen.prospectus import build_prospectus
+from ipo_setu.knowledge.readers import UnreadableFile
 from ipo_setu.model import SCHEMA_PATH, fmt_date_long
 from ipo_setu.routes import common, documents, law, review
 from ipo_setu.routes.common import AiLimit, BodyLimit, ai_limit, download, issuer as _issuer
@@ -252,19 +253,6 @@ def ai_status():
     return LLM().info()
 
 
-def _extractor_text(payload: dict, what: str) -> str:
-    """Resolve text from either pasted `text` or an uploaded `pdfBase64`."""
-    from ipo_setu.ai import pdf as pdf_mod
-    try:
-        text = pdf_mod.text_from_payload(payload)
-    except Exception as e:  # malformed base64 / unreadable PDF
-        raise HTTPException(422, detail=f"Could not read the uploaded PDF: {e}")
-    if not (text or "").strip():
-        raise HTTPException(422, detail=f"Provide `text` or a `pdfBase64` upload ({what}). "
-                                        "If you uploaded a scanned PDF, it has no text layer to extract.")
-    return text
-
-
 @app.get("/api/extract/kinds")
 def extract_kinds():
     """What a promoter can upload, and which model group each populates."""
@@ -275,17 +263,14 @@ def extract_kinds():
 
 @app.post("/api/extract/{kind}", dependencies=[AiLimit])
 def extract_any(kind: str, payload: dict):
-    """Body: {text} or {pdfBase64}. Dispatches to the named extractor and returns the model
-    fragment, its provenance and rule-based checks. Deterministic mock when no key is set."""
-    spec = extract_mod.EXTRACTORS.get(kind)
-    if spec is None:
-        raise HTTPException(404, detail=f"Unknown extractor '{kind}'. "
-                                        f"Available: {', '.join(extract_mod.EXTRACTORS)}.")
-    text = _extractor_text(payload, spec["label"])
+    """Body: {text}, or {fileBase64, name} for a PDF, scan, Word, Excel, CSV or image. Returns the part of the form it fills,
+    where each value was read, and whether it adds up. What is not in the document is missing, never made up."""
+    if kind not in extract_mod.EXTRACTORS:
+        raise HTTPException(404, detail=f"Unknown extractor '{kind}'. Available: {', '.join(extract_mod.EXTRACTORS)}.")
     try:
-        return {"kind": kind, "group": spec["group"], **spec["fn"](text)}
-    except LLMError as e:
-        raise HTTPException(503, detail=str(e))
+        return extract_mod.run(kind, extract_mod.pages_of(payload))
+    except UnreadableFile as e:
+        raise HTTPException(422, detail=str(e))
 
 
 @app.post("/api/worklist")

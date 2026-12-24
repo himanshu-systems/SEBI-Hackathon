@@ -6,12 +6,15 @@ import re
 import secrets
 import shutil
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Body, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 
 from .. import cache
+from ..intake import draft, kept
+from ..intake.reading import KINDS, report
 from ..knowledge import embedder, ocr
 from ..knowledge.answer import LONGEST, answer
 from ..knowledge.store import NotFound
@@ -135,8 +138,9 @@ async def continue_upload(uid: str, request: Request, at: int = Query(..., ge=0)
 
 @router.get("/documents")
 def documents(wid: str = Workspace):
-    """Every file, how much of it was read, and the pages that could not be."""
-    return {"documents": library().documents(wid)}
+    """Every file, how much of it was read, the pages that could not be, and how many facts were found in it."""
+    found = kept.counts(library(), wid)
+    return {"documents": [d | {"facts": found.get(d["id"], {})} for d in library().documents(wid)]}
 
 
 def _found(fn, *args):
@@ -144,6 +148,8 @@ def _found(fn, *args):
         return fn(*args)
     except NotFound as e:
         raise HTTPException(404, detail=str(e))
+    except kept.NotReadYet as e:
+        raise HTTPException(409, detail=str(e), headers={"Retry-After": "2"})
 
 
 @router.get("/documents/{doc}")
@@ -208,6 +214,42 @@ def _picture(path: Path, kind: str, number: int, quote: str, scale: float):
             draw.rectangle([v * scale for v in box], fill=(255, 224, 102))
         im = ImageChops.multiply(im, paint)
     return im, bool(boxes)
+
+
+# ------------------------------------------------------------------ facts: what a file says, and what the draft says
+
+_Kind = Literal["financials", "identity", "capital", "people", "objects", "legal"]
+
+
+@router.get("/documents/{doc}/facts")
+def facts(doc: str, wid: str = Workspace):
+    """Figures, names, dates, cases and licences read from one file, each with its page and the printed words."""
+    got = _found(kept.facts, library(), wid, doc)
+    return {"document": doc, "kinds": {k: report(k, got) for k in KINDS}}
+
+
+@router.post("/documents/{doc}/facts/ai", dependencies=[AiLimit])
+def facts_by_ai(doc: str, kinds: list[_Kind] = Body(..., embed=True, min_length=1, max_length=6), wid: str = Workspace):
+    """Ask the AI for what the rules did not find in this file. Each value it returns is checked against the page before it is
+    kept, and `account` says what was asked, found and dropped."""
+    got, account = _found(kept.with_ai, library(), wid, doc, list(dict.fromkeys(kinds)))
+    return {"document": doc, "kinds": {k: report(k, got) for k in kinds}, "account": account}
+
+
+@router.post("/facts/compare")
+def compare(company: dict = Body(..., alias="issuer"), docs: list[str] | None = Body(None), wid: str = Workspace):
+    """The draft against the files: which values match a page, differ from one or have no source, and what the files hold that
+    the draft does not."""
+    return draft.compare(issuer(company).d, kept.readings(library(), wid, docs))
+
+
+@router.post("/facts/use")
+def use(company: dict = Body(..., alias="issuer"), ids: list[str] = Body(..., min_length=1, max_length=5000),
+        choice: dict[str, int] | None = Body(None), docs: list[str] | None = Body(None), wid: str = Workspace):
+    """The draft with these values taken from the files, each with its page recorded. `choice` picks another of a row's answers.
+    Nothing is stored: the caller keeps the draft."""
+    new, changed = draft.use(issuer(company).d, kept.readings(library(), wid, docs), ids, choice)
+    return {"issuer": issuer(new).d, "changed": changed}
 
 
 # ------------------------------------------------------------------ finding and asking

@@ -11,6 +11,7 @@ for key in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API
     os.environ.pop(key, None)
 
 DEMO = BACKEND.parents[1] / "demo files"
+SOURCES = BACKEND.parents[1] / "norspin-drhp-test" / "uploads"
 
 
 @pytest.fixture(scope="session")
@@ -20,6 +21,29 @@ def filing() -> Path:
     if not path.exists():
         pytest.skip("the demo filing is not in this checkout")
     return path
+
+
+def reading_of(path: Path, name: str = "", category: str = "", created: int = 0) -> dict:
+    """What the rules read from a file, as the library keeps it."""
+    from ipo_setu.intake import reading
+    from ipo_setu.knowledge.readers import open_document
+    with open_document(path, name or path.name) as r:
+        return {"doc": path.stem, "name": path.name, "category": category, "created": created, **reading.read(r.pages())}
+
+
+@pytest.fixture(scope="session")
+def filed(filing) -> dict:
+    """Every fact of the 504-page filing."""
+    return reading_of(filing)
+
+
+@pytest.fixture(scope="session")
+def sources() -> list[dict]:
+    """The six small documents the demo draft was written from."""
+    files = sorted(SOURCES.glob("*.pdf"))
+    if len(files) < 6:
+        pytest.skip("the six source documents are not in this checkout")
+    return [reading_of(f, created=i) for i, f in enumerate(files)]
 
 
 @pytest.fixture

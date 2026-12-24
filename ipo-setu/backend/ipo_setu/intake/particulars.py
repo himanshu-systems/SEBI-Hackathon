@@ -82,12 +82,13 @@ def _first(ts: list[Text], rx: str, kind: str, field: str, value=lambda m: m.gro
 def identity(ts: list[Text]) -> list[Fact]:
     out: list[Fact] = []
     cins = [(t, m) for t in ts for m in CIN.finditer(t.text)]
+    ours = ""
     if cins:
         count = Counter("".join(m.groups()) for _, m in cins)
         first = "".join(cins[0][1].groups())
         ours = max(count, key=lambda c: (count[c] + 2 * (c == first)))
         out += [Fact("identity", "cin", ours, m.group(0), t.page, _quote(t, *m.span()), weight=3) for t, m in cins if "".join(m.groups()) == ours]
-    names = _names(ts, [t for t, _ in cins])
+    names = _names(ts, [t for t, m in cins if "".join(m.groups()) == ours])
     now = {same_name(f.value) for f in names if f.weight == max(n.weight for n in names)}
     for t in ts:
         for m in _FORMERLY.finditer(t.text):
@@ -128,13 +129,16 @@ def _names(ts: list[Text], near: list[Text]) -> list[Fact]:
         i = index[id(t)]
         for u in (t, *reversed(ts[max(0, i - 4):i])):
             text = _FORMERLY.sub(" ", u.text)
-            if not re.match(r"\s*former", text, re.I) and (m := _COMPANY.search(text)):
+            if u is not t and u.kind == "row" and " | " in u.raw:           # a line of somebody's table
+                continue
+            if not re.match(r"\s*former", text, re.I) and (m := _COMPANY.search(text)) and not _INSTITUTION.search(m.group(1)):
                 name = re.sub(r"^(?:for|of|by|the)\s+", "", m.group(1), flags=re.I)
                 out.append(Fact("identity", "legalName", _case(name), name, u.page, u.raw if len(u.raw) < 260 else name, weight=3))
                 break
     return out
 
 
+_INSTITUTION = re.compile(r"\b(?:bse|nse|stock exchange|bank|depositor(?:y|ies)|nsdl|cdsl|registrar|exchange of india)\b", re.I)
 _SMALL = {"of", "and", "for", "the", "in", "to", "or", "by", "on", "at", "with", "from"}
 
 
@@ -642,9 +646,9 @@ def legal(ts: list[Text], tables: list[Table]) -> list[Fact]:
 def _materiality(ts: list[Text]) -> list[Fact]:
     out = []
     for t in ts:
-        m = re.search(r"materiality policy[^.]{0,120}?\bboard\b[^.]{0,60}", t.text, re.I)
+        m = re.search(r"materiality policy[^.]{0,120}?\bboard\b(?: (?:of directors )?on [\w ,]{6,24}\)?)?", t.text, re.I)
         rule = re.search(r"[^.]*\b(?:material(?:ity)?)\b[^.]*?\b\d+(?:\.\d+)?\s*(?:%|per cent)[^.]*\.", t.text[m.end():] if m else "", re.I)
-        when = periods.dates(t.text[m.start():m.end() + 30]) if m else []
+        when = periods.dates(t.text[m.start():m.end()]) if m else []
         if rule:
             row = {"civilThresholdDescription": re.sub(r"\s+", " ", rule.group(0)).strip(" )")}
             if when:
@@ -790,8 +794,8 @@ def _case_of(body: list[Text], title: str, base: dict) -> Fact | None:
     when = periods.dates(said.get("filedOn", ""))
     row = base | {"caseNumber": number, "forum": said.get("forum"), "parties": said.get("parties") or title or None, "filedOn": when[0][2].isoformat() if when else None,
                   "amountMn": value, "brief": (said.get("brief") or "")[:1200] or None, "status": (said.get("status") or "")[:300] or None}
-    quote = next((t.raw for t in body if number[:12] in t.raw), body[0].raw)
-    return Fact("legal", "litigationDetails", {k: v for k, v in row.items() if v is not None or k == "amountMn"}, number, body[0].page, quote[:900], of=number, weight=3)
+    at = next((t for t in body if number[:12] in t.raw), body[0])
+    return Fact("legal", "litigationDetails", {k: v for k, v in row.items() if v is not None or k == "amountMn"}, number, at.page, at.raw[:900], of=number, weight=3)
 
 
 _LICENCE = [("incorporation", r"incorporation|conversion|listing|board|resolution|isin"), ("tax", r"\btax\b|gst|goods and services|permanent account|\bpan\b|\btan\b|professional tax"),
