@@ -150,7 +150,7 @@ def supported(f: Figure, source: list[Figure], source_text: str = "") -> bool:
             if other.words and other.value < 1 and abs(pct.value / 100 - other.value) < Decimal("0.004"):
                 return True
             continue
-        if f.unit and s.unit and f.amount == s.amount:
+        if f.amount == s.amount:                        # ₹50 crore, fifty crore, 50,00,00,000
             return True
         if f.value == s.value and (not f.unit or not s.unit):
             # the unit stands apart from the number, as in a table headed "₹ in lakh"

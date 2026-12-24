@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from .. import figures
+from . import claims
 from . import query as Q
 from .chunker import _SENTENCE
 from .rank import is_column_word
@@ -200,11 +201,14 @@ _REFERENCE = re.compile(r"\b(?:reg(?:ulation)?s?|rules?|schedules?|sections?|cla
                         r"विनियम|नियम|अनुसूची|धारा|નિયમ|વિનિયમ)\.?\s*(?:\d+[A-Z]{0,2}|[IVXL]+)(?:\s*\(\s*\w{1,4}\s*\))*", re.I)
 
 
+_BOTH = re.compile(r"\b(?:the|these|those)\s+two\b(?=\s+(?:dates?|amounts?|limits?|figures?|values?|numbers?|events?|conditions?|options?)\b)", re.I)
+
+
 def why_not(text: str, quotation: str, source: str, asked: str = "") -> str:
     """Why a written sentence may not be shown, or "". It must rest on real words and state no figure of its own."""
     if not is_verbatim(quotation, source):
         return "the quotation is not in the source"
-    said = _REFERENCE.sub(" ", text)
+    said = _BOTH.sub(" ", _REFERENCE.sub(" ", text))
     extra = figures.unsupported(said, quotation)
     if extra:
         # "Your issue of ₹60 crore is above ₹50 crore": the first figure is the reader's own. But a figure that
@@ -217,4 +221,5 @@ def why_not(text: str, quotation: str, source: str, asked: str = "") -> str:
     known = {r.split("(")[0] for _, r in Q.references(source)}
     if refs - known:
         return f"it cites {sorted(refs - known)[0]}, which is not the source it names"
-    return ""
+    at = find(quotation, source)
+    return claims.differs(said, quotation, " ".join(source[a:b] for a, b in lines(source) if any(a < y and x < b for x, y in at)))

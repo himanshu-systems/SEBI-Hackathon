@@ -1,0 +1,158 @@
+"""A genuine quotation under a sentence that says something else. Every case here once got through."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from ipo_setu.figures import figures
+from ipo_setu.knowledge import claims
+from ipo_setu.knowledge.law import library
+from ipo_setu.knowledge.query import glossary
+from ipo_setu.knowledge.quote import why_not
+
+QUOTES = {
+    "lock-in": "shall be locked-in for a period of three years from the date of commencement of commercial production or from the date of "
+               "allotment in the initial public offer, whichever is later",
+    "holding": "the promoters of the issuer shall hold at least twenty per cent. of the post-issue capital",
+    "general": "shall not exceed fifteen per cent. of the amount being raised by the issuer or ₹10 crores, whichever is less",
+    "barred": "An issuer shall not be eligible to make an initial public offer if any of its promoters or directors is a wilful defaulter "
+              "or a fraudulent borrower",
+    "allottees": "The minimum number of allottees in an initial public offer shall be two hundred",
+    "refund": "if the number of allottees in an initial public offer is less than two hundred, all the monies shall be refunded",
+    "agency": "If the issue size, excluding the size of offer for sale by selling shareholders, exceeds fifty crore rupees, the issuer shall "
+              "make arrangements for the use of proceeds of the issue to be monitored by a credit rating agency",
+    "notice": "make a public announcement in one English national daily newspaper within two working days of filing the draft offer document",
+    "comments": "shall be made public for comments, if any, for a period of at least twenty one days from the date of filing",
+    "group": "the promoter group may contribute to the minimum promoters' contribution",
+    "wait": "only after a period of one year from the date of such final change",
+}
+BEFORE = {"notice": "(2) The issuer shall, after filing the draft offer document with the SME exchange, "}
+
+TRUE = [
+    ("lock-in", "The promoters' minimum contribution is locked in for three years."),
+    ("lock-in", "These shares cannot be sold for 3 years."),
+    ("lock-in", "The three-year lock-in runs from the later of the two dates."),
+    ("lock-in", "प्रवर्तकों का अंशदान 3 साल तक लॉक रहता है।"),
+    ("lock-in", "પ્રમોટરોનો ફાળો ત્રણ વર્ષ માટે લોક રહે છે."),
+    ("holding", "Promoters must hold at least 20% after the issue."),
+    ("holding", "Promoters cannot hold less than 20% after the issue."),
+    ("holding", "इश्यू के बाद प्रवर्तकों के पास कम से कम 20% होना चाहिए।"),
+    ("holding", "20% से कम नहीं होना चाहिए।"),
+    ("general", "At most 15% of the money, or ₹10 crore if that is less."),
+    ("general", "You may use up to 15% for general purposes."),
+    ("general", "यह 15% या ₹10 करोड़ से अधिक नहीं हो सकता, जो भी कम हो।"),
+    ("barred", "A company with a wilful defaulter as a director cannot make an IPO."),
+    ("barred", "You can make an IPO only if none of the promoters is a wilful defaulter."),
+    ("allottees", "There must be at least 200 allottees."),
+    ("refund", "There must be at least 200 allottees."),
+    ("refund", "With fewer than 200 allottees the money goes back."),
+    ("agency", "A monitoring agency is needed if the issue is above ₹50 crore."),
+    ("agency", "A monitoring agency is not needed for an issue of ₹50 crore or less."),
+    ("notice", "The announcement must be made within 2 working days of filing."),
+    ("comments", "The draft stays open for comments for at least 21 days."),
+    ("comments", "मसौदा कम से कम 21 दिन तक सार्वजनिक रहता है।"),
+    ("group", "Relatives in the promoter group can add to the contribution."),
+    ("wait", "You can file one year after the change."),
+]
+FALSE = [
+    ("lock-in", "The promoters' minimum contribution is locked in for three months.", "three years"),
+    ("lock-in", "The promoters' contribution does not need to be locked in.", "not required"),
+    ("lock-in", "It is locked for 3 years from the earlier of the two dates.", "whichever is later"),
+    ("lock-in", "प्रवर्तकों का अंशदान 3 महीने तक लॉक रहता है।", "three years"),
+    ("lock-in", "પ્રમોટરોનો ફાળો 3 મહિના માટે લોક રહે છે.", "three years"),
+    ("holding", "Promoters may hold at most 20% after the issue.", "at least"),
+    ("holding", "Promoters cannot hold more than 20% after the issue.", "at least"),
+    ("holding", "इश्यू के बाद प्रवर्तकों के पास अधिकतम 20% हो सकता है।", "at least"),
+    ("holding", "20% से अधिक नहीं होना चाहिए।", "at least"),
+    ("general", "At least 15% of the money raised must go to general corporate purposes.", "at most"),
+    ("general", "The limit is 15% or ₹10 lakh, whichever is less.", "10 lakh"),
+    ("general", "The limit is 15% or ₹10 crore, whichever is higher.", "whichever is less"),
+    ("general", "सीमा 15% या ₹10 करोड़ है, जो भी अधिक हो।", "whichever is less"),
+    ("barred", "A company with a wilful defaulter as a director can make an IPO.", "forbids"),
+    ("barred", "You are eligible if any promoter is a wilful defaulter.", "forbids"),
+    ("allottees", "There can be at most 200 allottees.", "at least"),
+    ("refund", "If there are more than 200 allottees, the money goes back.", "at most"),
+    ("agency", "A monitoring agency is needed if the issue is below ₹50 crore.", "at least"),
+    ("agency", "A monitoring agency is not required.", "not required"),
+    ("notice", "The announcement must be made within 2 months of filing.", "two working days"),
+    ("notice", "The announcement is optional.", "not required"),
+    ("notice", "No newspaper announcement is required.", "not required"),
+    ("comments", "The draft stays open for comments for 21 working days.", "twenty one days"),
+    ("group", "The promoter group cannot add to the contribution.", "allows"),
+    ("wait", "You can file one month after the change.", "one year"),
+]
+
+
+def judged(key: str, sentence: str) -> str:
+    return why_not(sentence, QUOTES[key], BEFORE.get(key, "") + QUOTES[key])
+
+
+@pytest.mark.parametrize("key,sentence", TRUE)
+def test_a_fair_sentence_is_kept(key, sentence):
+    assert judged(key, sentence) == ""
+
+
+@pytest.mark.parametrize("key,sentence,reason", FALSE)
+def test_a_sentence_that_says_something_else_is_dropped(key, sentence, reason):
+    assert reason in judged(key, sentence)
+
+
+LANGUAGES = [k for k in glossary()[0] if k not in ("en", "hi-Latn")]
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_same_in_every_language(lang):
+    term = {t["en"]: t.get(lang, []) for t in glossary()}
+    least, most = QUOTES["holding"], "shall not exceed twenty per cent. of the post-issue capital"
+    limits = [w for w in term["maximum limit shall not exceed"] if w not in claims._JUST_LIMIT]
+    assert term["minimum"] and limits
+    for word in term["minimum"]:
+        assert why_not(f"{word} 20%", least, least) == "" and "at most" in why_not(f"{word} 20%", most, most), word
+    for word in limits:
+        assert why_not(f"{word} 20%", most, most) == "" and "at least" in why_not(f"{word} 20%", least, least), word
+    lock = QUOTES["lock-in"]
+    for word in term["years"]:
+        assert why_not(f"3 {word}", lock, lock) == "", word
+    for word in term["months"] + term["days"]:
+        assert "three years" in why_not(f"3 {word}", lock, lock), word
+    no = claims._NO[lang].split("|")[0]
+    for word in term["compulsory required"]:
+        assert "not required" in why_not(f"{word} {no}", lock, lock), word
+
+
+NUMBERS = [p for p in json.loads((Path(__file__).resolve().parents[1] / "data" / "policy" / "parameters.json").read_text("utf-8"))["items"] if p["quote"]]
+
+
+@pytest.mark.parametrize("p", NUMBERS, ids=lambda p: p["id"])
+def test_every_registered_number_against_its_own_words(p):
+    """SEBI's words for each limit the checks use, with the unit and the direction right, and then wrong."""
+    quote, amount = p["quote"], f"{p['value']:g}"
+    unit = p["unit"]
+    if unit in ("years", "months", "days"):
+        said = "one" if amount == "1" else amount
+        assert why_not(f"The period is {said} {unit if said != 'one' else unit[:-1]}.", quote, quote) == ""
+        wrong = "years" if unit == "months" else "months"
+        assert why_not(f"The period is {said} {wrong if said != 'one' else wrong[:-1]}.", quote, quote)
+    amount = {"%": f"{amount}%", "₹ crore": f"₹{amount} crore", "₹ lakh": f"₹{amount} lakh"}.get(unit, f"{amount} {unit}")
+    words = claims._plain(quote)
+    all_of_them = figures(words)
+    mine = [f for f in all_of_them if f"{float(f.value):g}" == f"{p['value']:g}" or unit == "₹ crore" and float(f.amount) == p["value"] * 1e7]
+    sides = {claims._bound(words, f, all_of_them)[0] for f in mine} - {""}
+    if len(sides) == 1 and not claims._CASE.search(words):
+        forms = {"least": ("at least {}", "a minimum of {}", "not less than {}", "{} or more", "कम से कम {}", "ઓછામાં ઓછા {}", "குறைந்தபட்சம் {}"),
+                 "most": ("at most {}", "a maximum of {}", "not more than {}", "up to {}", "{} or less", "अधिकतम {}", "વધુમાં વધુ {}", "அதிகபட்சம் {}")}
+        for side, ways in forms.items():
+            for way in ways:
+                assert bool(why_not(way.format(amount), quote, quote)) == (side not in sides), way
+
+
+def test_no_line_of_the_law_contradicts_itself():
+    seen, wrong = set(), []
+    for r in library().rows:
+        for line in r["text"].split("\n"):
+            if len(line) > 20 and line not in seen:
+                seen.add(line)
+                if why := claims.differs(f"As the text has it: {line}", line, line):
+                    wrong.append((r["source"], r["ref"], why, re.sub(r"\s+", " ", line)[:200]))
+    assert len(seen) > 5000 and not wrong, wrong[:5]
