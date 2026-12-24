@@ -152,6 +152,22 @@ def test_a_change_elsewhere_leaves_the_checks_alone(sebi, monkeypatch):
     assert gcp().severity == "GREEN" and watch.doubts() == []
 
 
+def test_an_amended_schedule_item_is_named_and_nothing_else_is(sebi, monkeypatch):
+    """A longer item pushes the text after it into other passages. Only the item that changed may be reported."""
+    def edit(rows):
+        at = next(i for i, r in enumerate(rows) if "Schedule VI, Part A, item 12(A)(2)" in r["refs"])
+        lines = rows[at]["text"].split("\n")
+        n = next(i for i, x in enumerate(lines) if x.startswith("(2) Outstanding dues to creditors"))
+        lines[n] += " including the age of each due"
+        after = rows[at + 1]
+        rows[at]["text"], after["text"] = "\n".join(lines[:-1]), lines[-1] + "\n" + after["text"]
+        rows[at]["ref"], after["ref"] = "Schedule VI, Part A, item 12(A)(1)-(2)(i)", "Schedule VI, Part A, item 12(A)(2)-(3)"
+    [p] = publish(sebi, monkeypatch, edit)["impact"]["icdr-2018"]["provisions"]
+    assert p["name"] == "Schedule VI, Part A, item 12" and p["kind"] == "changed" and p["sme"]
+    assert [(e["before"], e["after"]) for e in p["edits"]] == [("", "including the age of each due")]
+    assert "XD-01" in p["rules"] and not {"OS-01", "CS-12", "XD-05"} & set(p["rules"])
+
+
 def test_a_badly_read_text_is_not_offered(sebi, monkeypatch):
     s = publish(sebi, monkeypatch, lambda rows: rows[:200])
     assert "could not be read" in s["sources"]["icdr-2018"]["problem"] and s["impact"] == {}

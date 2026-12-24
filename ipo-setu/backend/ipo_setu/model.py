@@ -160,6 +160,9 @@ def join_names(names: list[str]) -> str:
 
 # ---------------------------------------------------------------- model
 
+SMALL_CAPITAL_MN = 100          # ₹10 crore, up to which Regulation 229(1) applies and above which 229(2) does
+
+
 class Issuer:
     """Thin accessor over the validated issuer dict + derived metrics."""
 
@@ -264,6 +267,44 @@ class Issuer:
         price issue is an 'Issue' on either platform.
         """
         return "Offer" if (self.is_book_built and not self.is_sme) else "Issue"
+
+    # -- what the offer does to the capital ---------------------------------
+    def price_range(self) -> tuple[float | None, float | None]:
+        """Lowest and highest price known so far."""
+        band = self.offer.get("priceBand") or {}
+        fixed = band.get("fixedPrice")
+        return band.get("floor") or fixed, band.get("cap") or fixed
+
+    def new_shares(self) -> tuple[float | None, str]:
+        """Shares in the fresh issue, and how that number was reached."""
+        fresh = (self.offer.get("components") or {}).get("freshIssue") or {}
+        low, _ = self.price_range()
+        if fresh.get("amountMn") and low:
+            return fresh["amountMn"] * 1e6 / low, f"at ₹{low:g} a share"
+        if fresh.get("shares"):
+            return float(fresh["shares"]), f"on {fmt_shares(fresh['shares'])} new shares"
+        return None, ""
+
+    def capital_after_mn(self) -> float | None:
+        """Paid-up capital after the issue in ₹ million, or None while the number of new shares is open."""
+        now, face = self.latest_period().get("equityShareCapitalMn"), float(self.offer.get("faceValue") or 0)
+        if now is None or not face:
+            return None
+        comp = self.offer.get("components") or {}
+        new = self.new_shares()[0]
+        if new is None and comp.get("offerForSale") and not comp.get("freshIssue"):
+            new = 0.0                           # existing shares change hands, none are added
+        return None if new is None else now + new * face / 1e6
+
+    @property
+    def eligibility_regulation(self) -> str:
+        """The provision the offer is made under. On the SME platform the capital after the issue decides: up to
+        ₹10 crore it is Regulation 229(1), above that 229(2). Whether the price is fixed or found by bids does not."""
+        if not self.is_sme:
+            return "Regulation 6(1)"
+        now, after = self.latest_period().get("equityShareCapitalMn"), self.capital_after_mn()
+        least = after if after is not None else now if now is not None and now > SMALL_CAPITAL_MN else None
+        return "Regulation 229" if least is None else "Regulation 229(1)" if least <= SMALL_CAPITAL_MN else "Regulation 229(2)"
 
     # -- derived financial metrics ------------------------------------------
     def periods(self) -> list[dict]:

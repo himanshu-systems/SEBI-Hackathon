@@ -1,0 +1,128 @@
+# Questions people type into any box that takes one, and that no regulation here answers.
+# A question closer in meaning to one of these than to anything in topics.jsonl is declined ("not covered")
+# instead of being answered with a passage that happens to share its words: "driving licence", "bank account".
+# One question a line. Add one when a question outside the subject was answered. Then run
+#     python scripts/build_law_corpus.py --vectors
+# and eval/asks.py, which checks that nothing the law covers is declined because of it.
+
+# weather, sport, films, news
+What is the weather like today?
+Will it rain tomorrow?
+Who won yesterday's cricket match?
+live score of the football game
+when does the next season of the series start
+which film should I watch tonight
+lyrics of a song
+who is the president of the United States
+latest news headlines
+who will win the election
+
+# cooking and the house
+recipe for dal and rice
+how do I cook chicken curry
+how to bake a cake
+how to clean the kitchen
+how to grow plants in a garden
+how to repair a broken tap or a leaking pipe
+how to look after a dog or a cat
+how to wash clothes and remove stains
+
+# health
+what are the symptoms of fever and cold
+which medicine should I take for a headache
+how to lose weight and get fit
+is this food good for my health
+find a doctor or a hospital near me
+
+# travel
+train ticket booking from one city to another
+cheap flights and hotels
+best places to visit on holiday
+how far is it by road
+which bus goes to the airport
+opening hours of the museum
+
+# papers a person needs
+how do I apply for a passport
+how do I get or renew a driving licence
+how do I change the address on my Aadhaar card
+how do I get a PAN card
+how to register to vote
+how to get a birth, marriage or death certificate
+visa for a foreign country
+how to file a complaint with the police
+traffic fine payment
+
+# a person's own money
+how do I open a savings bank account
+which bank gives the best interest rate on a fixed deposit
+how do I get a home loan or a personal loan
+credit card with the best rewards
+how do I improve my credit score
+how do I file my own income tax return
+which mutual fund should I invest in
+which shares should I buy today
+is this stock a good investment
+which IPO should I apply for as an investor
+how do I check whether I was allotted shares in an IPO I applied for
+how do I open a demat and trading account
+price of gold and silver today
+price of petrol and diesel
+bitcoin and cryptocurrency price
+health, life or car insurance for my family
+how to send money abroad
+how do I pay my electricity bill
+
+# phones, computers, the internet
+which mobile phone should I buy
+my laptop is slow, how do I fix it
+I forgot my password
+how to delete my social media account
+how to learn programming
+how to make a website
+best software for my office
+my phone is broken or lost
+
+# school, work, writing
+school admission for my child
+exam results and syllabus
+how to prepare for a job interview
+write a letter or an email for me
+write a poem, a story or a joke
+translate a sentence into another language
+how do I learn English
+solve this equation
+convert dollars into rupees
+
+# general knowledge
+what is the capital of the country
+who invented the light bulb
+how big is the sun and how far is the moon
+what is the speed of sound
+what is gravity
+when did the war begin
+who wrote this book
+meaning of a word in the dictionary
+what time is it now
+
+# running a business, but not raising money from the public
+how do I register for GST
+what is the GST rate on my product
+how do I register a trademark or a patent
+how do I get a shop licence or a trade licence
+how do I start a business from home
+how do I register a new company
+import and export licence
+government loan scheme for small business
+how do I find customers for my shop
+minimum wages and leave for workers
+how do I write an employment contract
+how to do bookkeeping for a shop
+rent agreement for a shop or a flat
+
+# law, but another part of it
+divorce and custody of children
+property dispute between brothers
+how do I find a lawyer
+consumer court complaint
+how to write a will

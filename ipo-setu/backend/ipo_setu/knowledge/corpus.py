@@ -89,7 +89,7 @@ def scope_of(src: str, passage) -> str:
         if passage.heading.startswith("Chapter "):
             return "sme" if passage.heading.split(":")[0].replace("Chapter ", "") in ("I", "II", "III", "IV", "XI",
                                                                                      "XI-A") else "other"
-        return "sme" if passage.ref.split(",")[0].replace("Schedule ", "") in ("II", "III", "V", "VI", "VII") \
+        return "sme" if passage.ref.split(",")[0].replace("Schedule ", "") in ("II", "III", "V", "VI", "VII", "XII") \
             else "other"
     if src == "scrr-1957":
         n = "".join(c for c in passage.ref.replace("Rule ", "").split("(")[0] if c.isdigit())

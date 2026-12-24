@@ -194,8 +194,8 @@ def transition() -> dict:
 
 
 def touches(a: str, b: str) -> bool:
-    """ "Reg 230" covers "Reg 230(2)", and the reverse."""
-    return bool(a and b) and (a == b or a.startswith(b + "(") or b.startswith(a + "("))
+    """ "Reg 230" covers "Reg 230(2)" and "Schedule VI" its item 12, and the reverse."""
+    return bool(a and b) and (a == b or a.startswith((b + "(", b + ",")) or b.startswith((a + "(", a + ",")))
 
 
 def numbers(*refs: str) -> list[dict]:

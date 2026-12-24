@@ -29,24 +29,6 @@ def _offer(iss) -> tuple[float | None, list[dict], float]:
     return (comp.get("freshIssue") or {}).get("amountMn"), sellers, sum(s.get("amountMn") or 0 for s in sellers)
 
 
-def _prices(iss) -> tuple[float | None, float | None]:
-    """Lowest and highest price known so far."""
-    band = iss.offer.get("priceBand") or {}
-    fixed = band.get("fixedPrice")
-    return band.get("floor") or fixed, band.get("cap") or fixed
-
-
-def _new_shares(iss) -> tuple[float | None, str]:
-    """Shares in the fresh issue, and how that number was reached."""
-    fresh = (iss.offer.get("components") or {}).get("freshIssue") or {}
-    low, _ = _prices(iss)
-    if fresh.get("amountMn") and low:
-        return fresh["amountMn"] * 1e6 / low, f"at ₹{low:g} a share"
-    if fresh.get("shares"):
-        return float(fresh["shares"]), f"on {fmt_shares(fresh['shares'])} new shares"
-    return None, ""
-
-
 def _draft(iss) -> dt.date | None:
     d = (iss.offer.get("documentDates") or {}).get("draftDate")
     return dt.date.fromisoformat(d) if d else None
@@ -85,12 +67,10 @@ def el_paidup(iss):
     if pre > cap:
         return make(meta, "RED", f"Paid-up capital before the issue is already {money(pre)}, above the {money(cap)} limit "
                                  "for the SME platform.", ["financials.periods[0].equityShareCapitalMn"])
-    face = float(iss.offer.get("faceValue") or 0)
-    new, how = _new_shares(iss)
-    if new and face:
-        post = pre + new * face / 1e6
+    post, how = iss.capital_after_mn(), iss.new_shares()[1]
+    if post is not None:
         return make(meta, "GREEN" if post <= cap else "RED",
-                    f"Paid-up capital after the issue would be {money(post)} {how} (limit {money(cap)}).")
+                    f"Paid-up capital after the issue would be {money(post)}{' ' if how else ''}{how} (limit {money(cap)}).")
     return make(meta, "AMBER", f"Paid-up capital before the issue is {money(pre)}. Capital after the issue depends on the "
                                f"number of new shares, which is not fixed yet. It must stay within {money(cap)}.")
 
@@ -99,8 +79,8 @@ def _market_value(iss, meta):
     sme, either = policy.mn("sme_market_cap"), policy.mn("either_market_cap")
     pre = iss.capital.get("sharesOutstanding")
     fresh, _, _ = _offer(iss)
-    new, _ = _new_shares(iss)
-    _, high = _prices(iss)
+    new, _ = iss.new_shares()
+    _, high = iss.price_range()
     if not high and fresh and new:
         high = fresh * 1e6 / new
     if not (pre and new and high):
@@ -395,7 +375,7 @@ def os_mpc(iss):
     held = sum(h.get("shares") or 0 for h in promoters) - sum(
         s.get("shares") or 0 for s in _offer(iss)[1] if s.get("sellerType") == "Promoter Selling Shareholder")
     years = policy.value("promoter_lock_in_years")
-    new, how = _new_shares(iss)
+    new, how = iss.new_shares()
     if new:
         pct = held / (total + new)
         excess = max(0.0, pct - need)
@@ -448,7 +428,7 @@ def os_public_offer(iss):
     need = policy.share("public_offer_share")
     total = iss.capital.get("sharesOutstanding")
     fresh, sellers, _ = _offer(iss)
-    new, _ = _new_shares(iss)
+    new, _ = iss.new_shares()
     if fresh and not new or not total or any(not s.get("shares") for s in sellers):
         return make(meta, "NEEDS_INPUT", f"At least {need:.0%} of the shares that will exist after the issue must be offered to the "
                     "public. Shares outstanding and the number of shares on offer are needed to test this.",
@@ -601,7 +581,7 @@ def os_firm_finance(iss):
 @rule("OS-21", "OFFER_STRUCTURE", "Reg 250(2) and (3) ICDR", "Price band", ref=[ICDR + "Reg 250(2)", ICDR + "Reg 250(3)"])
 def os_price_band(iss):
     meta = os_price_band._meta
-    low, high = _prices(iss)
+    low, high = iss.price_range()
     face = iss.offer.get("faceValue")
     if not low:
         return None
@@ -626,7 +606,7 @@ def cp_mm_portion(iss):
     if not kept:
         return make(meta, "AMBER", f"The market maker's portion is not set yet. By practice it is at least {need:.0%} of the issue.",
                     ["offer.reservations.marketMakerPortionShares"])
-    new, _ = _new_shares(iss)
+    new, _ = iss.new_shares()
     offered = (new or 0) + sum(s.get("shares") or 0 for s in _offer(iss)[1])
     if not offered:
         return make(meta, "GREEN", "Market maker reservation portion specified.")

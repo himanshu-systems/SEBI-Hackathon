@@ -68,8 +68,12 @@ _NOT_LINE = set("""financial year years fy fiscal period ended march total amoun
 crore crores december january 31 share percent percentage""".split())
 
 
-_NAMED = re.compile(r"\b(?:mr|ms|mrs|shri|smt|dr|m/s)\b\.?|contact person|e-?mail|website|\bllp\b|private limited|"
+_NAMED = re.compile(r"\b(?:mr|ms|mrs|shri|smt|dr|m/s)\b\.?|contact person|(?:e-?mail(?: id)?|website) *[:|]|\S@\w|\bllp\b|private limited|"
                     r"pvt\.? ltd|& (?:co|associates)\b|bank (?:ltd|limited)|श्री|શ્રી")
+_MONTH = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+_DATED = re.compile(rf"\b{_MONTH} +\d{{1,2}},? +(?:19|20)\d\d|\b\d{{1,2}}(?:st|nd|rd|th)? +(?:of +)?{_MONTH},? +(?:19|20)\d\d|"
+                    r"\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d\d\b")
+_SHARE = re.compile(r"%|\bper ?cent|\bpercentage|\bmargin|\bratio|\bgrowth|\bshare of\b")
 
 
 _YEAR_WORD = re.compile(r"(?:fy)?'?(?:20)?\d\d|(?:fy)?20\d{4}")
@@ -121,7 +125,7 @@ def rerank(fused: dict, rows: dict, units: list[tuple[str, ...]], *, weight: Cal
             score += 0.35 * sum(re.search(rf"(?<!\w){_stem(a)}\w*\W+(?:\w+\W+)?{_stem(b)}", whole) is not None
                                 for a, b in pairs) / len(pairs)
         if line and expects != "name":
-            score += 0.7 * _label(line, body, tokens, present)
+            score += 0.7 * _label(line, body, tokens, present, bool(_SHARE.search(question)))
         if asked_years:
             score += 0.25 if asked_years & fiscal_years(whole) else 0.0
         if counted and any(re.search(rf"(?<![\w,.]){_COUNT}\W+(?:\w+\W+){{0,2}}{_stem(n)}", body)
@@ -131,6 +135,11 @@ def rerank(fused: dict, rows: dict, units: list[tuple[str, ...]], *, weight: Cal
             score += 0.35
         if expects in ("amount", "duration") and not re.search(r"\d", body):
             score -= 0.25
+        if expects == "date" and any(_DATED.search(x) and any(says(u, x, asked_years, present) for u in line if w[u] >= 0.5 * max(w.values()))
+                                     for x in re.split(r"\n|(?<=[a-z)]\.) ", body)):
+            score += 0.35                                   # "when was it incorporated": a date in the sentence that says so
+        if len(body) < 200 and body.rstrip().endswith(":"):
+            score -= 0.4                                    # it announces what the next passage says
         out[key] = score
     return out
 
@@ -151,10 +160,12 @@ def row_labels(body: str) -> list[str]:
     return out
 
 
-def _label(line: list[tuple[str, ...]], body: str, tokens, present) -> float:
-    """How well the best table row's label matches the thing asked about, 0 to 1."""
+def _label(line: list[tuple[str, ...]], body: str, tokens, present, share: bool = False) -> float:
+    """How well the best table row's label matches the thing asked about, 0 to 1. "% of revenue from operations" is
+    no revenue, unless a share is what was asked for."""
     best = 0.0
     for label in row_labels(body):
+        whole = share or not _SHARE.search(label)
         label = tokens(label)[:14]
         text = " ".join(label)
         hit = sum(present(u, text) for u in line) if label else 0
@@ -162,5 +173,5 @@ def _label(line: list[tuple[str, ...]], body: str, tokens, present) -> float:
             wanted = {x for u in line for x in u}
             extra = sum(1 for x in label if len(x) > 2 and x not in _NOT_LINE and x not in ("from", "the", "and", "for")
                         and not any(x.startswith(y[:max(4, len(y) - 2)]) for y in wanted))
-            best = max(best, hit / len(line) / (1 + 0.35 * extra))
+            best = max(best, hit / len(line) / (1 + 0.35 * extra) * (1.0 if whole else 0.6))
     return best

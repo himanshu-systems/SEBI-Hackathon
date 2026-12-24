@@ -42,6 +42,9 @@ FILES = [
                              "614241f622f53c4eeff9890bdc4f31cfecc418b3/tokenizer.json",
      "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"),
 ]
+#: Which model a vector came from. Vectors of two models cannot be compared, however alike they look, so it is kept
+#: beside every stored set and a set made by another one is not used.
+MADE_BY = f"{MODEL} {FILES[0][2][:12]}"
 
 
 def folder() -> Path:
@@ -126,6 +129,10 @@ def present() -> bool:
     return all((folder() / name).exists() for name, _, _ in FILES)
 
 
+def _intact() -> bool:
+    return all(_sha(folder() / name) == want for name, _, want in FILES)
+
+
 def get(wait: bool = False) -> Embedder | None:
     """The embedder, or None while it is unavailable. Never blocks on a download unless asked."""
     if _state["embedder"] is not None:
@@ -143,8 +150,10 @@ def get(wait: bool = False) -> Embedder | None:
     with _lock:
         if _state["embedder"] is None and _state["error"] is None:
             try:
+                if not _intact():
+                    raise ValueError(f"the model files in {folder()} are damaged or belong to another model")
                 _state["embedder"] = Embedder(folder())
-            except Exception as e:                                  # wrong CPU, missing package
+            except Exception as e:                                  # damaged file, wrong CPU, missing package
                 _state["error"] = f"{type(e).__name__}: {str(e)[:160]}"
                 log.warning("meaning search unavailable: %s", _state["error"])
     return _state["embedder"]

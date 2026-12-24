@@ -22,8 +22,9 @@ def _fiscals(iss: Issuer) -> list[dict]:
 
 # ============================================================== ELIGIBILITY
 
-@rule("EL-03", "ELIGIBILITY", "Reg 229 ICDR / exchange listing criteria",
-      "Track record of at least 3 years")
+@rule("EL-03", "ELIGIBILITY", "Reg 229(3) ICDR, with the exchange's own listing criteria",
+      "Track record of at least 3 years",
+      ref="icdr-2018#Reg 229(3)")
 def el_track_record(iss):
     meta = el_track_record._meta
     inc = iss.identity.get("incorporationDate")
@@ -40,8 +41,9 @@ def el_track_record(iss):
                              f"track record may count subject to conditions; provide details if applicable).")
 
 
-@rule("EL-05", "ELIGIBILITY", "Reg 228 ICDR",
-      "No debarment / wilful defaulter / fugitive economic offender")
+@rule("EL-05", "ELIGIBILITY", "Reg 228(a) to (d) ICDR",
+      "No debarment / wilful defaulter / fugitive economic offender",
+      ref="icdr-2018#Reg 228")
 def el_declarations(iss):
     meta = el_declarations._meta
     decl = (iss.legal.get("regulatoryDeclarations") or {})
@@ -86,7 +88,7 @@ def el_declarations(iss):
 
 @rule("EL-08", "ELIGIBILITY",
       citation="BSE SME / NSE Emerge issue-size norm (exchange criterion — confirm with the designated exchange)",
-      title="Minimum issue size of ₹10 crore")
+      title="Minimum issue size of ₹10 crore", ref="icdr-2018#Reg 229(3)")
 def el_min_issue_size(iss):
     meta = el_min_issue_size._meta
     if not iss.is_sme:
@@ -110,7 +112,9 @@ def el_min_issue_size(iss):
                                f"minimum with the designated stock exchange before filing.")
 
 
-@rule("BSE-01", "ELIGIBILITY", "BSE SME listing criteria", "BSE SME: net worth and NTA thresholds")
+@rule("BSE-01", "ELIGIBILITY", "BSE SME listing criteria, which Reg 229(3) ICDR applies",
+      "BSE SME: net worth and NTA thresholds",
+      ref="icdr-2018#Reg 229(3)")
 def bse_criteria(iss):
     if iss.offer.get("platform") not in ("BSE_SME", "BOTH_SME"):
         return None
@@ -150,7 +154,9 @@ def bse_criteria(iss):
     return out
 
 
-@rule("NSE-01", "ELIGIBILITY", "NSE Emerge eligibility criteria", "NSE Emerge: positive net worth")
+@rule("NSE-01", "ELIGIBILITY", "NSE Emerge eligibility criteria, which Reg 229(3) ICDR applies",
+      "NSE Emerge: positive net worth",
+      ref="icdr-2018#Reg 229(3)")
 def nse_networth(iss):
     if iss.offer.get("platform") not in ("NSE_EMERGE", "BOTH_SME"):
         return None
@@ -165,7 +171,8 @@ def nse_networth(iss):
 
 
 @rule("NSE-02", "ELIGIBILITY", "NSE Emerge criteria (FCFE, eff. Sep 1, 2024; computation revised Apr 2026)",
-      "NSE Emerge: positive Free Cash Flow to Equity in 2 of 3 FYs")
+      "NSE Emerge: positive Free Cash Flow to Equity in 2 of 3 FYs",
+      ref="icdr-2018#Reg 229(3)")
 def nse_fcfe(iss):
     if iss.offer.get("platform") not in ("NSE_EMERGE", "BOTH_SME"):
         return None
@@ -211,8 +218,9 @@ def os_pre_ipo(iss):
                            f"({money(limit)}).")
 
 
-@rule("OS-13", "OFFER_STRUCTURE", "Objects vs issue size (Schedule VI deployment disclosure)",
-      "Stated objects fit within fresh issue proceeds")
+@rule("OS-13", "OFFER_STRUCTURE", "ICDR Schedule VI, Part A, item 9(B) and item 9(C) (requirement of funds and means of finance)",
+      "Stated objects fit within fresh issue proceeds",
+      ref=["icdr-2018#Schedule VI, Part A, item 9(B)", "icdr-2018#Schedule VI, Part A, item 9(C)"])
 def os_objects_fit(iss):
     meta = os_objects_fit._meta
     fi_amt = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
@@ -498,8 +506,9 @@ def cs_networth_roll(iss):
 
 # ============================================================== COMPLETENESS
 
-@rule("CP-01", "COMPLETENESS", "Abridged prospectus format (Reg 34(1) ICDR; Feb 2022 circular; 2026 amendment)",
-      "All mandatory DAP content blocks present")
+@rule("CP-01", "COMPLETENESS", "ICDR Reg 246(3) and Schedule VI, Part E (draft abridged prospectus)",
+      "All mandatory DAP content blocks present",
+      ref=["icdr-2018#Reg 246(3)", "icdr-2018#Schedule VI, Part E"])
 def cp_dap_slots(iss):
     meta = cp_dap_slots._meta
     out = []
@@ -529,8 +538,9 @@ def cp_dap_slots(iss):
     return out
 
 
-@rule("CP-02", "COMPLETENESS", "Feb 2022 circular (KPI substantiation) / Nov 2022 KPI framework",
-      "KPI certification and audit-committee approval")
+@rule("CP-02", "COMPLETENESS", "ICDR Schedule VI, Part A, item 9(K)(3) (KPIs approved by the audit committee and certified)",
+      "KPI certification and audit-committee approval",
+      ref="icdr-2018#Schedule VI, Part A, item 9(K)(3)")
 def cp_kpi_cert(iss):
     meta = cp_kpi_cert._meta
     if not iss.financials.get("kpis"):
@@ -551,7 +561,9 @@ def cp_kpi_cert(iss):
     return out or make(meta, "GREEN", "KPI certificate and Audit Committee approval recorded.")
 
 
-@rule("CP-03", "COMPLETENESS", "Reg 246 ICDR / exchange checklists", "Mandatory intermediaries appointed")
+@rule("CP-03", "COMPLETENESS", "ICDR Reg 244 (lead manager, registrar and other intermediaries)",
+      "Mandatory intermediaries appointed",
+      ref=["icdr-2018#Reg 244(1)", "icdr-2018#Reg 244(4)", "icdr-2018#Reg 244(7)"])
 def cp_intermediaries(iss):
     meta = cp_intermediaries._meta
     out = []
@@ -573,7 +585,9 @@ def cp_intermediaries(iss):
 
 # ============================================================== ADVISORY
 
-@rule("AD-01", "ADVISORY", "Risk factor adequacy (Schedule VI)", "Data-implied risks covered in top-10")
+@rule("AD-01", "ADVISORY", "ICDR Schedule VI, Part A, item 5 (risk factors)",
+      "Data-implied risks covered in top-10",
+      ref="icdr-2018#Schedule VI, Part A, item 5")
 def ad_risk_coverage(iss):
     meta = ad_risk_coverage._meta
     rfs = (iss.d.get("riskFactors") or {}).get("top10") or []
@@ -629,7 +643,8 @@ def ad_board(iss):
 
 
 @rule("EL-13", "ELIGIBILITY", "BSE SME / NSE Emerge listing criteria (leverage, applied ex-financials)",
-      "Leverage ratio not more than 3:1")
+      "Leverage ratio not more than 3:1",
+      ref="icdr-2018#Reg 229(3)")
 def el_leverage(iss):
     meta = el_leverage._meta
     fiscals = _fiscals(iss)
@@ -671,8 +686,9 @@ def el_leverage(iss):
 # Outstanding items are grouped by the party who has to sign, because that is how the work is
 # actually chased — one request per professional, not one per line.
 
-@rule("EV-01", "EVIDENCE", "ICDR Schedule V/VI — disclosures must be supported",
-      "Certificates, consents and agreements backing the disclosures")
+@rule("EV-01", "EVIDENCE", "ICDR Schedule V, Form A, item 2 (the draft agrees with the documents behind it)",
+      "Certificates, consents and agreements backing the disclosures",
+      ref="icdr-2018#Schedule V, Form A, item 2")
 def ev_outstanding(iss):
     meta = ev_outstanding._meta
     from .. import evidence as ev
@@ -723,8 +739,9 @@ def ev_udin(iss):
                 [f"evidence.certificates[{s.spec.id}].udin" for s in bad])
 
 
-@rule("EV-03", "EVIDENCE", "ICDR Schedule VI — dated supporting documents",
-      "Date of issue recorded for each item of evidence")
+@rule("EV-03", "EVIDENCE", "ICDR Schedule VI, Part A, item 18 (documents open for inspection)",
+      "Date of issue recorded for each item of evidence",
+      ref="icdr-2018#Schedule VI, Part A, item 18")
 def ev_dates(iss):
     meta = ev_dates._meta
     from .. import evidence as ev
@@ -738,8 +755,9 @@ def ev_dates(iss):
                 [f"evidence.certificates[{s.spec.id}].dateOfIssue" for s in bad])
 
 
-@rule("EV-04", "EVIDENCE", "ICDR Schedule V; Reg 246(3)",
-      "Schedule V due diligence certificate accompanies the draft")
+@rule("EV-04", "EVIDENCE", "ICDR Reg 246(3); Schedule V, Form A and Form G",
+      "Schedule V due diligence certificate accompanies the draft",
+      ref=["icdr-2018#Reg 246(3)", "icdr-2018#Schedule V, Form A", "icdr-2018#Schedule V, Form G"])
 def ev_due_diligence(iss):
     meta = ev_due_diligence._meta
     from .. import evidence as ev
@@ -787,7 +805,8 @@ def _amount(v) -> float | None:
 
 
 @rule("XD-01", "EXCHANGE_REVIEW", _XD_CITE,
-      "Aggregate litigation against the issuer measured against net worth")
+      "Aggregate litigation against the issuer measured against net worth",
+      ref="icdr-2018#Schedule VI, Part A, item 12(A)")
 def xd_litigation_vs_networth(iss):
     meta = xd_litigation_vs_networth._meta
     lit = iss.legal.get("litigation") or []
@@ -825,7 +844,8 @@ def xd_litigation_vs_networth(iss):
 
 
 @rule("XD-02", "EXCHANGE_REVIEW", _XD_CITE,
-      "Sudden spurt in revenue before filing is explained")
+      "Sudden spurt in revenue before filing is explained",
+      ref="icdr-2018#Schedule VI, Part A, item 11")
 def xd_revenue_spurt(iss):
     meta = xd_revenue_spurt._meta
     fiscals = _fiscals(iss)
@@ -877,7 +897,8 @@ def xd_receivables(iss):
 
 
 @rule("XD-04", "EXCHANGE_REVIEW", _XD_CITE,
-      "Working capital object is proportionate to historical requirement")
+      "Working capital object is proportionate to historical requirement",
+      ref="icdr-2018#Schedule VI, Part A, item 9(A)(5)")
 def xd_working_capital(iss):
     meta = xd_working_capital._meta
     wc = [o for o in (iss.objects.get("items") or []) if o.get("kind") == "working_capital"]
@@ -912,7 +933,9 @@ def xd_working_capital(iss):
     return make(meta, "GREEN", f"{detail} Proportionate to the historical requirement.")
 
 
-@rule("XD-05", "EXCHANGE_REVIEW", _XD_CITE, "Each object states a specific purpose")
+@rule("XD-05", "EXCHANGE_REVIEW", _XD_CITE,
+      "Each object states a specific purpose",
+      ref="icdr-2018#Schedule VI, Part A, item 9(A)")
 def xd_vague_objects(iss):
     meta = xd_vague_objects._meta
     items = iss.objects.get("items") or []
@@ -935,7 +958,8 @@ def xd_vague_objects(iss):
 
 
 @rule("XD-06", "EXCHANGE_REVIEW", _XD_CITE,
-      "Capital expenditure objects set out concrete implementation steps")
+      "Capital expenditure objects set out concrete implementation steps",
+      ref=["icdr-2018#Schedule VI, Part A, item 9(A)(9)", "icdr-2018#Schedule VI, Part A, item 9(E)"])
 def xd_capex_detail(iss):
     meta = xd_capex_detail._meta
     capex = [o for o in (iss.objects.get("items") or []) if o.get("kind") == "capex"]
@@ -953,7 +977,8 @@ def xd_capex_detail(iss):
 
 
 @rule("XD-07", "EXCHANGE_REVIEW", _XD_CITE,
-      "Approvals required for the proposed activities are in place")
+      "Approvals required for the proposed activities are in place",
+      ref="icdr-2018#Schedule VI, Part A, item 12(B)")
 def xd_approvals(iss):
     meta = xd_approvals._meta
     approvals = iss.legal.get("governmentApprovals") or []
@@ -982,7 +1007,8 @@ def xd_approvals(iss):
 
 
 @rule("XD-10", "EXCHANGE_REVIEW", _XD_CITE,
-      "Related-party transactions are proportionate and at arm's length")
+      "Related-party transactions are proportionate and at arm's length",
+      ref="icdr-2018#Schedule VI, Part A, item 6(D)")
 def xd_related_party(iss):
     meta = xd_related_party._meta
     rp = iss.financials.get("relatedParty") or {}
@@ -1067,8 +1093,9 @@ def cs_related_party_tie(iss):
                                f"{len(stated)} period(s).")
 
 
-@rule("CS-12", "COMPLETENESS", "ICDR Schedule VI (Capital Structure) — details of shares pledged",
-      "Promoter shareholding pledge status disclosed")
+@rule("CS-12", "COMPLETENESS", "ICDR Schedule VI, Part A, item 8(B)(h) (pledged shares of each promoter)",
+      "Promoter shareholding pledge status disclosed",
+      ref="icdr-2018#Schedule VI, Part A, item 8(B)(h)")
 def cs_pledge_disclosed(iss):
     meta = cs_pledge_disclosed._meta
     if "pledgedShares" not in iss.capital:
@@ -1092,7 +1119,8 @@ def cs_pledge_disclosed(iss):
 
 
 @rule("XD-12", "EXCHANGE_REVIEW", _XD_CITE,
-      "Technical terms used in the document are defined")
+      "Technical terms used in the document are defined",
+      ref="icdr-2018#Schedule VI, Part A, item 3")
 def xd_undefined_terms(iss):
     meta = xd_undefined_terms._meta
     prose = " ".join(str(x) for x in [
@@ -1128,8 +1156,9 @@ def xd_undefined_terms(iss):
                 ["business.glossary"])
 
 
-@rule("CP-05", "COMPLETENESS", "Companies Act 2013 s.26; ICDR Schedule VI (cover page and General Information)",
-      "Core issuer particulars are on record")
+@rule("CP-05", "COMPLETENESS", "Companies Act 2013 s.26; ICDR Schedule VI, Part A, item 1 and item 7 (cover page and general information)",
+      "Core issuer particulars are on record",
+      ref=["icdr-2018#Schedule VI, Part A, item 1", "icdr-2018#Schedule VI, Part A, item 7"])
 def cp_identity_particulars(iss):
     meta = cp_identity_particulars._meta
     idn = iss.identity or {}
@@ -1165,9 +1194,9 @@ def cp_identity_particulars(iss):
 # The approvals chapter is the one place where "what is required" depends entirely on
 # what the company does. ipo_setu.sectors holds that map; these rules apply it.
 
-@rule("SEC-01", "EXCHANGE_REVIEW",
-      "Government approvals — ICDR Schedule VI (Part A) read with the sector's own statutes",
-      "Sector licences and approvals identified")
+@rule("SEC-01", "EXCHANGE_REVIEW", "ICDR Schedule VI, Part A, item 10(C) and item 12(B) (industry regulations and government approvals), with the sector's own statutes",
+      "Sector licences and approvals identified",
+      ref=["icdr-2018#Schedule VI, Part A, item 10(C)", "icdr-2018#Schedule VI, Part A, item 12(B)"])
 def sec_licences(iss):
     meta = sec_licences._meta
     from .. import sectors as SEC
@@ -1205,9 +1234,9 @@ def sec_licences(iss):
                 ["legal.governmentApprovals"])
 
 
-@rule("SEC-02", "ADVISORY",
-      "Risk factor adequacy (Schedule VI), read against the sector",
-      "Sector risk themes addressed in the risk factors")
+@rule("SEC-02", "ADVISORY", "ICDR Schedule VI, Part A, item 5 (risk factors), read against the sector",
+      "Sector risk themes addressed in the risk factors",
+      ref="icdr-2018#Schedule VI, Part A, item 5")
 def sec_risks(iss):
     meta = sec_risks._meta
     from .. import sectors as SEC

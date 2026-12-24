@@ -494,15 +494,15 @@ def _ch_the_offer(doc, iss: Issuer):
         rows += [
             ["A) QIB Portion", f"Not more than {PLACEHOLDER} Equity Shares (not more than 50% of the Net {w})"],
             ["B) Non-Institutional Portion", f"Not less than {PLACEHOLDER} Equity Shares (not less than 15% of the Net {w})"],
-            ["C) Retail Portion", f"Not less than {PLACEHOLDER} Equity Shares (not less than 35% of the Net {w})"],
+            [f"C) {'Individual Investor' if iss.is_sme else 'Retail'} Portion", f"Not less than {PLACEHOLDER} Equity Shares (not less than 35% of the Net {w})"],
         ]
     else:
-        rows += [["Allocation", f"Net {w} to the public, allocated in accordance with Regulation 253 of the SEBI ICDR Regulations"]]
+        rows += [["Allocation", f"Net {w} to the public, allocated in accordance with Regulation {'253(3)' if iss.is_sme else '32(4)'} of the SEBI ICDR Regulations"]]
     if iss.is_sme and (iss.intermediaries.get("marketMaker")):
         rows.append(["Market Maker Reservation Portion", f"Up to {PLACEHOLDER} Equity Shares"])
     rows += [
-        ["Pre-Offer Equity Shares", f"{fmt_shares(iss.capital.get('sharesOutstanding'))} Equity Shares"],
-        ["Post-Offer Equity Shares", f"{PLACEHOLDER} Equity Shares"],
+        [f"Pre-{w} Equity Shares", f"{fmt_shares(iss.capital.get('sharesOutstanding'))} Equity Shares"],
+        [f"Post-{w} Equity Shares", f"{PLACEHOLDER} Equity Shares"],
         ["Use of Net Proceeds", "See “Objects of the Offer”. Our Company will not receive any proceeds from the Offer for Sale."
          if ofs else "See “Objects of the Offer”."],
     ]
@@ -1512,7 +1512,7 @@ def _ch_offer_structure(doc, iss: Issuer):
                           "submitted may not be modified or cancelled. See “Offer Procedure”.", italic=True)
     else:
         para(doc, f"This being a Fixed Price {w}, allocation in the net {w} to the public category shall be "
-                  f"made in accordance with Regulation 253 of the SEBI ICDR Regulations. At least 50% of the "
+                  f"made in accordance with Regulation {'253(3)' if iss.is_sme else '32(4)'} of the SEBI ICDR Regulations. At least 50% of the "
                   f"net {w} shall be available for allocation to {cat} and the remainder to other investors.")
     if iss.is_sme and iss.intermediaries.get("marketMaker"):
         _sub(doc, "Market Making")

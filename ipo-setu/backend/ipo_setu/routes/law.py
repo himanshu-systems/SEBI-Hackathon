@@ -45,7 +45,7 @@ def search(question: str = Body(..., min_length=1, max_length=LONGEST), k: int =
 
 
 @router.get("/provision")
-def provision(source: str, ref: str = Query(..., max_length=80)):
+def provision(source: str, ref: str = Query(..., max_length=200)):
     """The words of one provision, the numbers it sets, the checks that use it and any change on its way."""
     law = library()
     if source not in law.sources:

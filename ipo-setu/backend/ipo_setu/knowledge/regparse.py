@@ -109,9 +109,13 @@ def amendment(note: Footnote) -> dict | None:
 # ---------------------------------------------------------------- structure
 
 _CHAPTER = re.compile(r"^\W*CHAPTER\s+([IVXL]+)(?:\s*[-–]?\s*([A-Z]))?\b\s*[-–—:]?\s*(.*)$")
-_SCHEDULE = re.compile(r"^\W*SCHEDULE\s+([IVXL]+)(?:\s*[-–]\s*([A-Z])\b)?\s*[-–—:]?\s*(.*)$")
+_SCHEDULE = re.compile(r"^\W*SCHEDULE\s+([IVXL]+)(?:\s*[-–]\s*([A-Z])\b)?\s*[-–—:]?\s*(.*)$|"
+                       r"^\W{0,2}Schedule\s+([IVXL]+)()\s*[-–—:]\s*(\S.*)$")            # LODR XI and XII were put in later
 _PART = re.compile(r"^\W*PART\s+([IVXA-H]+)\b\s*[-–—:]?\s*(.*)$")
 _REG = re.compile(r"^\W{0,2}(\d{1,3}[A-Z]{0,2})\s?\.\s*(?=\S)(.*)$")
+# after the last schedule: "Note: 1. The … Regulations, 2018 was published in the Gazette of India on …"
+_HISTORY = re.compile(r"^\W*Notes?\W*$", re.I)
+_PUBLISHED = re.compile(r"\bRegulations, \d{4},? (?:was|were) published in the Gazette", re.I)
 _TIGHT = re.compile(r"\s+([,;:.)])")
 
 
@@ -146,7 +150,7 @@ def provisions(body: list[Line], *, unit: str = "Reg") -> list[Provision]:
         """Collect the wrapped remainder of an all-capitals title."""
         got = []
         while j < min(len(body), i + limit) and _capitals(body[j].text) \
-                and not _PART.match(body[j].text) and not _REG.match(body[j].text):
+                and not any(x.match(body[j].text) for x in (_PART, _REG, _SCHEDULE)):
             got.append(body[j].text)
             j += 1
         return " ".join(got), j
@@ -158,12 +162,18 @@ def provisions(body: list[Line], *, unit: str = "Reg") -> list[Provision]:
         if m and (ln.bold or _capitals(t)) and len(t) < 170:
             in_schedules = True
             more, i = run_on(i + 1, 5)
-            num = m.group(1) + (f"-{m.group(2)}" if m.group(2) else "")
-            cur = Provision(f"Schedule {num}", "schedule", num, _tidy(m.group(3) + " " + more))
+            number, letter, title = (g or "" for g in (m.groups()[:3] if m.group(1) else m.groups()[3:]))
+            num = number + (f"-{letter}" if letter else "")
+            cur = Provision(f"Schedule {num}", "schedule", num, _tidy(title + " " + more))
             out.append(cur)
             pending, part = [], ""
             continue
         if in_schedules:
+            if ln.bold and _HISTORY.match(t) and _PUBLISHED.search(" ".join(x.text for x in body[i + 1:i + 5])):
+                while cur and cur.lines and cur.lines[-1].bold and _capitals(cur.lines[-1].text):
+                    cur.lines.pop()             # who signed the regulations
+                cur = Provision("Amendment history", "schedule", "", "Amendment history")
+                out.append(cur)
             if cur:
                 cur.lines.append(ln)
             i += 1
@@ -221,8 +231,12 @@ _REFTAIL = re.compile(r"\b(?:sub-?)?(?:regulation|clause|section|rule|paragraph|
                       r"(?:\s*\(?[\dA-Za-z]{1,4}\)?(?:\s*\(\w{1,4}\))*\s*(?:,|and|or|to|&))*\s*$|"
                       r"\b(?:regulation|section|rule)\s+\d{1,3}[A-Z]{0,2}\s*$", re.I)
 _PAGE_OF = re.compile(r"^Page\s+\d+\s+of\s+\d+$", re.I)
+_BRACKETS = re.compile(r"\[?\s*\*{3}\s*\]?|[\[\]]")        # "[***]" marks omitted text
+# "(aaa) “self-certified syndicate bank” means …; (bbb) “selling shareholder(s)” means …" is printed as one paragraph
+_NEXT_TERM = re.compile(r"(?<=[;.])\s*(?=\([a-z]{1,4}\)\s*[“\"][^”\"]{2,80}[”\"]\s*(?:shall\s+)?(?:means?|includes?|has|have)\b)")
 _START = re.compile(r"^\W{0,2}(?:\((?:\d{1,3}[A-Z]?|[a-z]{1,2}|[ivxl]+|[A-Z]{1,2})\)|\d{1,3}[.)]\s|[A-Z][.)]\s|"
-                    r"[a-z][.)]\s|[ivx]+[.)]\s|Provided\b|Explanation\b|Illustration\b|Note\b|F(?:orm|ORM)\s+[A-H]{1,2}\s*[-–]|[•➢✓])")
+                    r"[a-z][.)]\s|[ivx]+[.)]\s|Provided\b|Explanation\b|Illustration\b|Note\b|F(?:orm|ORM)\s+[A-H]{1,2}\s*[-–]|P(?:art|ART)\s+[A-Z]\d?\s*[-–]|"
+                    r"\d{1,2}\s\([a-z]\)\s*\([ivx]\)|[ivx]{2,4}\.(?=[a-z]{3})|[A-Z]\.(?=[A-Z][a-z]{2})|We (?:also )?enclose\b|[•➢✓])")
 
 
 @dataclass
@@ -246,7 +260,7 @@ def flow(lines: list[Line]) -> list[Para]:
         if _PAGE_OF.match(text.strip()):
             continue
         starts = bool(_START.match(text)) and not (out and text.lstrip().startswith("(")
-                                                   and _REFTAIL.search(out[-1].text[-90:]))
+                                                   and _REFTAIL.search(_BRACKETS.sub("", out[-1].text[-90:])))
         new = not out or starts or ln.bold != out[-1].bold
         if new and out and ln.bold and not starts and out[-1].bold:
             new = False
@@ -257,8 +271,8 @@ def flow(lines: list[Line]) -> list[Para]:
             p.text += ("" if p.text.endswith("-") else " ") + ln.text
             p.page_to = ln.page
             p.notes += ln.notes
+    done = []
     for p in out:
-        t = re.sub(r"\[?\s*\*{3}\s*\]?", "", p.text)           # "[***]" marks omitted text
-        t = re.sub(r"\s+", " ", t.replace("[", "").replace("]", "")).strip()
-        p.text = _TIGHT.sub(r"\1", t)
-    return [p for p in out if p.text]
+        t = _TIGHT.sub(r"\1", re.sub(r"\s+", " ", _BRACKETS.sub("", p.text)).strip())
+        done += [Para(piece, p.page_from, p.page_to, p.notes, p.bold) for piece in _NEXT_TERM.split(t) if piece.strip()]
+    return done

@@ -12,7 +12,7 @@ import re
 from .. import figures
 from . import claims
 from . import query as Q
-from .chunker import _SENTENCE
+from .chunker import _SENTENCE, letters
 from .rank import is_column_word
 from .textnorm import fold
 
@@ -74,18 +74,14 @@ def _level(line: str) -> str:
 
 
 def _clause(text: str, rows, ref: str) -> set[int]:
-    m = re.search(r"\(([a-z]{1,2})\)$", ref or "")
+    m = re.search(r"\(([a-z]{1,4})\)$", ref or "")
     if not m:
         return set()
-    this, after = m.group(1), m.group(1)[:-1] + chr(ord(m.group(1)[-1]) + 1)
-
-    def starts(i: int, letter: str) -> bool:
-        return re.match(rf"\(?{letter}\)", text[slice(*rows[i])]) is not None
-    at = next((i for i in range(len(rows)) if starts(i, this)), None)
-    if at is None:
+    found = letters([text[a:b] for a, b in rows])
+    if m.group(1) not in found:
         return set()
-    end = next((i for i in range(at + 1, len(rows)) if starts(i, after)), len(rows))
-    return set(range(at, end))
+    at = found.index(m.group(1))
+    return set(range(at, next((i for i in range(at + 1, len(rows)) if found[i]), len(rows))))
 
 
 def from_document(text: str, kind: str, q: Q.Query) -> Spans:
@@ -217,8 +213,7 @@ def why_not(text: str, quotation: str, source: str, asked: str = "") -> str:
         extra = [f for f in extra if not backed or not figures.supported(f, figures.figures(asked), asked)]
     if extra:
         return f"it states {extra[0].text.strip()}, which its quotation does not"
-    refs = {r.split("(")[0] for _, r in Q.references(text)}
-    known = {r.split("(")[0] for _, r in Q.references(source)}
+    refs, known = ({n.ref.split("(")[0] for n in Q.named(t)} for t in (text, source))
     if refs - known:
         return f"it cites {sorted(refs - known)[0]}, which is not the source it names"
     at = find(quotation, source)

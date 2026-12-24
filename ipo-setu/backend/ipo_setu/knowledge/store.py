@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS document (
     name TEXT NOT NULL, kind TEXT, category TEXT, bytes INTEGER, sha256 TEXT,
     state TEXT NOT NULL, error TEXT, pages INTEGER, read INTEGER DEFAULT 0,
     passages INTEGER DEFAULT 0, vectors INTEGER DEFAULT 0, created REAL, finished REAL,
-    starts INTEGER DEFAULT 0);
+    starts INTEGER DEFAULT 0, cut INTEGER);
 CREATE UNIQUE INDEX IF NOT EXISTS document_once ON document(workspace, sha256);
 CREATE TABLE IF NOT EXISTS page (
     doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE, number INTEGER NOT NULL, label TEXT,
@@ -49,6 +49,7 @@ CREATE INDEX IF NOT EXISTS passage_doc ON passage(doc);
 CREATE TABLE IF NOT EXISTS record (
     workspace TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE, kind TEXT NOT NULL, id TEXT NOT NULL,
     body TEXT NOT NULL, changed REAL, PRIMARY KEY (workspace, kind, id));
+CREATE TABLE IF NOT EXISTS setting (name TEXT PRIMARY KEY, value TEXT);
 CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(heading, labels, body, tokenize="{TOKENIZER}");
 """
 
@@ -71,9 +72,14 @@ class Store:
         self._matrix: OrderedDict[str, tuple] = OrderedDict()      # workspace -> (stamp, ids, vectors)
         with self._write, self.db as db:
             db.executescript(_SCHEMA)
-            for table, name, kind in (("page", "layout", "BLOB"), ("page", "unsure", "TEXT"), ("document", "starts", "INTEGER DEFAULT 0")):
+            for table, name, kind in (("page", "layout", "BLOB"), ("page", "unsure", "TEXT"), ("document", "starts", "INTEGER DEFAULT 0"), ("document", "cut", "INTEGER")):
                 if name not in {r["name"] for r in db.execute(f"PRAGMA table_info({table})")}:      # made by an earlier version
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+            made_by = db.execute("SELECT value FROM setting WHERE name='vectors made by'").fetchone()
+            if not made_by or made_by[0] != embedder.MADE_BY:   # another model's vectors point elsewhere: make them again
+                db.execute("UPDATE passage SET vector=NULL WHERE vector IS NOT NULL")
+                db.execute("UPDATE document SET vectors=0 WHERE vectors > 0")
+                db.execute("INSERT OR REPLACE INTO setting VALUES ('vectors made by', ?)", (embedder.MADE_BY,))
             try:
                 db.execute("INSERT INTO words(words, rank) VALUES ('secure-delete', 1)")
                 self._scrubs = True
@@ -261,6 +267,11 @@ class Store:
         row = self.db.execute("SELECT workspace FROM document WHERE id=? AND state='ready'", (doc,)).fetchone()
         return row and row["workspace"]
 
+    def outdated(self, version: int) -> list[str]:
+        """Files whose passages were cut by an earlier version of the program."""
+        return [r["id"] for r in self.db.execute(
+            "SELECT id FROM document WHERE state='ready' AND (cut IS NULL OR cut <> ?) ORDER BY created", (version,))]
+
     def without_vectors(self) -> list[str]:
         return [r["id"] for r in self.db.execute(
             "SELECT id FROM document WHERE state='ready' AND vectors < passages ORDER BY created")]
@@ -291,19 +302,35 @@ class Store:
 
     def clear_passages(self, doc: str) -> None:
         with self._write, self.db as db:
-            db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=?)", (doc,))
-            db.execute("DELETE FROM passage WHERE doc=?", (doc,))
+            self._clear(db, doc)
+
+    @staticmethod
+    def _clear(db: sqlite3.Connection, doc: str) -> None:
+        db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=?)", (doc,))
+        db.execute("DELETE FROM passage WHERE doc=?", (doc,))
+
+    def replace_passages(self, doc: str, passages: list, version: int) -> None:
+        """New passages for old ones in one step, so that nobody who searches meanwhile finds neither."""
+        with self._write, self.db as db:
+            if not db.execute("SELECT 1 FROM document WHERE id=?", (doc,)).fetchone():
+                return                                  # deleted meanwhile
+            self._clear(db, doc)
+            self._add(db, doc, passages)
+            db.execute("UPDATE document SET vectors=0, cut=? WHERE id=?", (version, doc))
 
     def save_passages(self, doc: str, passages: list) -> None:
         with self._write, self.db as db:
-            for p in passages:
-                cur = db.execute("INSERT INTO passage(doc,first,last,label,kind,heading,language,body) "
-                                 "VALUES (?,?,?,?,?,?,?,?)",
-                                 (doc, p.page_from, p.page_to, p.label, p.kind, p.heading, p.language, p.text))
-                body = fold_lines(p.text)
-                db.execute("INSERT INTO words(rowid,heading,labels,body) VALUES (?,?,?,?)",
-                           (cur.lastrowid, fold(p.heading), " ; ".join(row_labels(body)), body))
-            db.execute("UPDATE document SET passages=(SELECT count(*) FROM passage WHERE doc=?) WHERE id=?", (doc, doc))
+            self._add(db, doc, passages)
+
+    @staticmethod
+    def _add(db: sqlite3.Connection, doc: str, passages: list) -> None:
+        for p in passages:
+            cur = db.execute("INSERT INTO passage(doc,first,last,label,kind,heading,language,body) VALUES (?,?,?,?,?,?,?,?)",
+                             (doc, p.page_from, p.page_to, p.label, p.kind, p.heading, p.language, p.text))
+            body = fold_lines(p.text)
+            db.execute("INSERT INTO words(rowid,heading,labels,body) VALUES (?,?,?,?)",
+                       (cur.lastrowid, fold(p.heading), " ; ".join(row_labels(body)), body))
+        db.execute("UPDATE document SET passages=(SELECT count(*) FROM passage WHERE doc=?) WHERE id=?", (doc, doc))
 
     def missing_vectors(self, doc: str, limit: int) -> list[tuple[int, str]]:
         return [(r["id"], f"{(r['heading'] or '').split(' > ')[-1]}\n{r['body']}".strip()) for r in self.db.execute(
@@ -323,7 +350,12 @@ class Store:
         started = time.perf_counter()
         scope = [r["id"] for r in self.db.execute("SELECT id FROM document WHERE workspace=?", (wid,))
                  if not docs or r["id"] in docs]
-        q = Q.parse(text, _sounds(), lambda w: self._count(scope, w) > 0)
+
+        def known(word: str) -> bool:
+            return self._count(scope, word) > 0
+
+        # A slip is mended only when these documents have the right word and not the one that was typed.
+        q = Q.parse(text, _law().sounds, known, lambda *a: _law().near(*a, among=known))
         if not scope:
             return self._answer(q, [], started, "There are no documents in this workspace yet.")
         marks = ",".join("?" * len(scope))
@@ -452,7 +484,7 @@ class Store:
             if not ok:
                 why = "Your documents do not seem to cover this" + (
                     ": nothing found about " + ", ".join(f"“{' '.join(u)}”" for u in lost[:3]) if lost else "") + "."
-        return {"question": q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else "",
+        return {"question": q.asked or q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else q.text if q.asked else "",
                 "hits": hits, "answerable": ok, "confidence": score, "why": why,
                 "ms": round(1000 * (time.perf_counter() - started), 1), "query": q}
 
@@ -461,9 +493,9 @@ class Store:
         db.execute("UPDATE workspace SET used=? WHERE id=?", (time.time(), wid))
 
 
-def _sounds() -> dict:
+def _law():
     from .law import library
-    return library().sounds
+    return library()
 
 
 _KIND = {"h": "heading", "p": "para", "r": "row"}

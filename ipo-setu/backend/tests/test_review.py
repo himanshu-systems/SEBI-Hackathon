@@ -1,6 +1,7 @@
 """The banker's review: sign-off sticks to the words that were signed, and the record shows tampering."""
 import copy
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -9,7 +10,9 @@ import pytest
 from ipo_setu.docgen import preview
 from ipo_setu.docgen.prospectus import CHAPTER_NUM, TOC, build_prospectus
 from ipo_setu.docgen.dap import build_dap
+from ipo_setu.knowledge.law import library as law
 from ipo_setu.knowledge.store import NotFound
+from ipo_setu.knowledge.textnorm import fold
 from ipo_setu.model import Issuer
 from ipo_setu.review.workspace import Reviews, altered_at, checklist, gate
 
@@ -103,10 +106,17 @@ def test_erasing_a_workspace_erases_its_review(review, library):
     assert library.store.db.execute("SELECT count(*) FROM record").fetchone()[0] == 0
 
 
-def test_each_checklist_item_names_a_passage_we_hold():
-    from ipo_setu.knowledge.law import library as law
-    refs = {row["ref"] for row in law().rows if row["source"] == "icdr-2018"}
-    assert not [i["id"] for i in checklist() if i["ref"] not in refs]
+def test_each_checklist_item_stands_on_the_words_of_the_item_it_cites():
+    """Its words must be in the numbered paragraph it names, not merely somewhere on the same form."""
+    for i in checklist():
+        text = " ".join(law().rows[k]["text"] for k in law().find("icdr-2018", i["ref"]))
+        if n := re.search(r"item (\d+)", i["ref"]):
+            start = text.index(f"({n[1]})")
+            end = text.find(f"({int(n[1]) + 1})", start)
+            text = text[start:end if end > 0 else None]
+        assert fold(i["says"]) in fold(text), (i["id"], i["ref"])
+        for c in i["checks"]:
+            assert law().holds("icdr-2018", c), (i["id"], c)
 
 
 def test_previews_at_the_same_time_do_not_mix(tmp_path):

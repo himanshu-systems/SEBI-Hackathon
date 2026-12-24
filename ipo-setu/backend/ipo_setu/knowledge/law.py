@@ -28,6 +28,7 @@ import numpy as np
 
 from . import embedder, query as Q
 from .rank import TOKENIZER, fuse, idf, match_any
+from .refs import Named
 from .textnorm import fold
 
 log = logging.getLogger(__name__)
@@ -35,9 +36,16 @@ FOLDER = Path(__file__).resolve().parents[2] / "data" / "law"
 
 LANES = {"in_force": "law", "approved": "coming", "proposed": "coming", "notes": "notes"}
 _TAKE = 60
+_SAYS = set("say says said mean means meaning require requires required state states tell explain provide provides regulation regulations "
+            "rule rules section sections schedule clause item part form text".split())       # words about a provision, not about its subject
+_ENOUGH = 0.35                  # halfway between what the development questions that have an answer here score and what the others do
+_FIRST = re.compile(r"(?:Reg|Rule) \w+\(1\)")
 _OTHER_THAN = re.compile(r"\bother than (?:the )?(\w{5,})", re.I)
 _NEEDED = re.compile(r"^(?!\W*(?:which|who|what|how|where)\b).*\b(?:need(?:ed|s)?|requir\w+|compulsory|mandatory|necessary|"
                      r"appl(?:y|ies|icable)|have to|must)\b", re.I | re.S)
+#: (oo) “promoter” includes a person: …, with its other names: “wilful defaulter” or “fraudulent borrower”
+_DEFINED = re.compile(r"(?:^\((?P<label>\w{1,4})\)\s*)?[“\"](?P<term>[^”\"\n]{2,90})[”\"](?P<more>(?:\s*(?:,|or|and|/)+\s*[“\"][^”\"\n]{2,90}[”\"])*)\s*,?\s*"
+                      r"(?:(?:when used|in relation to|for the purposes? of)[^,;\n]{0,80},\s*)?(?:shall\s+)?(?:mean|means|include|includes|(?:have|has) the (?:same )?meaning)\b", re.M | re.I)
 _ACT = re.compile(r"\bcompanies act\b|\bsections? \d|\bs\. ?\d|कंपनी अधिनियम|कंपनी कायदा|કંપની અધિનિયમ|কোম্পানি আইন|நிறுவனங்கள் சட்ட", re.I)
 
 
@@ -63,11 +71,11 @@ class Law:
                 self.rows.append({**row, "source": sid, "id": len(self.rows)})
         with open(folder / "topics.jsonl", encoding="utf-8") as f:
             self.topics = [json.loads(line) for line in f]
+        self.everyday = [line for path in folder.glob("everyday.txt") for line in path.read_text("utf-8").splitlines() if line.strip() and line[0] != "#"]
         self._by_ref: dict[tuple[str, str], list[int]] = {}
         for r in self.rows:
-            for ref in dict.fromkeys([r["ref"], *r["refs"]]):
-                if ref:
-                    self._by_ref.setdefault((r["source"], ref), []).append(r["id"])
+            for level in dict.fromkeys(x for ref in (r["ref"], *r["refs"]) for x in _levels(_plain(ref))):
+                self._by_ref.setdefault((r["source"], level), []).append(r["id"])
         for t in self.topics:
             source, ref = t["ref"].split("#")
             t["passages"] = self.find(source, ref)
@@ -76,7 +84,15 @@ class Law:
         self._lock = threading.Lock()
         self._db = self._index()
         self._counts = self._vocabulary()
-        self._vectors, self._topic_vectors = self._load_vectors()
+        self._usual = {w for line in self.everyday for w in Q.tokens(line)}
+        self._defined = self._definitions()
+        ours = " ".join(fold(" ".join((t["topic"], *t["ask"]))) for t in self.topics) + " ".join((*Q.SYNONYMS, *Q.SYNONYMS.values(), *(g["en"] for g in Q.glossary())))
+        self._folded = [fold(line) for line in self.everyday]
+        #: words of everyday questions that no topic has and the law hardly ever: "passport", "recipe"
+        self._elsewhere = {w for line in self.everyday for w in Q.tokens(line) if len(w) > 2 and w not in Q._STOP and not Q.present(w, ours) and self.count(w) < 4}
+        #: neighbours in everyday questions that the law never brings together: "home loan", "driving licence"
+        self._together = {p for line in self.everyday for p in _pairs(line) if not self._near(*p)}
+        self._vectors, self._topic_vectors, self._everyday_vectors = self._load_vectors()
 
     # -------------------------------------------------------------- building
 
@@ -113,10 +129,43 @@ class Law:
             if n >= (3 if len(w) > 4 else 20):          # "cimc" must not answer to संख्या
                 sounds.setdefault(Q.sound(w), []).append(w)
         self.sounds = sounds
+        written = Counter(w for r in self.rows for w in set(re.findall(r"[a-z]{4,}", fold(r["text"]))))
+        named = [w for t in self.topics for text in (t["topic"], *t["ask"]) for w in Q.tokens(text)]
+        self._spelt = Q.spelling({w: n for w, n in (written + Counter(named * 2) + Counter([*Q.SYNONYMS] * 2)).items() if n > 1})
         return counts
 
+    def _definitions(self) -> dict[tuple, list[tuple[int, str]]]:
+        """Every term the law defines, written as a question is compared with it -> (passage, clause)."""
+        out: dict[tuple, list[tuple[int, str]]] = {}
+        for source in ("icdr-2018", "scrr-1957", "lodr-2015"):
+            for r in self.rows:
+                if r["source"] != source or r["scope"] == "other":
+                    continue
+                for m in _DEFINED.finditer(r["text"]):
+                    clause = next((x for x in r["refs"] if m["label"] and x.endswith(f"({m['label']})")), r["ref"])
+                    names: list[str] = []
+                    for term in [m["term"], *re.findall("[“\"]([^”\"]+)[”\"]", m["more"])]:
+                        bare = re.sub(r"\s*\([^)]*\)", "", term)
+                        names += [bare, *re.findall(r"\(([A-Z]{3,6})\)", term), *re.split(r"\s+or\s+(?:an?\s+)?", bare)]
+                        first = [w[0] for w in Q.tokens(bare) if w not in Q._STOP]
+                        names += ["".join(first)] if len(first) > 2 else []         # QIB, SCSB
+                    for key in dict.fromkeys(Q.singular(Q.tokens(n)) for n in names):
+                        if key and (r["id"], clause) not in out.setdefault(key, []) and all(c != clause for _, c in out[key]):
+                            out[key].append((r["id"], clause))
+        return out
+
+    def defined(self, q: Q.Query) -> list[tuple[int, str]]:
+        """Where the law says what the term asked about means. Its first definition: the ICDR's before another law's.
+        A word like "price", explained for one regulation alone, counts only when its meaning is asked."""
+        for term in q.means:
+            key = Q.singular(Q.tokens(term))
+            for i, clause in self._defined.get(key, [])[:1]:
+                if q.defines or len(key) > 1 or re.match(r"(?:Reg|Rule) 2\b", clause):
+                    return [(i, clause)]
+        return []
+
     def _texts(self) -> list[str]:
-        return [_embed_text(r) for r in self.rows] + [text for _, text in self._variants]
+        return [_embed_text(r) for r in self.rows] + [text for _, text in self._variants] + self.everyday
 
     def _load_vectors(self):
         """Vectors are matched to passages by a hash of the text, so a passage edited after the
@@ -124,41 +173,103 @@ class Law:
         n = len(self.rows)
         files = [p for p in (self.folder / "vectors.npz", self.adopted and self.adopted / "vectors.npz") if p and p.exists()]
         if not files:
-            return None, None
-        loaded = [np.load(p, allow_pickle=False) for p in files]
+            return None, None, None
+        loaded = [z for p in files if (z := _vectors_in(p))]
+        if not loaded:
+            return None, None, None
         where = {k: i for i, k in enumerate(k for z in loaded for k in z["keys"].tolist())}
         at = [where.get(k, -1) for k in map(_key, self._texts())]
         self.without_vector = [i for i, v in enumerate(at) if v < 0]
         if self.without_vector:
             log.warning("%d law passages have no vector and are found by their words only", len(self.without_vector))
         table = np.vstack([*(z["vectors"] for z in loaded), np.zeros((1, embedder.DIM), dtype=np.int8)]).astype(np.float32) / 127
-        got = table[at]
-        return got[:n], got[n:]
+        got, m = table[at], n + len(self._variants)
+        return got[:n], got[n:m], got[m:]
 
     # -------------------------------------------------------------- looking up
 
     def find(self, source: str, ref: str) -> list[int]:
         """Passages for a reference, however finely it was asked for. 230(1)(d) lives in the
-        passage "230(1)(a)-(d)"; asking for 230 returns all of it."""
-        for s in ([source] if source else ["icdr-2018", "lodr-2015", "scrr-1957"]):
-            hit = self._by_ref.get((s, ref))
-            if hit:
-                return hit
-            inside = [r["id"] for r in self.rows if r["source"] == s
-                      and any(x.startswith((ref + "(", ref + ",")) for x in r["refs"] or [r["ref"]])]
-            if inside:
-                return inside
-            if "(" in ref:                              # a finer clause than the passages record
-                got = self.find(s, ref[:ref.rindex("(")])
-                if got:
-                    return got
+        passage "230(1)(a)-(d)"; asking for 230 returns all of it, and "Schedule VI, item 12" means Part A."""
+        want = _plain(ref)
+        while want:
+            schedule, _, item = want.partition(", item ")
+            for s in ([source] if source else ["icdr-2018", "lodr-2015", "scrr-1957"]):
+                if hit := self._by_ref.get((s, want)):
+                    return hit
+                if item and "," not in schedule:
+                    for (where, at), hit in self._by_ref.items():
+                        if where == s and at.startswith(schedule + ",") and at.endswith(", item " + item):
+                            return hit
+            want = want[:want.rindex("(")].strip() if want.endswith(")") else ""    # a finer clause than the passages record
         return []
+
+    def holds(self, source: str, ref: str) -> bool:
+        """Whether there is a provision with this very number. ``find`` is kinder: for Regulation 230(9) it gives Regulation 230."""
+        want, finer = _plain(ref), []
+        while want and not any(_plain(want) in _levels(_plain(r)) for i in self.find(source, want) for r in (self.rows[i]["ref"], *self.rows[i]["refs"])):
+            if not want.endswith(")"):
+                return False
+            finer.append(want[want.rindex("("):])
+            want = want[:want.rindex("(")].strip()
+        return bool(want) and any(all(x in fold(self.rows[i]["text"]).replace(" ", "") for x in finer) for i in self.find(source, want))
+
+    def _settled(self, source: str, ref: str) -> tuple[str, str]:
+        """ "Rule 230" is how many people say Regulation 230, and "Regulation 19(2)(b)" how many say Rule 19(2)(b)."""
+        kind, _, label = ref.partition(" ")
+        other = {"Reg": f"Rule {label}", "Rule": f"Reg {label}"}.get(kind)
+        return (source, other) if other and not self.holds(source, ref) and self.holds(source, other) else (source, ref)
+
+    def _speak_of(self, away: Named) -> list[int]:
+        """Passages that mention a provision of a law whose text is not here, those that name the very clause first."""
+        kind, number = re.match(r"(\w+) (\w+)", away.ref).groups()
+        how = {"Section": r"\b(?:sections?|secs?|ss?)\b", "Article": r"\barticles?\b", "Reg": r"\breg(?:ulation)?s?\b", "Rule": r"\brules?\b"}.get(kind, r"\bschedule\b")
+        there = re.compile(rf"{how}[^;\n]{{0,80}}?(?<![\w(]){number}\b", re.I)
+        whole, part = [], []
+        for row in self.rows:
+            if not there.search(row["text"]):
+                continue
+            its = "the Companies Act" if row["source"] == "notes-companies-act" else ""
+            for n in Q.named(row["text"]):
+                law = its if n.law == "an Act" and its else n.law
+                if not law or n.ref.split(" ")[0] != away.ref.split(" ")[0] or "an Act" not in (law, away.law) and law != away.law:
+                    continue
+                if n.ref == away.ref or n.ref.startswith(away.ref + "("):
+                    whole.append(row["id"])
+                    break
+                if away.ref.startswith(n.ref + "("):
+                    part.append(row["id"])
+        return list(dict.fromkeys(whole + part))
 
     def known(self, word: str) -> bool:
         with self._lock:
             row = self._db.execute("SELECT 1 FROM p WHERE p MATCH ? LIMIT 1", (match_any([word]),)).fetchone()
             return bool(row) or bool(self._db.execute("SELECT 1 FROM t WHERE t MATCH ? LIMIT 1",
                                                       (match_any([word]),)).fetchone())
+
+    def written(self, word: str) -> bool:
+        """Whether a word is spelt as the law or a topic spells it, whatever its ending. ``known`` is too kind for
+        this: to the search index "hering" is a form of "here"."""
+        ends = re.sub(r"(?:ings?|e[dsr]|ers|ment|ments|ly|ions?|s)$", "", word)
+        return word in self._usual or len(ends) >= 4 and any(w.startswith(ends) for w, _, _ in self._spelt.get(word[0], ()))
+
+    def near(self, word: str, least: int = 5, before: str = "", after: str = "", among=None) -> str:
+        """The word of the law that a misspelt one stands for, or "". Between two, the one its neighbours go with.
+        ``among(word)`` says which words count, when it is not the law that is searched."""
+        may = [w for w in Q.nearest(word, self._spelt, least) if among is None or among(w)][:4]
+        if len(may) > 1:
+            with self._lock:
+                beside = {w: sum(self._db.execute("SELECT count(*) FROM p WHERE p MATCH ?", (f'"{a} {b}"',)).fetchone()[0]
+                                 for a, b in ((before, w), (w, after)) if a and b) for w in may}
+            may.sort(key=lambda w: -beside[w])
+        return may[0] if may else ""
+
+    def _near(self, a: str, b: str) -> bool:
+        """Whether two words stand within three of each other anywhere in the law or in a topic."""
+        both = (f'NEAR("{a}" "{b}", 2)',)
+        with self._lock:
+            return bool(self._db.execute("SELECT 1 FROM p WHERE p MATCH ? LIMIT 1", both).fetchone()
+                        or self._db.execute("SELECT 1 FROM t WHERE t MATCH ? LIMIT 1", both).fetchone())
 
     def count(self, word: str) -> int:
         with self._lock:
@@ -169,32 +280,77 @@ class Law:
     def search(self, text: str, k: int = 6, *, everything: bool = False) -> dict:
         """Ranked passages in three lanes, with the reason when nothing is good enough."""
         started = time.perf_counter()
-        q = Q.parse(text, self.sounds, self.known)
+        q = Q.parse(text, self.sounds, self.known, self.near, self.written)
+        q.refs = [self._settled(*r) for r in q.refs]
         lists, topic_hits, best = self._candidates(q)
         scores = fuse(lists)
         for i, s in list(scores.items()):
             scores[i] = s * self._prior(i, q)
-        exact: list[int] = []
+        meant = {} if q.refs else dict(self.defined(q))
+        exact: list[int] = list(meant)
         for source, ref in q.refs:
             exact += [i for i in self.find(source, ref) if i not in exact]
+        rest = [w for w in Q.tokens(Q.without(q.text)) if w not in Q._STOP and w not in _SAYS and len(w) > 1] if q.refs or q.foreign else []
+        about = self._about(q, rest) if q.foreign and not exact else []
+        if len(q.refs) > 1:                         # two regulations asked about are both shown
+            found = [self.find(*r)[:max(2, k // len(q.refs))] for r in q.refs]
+            exact = list(dict.fromkeys(i for f in found for i in f))
+        if rest and len(q.refs) == 1:               # "what does regulation 230 say about firm finance?"
+            exact.sort(key=lambda i: -scores.get(i, 0.0))
         lanes: dict[str, list[dict]] = {"law": [], "coming": [], "notes": []}
         wide = everything or bool(re.search(r"\bmain ?board\b", fold(q.english)) and not q.refs)
-        for i in exact + sorted((i for i in scores if i not in set(exact)), key=scores.get, reverse=True):
+        for i in exact + about + sorted((i for i in scores if i not in {*exact, *about}), key=scores.get, reverse=True):
             row = self.rows[i]
             lane = LANES[self.sources[row["source"]]["status"]]
-            if len(lanes[lane]) >= k or (row["scope"] != "sme" and not wide and i not in exact):
+            if len(lanes[lane]) >= k or (row["scope"] != "sme" and not wide and i not in exact and i not in about):
                 continue
-            lanes[lane].append(self.present(i, scores.get(i, 0.0), topic_hits.get(i), i in exact))
+            lanes[lane].append({**self.present(i, scores.get(i, 0.0), topic_hits.get(i), i in exact), "clause": meant.get(i, ""),
+                                "mentions": i in about})
         leads = "coming" if q.asks_change and lanes["coming"] and not exact else "law"
-        trust = self._trust(q, best["law"], lanes[leads] or lanes["coming"] or lanes["notes"], exact)
-        act = bool(_ACT.search(q.text)) and not exact
+        trust = self._trust(q, best, "law", lanes[leads] or lanes["coming"] or lanes["notes"], exact)
+        if meant and not q.defines:                 # "promoter group", "who is the promoter?": perhaps their own is meant
+            trust["score"] = 0.7
+        if about:
+            leads = LANES[self.sources[self.rows[about[0]]["source"]]["status"]]
+            trust = {"ok": True, "score": 0.6, "why": ""}
+        elif q.foreign and not exact:               # another law's section that nothing here speaks of
+            if not rest or trust["score"] < 0.6:
+                trust = {"ok": False, "score": min(trust["score"], 0.3), "why": _away(q.foreign, False)}
+            return self._result(q, lanes, leads, meant, trust, _away(q.foreign, False) if trust["ok"] else "", started)
+        act = bool(_ACT.search(q.text)) and not exact and not about
         if act or not trust["ok"]:                  # the Companies Act is only in the notes
-            other = self._trust(q, best["notes"], lanes["notes"], [])
+            other = self._trust(q, best, "notes", lanes["notes"], [])
             if other["ok"] and (act or other["score"] >= 0.6):
                 leads, trust = "notes", other
-        return {"question": q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else "",
-                "lanes": lanes, "leads": leads,
-                "answerable": trust["ok"], "why": trust["why"], "confidence": trust["score"],
+        note = _away(q.foreign, bool(about)) or self._numbered(q)
+        if note and not trust["ok"]:
+            trust, note = {**trust, "why": note}, ""
+        return self._result(q, lanes, leads, meant, trust, note, started)
+
+    def _about(self, q: Q.Query, rest: list[str]) -> list[int]:
+        """Passages that mention the foreign provision a question names, and what else the question is about."""
+        found = list(dict.fromkeys(i for n in q.foreign for i in self._speak_of(n)))
+        weights = {w: self._weight(w) for w in rest}
+        if not weights:
+            return found
+        covers = {i: sum(weights[w] for w in weights if Q.present(w, fold(f"{self.rows[i]['heading']} {self.rows[i]['text']}")))
+                  / sum(weights.values()) for i in found}
+        return sorted((i for i in found if covers[i] >= 0.5), key=lambda i: -covers[i])
+
+    def _numbered(self, q: Q.Query) -> str:
+        """What to say of a number that no provision here has."""
+        said = []
+        for source, ref in q.refs:
+            if not self.holds(source, ref):
+                got = self.find(source, ref)
+                near = min((r for i in got for r in (self.rows[i]["ref"], *self.rows[i]["refs"])), key=len, default="")
+                said.append(f"There is no {_full(ref)} in the texts held here" + (f"; what follows is {_full(near.split('(')[0])}." if near else "."))
+        return " ".join(said)
+
+    def _result(self, q: Q.Query, lanes: dict, leads: str, meant: dict, trust: dict, note: str, started: float) -> dict:
+        return {"question": q.asked or q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else q.text if q.asked else "",
+                "lanes": lanes, "leads": leads, "defines": bool(meant and q.defines),
+                "answerable": trust["ok"], "why": trust["why"], "note": note, "confidence": trust["score"],
                 "ms": round(1000 * (time.perf_counter() - started), 1), "query": q}
 
     def _candidates(self, q: Q.Query):
@@ -205,7 +361,7 @@ class Law:
                 if words else []
             kt = [r[0] - 1 for r in self._db.execute(
                 "SELECT rowid FROM t WHERE t MATCH ? ORDER BY bm25(t, 2.5, 1.0) LIMIT 25", (words,))] if words else []
-        best = {"law": 0.0, "notes": 0.0}           # closest meaning found, by lane
+        best = {"law": 0.0, "notes": 0.0, "topic": 0.0, "elsewhere": 0.0}       # closest meaning found, by lane
         dense: list[int] = []
         dt: list[int] = []
         model = embedder.get()
@@ -213,13 +369,16 @@ class Law:
             v = model.query(q.english)
             s = self._vectors @ v
             dense = np.argsort(-s)[:4 * _TAKE].tolist()
-            best = {"law": float(s[~self._is_note].max()), "notes": float(s[self._is_note].max(initial=0.0))}
+            best |= {"law": float(s[~self._is_note].max()), "notes": float(s[self._is_note].max(initial=0.0))}
             st = self._topic_vectors @ v
+            best["topic"] = float(st.max())
+            best["elsewhere"] = float((self._everyday_vectors @ v).max())
+            if q.asked:                             # a word that was mended may have been right: "driving"
+                best["elsewhere"] = max(best["elsewhere"], float((self._everyday_vectors @ model.query(q.asked)).max()))
             seen: dict[int, float] = {}
             for j in np.argsort(-st)[:60]:
                 seen.setdefault(self._variants[j][0], float(st[j]))
             dt = list(seen)[:25]
-            best["law"] = max(best["law"], float(st.max()))
         topic_hits: dict[int, int] = {}
 
         def spread(topics: list[int]) -> list[int]:
@@ -250,34 +409,44 @@ class Law:
             p *= 0.75
         # "Do we need one?" is answered where the requirement is laid down, which is sub-regulation (1).
         # What follows it says how, when and by whom.
-        if row["ref"].endswith("(1)") and not q.expects and _NEEDED.search(q.english):
+        if _FIRST.fullmatch(row["ref"]) and q.expects in ("", "date") and _NEEDED.search(q.english):
             p *= 1.25
         if q.expects in ("duration", "amount"):     # "how long…" is answered by a period, "how much…" by a figure
             has = (Q.HAS_DURATION if q.expects == "duration" else Q.HAS_AMOUNT).search(row["text"])
             p *= 1.15 if has else 0.85
         return p
 
-    def _trust(self, q: Q.Query, meaning: float, lead: list[dict], exact: list[int]) -> dict:
-        """Is there an answer here at all? Judged on what the top passages say, not on how they ranked."""
+    def _trust(self, q: Q.Query, best: dict, lane: str, lead: list[dict], exact: list[int]) -> dict:
+        """Is there an answer here at all? Judged on what the best passage says, not on how it ranked: how much of
+        the question it covers, how close it is in meaning, and whether an everyday question is closer still
+        ("how do I open a savings bank account" shares every word with some regulation)."""
         if exact:
             return {"ok": True, "score": 1.0, "why": ""}
         if not lead:
             return {"ok": False, "score": 0.0, "why": "Nothing in the library matches this question."}
-        body = " ".join(fold(f"{h['ref']} {h['heading']} {h['topic']} {h['text']}") for h in lead[:3])
         content = [w for w in Q.tokens(q.text) if w not in Q._STOP] if q.language == "en" else q.words + q.unknown
         weights = {w: self._weight(w) for w in dict.fromkeys(content)}
-        lost = [w for w in weights if not Q.present(w, body)]
-        covered = 1 - sum(weights[w] for w in lost) / (sum(weights.values()) or 1.0)
-        if not weights:
-            covered = 0.0
-        meaning = min(1.0, max(0.0, (meaning - 0.82) / 0.08)) if meaning else covered
-        score = round(0.65 * covered + 0.35 * meaning, 2)
+        total = sum(weights.values()) or 1.0
+
+        def covers(body: str) -> float:
+            return sum(weights[w] for w in weights if Q.present(w, body)) / total
+        bodies = [fold(f"{h['ref']} {h['heading']} {h['topic']} {h['text']}") for h in lead[:3]]
+        covered = max(map(covers, bodies))
+        strange = self._elsewhere | {w for p in _pairs(q.text) if p in self._together for w in p}
+        away = sum(weights[w] for w in weights if w in strange) / total
+        meaning = max(best[lane], best["topic"] if lane == "law" else 0.0)
+        if meaning:
+            score = 0.65 * covered + 0.35 * _within(meaning - 0.82, 0.08) - 0.3 * away \
+                - 0.5 * _within(best["elsewhere"] - max(best["topic"], best[lane] - 0.03), 0.03)
+        else:
+            score = covered - away - 0.5 * _within(max(map(covers, self._folded), default=0.0) - covered, 0.3)
+        score = round(max(0.0, score), 2)
         if q.language != "en" and not q.specific:       # only everyday words were recognised
             score = min(score, 0.3)
-        ok = score >= 0.45
-        why = "" if ok else "The regulations here do not seem to cover this" + (
+        lost = [w for w in weights if not Q.present(w, " ".join(bodies))]
+        why = "" if score >= _ENOUGH else "The regulations here do not seem to cover this" + (
             ": nothing found about " + ", ".join(f"“{w}”" for w in lost[:3]) if lost else "") + "."
-        return {"ok": ok, "score": score, "why": why}
+        return {"ok": score >= _ENOUGH, "score": score, "why": why}
 
     def _weight(self, word: str) -> float:
         return idf(self.count(word), len(self.rows))
@@ -290,6 +459,43 @@ class Law:
                 "topic": self.topics[topic]["topic"] if topic is not None else "",
                 "topicRef": self.topics[topic]["ref"].split("#")[1] if topic is not None else "", "exact": exact,
                 "source": {k: src[k] for k in ("id", "title", "short", "status", "as_of", "url", "page")}}
+
+
+def _away(foreign: list[Named], mentioned: bool) -> str:
+    """Said when a question names a provision of a law whose text is not here."""
+    if not foreign:
+        return ""
+    laws = " and ".join(dict.fromkeys("that Act" if n.law == "an Act" else "that law" if n.law == "another law" else n.law for n in foreign))
+    which = " and ".join(dict.fromkeys(_full(n.ref) for n in foreign))
+    return f"The text of {laws} is not in this library. " + (f"What follows only mentions {which}." if mentioned else f"Nothing here speaks of {which}.")
+
+
+def _full(ref: str) -> str:
+    return re.sub(r"^Reg ", "Regulation ", ref)
+
+
+def _plain(ref: str) -> str:
+    """A reference as it is looked up: "Schedule VI, Part A, item (10)(F)" is "schedule vi, part a, item 10(f)"."""
+    return re.sub(r"\bitem \((\w+)\)", r"item \1", re.sub(r"\s+", " ", ref).strip().lower())
+
+
+def _levels(ref: str):
+    """"schedule vi, part a, item 10(f)" and everything it is a part of, up to "schedule vi"."""
+    while ref:
+        yield ref
+        shorter = re.sub(r"\([^()]*\)$", "", ref).strip()
+        ref = shorter if shorter != ref else ref.rpartition(",")[0]
+
+
+def _pairs(text: str) -> list[tuple[str, str]]:
+    """The words of a question that stand side by side when the small ones are left out."""
+    words = [w for w in Q.tokens(text) if w not in Q._STOP and len(w) > 1]
+    return list(zip(words, words[1:]))
+
+
+def _within(x: float, width: float) -> float:
+    """0 up to nought, 1 from ``width`` on, and evenly between."""
+    return min(1.0, max(0.0, x / width))
 
 
 def _embed_text(row: dict) -> str:
@@ -329,6 +535,18 @@ def library() -> Law:
     return held[1]
 
 
+def _vectors_in(path: Path):
+    """The vectors kept in a file, unless another model made them: then they mean something else."""
+    if not path.exists():
+        return None
+    z = np.load(path, allow_pickle=False)
+    made_by = str(z["model"]) if "model" in z.files else "an unknown model"
+    if made_by == embedder.MADE_BY:
+        return z
+    log.warning("the vectors in %s were made by %s and are not used; this version searches with %s", path, made_by, embedder.MADE_BY)
+    return None
+
+
 def add_vectors() -> None:
     """Give the passages of an adopted text their meaning vectors. They are used from the next question on."""
     with _adding:
@@ -340,11 +558,10 @@ def add_vectors() -> None:
         todo = [texts[i] for i in law.without_vector]
         path = law.adopted / "vectors.npz"
         keys, vectors = [_key(t) for t in todo], embedder.pack(model.passages(todo))
-        if path.exists():
-            z = np.load(path, allow_pickle=False)
+        if z := _vectors_in(path):
             keys, vectors = z["keys"].tolist() + keys, np.vstack([z["vectors"], vectors])
         with open(path.with_suffix(".tmp"), "wb") as f:
-            np.savez_compressed(f, keys=np.array(keys), vectors=vectors)
+            np.savez_compressed(f, keys=np.array(keys), vectors=vectors, model=np.array(embedder.MADE_BY))
         path.with_suffix(".tmp").replace(path)
 
 
@@ -352,8 +569,7 @@ def build_vectors(folder: Path = FOLDER) -> None:
     """Compute vectors for the committed corpus. Only text that changed is computed again."""
     path = folder / "vectors.npz"
     old = {}
-    if path.exists():
-        z = np.load(path, allow_pickle=False)
+    if z := _vectors_in(path):
         old = dict(zip(z["keys"].tolist(), z["vectors"]))
     texts = Law(folder)._texts()
     keys = [_key(t) for t in texts]
@@ -366,7 +582,7 @@ def build_vectors(folder: Path = FOLDER) -> None:
         old.update({keys[i]: new[j] for j, i in enumerate(todo)})
     kept = list(dict.fromkeys(keys))
     np.savez_compressed(path, keys=np.array(kept), vectors=np.stack([old[k] for k in kept]),
-                        model=np.array(embedder.MODEL))
+                        model=np.array(embedder.MADE_BY))
     print(f"vectors: {len(todo)} computed, {len(kept) - len(set(keys[i] for i in todo))} unchanged")
 
 

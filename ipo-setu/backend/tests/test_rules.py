@@ -6,13 +6,13 @@ from pathlib import Path
 import pytest
 
 from ipo_setu import policy
+from ipo_setu.knowledge.law import library as law
 from ipo_setu.languages import regional_language
 from ipo_setu.model import Issuer
 from ipo_setu.policy.compare import compare, rules_for
 from ipo_setu.validation.engine import registered, run_all
 
 DEMO = json.loads((Path(__file__).resolve().parents[1] / "data" / "demo-norspin.json").read_text("utf-8"))
-LAW = Path(__file__).resolve().parents[1] / "data" / "law"
 
 
 @pytest.fixture(autouse=True)
@@ -129,14 +129,9 @@ def test_comparison_shows_what_the_december_decision_does():
 
 
 def test_every_provision_a_rule_cites_is_in_the_library():
-    known = {}
     for r in registered():
         for ref in r["refs"]:
-            source, name = ref.split("#")
-            if source not in known:
-                known[source] = {x for line in open(LAW / f"{source}.jsonl", encoding="utf-8")
-                                 for x in [json.loads(line)["ref"], *json.loads(line)["refs"]]}
-            assert any(k == name or k.startswith(name + "(") for k in known[source]), (r["rule_id"], ref)
+            assert law().holds(*ref.split("#")), (r["rule_id"], ref)
 
 
 def test_a_changed_provision_leads_to_its_checks():

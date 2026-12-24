@@ -1,5 +1,5 @@
 {
-  "built": "2026-12-23",
+  "built": "2026-12-25",
   "sources": [
     {
       "id": "icdr-2018",
@@ -13,7 +13,7 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/mar-2026/1774592300989.pdf",
       "watch": "Issue of Capital and Disclosure Requirements",
       "sha256": "98b627709b65f174f9b86b44d725bf5d0c43da79b80a704cf22ea48c6755bcf6",
-      "passages": 1433
+      "passages": 1486
     },
     {
       "id": "lodr-2015",
@@ -27,7 +27,7 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/oct-2026/1792664915776.pdf",
       "watch": "Listing Obligations and Disclosure Requirements",
       "sha256": "003d3e118e8ff9a87977e78a63b84ee828f4a323aa02bc89691c62b1b3f35efa",
-      "passages": 770
+      "passages": 791
     },
     {
       "id": "scrr-1957",
@@ -41,7 +41,7 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/mar-2026/1774870117708.pdf",
       "watch": "Securities Contracts (Regulations) Rules, 1957",
       "sha256": "aeeb479e27e3134cf2b8975951f44f67d3e4582d41ff1417a5117e2205f1b709",
-      "passages": 122
+      "passages": 126
     },
     {
       "id": "mc-icdr-2026",

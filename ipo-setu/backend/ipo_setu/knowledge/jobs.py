@@ -46,11 +46,11 @@ class Worker:
         self._reader = apart.Reader(store.where) if separate else None
 
     def start(self) -> None:
-        """Resume whatever a previous run left unfinished."""
+        """Resume whatever a previous run left unfinished, and bring files up to date that an earlier version indexed."""
         self._stop.clear()
         for _, doc in self.store.unfinished():
             self.submit(doc)
-        for doc in self.store.without_vectors():
+        for doc in (*self.store.outdated(chunker.VERSION), *self.store.without_vectors()):
             self.submit(doc)
 
     def stop(self, seconds: float = 5) -> None:
@@ -148,6 +148,8 @@ def read(store: Store, doc: str, *, leave: dict[int, str] | None = None, careful
     if row is None or row["state"] == "failed":     # deleted while it waited, or nothing to do
         return
     if row["state"] == "ready":                     # its pages are in, but perhaps not its facts
+        if row["cut"] != chunker.VERSION:
+            store.replace_passages(doc, list(chunker.passages(store.pages(doc))), chunker.VERSION)
         _facts(store, row["workspace"], doc)
         return
     try:
@@ -210,7 +212,7 @@ def _read(store: Store, doc: str, name: str, leave: dict[int, str], careful: boo
             if stop and stop.is_set():
                 raise Stopping
     store.save_passages(doc, batch)
-    store.update(doc, state="ready", finished=time.time())
+    store.update(doc, state="ready", cut=chunker.VERSION, finished=time.time())
 
 
 def _facts(store: Store, wid: str, doc: str) -> None:

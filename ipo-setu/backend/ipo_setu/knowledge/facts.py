@@ -61,7 +61,7 @@ def say(key: str) -> str:
 def search(issuer: dict, q: Q.Query, k: int = 4) -> list[dict]:
     """The answers that fit the whole question. A half match is worse than none here."""
     line = [u for u in q.units if not is_column_word(u) and not set(u) <= {"company", "issuer", "name", "names"}]
-    if not line or q.refs:
+    if not line or q.refs or q.foreign:
         return []
     years = fiscal_years(fold(q.text), loose=True)
     found = []

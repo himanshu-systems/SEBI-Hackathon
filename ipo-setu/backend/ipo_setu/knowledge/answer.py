@@ -71,7 +71,7 @@ def answer(question: str, *, store=None, workspace: str = "", docs: list[str] | 
     out = {
         "question": question, "language": found["language"], "understoodAs": found["understoodAs"],
         "status": "answered" if found["ok"] or told else "not_covered", "why": "" if found["ok"] or told else found["why"],
-        "leads": "answers" if told and not _is_rule(question, q) else found["leads"], "sources": sources, "answers": told,
+        "note": found["note"], "leads": "answers" if told and not found["rule"] else found["leads"], "sources": sources, "answers": told,
         "numbers": [_number(p) for p in numbers(*refs)], "coming": coming(*refs),
         "checks": _checks(issuer, refs) if issuer and found["ok"] else [], "written": None, "writtenProblem": "",
         "engine": llm.info(), "confidence": found["confidence"],
@@ -97,13 +97,14 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     base = law or own
     if base is None:
         return {"ok": False, "leads": "law", "sources": [], "refs": [], "confidence": 0.0, "why": "There are no documents to search yet.",
-                "language": language(question), "understoodAs": "", "query": library().search(question, k=1)["query"]}
+                "language": language(question), "understoodAs": "", "query": library().search(question, k=1)["query"], "rule": False,
+                "note": ""}
     q = base["query"]
     legal, refs = _legal(law, q) if law else ([], [])
     files = [_file(h, own["query"], store) for h in own["hits"][:3]] if own else []
     law_ok, own_ok = bool(law and law["answerable"]), bool(own and own["answerable"])
+    rule = _is_rule(q) or bool(law and (law["defines"] or law["leads"] == "coming"))
     if law_ok and own_ok:
-        rule = _is_rule(question, q) or law["leads"] == "coming"
         mine = own["confidence"] + (0.3 if _OWN.search(question) or q.expects == "name" else 0.0)
         first = "documents" if mine > law["confidence"] and not rule else "law"
     else:
@@ -120,24 +121,24 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     why = " ".join(dict.fromkeys(r["why"] for r in (law, own) if r and r["why"]))
     return {"ok": law_ok or own_ok, "leads": lead, "sources": sources, "refs": refs if law_ok and first == "law" else [], "why": why,
             "confidence": max(r["confidence"] for r in (law, own) if r), "language": q.language,
-            "understoodAs": base["understoodAs"], "query": q}
+            "understoodAs": base["understoodAs"], "query": q, "rule": rule, "note": law["note"] if law and first == "law" else ""}
 
 
-def _is_rule(question: str, q) -> bool:
-    return bool(q.refs or q.asks_change or _RULE.search(f"{question} {q.english}"))
+def _is_rule(q) -> bool:
+    return bool(q.refs or q.foreign or q.asks_change or _RULE.search(f"{q.text} {q.english}"))
 
 
 def _legal(law: dict, q) -> tuple[list[dict], list[str]]:
     """The leading lane's passages, and the provisions the answer turns on."""
     lead = law["lanes"][law["leads"]]
-    exact = [h for h in lead if h["exact"]]
+    exact = [h for h in lead if h["exact"]] or [h for h in lead if h["mentions"]]
     hits = exact or [h for i, h in enumerate(lead[:3]) if i == 0 or h["score"] >= 0.55 * lead[0]["score"]]
     if law["leads"] == "coming":                # what is changing makes sense only beside what applies now
         hits = hits[:3] + law["lanes"]["law"][:1]
     asked = [r for _, r in q.refs]
     out, refs = [], []
     for i, h in enumerate(hits):
-        ref = next((r for r in asked if any(touches(r, x) for x in h["refs"])), "") or h["topicRef"] or h["ref"]
+        ref = h["clause"] or next((r for r in asked if any(touches(r, x) for x in h["refs"])), "") or h["topicRef"] or h["ref"]
         src = h["source"]
         out.append({"kind": "law", "id": h["id"], "title": src["title"], "short": src["short"], "ref": h["ref"], "heading": h["heading"],
                     "status": src["status"], "asOf": src["as_of"], "page": h["page"][0], "link": src["page"],
@@ -146,7 +147,7 @@ def _legal(law: dict, q) -> tuple[list[dict], list[str]]:
                     "quote": quote.from_provision(h["text"], ref, q) if h["kind"] == "provision"
                     else quote.from_document(h["text"], h["kind"], q)})
         if src["status"] == "in_force" and (i == 0 or h["exact"]) and h["ref"]:
-            refs += [ref] if h["topicRef"] or asked else h["refs"] or [h["ref"]]
+            refs += [ref] if h["clause"] or h["topicRef"] or asked else h["refs"] or [h["ref"]]
     return out, list(dict.fromkeys(refs))
 
 

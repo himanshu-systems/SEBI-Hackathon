@@ -41,17 +41,16 @@ def cover_nature(iss: Issuer) -> list[str]:
         # category from 1 July 2025; mainboard is unchanged.
         cat = "Individual Investors" if iss.is_sme else "Retail Individual Investors"
         lines.append(
-            f"This {w} is being made in accordance with Regulation "
-            f"{'229(2)' if iss.is_sme else '6(1)'} of the SEBI ICDR Regulations through the "
-            f"Book Building Process wherein not more than 50% of the Net {w} shall be available "
+            f"This {w} is being made in accordance with {iss.eligibility_regulation} of the SEBI ICDR "
+            f"Regulations through the Book Building Process, in compliance with Regulation "
+            f"{'253(1)' if iss.is_sme else '32(1)'} of the SEBI ICDR Regulations, wherein not more than 50% of the Net {w} shall be available "
             f"for allocation to Qualified Institutional Buyers, not less than 15% shall be "
             f"available for allocation to Non-Institutional Investors and not less than 35% "
             f"shall be available for allocation to {cat}.")
     else:
         lines.append(
-            f"This {w} is being made in accordance with Regulation "
-            f"{'229(1)' if iss.is_sme else '6(1)'} of the SEBI ICDR Regulations through the "
-            f"Fixed Price Process.")
+            f"This {w} is being made in accordance with {iss.eligibility_regulation} of the SEBI ICDR "
+            f"Regulations through the Fixed Price Process.")
     return lines
 
 
@@ -483,11 +482,13 @@ def other_regulatory_disclosures(iss: Issuer) -> list[tuple[str, list[str]]]:
     blocks: list[tuple[str, list[str]]] = []
 
     if iss.is_sme:
+        capital = {"Regulation 229(1)": "is not more than ₹ 10 crore",
+                   "Regulation 229(2)": "is more than ₹ 10 crore and not more than ₹ 25 crore"}.get(
+                       iss.eligibility_regulation, f"will be {PLACEHOLDER}, which is not more than ₹ 25 crore,")
         elig = (
-            f"Our Company is eligible for the {w} in accordance with Regulation "
-            f"{'229(2)' if iss.is_book_built else '229(1)'} and other applicable provisions of "
-            f"Chapter IX of the SEBI ICDR Regulations, as our post-{w} paid-up capital is not more "
-            f"than ₹ 25 crore and we satisfy the applicable eligibility criteria of the "
+            f"Our Company is eligible for the {w} in accordance with {iss.eligibility_regulation} and other "
+            f"applicable provisions of Chapter IX of the SEBI ICDR Regulations, as our post-{w} paid-up "
+            f"capital {capital} and we satisfy the applicable eligibility criteria of the "
             f"{_exchange_short(iss)}. Our Company confirms that it is in compliance with the "
             f"conditions specified in Regulation 230 of the SEBI ICDR Regulations, to the extent "
             f"applicable.")

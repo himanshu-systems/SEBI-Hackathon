@@ -14,12 +14,15 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator
 
+from . import numbering
 from .readers import Page
 from .textnorm import language
 
+VERSION = 1             # of how documents are cut. Raise it with every change here: stored files are then cut again
 TARGET = 1100           # characters; about 250 tokens of English, 350 of Hindi
 LIMIT = 1700
 MIN_ALONE = 180         # shorter than this joins its neighbour
+WHOLE = 2000            # a clause stays in one piece up to here, which is as much as the search model reads
 
 
 @dataclass
@@ -102,6 +105,9 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
                     caption = last_para if len(last_para) < 200 else ""
                     if buf and buf[-1][0] == caption:
                         buf.pop()               # it travels with the table instead
+                    if buf and sum(len(t) for t, _, _ in buf) < MIN_ALONE:      # and so does the line that announces it
+                        caption = "\n".join([*(t for t, _, _ in buf), *([caption] if caption else [])])
+                        buf = []
                     yield from close_text()
                 if len(table) < 2:
                     header.append(b.text)
@@ -131,8 +137,10 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
 
 def _level(t: str) -> int:
     u = t.strip()
-    if re.match(r"^(SECTION|CHAPTER|PART|SCHEDULE|ANNEXURE)\b", u, re.I):
+    if re.match(r"^(SECTION|CHAPTER|PART|SCHEDULE)\b", u, re.I):
         return 1
+    if re.match(r"^ANNEXURE\b", u, re.I):       # stands inside a section: "GENERAL INFORMATION" does not belong to it
+        return 3
     letters = [c for c in u if c.isalpha() and c.isascii()]
     if letters and sum(c.isupper() for c in letters) / len(letters) > 0.85:
         return 2
@@ -166,8 +174,10 @@ def _split(text: str) -> list[str]:
 # ------------------------------------------------------------------ regulations
 
 _SUB = re.compile(r"^\((\d{1,3}[A-Z]?)\)")
-_CLAUSE = re.compile(r"^\(?([a-z]{1,2})\)")
-_ROMAN = re.compile(r"^\(?([ivx]{1,5})\)")
+_CLAUSE = re.compile(r"^(?:\(\d{1,3}[A-Z]?\)\s*)?\(?([a-z]{1,2}|[a-z]{3,4}(?=\)\s*[“\"]))\)")
+_ROMAN = re.compile(r"[ivx]+")
+_LIST_ENDS = re.compile(r"[.](?:[”\"’)])?$")
+_ONE_MORE = re.compile(r"\b(?:and|or)$")
 
 
 def provision_passages(provisions, notes) -> Iterator[Passage]:
@@ -207,25 +217,48 @@ def _by_sub(paras):
     return groups
 
 
-def _label(q, prev: str) -> str | None:
-    """Clause letter of a paragraph. "(i)" is roman unless the letter before it was h."""
-    m = _CLAUSE.match(q.text)
-    if not m:
-        return None
-    c = m.group(1)
-    if _ROMAN.match(q.text) and not (c == "i" and prev == "h") and not (c == "v" and prev == "u") \
-            and not (c == "x" and prev == "w"):
-        return None
-    return c
+def _order(letter: str, before: tuple) -> tuple[int, str, str]:
+    """Where a clause letter comes in a list: a … z, aa … zz, aaa. "(oa)" was put in after (o), and "(aa)" after
+    (a) unless the list has already come to its z."""
+    run = next((n for n, c in enumerate(letter) if c != letter[0]), len(letter))
+    run = min(run, 3) if run > 1 and before >= (1, "u", "") else 1
+    return run, letter[0], letter[run:]
+
+
+def letters(texts: list[str]) -> list[str | None]:
+    """The clause letter that each paragraph opens with, or None.
+
+    A clause can hold a list with letters of its own: "(a) veto rights" in an explanation is not clause (a), so
+    a letter that goes back starts such a list, which lasts until its last item. "(i)" is a roman one unless it
+    stands between (h) and (j)."""
+    found = [m.group(1) if (m := _CLAUSE.match(t)) else None for t in texts]
+    out: list[str | None] = []
+    at: tuple = (0, "", "")                     # the clause we are in
+    inner: tuple | None = None                  # the item of the list inside it
+    last = False                                # "…; and": one more item, then that list is over
+    for i, letter in enumerate(found):
+        out.append(None)
+        if letter is None:
+            continue
+        here = _order(letter, at)
+        follows = here[0] == at[0] == len(letter) and at[1] and ord(here[1]) == ord(at[1]) + 1
+        if _ROMAN.fullmatch(letter):
+            after = next((x for x in found[i + 1:] if x and (x == letter or x[0] == chr(ord(letter[0]) + 1) or x == letter + "i")), None)
+            if not follows or after == letter + "i":
+                continue
+        if inner and inner < (within := _order(letter, inner)) and ord(within[1]) <= ord(inner[1]) + 1:
+            inner = None if last or _LIST_ENDS.search(texts[i]) else within
+            last = bool(_ONE_MORE.search(texts[i]))
+        elif here > at:
+            at, inner, last, out[-1] = here, None, False, letter
+        else:
+            inner, last = _order(letter, (0, "", "")), bool(_ONE_MORE.search(texts[i]))
+    return out
 
 
 def _clauses(base: str, group, heading: str, dated) -> Iterator[Passage]:
     size = sum(len(q.text) for q in group)
-    labels, prev = [], ""
-    for q in group:
-        c = _label(q, prev)
-        labels.append(c)
-        prev = c or prev
+    labels = letters([q.text for q in group])
     refs = [base] + [f"{base}({c})" for c in labels if c]
     if size <= LIMIT:
         yield _provision(base, refs, group, heading, dated)
@@ -241,24 +274,28 @@ def _clauses(base: str, group, heading: str, dated) -> Iterator[Passage]:
             take.append(q)
         yield _provision(base, [base], take, heading, dated)
         return
-    lead = group[0].text if labels[0] is None else ""
-    lead = lead if len(lead) <= 320 else lead[:300].rsplit(" ", 1)[0] + " …"
-    take, got, first = [], [], True
-    current = None
+    lead = _opening(group[0].text) if labels[0] is None else ""
+    take, got, said = [], [], ""                # said: what the passage must repeat to be understood alone
+    current, opens = None, ""
     for q, c in zip(group, labels):
-        if take and (c or len(q.text) > TARGET) and sum(len(x.text) for x in take) + len(q.text) > TARGET:
-            yield _provision(_span(base, got), [f"{base}({x})" for x in got] or [base], take, heading, dated,
-                             "" if first else lead)
-            take, got, first = [], [], False
-            if not c and current:
-                got = [current]
-        current = c or current
+        size = sum(len(x.text) for x in take) + len(q.text)
+        if take and (size > WHOLE or size > TARGET and (c or len(q.text) > TARGET)):
+            yield _provision(_span(base, got), [f"{base}({x})" for x in got] or [base], take, heading, dated, said)
+            take, got = [], [] if c or not current else [current]
+            said = lead if c or not opens else f"{lead}\n{opens}".strip()
         if c:
+            current, opens = c, _opening(q.text)
             got.append(c)
         take.append(q)
     if take:
-        yield _provision(_span(base, got), [f"{base}({x})" for x in got] or [base], take, heading, dated,
-                         "" if first else lead)
+        yield _provision(_span(base, got), [f"{base}({x})" for x in got] or [base], take, heading, dated, said)
+
+
+def _opening(text: str) -> str:
+    """The words that introduce a list, shortened in the middle: "… shall not apply, in respect of -" comes last."""
+    if len(text) <= 320:
+        return text
+    return text[:150].rsplit(" ", 1)[0] + " … " + text[-150:].split(" ", 1)[1]
 
 
 def _span(base: str, got: list[str]) -> str:
@@ -281,59 +318,82 @@ def _provision(ref, refs, group, heading, dated, lead="") -> Passage:
                    ref, list(dict.fromkeys(refs)), heading, "en", f"page {group[0].page_from}", meta)
 
 
-_SPART = re.compile(r"^P(?:ART|art)\s+([A-Z](?:-?\d)?)\b")
+_SPART = re.compile(r"^P(?:ART|art)\s+([A-Z](?:-?\d)?)\b")              # LODR: "SCHEDULE IV PART B: …"
 _FORM = re.compile(r"^F(?:ORM|orm)\s+([A-H]{1,2})\s*[-–]")
-_SITEM = re.compile(r"^\(?(\d{1,2}|[IVX]{1,5}|[A-Z])[.)]\s")
+_ANNEX = re.compile(r"^\W{0,2}A(?:NNEXURE|nnexure)\s*[-–]?\s*([IVX]+|\d+)\s*(?P<rest>.*)$", re.S)
+_TITLE = 90                     # what introduces a list in fewer characters is a title
 
 
 def _schedule(p, paras, dated) -> Iterator[Passage]:
-    """Schedules nest differently in every case, so they are cut by length at paragraph
-    boundaries, tracking the Part / Form and the nearest bold heading for the reference."""
+    """Schedules nest differently in every case, so they are cut by length, at the items where possible, and every
+    passage is named after the items it holds: "Schedule VI, Part A, item 12(A)(1)"."""
     # Schedule VI names its opening "Part A" in the title line, so a schedule whose first
     # marked part is B has an unmarked Part A before it.
     first = next((m.group(1) for q in paras if len(q.text) < 200 and (m := _SPART.match(q.text))), "")
-    part, head, item = "Part A" if first == "B" else "", "", ""
-    take: list = []
-
-    def ref() -> str:
-        return ", ".join(x for x in (p.ref, part, f"item {item}" if item else "") if x)
-
-    start = ref()
+    named = _SPART.match(p.heading)
+    sections: list[tuple[str, list]] = [(f"Part {named.group(1)}" if named else "Part A" if first == "B" else "", [])]
     for q in paras:
-        m = _SPART.match(q.text) or _FORM.match(q.text)
-        size = sum(len(x.text) for x in take)
-        if m and len(q.text) < 320:
-            if take:
-                yield _sched(p, start, take, head, dated)
+        m, short = _SPART.match(q.text), len(q.text) < 320
+        if short and (m or (f := _FORM.match(q.text))):
+            sections.append((f"{'Part' if m else 'Form'} {(m or f).group(1)}", []))
+        elif q.bold and short and (x := _ANNEX.match(q.text)):
+            outer = sections[-1][0].split(", Annexure")[0]
+            sections.append((", ".join(n for n in (outer, f"Annexure {x.group(1)}") if n), []))
+            if x["rest"]:                       # "Annexure – I 1 Summary of the primary business": the first row of its table
+                sections[-1][1].append(type(q)(q.text[:x.start("rest")].strip(), q.page_from, q.page_to, q.notes, True))
+                q = type(q)(x["rest"], q.page_from, q.page_to, [], True)
+        sections[-1][1].append(q)
+    for name, group in sections:
+        if group:
+            yield from _section(", ".join(x for x in (p.ref, name) if x), f"{p.ref}: {p.heading}", name, group, dated)
+
+
+def _section(base: str, title: str, name: str, group, dated) -> Iterator[Passage]:
+    places = numbering.outline([(q.text, q.bold) for q in group])
+    says: dict[numbering.Place, str] = {}       # what opens each item: "(F) Management:"
+    for q, at in zip(group, places):
+        says.setdefault(at, q.text)
+    top = group[0].text if name and len(group[0].text) < 200 else ""
+    take: list[tuple] = []
+
+    def passage() -> Passage:
+        inside = [at for _, at in take if at] or [()]           # the title of a part and a signature stand nowhere
+        common = inside[0]
+        for at in inside:
+            common = common[:next((i for i, (x, y) in enumerate(zip(common, at)) if x != y), min(len(common), len(at)))]
+        above = [x for i in range(1, len(common) + 1) if (x := says.get(common[:i])) and not any(x.startswith(q.text) for q, _ in take)]
+        headings = [title, top if top != take[0][0].text else "", *(x.strip(" :") for x in above if len(x) <= _TITLE)]
+        said = "\n".join(_opening(x) for x in above[-2:] if len(x) > _TITLE)
+        refs = [_ref(base, at) for at in inside]
+        return _provision(_ref(base, common, inside), refs, [q for q, _ in take], " > ".join(x for x in headings if x), dated, said)
+
+    for q, at in zip(group, places):
+        size = sum(len(x.text) for x, _ in take)
+        new = take and at != take[-1][1]                        # an item begins here
+        higher = new and len(at) <= min(len(x) for _, x in take)
+        titled = q.bold and numbering.heading(q.text) and not (take and take[-1][0].text.endswith((":", ":-")))
+        if take and (size + len(q.text) > LIMIT or size >= TARGET or size >= MIN_ALONE and titled
+                     or new and len(at) == 1 and size >= TARGET * 0.45 or higher and size >= TARGET * 0.65
+                     or new and not at and len(q.text) >= MIN_ALONE):                       # the letter goes on after its list
+            yield passage()
             take = []
-            part = ("Part " if _SPART.match(q.text) else "Form ") + m.group(1)
-            head, item = "", ""
-            start = ref()
-            take.append(q)
-            continue
-        s = _SITEM.match(q.text)
-        if take and (size + len(q.text) > LIMIT or size >= TARGET or (q.bold and size >= MIN_ALONE)):
-            yield _sched(p, start, take, head, dated)
+        pieces = _split(q.text)
+        for piece in pieces[:-1]:
+            take.append((type(q)(piece, q.page_from, q.page_to, q.notes, q.bold), at))
+            yield passage()
             take = []
-        if q.bold and len(q.text) < 200:
-            head = q.text
-        if s and s.group(1).isdigit():
-            item = s.group(1)
-        if not take:
-            start = ref()
-        for piece in _split(q.text) if len(q.text) > LIMIT else [q.text]:
-            if piece is q.text:
-                take.append(q)
-            else:
-                r = type(q)(piece, q.page_from, q.page_to, q.notes, q.bold)
-                if sum(len(x.text) for x in take) + len(piece) > LIMIT:
-                    yield _sched(p, start, take, head, dated)
-                    take = []
-                take.append(r)
+        take.append((q if len(pieces) == 1 else type(q)(pieces[-1], q.page_from, q.page_to, q.notes, q.bold), at))
     if take:
-        yield _sched(p, start, take, head, dated)
+        yield passage()
 
 
-def _sched(p, ref, take, head, dated) -> Passage:
-    heading = " > ".join(x for x in (f"{p.ref}: {p.heading}", head) if x)
-    return _provision(ref, [ref, p.ref], take, heading, dated)
+def _ref(base: str, at: numbering.Place, inside: Iterable[numbering.Place] = ()) -> str:
+    """"Schedule VI, Part A, item 7(G)-(J)": the item that holds the whole passage, and which of its parts are here."""
+    parts = [p[len(at)] for p in inside if len(p) > len(at)]
+    if parts and all(p.kind == parts[0].kind not in "#x" for p in parts) and (at or parts[0] != parts[-1]) \
+            and all(a.order <= b.order for a, b in zip(parts, parts[1:])):
+        one, last = (numbering.path((*at, p)) for p in (parts[0], parts[-1]))
+        name = one if one == last else f"{one}-({parts[-1].label})" if at else f"{one.replace('item', 'items')} to {last.replace('item ', '')}"
+    else:
+        name = numbering.path(at)
+    return ", ".join(x for x in (base, name) if x)

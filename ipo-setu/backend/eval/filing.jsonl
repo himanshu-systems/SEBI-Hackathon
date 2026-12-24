@@ -20,7 +20,7 @@
 {"q": "unsecured loans taken from the promoters", "lang": "en", "must": "(?i)unsecured (borrowing|loan)", "held": false}
 {"q": "how much of the issue will go to general corporate purposes", "lang": "en", "must": "(?is)15%.{0,80}gross proceeds", "held": false}
 {"q": "Manoj Saini date of birth", "lang": "en", "must": "17/09/1988", "held": false}
-{"q": "bonus shares issued by the company", "lang": "en", "must": "98,74,810", "held": false}
+{"q": "bonus shares issued by the company", "lang": "en", "must": "98,74,810|9,874,810", "held": false}
 {"q": "GST notices issued against the company", "lang": "en", "must": "GST Notices|GSTIN", "held": true}
 {"q": "names of the listed peers used for comparison", "lang": "en", "must": "Kiaasa|Rajnandini", "held": false}
 {"q": "share application money was not kept in a separate bank account", "lang": "en", "must": "42\\(6\\)|separate bank account", "held": true}

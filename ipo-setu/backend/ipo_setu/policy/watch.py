@@ -47,6 +47,7 @@ NEWS = {"Circular": _LIST + "sid=1&ssid=7&smid=0", "Press release": _LIST + "sid
         "Consultation": _LIST + "sid=4&ssid=38&smid=35", "Gazette notification": _LIST + "sid=1&ssid=82&smid=0"}
 _AGENT = "Mozilla/5.0 (compatible; regulation-reader/1.0)"
 _BIGGEST = 60 * 1024 * 1024
+_SHORTENED = re.compile(r".{100,150} … .{100,150}")         # how the chunker repeats an introduction
 _ABOUT = re.compile(
     r"issue of capital|\bicdr\b|small and medium|\bsmes?\b|public (?:issue|offer)|prospectus|offer document|merchant banker|"
     r"listing obligations|\blodr\b|book.?building|\basba\b|anchor investor|minimum public|securities contracts \(regulation\)|"
@@ -258,26 +259,47 @@ def read(sid: str) -> dict:
 
 
 def _base(row: dict) -> str:
-    """The provision a passage belongs to: "Reg 230(1)(a)-(d)" is part of "Reg 230"."""
-    return re.split(r"[(,]", row["ref"])[0].strip() if row["ref"].startswith(("Reg", "Rule")) else row["ref"] or row["heading"]
+    """The provision a passage belongs to: "Reg 230(1)(a)-(d)" is part of "Reg 230", and "Schedule VI, Part A,
+    items 12 to 13" begins in item 12."""
+    ref = (row.get("refs") or [row["ref"]])[0] or row["ref"]
+    if ref.startswith(("Reg", "Rule")):
+        return _whole(ref)
+    return re.sub(r"(?:, item )?(?:\([^()]*\))+$", "", ref) or row.get("heading", "")
+
+
+def _whole(ref: str) -> str:
+    return re.split(r"[(,]", ref)[0].strip()
+
+
+def _lines(row: dict) -> list[str]:
+    """What a passage says of its own: not the introduction repeated in short form above it."""
+    return [x for x in row["text"].split("\n") if x.strip() and not _SHORTENED.fullmatch(x)]
 
 
 def impact(sid: str, old: list[dict], new: list[dict]) -> dict:
-    """What changed between two texts of the same law, and what in this product depends on it."""
+    """What changed between two texts of the same law, and what in this product depends on it.
+
+    Paragraphs are compared, not passages: a long amendment moves the places where the passages begin and end,
+    and a paragraph that only moved to the next passage has not changed."""
     from .compare import rules_for
     was, now = _group(old), _group(new)
+    had, has = ({}, {})
+    for rows, seen in ((old, had), (new, has)):
+        for r in rows:
+            seen.setdefault(_whole(_base(r)), set()).update(map(fold, _lines(r)))
     provisions = []
     for name in [*now, *(k for k in was if k not in now)]:
         a, b = was.get(name, []), now.get(name, [])
-        if fold(" ".join(r["text"] for r in a)) == fold(" ".join(r["text"] for r in b)):
+        before, after = had.get(_whole(name), set()), has.get(_whole(name), set())
+        gone, came = ([(r, x) for r in rows for x in _lines(r) if fold(x) not in other] for rows, other in ((a, after), (b, before)))
+        if not gone and not came:
             continue
-        before, after = {fold(r["text"]) for r in a}, {fold(r["text"]) for r in b}
-        touched = [r for r in a if fold(r["text"]) not in after] + [r for r in b if fold(r["text"]) not in before]
+        touched = [r for r, _ in (*gone, *came)]
         refs = list(dict.fromkeys(ref for r in touched for ref in (r["refs"] or [r["ref"]]) if ref))
-        text_a, text_b = ("\n".join(r["text"] for r in rows if any(r is t for t in touched)) for rows in (a, b))
+        text_a, text_b = ("\n".join(dict.fromkeys(x for _, x in lines)) for lines in (gone, came))
         provisions.append({
             "name": name, "kind": "added" if not a else "removed" if not b else "changed", "refs": refs,
-            "heading": (b or a)[0]["heading"], "page": (b or a)[0]["page"][0], "sme": any(r["scope"] == "sme" for r in touched),
+            "heading": touched[-1]["heading"], "page": touched[-1]["page"][0], "sme": any(r["scope"] == "sme" for r in touched),
             "edits": difference(text_a, text_b), "rules": [r["rule_id"] for r in rules_for([f"{sid}#{x}" for x in refs])]})
     whole = fold(" ".join(r["text"] for r in new))
     numbers = []
