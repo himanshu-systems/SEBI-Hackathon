@@ -2,6 +2,8 @@
 import copy
 import json
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,7 @@ os.environ.setdefault("EMBEDDINGS", "off")
 
 from ipo_setu.clock import today
 from ipo_setu.knowledge import corpus
+from ipo_setu.knowledge import law as module
 from ipo_setu.knowledge.law import library as law
 from ipo_setu.model import Issuer
 from ipo_setu.policy import registry, watch
@@ -43,7 +46,6 @@ def lists(icdr_date="March 21, 2026"):
 def sebi(tmp_path, monkeypatch):
     """SEBI's site as we choose to have it."""
     monkeypatch.setenv("LIBRARY_DIR", str(tmp_path))
-    law.cache_clear()
     site = lists()
 
     def fetch(url):
@@ -52,8 +54,7 @@ def sebi(tmp_path, monkeypatch):
         return site[url]
     monkeypatch.setattr(watch, "fetch", fetch)
     monkeypatch.setattr(watch, "download", lambda url, to: to.write_bytes(b"%PDF-"))
-    yield site
-    law.cache_clear()
+    return site
 
 
 def amended(edit):
@@ -158,6 +159,40 @@ def test_a_badly_read_text_is_not_offered(sebi, monkeypatch):
         watch.adopt("icdr-2018", "A Banker")
 
 
+def test_a_text_adopted_while_the_old_one_was_loading_is_the_one_used(sebi, monkeypatch):
+    publish(sebi, monkeypatch)
+    read, go_on = threading.Event(), threading.Event()
+
+    class Slow(module.Law):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            read.set()
+            assert go_on.wait(20)
+    monkeypatch.setattr(module, "_held", None)
+    monkeypatch.setattr(module, "Law", Slow)
+    asking = threading.Thread(target=law)
+    asking.start()
+    assert read.wait(20)                                    # the old text is in hand, and not yet put away
+    watch.adopt("icdr-2018", "A Banker")
+    go_on.set()
+    asking.join(20)
+    assert law().sources["icdr-2018"]["as_of"] == "2027-01-15"
+
+
+def test_many_first_questions_load_the_law_once(monkeypatch):
+    made = []
+
+    class Counted(module.Law):
+        def __init__(self, *a, **k):
+            made.append(1)
+            super().__init__(*a, **k)
+    monkeypatch.setattr(module, "_held", None)
+    monkeypatch.setattr(module, "Law", Counted)
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(lambda _: law(), range(8)))
+    assert len(made) == 1 and len({id(x) for x in got}) == 1
+
+
 def test_a_shipped_text_newer_than_the_adopted_one_wins(sebi, monkeypatch):
     publish(sebi, monkeypatch)
     watch.adopt("icdr-2018", "A Banker")
@@ -165,10 +200,8 @@ def test_a_shipped_text_newer_than_the_adopted_one_wins(sebi, monkeypatch):
     got = json.loads(path.read_text("utf-8"))
     got["info"]["as_of"] = "2025-01-01"
     path.write_text(json.dumps(got), "utf-8")
-    law.cache_clear()
     assert law().sources["icdr-2018"]["as_of"] == "2026-03-21"
     path.write_text("{ not json", "utf-8")
-    law.cache_clear()
     assert law().sources["icdr-2018"]["as_of"] == "2026-03-21"
 
 

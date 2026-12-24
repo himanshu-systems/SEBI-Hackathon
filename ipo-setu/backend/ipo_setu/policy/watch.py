@@ -358,7 +358,6 @@ def adopt(sid: str, by: str) -> dict:
         s["log"].append({"at": _now(), "by": by.strip(), "what": f"Adopted {new['info']['short']} as amended on {new['info']['as_of']}"})
     out = _change(note)
     (folder() / f"new-{sid}.json").unlink(missing_ok=True)
-    law.library.cache_clear()
     threading.Thread(target=law.add_vectors, name="law-vectors", daemon=True).start()
     return out
 

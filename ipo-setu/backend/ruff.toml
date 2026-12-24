@@ -13,6 +13,7 @@ select = [
   "DTZ011",             # today() on a server is not today in India: use ipo_setu.clock
   "S110", "S112",       # errors swallowed without a word
   "S307", "S324", "S501", "S506", "S602", "S604", "S605", "S608", "S701",       # eval, weak hashes, TLS checks off, shell and SQL built from text
+  "TID251",             # the list at the end of this file
 ]
 ignore = [
   "F541",               # an f-string without a placeholder does no harm
@@ -24,3 +25,6 @@ ignore = [
 [lint.per-file-ignores]
 "ipo_setu/knowledge/store.py" = ["S608"]      # only question marks and column names from this file go into the text; every value is bound
 "tests/*" = ["S110"]
+
+[lint.flake8-tidy-imports.banned-api]
+"PIL.ImageMath".msg = "CVE-2026-137940: it crashes on a crafted picture, and there is no fixed version yet"

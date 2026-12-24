@@ -13,10 +13,10 @@ better than the rule does, and a proposal would be quoted as the law.
 """
 from __future__ import annotations
 
-import functools
 import hashlib
 import json
 import logging
+import os
 import re
 import sqlite3
 import threading
@@ -297,29 +297,55 @@ def _embed_text(row: dict) -> str:
     return f"{tail}\n{row['text']}" if tail else row["text"]
 
 
-@functools.lru_cache(maxsize=1)
+_building, _adding = threading.Lock(), threading.Lock()
+_held: tuple[tuple, Law] | None = None
+
+
+def _adopted_files(folder: Path) -> tuple:
+    """Which adopted texts there are, and when each last changed."""
+    try:
+        with os.scandir(folder) as files:
+            return (str(folder), *sorted((f.name, f.stat().st_mtime_ns) for f in files
+                                         if f.name.endswith((".json", ".npz")) and f.name != "watch.json" and not f.name.startswith("new-")))
+    except OSError:
+        return (str(folder),)
+
+
 def library() -> Law:
+    """The law in use. Loaded once, and again as soon as a person has adopted a newer text.
+
+    What is held is compared with the files on every call. A copy somebody has to remember to throw away can
+    come back: a request that began loading the old text just before the change would store it just after."""
+    global _held
     from ..policy import watch
-    return Law(adopted=watch.folder())
+    folder = watch.folder()
+    now = _adopted_files(folder)
+    held = _held
+    if held is None or held[0] != now:
+        with _building:                         # one loads it, the others wait for that copy
+            now, held = _adopted_files(folder), _held
+            if held is None or held[0] != now:
+                held = _held = (now, Law(adopted=folder))
+    return held[1]
 
 
 def add_vectors() -> None:
-    """Give the passages of an adopted text their meaning vectors, then start using them."""
-    law = library()
-    model = embedder.get(wait=True) if law.adopted and getattr(law, "without_vector", []) else None
-    if model is None:
-        return
-    texts = law._texts()
-    todo = [texts[i] for i in law.without_vector]
-    path = law.adopted / "vectors.npz"
-    keys, vectors = [_key(t) for t in todo], embedder.pack(model.passages(todo))
-    if path.exists():
-        z = np.load(path, allow_pickle=False)
-        keys, vectors = z["keys"].tolist() + keys, np.vstack([z["vectors"], vectors])
-    with open(path.with_suffix(".tmp"), "wb") as f:
-        np.savez_compressed(f, keys=np.array(keys), vectors=vectors)
-    path.with_suffix(".tmp").replace(path)
-    library.cache_clear()
+    """Give the passages of an adopted text their meaning vectors. They are used from the next question on."""
+    with _adding:
+        law = library()
+        model = embedder.get(wait=True) if law.adopted and getattr(law, "without_vector", []) else None
+        if model is None:
+            return
+        texts = law._texts()
+        todo = [texts[i] for i in law.without_vector]
+        path = law.adopted / "vectors.npz"
+        keys, vectors = [_key(t) for t in todo], embedder.pack(model.passages(todo))
+        if path.exists():
+            z = np.load(path, allow_pickle=False)
+            keys, vectors = z["keys"].tolist() + keys, np.vstack([z["vectors"], vectors])
+        with open(path.with_suffix(".tmp"), "wb") as f:
+            np.savez_compressed(f, keys=np.array(keys), vectors=vectors)
+        path.with_suffix(".tmp").replace(path)
 
 
 def build_vectors(folder: Path = FOLDER) -> None:

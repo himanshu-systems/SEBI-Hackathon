@@ -103,11 +103,10 @@ def client(tmp_path, monkeypatch):
 
     import api
     from ipo_setu import cache
-    from ipo_setu.knowledge import law
     from ipo_setu.routes import common, review
 
     def fresh():
-        for f in (common.library, common.worker, review.reviews, law.library):
+        for f in (common.library, common.worker, review.reviews):
             f.cache_clear()
         common._calls.clear()
         cache.clear()

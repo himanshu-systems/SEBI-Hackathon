@@ -143,7 +143,7 @@ jobs:
         with:
           node-version: "22"
       - name: Python libraries
-        run: pipx run pip-audit -r constraints.txt --no-deps --disable-pip
+        run: python scripts/audit.py
       - name: Website libraries
         working-directory: ipo-setu/frontend
         run: npm audit --omit=dev --audit-level=high
