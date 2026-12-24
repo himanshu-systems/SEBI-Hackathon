@@ -36,6 +36,11 @@ class Grid:
     rows: int
     cols: int
     cells: list[GridCell] = field(default_factory=list)
+    ys: list[float] = field(default_factory=list)       # where its lines are
+    xs: list[float] = field(default_factory=list)
+
+    def box(self, c: GridCell) -> tuple[float, float, float, float]:
+        return self.xs[c.col], self.ys[c.row], self.xs[c.col_end], self.ys[c.row_end]
 
     def lines(self) -> list[list[GridCell]]:
         """The cells that begin on each row, left to right."""
@@ -173,7 +178,7 @@ def _fill(hs, vs, ys, xs, chars, line) -> Grid | None:
     filled = sum(bool(c.text) for c in out)
     if filled < 4 or max(len(c.text) for c in out) > 0.8 * sum(len(c.text) for c in out):
         return None         # a box drawn round ordinary text
-    return Grid(ys[0], ys[-1], rows, cols, out)
+    return Grid(ys[0], ys[-1], rows, cols, out, ys, xs)
 
 
 def _baselines(chars: list) -> list[list]:

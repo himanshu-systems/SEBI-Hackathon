@@ -5,10 +5,15 @@ damaged page can make such a library crash, or never come back, and inside the s
 other company's work too. So the server hands each file to a second process and watches it. When that
 process dies or falls silent, the page it was reading is left out, with a note saying so, and the rest is read.
 
+Small jobs, the picture of a page or a file sent along with a request, get a process each: ``draw`` and ``pages``.
+
     python -m ipo_setu.knowledge.apart <library folder>        started by ``Reader``, not by hand
+    python -m ipo_setu.knowledge.apart --draw|--pages <file>   one job, its result in that file
 """
 from __future__ import annotations
 
+import dataclasses
+import io
 import json
 import logging
 import os
@@ -16,14 +21,20 @@ import queue
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
+
+from .. import machine
+from .readers import Block, Page, UnreadableFile, open_document
 
 log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[2]
 SILENT_S = float(os.environ.get("PAGE_TIMEOUT_S") or 300)       # no page finished for this long: it never will
+MEMORY_MB = int(os.environ.get("PAGE_MEMORY_MB") or min(400 + 250 * machine.helpers(200), max(450, (machine.memory_mb() or 4000) - 200)))
+_THREADS = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}      # each thread sets memory aside
 _MARK = "::"                                                    # C libraries print to the same stream
 LEFT_OUT = "this page {how}, so it was left out. Upload it separately as a picture, or type in what it says"
 NOT_READ = "This file {how}, so it could not be read. Save or print it as a new PDF, or photograph its pages, and upload that."
@@ -95,7 +106,7 @@ class Reader:
 
     def _open(self) -> None:
         self._process = p = subprocess.Popen(
-            [sys.executable, "-m", __name__, str(self._where)], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            [sys.executable, "-m", __name__, str(self._where)], cwd=ROOT, env={**os.environ, **_THREADS}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, encoding="utf-8", errors="replace")
         self._said = said = queue.Queue()
 
@@ -118,12 +129,109 @@ class Reader:
                 pass                        # a last line nobody will read
 
 
+def _limited() -> None:
+    """A small file can ask for memory without end. The system would then stop whatever it likes, the server included."""
+    try:
+        import resource
+        resource.setrlimit(resource.RLIMIT_DATA, (MEMORY_MB << 20, MEMORY_MB << 20))
+    except (ImportError, ValueError, OSError):          # Windows, or a limit set from outside
+        log.info("the memory of the reader is not limited on this system")
+
+
+# ------------------------------------------------------------------ one small job
+
+_together = threading.BoundedSemaphore(machine.helpers(150))
+
+
+class Lost(RuntimeError):
+    """The process that had the file crashed or never came back."""
+
+
+def was_left_out(page: Page) -> bool:
+    """Reading this page took a process down, so nothing should open it again."""
+    return page.method == "unread" and (page.problem or "").endswith(LEFT_OUT.partition("{how}")[2])
+
+
+def _once(what: str, job: dict, seconds: float) -> tuple[dict, bytes]:
+    with _together, tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "out"
+        try:
+            run = subprocess.run([sys.executable, "-m", __name__, f"--{what}", str(out)], cwd=ROOT, env={**os.environ, **_THREADS}, input=json.dumps(job), text=True,
+                                 encoding="utf-8", stdout=subprocess.DEVNULL, timeout=seconds, check=False)
+        except subprocess.TimeoutExpired:
+            raise Lost("silent") from None
+        if run.returncode or not out.exists():
+            log.warning("%s ended with code %s", what, run.returncode)
+            raise Lost("died")
+        about, _, rest = out.read_bytes().partition(b"\n")
+        return json.loads(about), rest
+
+
+def draw(path: Path, kind: str, number: int, quote: str = "", scale: float = 1.6) -> tuple[bytes, bool]:
+    """A page as a WebP picture with the quoted words marked, and whether they were found. Raises Lost."""
+    about, picture = _once("draw", {"path": str(path), "kind": kind, "number": number, "quote": quote, "scale": scale}, 30)
+    return picture, about["marked"]
+
+
+def pages(path: Path, name: str) -> list[Page]:
+    """Every page of a small file. Raises UnreadableFile with a message for the person who sent it."""
+    try:
+        about, rest = _once("pages", {"path": str(path), "name": name}, min(SILENT_S, 240))
+    except Lost as e:
+        raise UnreadableFile(NOT_READ.format(how=_HOW[str(e)])) from None
+    if about["problem"]:
+        raise UnreadableFile(about["problem"])
+    return [Page(**{**p, "blocks": [Block(**b) for b in p["blocks"]]}) for p in json.loads(rest)]
+
+
+def _drawn(job: dict) -> tuple[dict, bytes]:
+    from PIL import Image, ImageChops, ImageDraw, ImageOps
+
+    from .pdftext import PdfFile
+    scale, boxes = job["scale"], []
+    if job["kind"] == "image":
+        with Image.open(job["path"]) as im:
+            im.seek(job["number"] - 1)
+            im = ImageOps.exif_transpose(im).convert("RGB")
+        im.thumbnail((int(900 * scale), int(1300 * scale)))
+    else:
+        with PdfFile(job["path"]) as f:
+            im = f.render(job["number"], scale)
+            boxes = f.locate(job["number"], job["quote"]) if job["quote"].strip() else []
+    if boxes:
+        paint = Image.new("RGB", im.size, "white")
+        pen = ImageDraw.Draw(paint)
+        for box in boxes:
+            pen.rectangle([v * (im.width, im.height)[i % 2] for i, v in enumerate(box)], fill=(255, 224, 102))
+        im = ImageChops.multiply(im, paint)
+    out = io.BytesIO()
+    im.save(out, "WEBP", quality=82, method=3)
+    return {"marked": bool(boxes)}, out.getvalue()
+
+
+def _paged(job: dict) -> tuple[dict, bytes]:
+    try:
+        with open_document(job["path"], job["name"]) as r:
+            found = [dataclasses.asdict(p) for p in r.pages()]
+    except UnreadableFile as e:
+        return {"problem": str(e)}, b""
+    return {"problem": ""}, json.dumps(found).encode()
+
+
+def one(what: str, where: str) -> int:
+    _limited()
+    about, rest = {"--draw": _drawn, "--pages": _paged}[what](json.load(sys.stdin))
+    Path(where).write_bytes(json.dumps(about).encode() + b"\n" + rest)
+    return 0
+
+
 # ------------------------------------------------------------------ the second process
 
 def main(where: str) -> int:
     from .jobs import read
     from .store import Store
 
+    _limited()
     signal.signal(signal.SIGINT, signal.SIG_IGN)        # Ctrl+C reaches both; the server decides
     if hasattr(os, "nice"):
         os.nice(5)                                      # people waiting for an answer come first
@@ -147,4 +255,4 @@ def main(where: str) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1]))
+    raise SystemExit(one(*sys.argv[1:]) if sys.argv[1].startswith("--") else main(sys.argv[1]))

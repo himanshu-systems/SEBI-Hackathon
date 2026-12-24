@@ -19,7 +19,7 @@ import functools
 import re
 from decimal import Decimal
 
-from ..figures import Figure, figures, supported
+from ..figures import ONE, Figure, figures, supported
 from . import query as Q
 from .textnorm import ascii_digits
 
@@ -78,7 +78,9 @@ def _units() -> re.Pattern:
 
 # ------------------------------------------------------------------ periods
 
-_ONE = re.compile(r"(?<![\w-])(?:one|एक|એક)(?=[\s-]+)")
+# "one year", and "for a year", but not "twice a year"
+_ONE = re.compile(rf"(?<![\w\u0900-\u0DFF-])(?:{ONE}|(?<=\bfor )a|(?<=\bof )a|(?<=\bis )a|(?<=\blasts )a|(?<=\bwithin )a|(?<=\bafter )a|(?<=\bthan )a|"
+                  r"(?<=\bleast )a|(?<=\bmost )a|(?<=\bonly )a|(?<=\bexceeding )a)(?=[\s-]+)")
 _WORKING = re.compile(r"working|business|trading|कार्य|कामकाज|વર્કિંગ|કાર્ય|કામકાજ|वर्किंग")
 
 
@@ -99,6 +101,8 @@ def _period(said: str, words: str) -> str:
         same = [h for h in have if h[0] == value]
         if any(u == unit and (w or not working) for _, u, w, _ in same):
             continue
+        if value == 1 and not same:                 # any other number would have been missed among the figures
+            same = [h for h in have if h[1] == unit]
         if same:
             return f"it says {shown}, and its quotation says {same[0][3]}"
         if not re.search(_names()[unit] + (r"|\bannual|\bhalf[\s-]yearly" if unit in ("year", "month") else ""), words):

@@ -40,7 +40,7 @@ def _unclear(facts: list[Fact], pages: dict[int, dict[str, list[str]]]) -> None:
     """Marks what was read from a figure that two readings of the scan did not agree on."""
     for f in facts:
         for figure, others in pages.get(f.page, {}).items():
-            if figure in (f.quote if isinstance(f.value, dict) else f.shown):
+            if tables.holds(f.quote if isinstance(f.value, dict) else f.shown, figure):
                 f.unsure = True
                 f.problem = f"The scan is unclear here: {figure}" + (f" was also read as {' and '.join(others)}." if others else ".") + " Compare it with the page."
 

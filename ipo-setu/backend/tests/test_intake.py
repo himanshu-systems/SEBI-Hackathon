@@ -359,11 +359,13 @@ def test_the_short_way_in_reads_or_says_why_not(client, body, code):
 
 
 def test_no_extractor_ever_invents_a_value(client):
-    for kind in client.get("/api/extract/kinds").json() if isinstance(client.get("/api/extract/kinds").json(), dict) else ["financials", "identity", "capital", "people", "objects", "legal"]:
+    kinds = [k["kind"] for k in client.get("/api/extract/kinds").json()["kinds"]]
+    assert len(kinds) == 6
+    for kind in kinds:
         r = client.post(f"/api/extract/{kind}", json={"text": "The weather in Gurugram was pleasant and the committee adjourned for tea."})
-        if r.status_code == 200:
-            got = r.json()
-            assert got["facts"] == [] and "MOCK" not in r.text, (kind, got)
+        got = r.json()
+        assert r.status_code == 200 and got["facts"] == [] and "MOCK" not in r.text, (kind, got)
+        assert set(got) == {"kind", "group", "checks", "facts", "provenance", "ai"}, "it filled something in"
     assert client.post("/api/extract/nothing", json={"text": "x"}).status_code == 404
 
 

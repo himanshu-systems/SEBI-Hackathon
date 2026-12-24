@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from ..intake import reading, written
+from ..knowledge import apart
 from ..knowledge.readers import Page, UnreadableFile, open_document
 from .llm import LLM
 
@@ -47,11 +48,15 @@ def pages_of(payload: dict) -> list[Page]:
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "upload"
         path.write_bytes(data)
-        with open_document(path, name) as r:
-            pages = list(r.pages())
+        pages = apart.pages(path, name) if coded else _text(path, name)
     if not any(p.text.strip() for p in pages):
         raise UnreadableFile("No text could be read from this file. If it is a scan, check that the pages are sharp and upright.")
     return pages
+
+
+def _text(path: Path, name: str) -> list[Page]:
+    with open_document(path, name) as r:
+        return list(r.pages())
 
 
 def run(kind: str, pages: list[Page], llm: LLM | None = None) -> dict:

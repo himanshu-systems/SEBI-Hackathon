@@ -116,11 +116,16 @@ def printed(cell: str | None) -> Decimal | None:
     return amount(re.sub(r"^\s*up\s?to\s*", "", cell, flags=re.I) if cell else None)
 
 
+def holds(text: str, figure: str) -> bool:
+    """Whether this very figure is in the text: 31 is not in 311.46."""
+    return bool(re.search(rf"(?<![\d.,]){re.escape(figure)}(?![.,]?\d)", text))
+
+
 def doubt(t: Table, j: int, cell: str) -> str:
     """Why a figure of a scan cannot be relied on, or ""."""
     if not t.scan:
         return ""
-    if any(u in cell for u in t.unsure):
+    if any(holds(cell, u) for u in t.unsure):
         return "The scan is unclear here. Compare the figure with the page."
     column = [c for r in t.rows if (c := r.cells[j]) and re.search(r"\d\d", c)]
     if len(column) >= 4 and not re.search(r"\.\d", cell) and re.search(r"\d\d", cell) and sum(bool(re.search(r"\.\d\d\D*$", c)) for c in column) >= 0.7 * len(column):

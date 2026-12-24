@@ -1,6 +1,9 @@
-"""Shared fixtures. Everything here runs with no API key and no network."""
+"""Shared fixtures, and a guard against tests that prove nothing. Everything here runs with no API key and no network."""
+import builtins
+import inspect
 import os
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -9,6 +12,36 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 for key in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "LLM_PROVIDER"):
     os.environ.pop(key, None)
+
+# ------------------------------------------------------------------ a test must have checked something
+
+_checked: set[str] = set()
+
+
+def _all(things) -> bool:
+    things = list(things)
+    assert things, "all() of nothing is true, so this proves nothing"
+    return builtins.all(things)
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        item.module.all = _all
+
+
+def pytest_assertion_pass(item):
+    _checked.add(item.nodeid)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if report.skipped and os.environ.get("NO_SKIPS"):          # on GitHub everything needed is there, so a skip is a hole
+        report.outcome, report.longrepr = "failed", f"skipped, and here nothing may be: {report.longrepr}"
+    elif report.passed and call.when == "call" and item.nodeid not in _checked and "pytest.raises(" not in inspect.getsource(item.function):
+        report.outcome, report.longrepr = "failed", "this test passed without checking anything"
+    return report
+
 
 DEMO = BACKEND.parents[1] / "demo files"
 SOURCES = BACKEND.parents[1] / "norspin-drhp-test" / "uploads"
@@ -92,6 +125,22 @@ def make_pdf(*pages: list[str]) -> bytes:
     table = len(out)
     out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1) + b"".join(b"%010d 00000 n \n" % a for a in at)
     return out + b"trailer << /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, table)
+
+
+@pytest.fixture
+def broken(tmp_path, monkeypatch):
+    """Makes the second process misbehave the way a C library does, without touching the code that ships."""
+    def plant(code: str):
+        (tmp_path / "plant").mkdir(exist_ok=True)
+        (tmp_path / "plant" / "sitecustomize.py").write_text(
+            "import os, signal, sys, time\n"
+            "if 'ipo_setu.knowledge.apart' in sys.orig_argv:\n"
+            f"    sys.path.insert(0, {str(BACKEND)!r})\n"
+            "    from ipo_setu.knowledge import readers\n"
+            "    real = readers.PdfReader.page\n"
+            "    crash = lambda: os.kill(os.getpid(), signal.SIGKILL)\n" + textwrap.indent(textwrap.dedent(code), "    "))
+        monkeypatch.setenv("PYTHONPATH", str(tmp_path / "plant"))
+    return plant
 
 
 @pytest.fixture

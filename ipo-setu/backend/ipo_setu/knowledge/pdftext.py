@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import math
 import re
 import threading
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
+from itertools import groupby
 from pathlib import Path
 from typing import Iterator
 
@@ -63,7 +66,7 @@ class TextLine:
 @dataclass
 class PdfPage:
     number: int
-    width: float
+    width: float            # as it is read: a sideways table counts as turned upright
     height: float
     lines: list[TextLine]
     fonts: set[str]
@@ -110,38 +113,43 @@ class PdfFile:
         with LOCK:
             pg = self._doc[number - 1]
             try:
-                w, h = pg.get_size()
-                chars, fonts = _chars(pg, h)
-                images = _image_count(pg, w, h)
-                rules = _rules(pg, h) if tables and chars else None
+                chars, others, fonts, turn = _chars(pg)
+                images = _image_count(pg, *pg.get_size())
+                rules = _rules(pg, turn) if tables and chars else None
             finally:
                 pg.close()
         grids: list[grid.Grid] = []
         if rules and all(rules):
             grids, used = grid.find([c for c in chars if not c.c.isspace()], *rules, _line)
             chars = [c for c in chars if id(c) not in used]
-        return PdfPage(number, w, h, _lines(chars, superscripts), fonts, images, grids)
+        lines = _lines(chars, superscripts)
+        for ln in (ln for part in others for ln in _lines(part, False)):        # a watermark, a stamp, a note up the margin
+            ln.y = max([turn.height, *(o.y for o in lines[-1:])]) + 14
+            lines.append(ln)
+        return PdfPage(number, turn.width, turn.height, lines, fonts, images, grids)
 
     def pages(self, start: int = 1) -> Iterator[PdfPage]:
         for n in range(start, self.count + 1):
             yield self.page(n)
 
-    def render(self, number: int, scale: float = 2.0, grey: bool = False):
-        """The page as a PIL image, for OCR and for showing a citation in place."""
+    def render(self, number: int, scale: float = 2.0, grey: bool = False, most: int = 40_000_000):
+        """The page as a PIL image of at most so many dots, for OCR and for showing a citation in place."""
         with LOCK:
             pg = self._doc[number - 1]
             try:
+                w, h = pg.get_size()
+                scale = min(scale, math.sqrt(most / max(w * h, 1)), 16_000 / max(w, h, 1))
                 return pg.render(scale=scale, grayscale=grey).to_pil().convert("L" if grey else "RGB")
             finally:
                 pg.close()
 
     def locate(self, number: int, quote: str) -> list[tuple[float, float, float, float]]:
-        """Boxes (left, top, right, bottom in points) covering a quotation, for highlighting."""
+        """Boxes (left, top, right, bottom) covering a quotation, as shares of the page as it is shown."""
         with LOCK:
             pg = self._doc[number - 1]
             try:
-                _, h = pg.get_size()
-                chars, _ = _chars(pg, h)
+                chars, others, _, turn = _chars(pg)
+                shown = Turn.of(pg, raw.FPDFPage_GetRotation(pg) * 90)
             finally:
                 pg.close()
         have, owner = [], []
@@ -161,7 +169,7 @@ class PdfFile:
         rows: dict[int, list[Char]] = {}
         for c in (chars[owner[k]] for k in found):
             rows.setdefault(round(c.y / 3), []).append(c)
-        return [box for r in rows.values() for box in _boxes(r)]
+        return [turn.onto(shown, box) for r in rows.values() for box in _boxes(r)]
 
 
 def _solid(text: str) -> list[str]:
@@ -180,7 +188,50 @@ def _boxes(line: list[Char]) -> list[tuple[float, float, float, float]]:
             for r in runs]
 
 
-def _chars(page, height: float) -> tuple[list[Char], set[str]]:
+@dataclass
+class Turn:
+    """From a page's own coordinates, where up is more, to the page as it is read: turned clockwise by so many
+    degrees, measured from its top left corner, where down is more."""
+    a: float
+    b: float
+    c: float
+    d: float
+    e: float
+    f: float
+    width: float
+    height: float
+
+    @classmethod
+    def of(cls, page, degrees: float) -> "Turn":
+        box = raw.FS_RECTF()
+        if raw.FPDF_GetPageBoundingBox(page, box):
+            l, b, r, t = box.left, box.bottom, box.right, box.top
+        else:
+            (r, t), l, b = page.get_size(), 0.0, 0.0
+        cos, sin = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+        us = [x * cos + y * sin for x in (l, r) for y in (b, t)]
+        vs = [x * sin - y * cos for x in (l, r) for y in (b, t)]
+        return cls(cos, sin, sin, -cos, -min(us), -min(vs), max(us) - min(us), max(vs) - min(vs))
+
+    def __call__(self, x: float, y: float) -> tuple[float, float]:
+        return self.a * x + self.c * y + self.e, self.b * x + self.d * y + self.f
+
+    def onto(self, other: "Turn", box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+        """A box on this page, on the same page turned another way, as shares of its width and height."""
+        det = self.a * self.d - self.b * self.c
+        at = []
+        for u in (box[0] - self.e, box[2] - self.e):
+            for v in (box[1] - self.f, box[3] - self.f):
+                at.append(other((self.d * u - self.c * v) / det, (self.a * v - self.b * u) / det))
+        return (min(x for x, _ in at) / other.width, min(y for _, y in at) / other.height,
+                max(x for x, _ in at) / other.width, max(y for _, y in at) / other.height)
+
+
+def _chars(page) -> tuple[list[Char], list[list[Char]], set[str], Turn]:
+    """The characters of a page as it is read, those written at another angle apart from them, its fonts, and how it was turned.
+
+    A wide table is often printed sideways on an upright page, or the page itself is turned. Read in the page's own
+    coordinates its words fall apart into letters, and upside down 471.10 becomes 01.174."""
     tp = page.get_textpage()
     try:
         n = tp.count_chars()
@@ -189,11 +240,12 @@ def _chars(page, height: float) -> tuple[list[Char], set[str]]:
         box = raw.FS_RECTF()
         ox, oy = ctypes.c_double(), ctypes.c_double()
         buf, flags = ctypes.create_string_buffer(128), ctypes.c_int()
-        out: list[Char] = []
+        found: list[tuple] = []
+        angles: Counter = Counter()
         fonts: set[str] = set()
         last_font = None
         pending = 0
-        spaced = False
+        spaced = turned = False
         for i in range(n):
             u = raw.FPDFText_GetUnicode(tp, i)
             if u in (0x20, 0xA0, 0x09, 0x0D, 0x0A):
@@ -210,22 +262,66 @@ def _chars(page, height: float) -> tuple[list[Char], set[str]]:
             raw.FPDFText_GetLooseCharBox(tp, i, box)
             raw.FPDFText_GetCharOrigin(tp, i, ox, oy)
             weight = raw.FPDFText_GetFontWeight(tp, i)
+            angle = 0.0
+            l, b, r, t = box.left, box.bottom, box.right, box.top
+            if turned or i % 40 == 0 or abs(ox.value - l) > 0.06 * size:            # upright text begins where its box does
+                angle = -math.degrees(raw.FPDFText_GetCharAngle(tp, i)) % 360
+                angle = 0.0 if angle < 0.1 or angle > 359.9 else angle
+                turned = turned or angle != 0
             if i % 40 == 0:
                 raw.FPDFText_GetFontInfo(tp, i, buf, 128, flags)
                 if buf.value and buf.value != last_font:
                     last_font = buf.value
                     fonts.add(buf.value.decode("utf-8", "replace"))
-            if size <= 1.01:                     # generated spaces and scaled text report size 1
-                size = abs(box.top - box.bottom) / 1.15 or (out[-1].size if out else 10.0)
-            x0, x1 = (box.left, box.right) if box.right > box.left else (ox.value, ox.value + 0.4 * size)
-            out.append(Char(chr(u), x0, x1, height - oy.value, size, weight >= 600, spaced))
+            found.append((chr(u), ox.value, oy.value, l, b, r, t, size, weight >= 600, spaced, angle))
+            if turned:
+                angles[round(angle)] += 1
             spaced = False
-        return out, fonts
     finally:
         tp.close()
+    if not turned:
+        turn = Turn.of(page, 0.0 if found else raw.FPDFPage_GetRotation(page) * 90)
+        return _placed(found, turn, 0.0), [], fonts, turn
+    angles[0] += len(found) - sum(angles.values())
+    main = max(angles, key=angles.get)
+
+    def away(c: tuple, way: float) -> float:
+        return (c[-1] - way + 180) % 360 - 180
+    near: list[tuple] = []
+    left: list[tuple] = []
+    for other, run in groupby(found, lambda c: abs(away(c, main)) > 3):             # a scan's text layer follows its tilt
+        run = list(run)
+        (left if other and len(run) > 2 else near).extend(run)                      # a slanted hyphen is still part of its word
+    exact = main + sorted(away(c, main) for c in near)[len(near) // 2]
+    turn, others = Turn.of(page, exact), []
+    while left:
+        way = left[0][-1]
+        others.append(_placed([c for c in left if abs(away(c, way)) <= 3], Turn.of(page, way), way))
+        left = [c for c in left if abs(away(c, way)) > 3]
+    return _placed(near, turn, exact), others, fonts, turn
 
 
-def _rules(page, height: float) -> tuple[list[grid.Rule], list[grid.Rule]]:
+def _placed(found: list[tuple], turn: Turn, degrees: float) -> list[Char]:
+    cos, sin = abs(math.cos(math.radians(degrees))), abs(math.sin(math.radians(degrees)))
+    square = cos * cos - sin * sin
+    ax, bx, ay, by, e, f = turn.a, turn.b, turn.c, turn.d, turn.e, turn.f
+    out: list[Char] = []
+    for c, x, y, l, b, r, t, size, bold, spaced, _ in found:
+        w, h = r - l, abs(t - b)
+        if degrees:                              # the box is drawn round the turned letter: back to its own width and height
+            w, h = ((w * cos - h * sin) / square, (h * cos - w * sin) / square) if abs(square) > 0.2 else (0.55 * size, 1.15 * size)
+            at = ax * (l + r) / 2 + ay * (b + t) / 2 + e - w / 2
+        else:
+            at = l + e
+        if size <= 1.01 or h and not 0.4 < 1.15 * size / h < 2.5:        # the size is in the page's scale, or left out
+            size = h / 1.15 or (out[-1].size if out else 10.0)
+        if w <= 0:
+            w, at = 0.4 * size, ax * x + ay * y + e
+        out.append(Char(c, at, at + w, bx * x + by * y + f, size, bold, spaced))
+    return out
+
+
+def _rules(page, turn: Turn) -> tuple[list[grid.Rule], list[grid.Rule]]:
     """The straight lines drawn on a page: (across, down). A border is either a very thin filled box
     (Word), a stroked line, or the edge of a stroked box."""
     across: list[grid.Rule] = []
@@ -235,11 +331,12 @@ def _rules(page, height: float) -> tuple[list[grid.Rule], list[grid.Rule]]:
     stroke, fill = ctypes.c_int(), ctypes.c_int()
 
     def add(x0: float, y0: float, x1: float, y1: float) -> None:
+        (x0, y0), (x1, y1) = turn(x0, y0), turn(x1, y1)
         x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
         if y1 - y0 <= 2.2 < x1 - x0 - 1:
-            across.append((height - (y0 + y1) / 2, x0, x1))
+            across.append(((y0 + y1) / 2, x0, x1))
         elif x1 - x0 <= 2.2 < y1 - y0 - 1:
-            down.append(((x0 + x1) / 2, height - y1, height - y0))
+            down.append(((x0 + x1) / 2, y0, y1))
 
     def walk(count: int, get, outer: tuple[float, ...], depth: int) -> None:
         a, c_, d, e = outer[0], outer[1], outer[2], outer[3]        # scale and shift; tables are never skewed

@@ -1,7 +1,6 @@
 """Uploads of any size, their pages, and questions about them."""
 from __future__ import annotations
 
-import io
 import re
 import secrets
 import shutil
@@ -15,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 from .. import cache
 from ..intake import draft, kept
 from ..intake.reading import KINDS, report
-from ..knowledge import embedder, ocr
+from ..knowledge import apart, embedder, ocr
 from ..knowledge.answer import LONGEST, answer
 from ..knowledge.store import NotFound
 from .common import (KEEP_DAYS, MAX_UPLOAD, MAX_WORKSPACE, MB, AiLimit, MaybeWorkspace, Workspace, attachment, incoming, issuer,
@@ -195,37 +194,18 @@ def page(doc: str, number: int, wid: str = Workspace):
 def page_image(doc: str, number: int, quote: str = Query("", max_length=1500), scale: float = Query(1.6, ge=0.4, le=3),
                wid: str = Workspace):
     """A picture of the page with the quoted words marked, so a source can be checked against the original."""
-    about = _found(library().document, wid, doc)
-    if not 1 <= number <= (about["pages"] or 0):
-        raise HTTPException(404, detail="There is no such page.")
-    picture, marked = _picture(library().path(doc), about["kind"], number, quote, scale)
-    out = io.BytesIO()
-    picture.save(out, "WEBP", quality=82, method=3)
-    return Response(out.getvalue(), media_type="image/webp",
-                    headers={"Cache-Control": "private, max-age=86400", "X-Marked": str(int(marked)), "Access-Control-Expose-Headers": "X-Marked"})
-
-
-def _picture(path: Path, kind: str, number: int, quote: str, scale: float):
-    from PIL import Image, ImageChops, ImageDraw, ImageOps
-    if kind == "image":
-        with Image.open(path) as im:
-            im.seek(number - 1)
-            im = ImageOps.exif_transpose(im).convert("RGB")
-        im.thumbnail((int(900 * scale), int(1300 * scale)))
-        return im, False
-    if kind != "pdf":
+    kind = _found(library().document, wid, doc)["kind"]
+    page = _found(library().page, wid, doc, number)
+    if kind not in ("pdf", "image"):
         raise HTTPException(404, detail="Only PDFs and images have a picture of the page. The text is available.")
-    from ..knowledge.pdftext import PdfFile
-    with PdfFile(path) as f:
-        im = f.render(number, scale)
-        boxes = f.locate(number, quote) if quote.strip() else []
-    if boxes:
-        paint = Image.new("RGB", im.size, "white")
-        draw = ImageDraw.Draw(paint)
-        for box in boxes:
-            draw.rectangle([v * scale for v in box], fill=(255, 224, 102))
-        im = ImageChops.multiply(im, paint)
-    return im, bool(boxes)
+    try:
+        if apart.was_left_out(page):
+            raise apart.Lost
+        picture, marked = apart.draw(library().path(doc), kind, number, quote, scale)
+    except apart.Lost:
+        raise HTTPException(422, detail="There is no picture of this page: drawing it fails. Open the file itself to see it.") from None
+    return Response(picture, media_type="image/webp",
+                    headers={"Cache-Control": "private, max-age=86400", "X-Marked": str(int(marked)), "Access-Control-Expose-Headers": "X-Marked"})
 
 
 # ------------------------------------------------------------------ facts: what a file says, and what the draft says
@@ -237,7 +217,7 @@ _Kind = Literal["financials", "identity", "capital", "people", "objects", "legal
 def facts(doc: str, wid: str = Workspace):
     """Figures, names, dates, cases and licences read from one file, each with its page and the printed words."""
     got = _found(kept.facts, library(), wid, doc)
-    return {"document": doc, "kinds": {k: report(k, got) for k in KINDS}}
+    return {"document": doc, "problem": got.get("problem", ""), "kinds": {k: report(k, got) for k in KINDS}}
 
 
 @router.post("/documents/{doc}/facts/ai", dependencies=[AiLimit])

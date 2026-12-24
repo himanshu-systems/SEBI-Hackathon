@@ -121,6 +121,24 @@ def test_the_same_in_every_language(lang):
         assert "not required" in why_not(f"{word} {no}", lock, lock), word
 
 
+ONE_YEAR = ["The lock-in is one year.", "The lock-in is a year.", "The lock-in is 1 year.", "लॉक-इन एक वर्ष का है।", "लॉक-इन 1 वर्ष का है।", "લોક-ઇન એક વર્ષ છે.", "লক-ইন এক বছর।",
+            "லாக்-இன் காலம் ஒரு ஆண்டு.", "లాక్-ఇన్ ఒక సంవత్సరం.", "ಲಾಕ್-ಇನ್ ಒಂದು ವರ್ಷ.", "ലോക്ക്-ഇൻ ഒരു വർഷം.", "ਲਾਕ-ਇਨ ਇੱਕ ਸਾਲ ਹੈ।", "ଲକ୍-ଇନ୍ ଏକ ବର୍ଷ।", "lock-in ek saal ka hai"]
+
+
+@pytest.mark.parametrize("sentence", ONE_YEAR)
+def test_one_year_is_a_length_of_time_although_one_is_mostly_no_figure(sentence):
+    one, three = (f"shall be locked-in for a period of {n} from the date of allotment" for n in ("one year", "three years"))
+    assert why_not(sentence, one, one) == ""
+    assert why_not(sentence, three, three)
+
+
+def test_one_as_an_ordinary_word():
+    three, twice = "one of the lead managers shall hold it for three years", "shall submit its results on a half yearly basis within forty five days"
+    assert why_not("One of the lead managers must hold it for three years.", three, three) == ""
+    assert why_not("At least 1 lead manager must hold it.", three, three) == ""
+    assert why_not("Results are filed twice a year, within 45 days.", twice, twice) == ""
+
+
 NUMBERS = [p for p in json.loads((Path(__file__).resolve().parents[1] / "data" / "policy" / "parameters.json").read_text("utf-8"))["items"] if p["quote"]]
 
 
@@ -134,7 +152,10 @@ def test_every_registered_number_against_its_own_words(p):
         assert why_not(f"The period is {said} {unit if said != 'one' else unit[:-1]}.", quote, quote) == ""
         wrong = "years" if unit == "months" else "months"
         assert why_not(f"The period is {said} {wrong if said != 'one' else wrong[:-1]}.", quote, quote)
-    amount = {"%": f"{amount}%", "₹ crore": f"₹{amount} crore", "₹ lakh": f"₹{amount} lakh"}.get(unit, f"{amount} {unit}")
+    shape = {"%": "{}%", "₹ crore": "₹{} crore", "₹ lakh": "₹{} lakh"}.get(unit, "{} " + unit)
+    amount, another = shape.format(amount), shape.format(f"{p['value'] + 7:g}")
+    assert why_not(f"The figure given here is {amount}.", quote, quote) == ""
+    assert why_not(f"The figure given here is {another}.", quote, quote)
     words = claims._plain(quote)
     all_of_them = figures(words)
     mine = [f for f in all_of_them if f"{float(f.value):g}" == f"{p['value']:g}" or unit == "₹ crore" and float(f.amount) == p["value"] * 1e7]

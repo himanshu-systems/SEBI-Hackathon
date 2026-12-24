@@ -42,6 +42,7 @@ jobs:
           - { python: "3.13", versions: "" }
     env:
       EMBEDDINGS: "off"                                             # the search job tests with the model
+      NO_SKIPS: "1"                                                 # everything a test may need is installed here
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6

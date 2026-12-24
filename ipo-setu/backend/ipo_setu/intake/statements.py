@@ -48,7 +48,7 @@ ROWS: list[tuple[str, str, str]] = [
 ]
 _ROWS = [(f, unit, re.compile(rf"(?:{rx})", re.I)) for f, unit, rx in ROWS]
 _LEAD = re.compile(r"^(?:[-•●▪➢*]\s*|\(?(?:\d{1,2}|[a-z]|[ivx]{1,5})(?:\.\d+)?\s?[.):]+\)?\s*|[IVX]{1,5}\s+)+", re.I)
-_TAIL = re.compile(r"\s*(?:\(\s*[ivxa-c\d]+\s*[-+±/=]\s*[ivxa-c\d+\-= ]+\)|\b[IVX]{1,4}[.\-]\d{1,2}|(?<=\D)\s\d{1,2}(?:\.\d{1,2})?|[*#^@]+|\(\d{1,2}\)|\(?₹\s?(?:in )?\w*\)?|:)\s*$", re.I)
+_TAIL = re.compile(r"\s*(?:\(\s*[ivxla-c\d|!]*\s*[-+±/=]\s*[ivxla-c\d|!+\-= ]*\)|\b[IVX]{1,4}[.\-]\d{1,2}|(?<=\D)\s\d{1,2}(?:\.\d{1,2})?|[*#^@]+|\(\d{1,2}\)|\(?₹\s?(?:in )?\w*\)?|:)\s*$", re.I)
 
 STATEMENTS = {
     "balanceSheet": ("Restated Statement of Assets and Liabilities", re.compile(r"total (?:equity|liabilit|assets)|reserves|current assets|non-current", re.I)),

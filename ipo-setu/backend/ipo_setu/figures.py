@@ -41,6 +41,8 @@ _PART = {"half": Decimal("0.5"), "halves": Decimal("0.5"), "third": Decimal(1) /
 _WORD = "|".join(sorted([*_ONES, *_TENS, *_SCALE], key=len, reverse=True))
 _WORDS = re.compile(rf"\b((?:{_WORD})(?:(?:\s+and\s+|[\s-]+)(?:{_WORD}))*)(?:[\s-]+(half|halves|thirds?|fourths?|quarters?|"
                     rf"fifths?))?\b(?:\s*({_UNIT})(?![^\W\d_]))?", re.I)
+ONE = "one|एक|એક|এক|একটি|ஒரு|ஒன்று|ఒక|ఒకటి|ಒಂದು|ഒരു|ഒന്ന്|ਇੱਕ|ਇਕ|ଏକ|ଗୋଟିଏ|ek"      # left out of what follows: mostly it is no figure
+_ONE = re.compile(rf"(?<![\w\u0900-\u0DFF])(?:{ONE}|a\s+single|sole)(?![\w\u0900-\u0DFF])", re.I)
 _FRACTION = re.compile(r"\b(half|a\s+quarter|a\s+third)\s+(?:of|the)\b", re.I)
 
 
@@ -139,6 +141,8 @@ def _spoken(parts: list[str]) -> Decimal:
 
 def supported(f: Figure, source: list[Figure], source_text: str = "") -> bool:
     """Is this figure in the source? Fifteen per cent. supports 15%, and 420 lakh supports 4.2 crore."""
+    if f.value == 1 and not f.unit and _ONE.search(source_text):        # "1 year" for "one year"
+        return True
     for s in source:
         if f.unit == s.unit and f.value == s.value:
             return True

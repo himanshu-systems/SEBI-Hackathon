@@ -256,6 +256,11 @@ class Store:
         return [(r["workspace"], r["id"]) for r in self.db.execute(
             "SELECT id, workspace FROM document WHERE state NOT IN ('ready','failed') ORDER BY created")]
 
+    def finished(self, doc: str) -> str | None:
+        """The workspace of a file whose pages have all been read."""
+        row = self.db.execute("SELECT workspace FROM document WHERE id=? AND state='ready'", (doc,)).fetchone()
+        return row and row["workspace"]
+
     def without_vectors(self) -> list[str]:
         return [r["id"] for r in self.db.execute(
             "SELECT id FROM document WHERE state='ready' AND vectors < passages ORDER BY created")]

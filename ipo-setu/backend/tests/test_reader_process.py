@@ -1,9 +1,7 @@
 """Files that crash the reader, hang it or outlive a restart. The server and everybody else's files carry on."""
 import os
-import textwrap
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
@@ -14,24 +12,7 @@ from conftest import make_pdf
 from ipo_setu.knowledge import apart, jobs
 from ipo_setu.knowledge.store import Store
 
-ROOT = Path(__file__).resolve().parents[1]
 PAGES = [[f"Chapter {n}", f"The company sold {n}00 looms in Rajkot in the year {2000 + n}."] for n in range(1, 41)]
-
-
-@pytest.fixture
-def broken(tmp_path, monkeypatch):
-    """Makes the second process misbehave the way a C library does, without touching the code that ships."""
-    def plant(code: str):
-        (tmp_path / "plant").mkdir(exist_ok=True)
-        (tmp_path / "plant" / "sitecustomize.py").write_text(
-            "import os, signal, sys, time\n"
-            "if 'ipo_setu.knowledge.apart' in sys.orig_argv:\n"
-            f"    sys.path.insert(0, {str(ROOT)!r})\n"
-            "    from ipo_setu.knowledge import readers\n"
-            "    real = readers.PdfReader.page\n"
-            "    crash = lambda: os.kill(os.getpid(), signal.SIGKILL)\n" + textwrap.indent(textwrap.dedent(code), "    "))
-        monkeypatch.setenv("PYTHONPATH", str(tmp_path / "plant"))
-    return plant
 
 
 @pytest.fixture
@@ -88,6 +69,61 @@ def test_a_file_that_cannot_even_be_opened_fails_and_the_next_one_is_read(desk, 
     bad = desk.read("bad.pdf", make_pdf(["short"]))
     assert bad["state"] == "failed" and "could not be read" in bad["error"] and "new PDF" in bad["error"]
     assert desk.read("good.pdf", make_pdf(*PAGES[:9]))["state"] == "ready"
+
+
+def test_a_file_that_wants_all_the_memory_is_refused_and_the_next_one_is_read(desk, broken):
+    broken("""
+        def hog(self, n):
+            if self._pdf.count == 5:
+                self.hog = bytearray(12 << 30)
+            return real(self, n)
+        readers.PdfReader.page = hog
+        """)
+    bad = desk.read("hog.pdf", make_pdf(*PAGES[:5]))
+    assert bad["state"] == "failed" and "more memory than one file may use" in bad["error"]
+    assert desk.read("good.pdf", make_pdf(*PAGES[:9]))["state"] == "ready"
+
+
+def test_a_crash_while_reading_the_facts_leaves_the_file_searchable(desk, broken):
+    from ipo_setu.intake import kept
+    broken("""
+        from ipo_setu.intake import reading
+        reading.read = lambda pages: crash()
+        """)
+    d = desk.read("looms.pdf", make_pdf(*PAGES[:9]))
+    assert d["state"] == "ready" and not d["error"] and desk.finds("looms sold in the year 2007")
+    got = kept.facts(desk.store, desk.wid, d["id"])          # and the server does not try it itself
+    assert got["facts"] == [] and "could not be read automatically" in got["problem"]
+    assert kept.readings(desk.store, desk.wid)[0]["facts"] == []
+
+
+def test_facts_interrupted_once_are_read_the_second_time(desk, broken, tmp_path):
+    from ipo_setu.intake import kept
+    broken(f"""
+        from ipo_setu.intake import reading
+        whole, once = reading.read, {str(tmp_path / "once")!r}
+        def read(pages):
+            if not os.path.exists(once):
+                open(once, "w").close()
+                crash()
+            return whole(pages)
+        reading.read = read
+        """)
+    d = desk.read("shares.pdf", make_pdf(["STATEMENT OF PROFIT AND LOSS (Rs. in lakhs)", "The authorised share capital of the Company is Rs. 15,00,00,000 divided into",
+                                          "1,50,00,000 Equity Shares of Rs. 10 each."]))
+    got = kept.facts(desk.store, desk.wid, d["id"])
+    assert (tmp_path / "once").exists() and not got.get("problem") and any(f["kind"] == "capital" for f in got["facts"])
+
+
+def test_facts_still_being_read_are_not_read_a_second_time(library, monkeypatch):
+    from ipo_setu.intake import kept, reading
+    _, wid = library.open()
+    d = library.put(wid, "a.pdf", make_pdf(*PAGES[:2]))
+    library.store.change(wid, "facts", d["id"], lambda _: {"version": kept.VERSION, "begun": time.time(), "tries": 1, "facts": [], "statements": {}})
+    monkeypatch.setattr(reading, "read", lambda pages: pytest.fail("read twice at once"))
+    with pytest.raises(kept.NotReadYet, match="still being read"):
+        kept.facts(library.store, wid, d["id"])
+    assert kept.readings(library.store, wid) == []           # left out of a comparison, not an error
 
 
 def test_a_restart_goes_on_from_the_last_page(desk, filing):

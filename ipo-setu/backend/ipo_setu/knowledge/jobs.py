@@ -39,6 +39,7 @@ class Worker:
         self.store = store
         self._queue: queue.Queue = queue.Queue()
         self._waiting: set[str] = set()
+        self._busy = False
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -86,14 +87,17 @@ class Worker:
             idle = 0
             with self._lock:
                 self._waiting.discard(doc)
-            if self._stop.is_set():
-                continue                                # still unfinished in the library, so the next start finds it
+                self._busy = not self._stop.is_set()    # else it is still unfinished in the library, and the next start finds it
+            if not self._busy:
+                continue
             try:
                 self._do(doc)
             except Stopping:
                 pass
             except Exception:
                 log.exception("reading %s failed", doc)
+            finally:
+                self._busy = False
         if self._reader:
             self._reader.close()
 
@@ -110,7 +114,9 @@ class Worker:
         if self._stop.is_set():
             self.store.update(doc, starts=0)            # not the file's fault
             return
-        if why:
+        if why and (wid := self.store.finished(doc)):   # it was the facts that could not be read
+            _facts(self.store, wid, doc)
+        elif why:
             self.store.update(doc, state="failed", error=why, finished=time.time())
             return
         _embed(self.store, doc, self._stop)
@@ -120,7 +126,7 @@ class Worker:
         end = time.time() + seconds
         while time.time() < end:
             with self._lock:
-                idle = self._queue.empty() and not self._waiting
+                idle = self._queue.empty() and not self._waiting and not self._busy
             if idle and not self.store.unfinished() and not (embedder.get() and self.store.without_vectors()):
                 return True
             time.sleep(0.05)
@@ -139,7 +145,10 @@ def read(store: Store, doc: str, *, leave: dict[int, str] | None = None, careful
     """Pages, passages and facts. ``leave`` are pages that must not be touched again, with the reason;
     ``careful`` reads one page at a time; ``say`` is told which page is begun and done."""
     row = store.db.execute("SELECT * FROM document WHERE id=?", (doc,)).fetchone()
-    if row is None or row["state"] in ("ready", "failed"):      # deleted while it waited, or nothing to do
+    if row is None or row["state"] == "failed":     # deleted while it waited, or nothing to do
+        return
+    if row["state"] == "ready":                     # its pages are in, but perhaps not its facts
+        _facts(store, row["workspace"], doc)
         return
     try:
         _read(store, doc, row["name"], leave or {}, careful, say, stop)
@@ -153,9 +162,10 @@ def read(store: Store, doc: str, *, leave: dict[int, str] | None = None, careful
         if sys.is_finalizing() or "interpreter shutdown" in str(e):
             return                                      # a script that ended without stopping the worker
         log.exception("could not read %s", doc)
-        ours = isinstance(e, (sqlite3.OperationalError, MemoryError)) or isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT, errno.EMFILE)
+        ours = isinstance(e, sqlite3.OperationalError) or isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT, errno.EMFILE)
         store.update(doc, state="failed", finished=time.time(), error=(
-            f"The server ran short of storage or memory while reading this file ({type(e).__name__}). Nothing is wrong with the file: upload it again later." if ours else
+            "Reading this file takes more memory than one file may use. Split it into smaller files and upload those." if isinstance(e, MemoryError) else
+            f"The server ran short of storage while reading this file ({type(e).__name__}). Nothing is wrong with the file: upload it again later." if ours else
             f"This file could not be read ({type(e).__name__}). Try saving it as PDF again."))
         return
     _facts(store, row["workspace"], doc)
@@ -172,6 +182,10 @@ def _read(store: Store, doc: str, name: str, leave: dict[int, str], careful: boo
         done |= set(leave)
         saved = time.time()
         for page in _ordered(r, done, careful, say):
+            if page.number > MAX_PAGES and r.count is None:         # text and spreadsheets do not say beforehand how long they are
+                buffer.append(readers.Page(page.number, f"after {page.label}", method="unread", problem=(
+                    f"only the first {MAX_PAGES:,} parts of a file are read. Split it and upload the rest separately")))
+                break
             buffer.append(page)
             if len(buffer) >= _SAVE_EVERY or time.time() - saved > 1.5:
                 store.save_pages(doc, buffer)
@@ -179,12 +193,11 @@ def _read(store: Store, doc: str, name: str, leave: dict[int, str], careful: boo
             if stop and stop.is_set():
                 store.save_pages(doc, buffer)
                 raise Stopping
-            if page.number >= MAX_PAGES and r.count is None:
-                break
         store.save_pages(doc, buffer)
-    total = store.db.execute("SELECT count(*) FROM page WHERE doc=?", (doc,)).fetchone()[0]
-    if not total:
-        raise readers.UnreadableFile("This file has no readable content.")
+    total, said = store.db.execute("SELECT count(*), count(CASE WHEN blocks <> '[]' OR problem <> 'blank page' THEN 1 END) FROM page WHERE doc=?", (doc,)).fetchone()
+    if not said:
+        raise readers.UnreadableFile("This file has no readable content" + (f": {'its only page is' if total == 1 else f'all its {total:,} pages are'} empty. "
+                                     "If you can see text in it, print it as a new PDF and upload that." if total else "."))
     store.update(doc, state="indexing", pages=total)
     store.clear_passages(doc)
     batch: list = []
@@ -204,11 +217,9 @@ def _facts(store: Store, wid: str, doc: str) -> None:
     """Figures, names and dates, so they are there when somebody opens the file. If it fails the file can still be searched."""
     from ..intake import kept
     try:
-        kept.facts(store, wid, doc)
+        kept.facts(store, wid, doc, alone=True)
     except NotFound:
         pass                                        # deleted meanwhile
-    except Exception:
-        log.exception("could not read facts from %s", doc)
 
 
 def _ordered(r: readers.Reader, done: set[int], careful: bool = False, say=lambda word, number: None):

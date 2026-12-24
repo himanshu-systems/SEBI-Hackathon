@@ -7,6 +7,7 @@ text layer, OCR, spreadsheet rows — and anything that could not be read says w
 from __future__ import annotations
 
 import csv
+import logging
 import re
 import zipfile
 from dataclasses import dataclass, field
@@ -19,6 +20,8 @@ from . import ocr, plain
 from .grid import Grid, GridCell
 from .pdftext import PdfError, PdfFile, PdfPage
 from .textnorm import clean, is_legacy_font, language, unreadable
+
+log = logging.getLogger(__name__)
 
 ROWS_PER_PAGE = 60
 CHARS_PER_PAGE = 3200
@@ -95,6 +98,8 @@ def sniff(path: Path, name: str) -> str:
             return "docx"
         if "xl/workbook.xml" in names:
             return "xlsx"
+        if names & {"ppt/presentation.xml", "content.xml", "Index/Document.iwa"}:       # PowerPoint, LibreOffice, Apple
+            raise UnreadableFile("Slides and files of this office program cannot be read. Save it as PDF and upload that.")
         raise UnreadableFile("This archive is not a Word or Excel file. Upload the documents inside it separately.")
     if head.startswith(b"\xd0\xcf\x11\xe0"):
         raise UnreadableFile("This is an old-format Office file (.doc or .xls). Save it as .docx, .xlsx or PDF "
@@ -102,6 +107,10 @@ def sniff(path: Path, name: str) -> str:
     if head[:8] == b"\x89PNG\r\n\x1a\n" or head[:3] == b"\xff\xd8\xff" or head[:4] in (b"II*\x00", b"MM\x00*") \
             or head[:2] == b"BM" or (head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
         return "image"
+    if head[4:8] == b"ftyp" and head[8:12] in (b"heic", b"heix", b"hevc", b"mif1", b"msf1", b"avif"):
+        raise UnreadableFile("This is an iPhone photo (HEIC). Save or send it as JPEG and upload that.")
+    if head.lstrip().startswith(b"{\\rtf"):
+        raise UnreadableFile("This is an RTF file. Open it in Word, save it as .docx or PDF, and upload that.")
     if b"\x00" in head[:512] and not head.startswith((b"\xff\xfe", b"\xfe\xff")):
         raise UnreadableFile("This file type is not supported. Use PDF, Word, Excel, CSV, HTML, text or a photo.")
     lower = head.lower()
@@ -137,6 +146,9 @@ def open_document(path: str | Path, name: str | None = None, *, password: str | 
 
 # ------------------------------------------------------------------ PDF
 
+DAMAGED = "this page is damaged and could not be read. Upload it separately as a picture, or type in what it says"
+
+
 class PdfReader(Reader):
     kind = "pdf"
 
@@ -162,8 +174,13 @@ class PdfReader(Reader):
             if n in leave:
                 continue
             say("start", n)
-            pg = self._pdf.page(n)
-            say("done", n)
+            try:
+                pg = self._pdf.page(n)
+            except Exception as e:              # ``page`` says so when its turn comes
+                log.info("page %s cannot be opened: %s", n, e)
+                continue
+            finally:
+                say("done", n)
             sampled += 1
             edge = [l for l in pg.lines if l.y < pg.height * 0.09 or l.y > pg.height * 0.92]
             for k in {_mask(l.text) for l in edge}:
@@ -175,8 +192,13 @@ class PdfReader(Reader):
             yield self.page(n)
 
     def page(self, n: int) -> Page:
-        pg = self._pdf.page(n, tables=True)
         page = Page(n, f"page {n}")
+        try:
+            pg = self._pdf.page(n, tables=True)
+        except Exception as e:
+            log.warning("page %s cannot be opened: %s", n, e)
+            page.method, page.problem = "unread", DAMAGED
+            return page
         text = pg.text
         why = None
         if any(is_legacy_font(f) for f in pg.fonts):
@@ -264,9 +286,12 @@ def _layout(items, blocks: list[Block]) -> list | None:
 
 def _take_scan(page: Page, got: ocr.OcrText) -> None:
     page.method, page.confidence, page.language = "ocr", round(got.confidence, 1), language(got.text)
-    page.blocks = [Block("row" if len(cells) > 1 else "para", t) for _, cells in got.lines
-                   if (t := clean(" | ".join(c[2] for c in cells)))]
-    page.layout = _layout(got.lines, page.blocks)
+    for i in got.items:
+        if isinstance(i, Grid):
+            page.blocks += _grid_blocks(i)
+        elif t := clean(" | ".join(c[2] for c in i[1])):
+            page.blocks.append(Block("row" if len(i[1]) > 1 else "para", t))
+    page.layout = _layout(((i.top, i) if isinstance(i, Grid) else i for i in got.items), page.blocks)
     page.unsure = got.unsure or None
     if got.coarse:
         page.problem = "The scan is too coarse for its figures to be relied on. Scan it again at 200 dpi or more."
@@ -449,12 +474,12 @@ def _word_grids(tbl) -> Iterator[tuple[Grid, int]]:
         r, col, row = len(rows), 0, []
         pr = tr.find(_W + "trPr")
         skip = pr.find(_W + "gridBefore") if pr is not None else None
-        col += int(skip.get(_W + "val", 0)) if skip is not None else 0
+        col += _columns(skip, 0)
         for tc in (c for el in tr.iterchildren() for c in ([el] if el.tag == _W + "tc" else el.iter(_W + "tc") if el.tag == _W + "sdt" else [])):
             pr = tc.find(_W + "tcPr")
             span = pr.find(_W + "gridSpan") if pr is not None else None
             down = pr.find(_W + "vMerge") if pr is not None else None
-            wide = max(1, int(span.get(_W + "val", 1))) if span is not None else 1
+            wide = max(1, _columns(span, 1))
             if down is not None and down.get(_W + "val") != "restart" and col in above:
                 above[col].row_end = r + 1
             else:
@@ -467,6 +492,12 @@ def _word_grids(tbl) -> Iterator[tuple[Grid, int]]:
         rows.append(row)
     if rows:
         yield _word_grid(rows), turned
+
+
+def _columns(el, otherwise: int) -> int:
+    """How many columns a cell covers. Word allows a table 63; a file can claim a billion, or a word."""
+    said = el.get(_W + "val", "") if el is not None else ""
+    return min(int(said), 63) if said.isdecimal() else otherwise
 
 
 def _rows_of(tbl) -> Iterator:
@@ -496,32 +527,52 @@ class _RowReader(Reader):
         """Rows in blocks of ROWS_PER_PAGE. The header row is repeated on each block so a row
         read on its own still says what its columns are."""
         header: list[str] | None = None
-        page: Page | None = None
-        n, first = n0, 0
-        for i, row in enumerate(rows, 1):
-            cells = [_cell(v) for v in row]
-            while cells and not cells[-1]:
-                cells.pop()
-            if not any(cells):
-                continue
-            if header is None and sum(bool(c) for c in cells) >= 2 and not any(_numeric(c) for c in cells):
-                header = cells
-            if page is None:
-                first = i
-                page = Page(n, "", method="table")
-                if header and cells is not header:
-                    page.blocks.append(Block("row", " | ".join(header), True))
-            page.blocks.append(Block("row", " | ".join(cells), cells is header))
-            if len(page.blocks) >= ROWS_PER_PAGE:
-                page.label = f"{sheet} rows {first}-{i}"
-                if n >= start:
-                    yield _finish(page)
-                page, n = None, n + 1
-            last = i
-        if page is not None:
-            page.label = f"{sheet} rows {first}-{last}"
+        block: list[list[str]] = []
+        n, first, last = n0, 0, 0
+
+        def done() -> Page:
+            page = Page(n, f"{sheet} rows {first}-{last}", method="table")
+            keep = None
+            if (width := max(map(len, block))) > 60:            # a sheet may have 16,384 columns, most of them empty
+                keep = [j for j in range(width) if any(j < len(r) and r[j] for r in block)]
+            for r in block:
+                cells = r if keep is None else [r[j] if j < len(r) else "" for j in keep]
+                page.blocks.append(Block("row", " | ".join(cells), r is header))
+            return _finish(page)
+        try:
+            for i, row in enumerate(rows, 1):
+                cells = [_cell(v) for v in row]
+                while cells and not cells[-1]:
+                    cells.pop()
+                if not any(cells):
+                    continue
+                if header is None and sum(bool(c) for c in cells) >= 2 and not any(_numeric(c) for c in cells):
+                    header = cells
+                if not block:
+                    first = i
+                    if header and cells is not header:
+                        block.append(header)
+                block.append(cells)
+                last = i
+                if len(block) >= ROWS_PER_PAGE:
+                    if n >= start:
+                        yield done()
+                    block, n = [], n + 1
+        except (UnreadableFile, GeneratorExit):
+            raise
+        except Exception as e:                      # one damaged sheet: the rest of the file is still read
+            log.warning("sheet %s stops at row %s: %s", sheet, last, e)
+            if block and n >= start:
+                yield done()
+                n += 1
+            block = []
             if n >= start:
-                yield _finish(page)
+                yield Page(n, f"{sheet} from row {last + 1}", method="unread",
+                           problem="this sheet is damaged from here on. Save the file again in Excel, or export the sheet as CSV, and upload that")
+            n += 1
+        if block:
+            if n >= start:
+                yield done()
             n += 1
         self._next = n
 
@@ -778,6 +829,8 @@ class ImageReader(Reader):
         try:
             with Image.open(path) as im:
                 self.count = getattr(im, "n_frames", 1)
+        except Image.DecompressionBombError:
+            raise UnreadableFile("This picture is far too large to read. Scan or photograph the page again at 300 dpi.") from None
         except Exception as e:
             raise UnreadableFile(f"This image cannot be opened ({type(e).__name__}).") from None
 

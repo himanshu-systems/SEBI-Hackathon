@@ -212,3 +212,48 @@ def test_figures_in_a_spreadsheet_keep_every_digit(client, me):
     text = "\n".join(b["text"] for b in client.get(f"/api/documents/{d['id']}/pages/1", headers=me).json()["blocks"])
     for shown in ("123456789.12", "0.3", "0.00000015", "98765432109876"):
         assert shown in text, text
+
+
+def test_a_page_that_cannot_be_drawn_still_has_its_text(client, me, broken):
+    broken("""
+        from ipo_setu.knowledge import pdftext
+        draw = pdftext.PdfFile.render
+        pdftext.PdfFile.render = lambda self, n, *a, **k: crash() if n == 2 else draw(self, n, *a, **k)
+        """)
+    pages = f"/api/documents/{put(client, me, 'deed.pdf', DEED)['id']}/pages"
+    bad = client.get(f"{pages}/2/image", headers=me)
+    assert bad.status_code == 422 and "Open the file itself" in bad.json()["detail"]
+    assert "2,40,000" in client.get(f"{pages}/2", headers=me).text
+    good = client.get(f"{pages}/1/image", headers=me)
+    assert good.status_code == 200 and good.content[8:12] == b"WEBP"
+
+
+def test_a_page_that_crashed_the_reader_is_never_opened_again(client, me, broken, monkeypatch):
+    from ipo_setu.knowledge import apart
+    broken("readers.PdfReader.page = lambda self, n: crash() if n == 2 else real(self, n)")
+    d = put(client, me, "deed.pdf", DEED)
+    assert d["state"] == "ready" and [p["page"] for p in d["problems"]] == [2]
+    monkeypatch.setattr(apart, "draw", lambda *a: pytest.fail("opened again"))
+    assert client.get(f"/api/documents/{d['id']}/pages/2/image", headers=me).status_code == 422
+
+
+def test_a_crashing_file_sent_with_a_request_is_refused_and_the_next_is_read(client, broken):
+    import base64
+    broken("readers.PdfReader.page = lambda self, n: crash() if self._pdf.count == 1 else real(self, n)")
+
+    def send(data):
+        return client.post("/api/extract/capital", json={"name": "deed.pdf", "fileBase64": base64.b64encode(data).decode()})
+    kinds = [k["kind"] for k in client.get("/api/extract/kinds").json()["kinds"]]
+    assert "capital" in kinds
+    bad = send(make_pdf(["One page only"]))
+    assert bad.status_code == 422 and "made the reader stop working" in bad.json()["detail"]
+    assert send(DEED).status_code == 200
+
+
+def test_pictures_for_many_people_at_once(server, filing):
+    from concurrent.futures import ThreadPoolExecutor
+    head = {"X-Workspace": server.post("/api/workspace").json()["key"]}
+    d = put(server, head, "deed.pdf", DEED)
+    with ThreadPoolExecutor(12) as pool:
+        got = list(pool.map(lambda n: server.get(f"/api/documents/{d['id']}/pages/{n % 2 + 1}/image", params={"quote": "The monthly rent is"}, headers=head), range(12)))
+    assert {g.status_code for g in got} == {200} and [g.headers["x-marked"] for g in got] == ["0", "1"] * 6
