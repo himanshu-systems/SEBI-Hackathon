@@ -4,6 +4,7 @@ import copy
 import json
 import re
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -484,3 +485,65 @@ def test_the_checks_never_stumble_over_odd_text():
             assert isinstance(check.why_not(text, SHEET, [], before), str)
         assert isinstance(section.tokenise(text, SHEET), str)
         section.build("risk-factors", [{"topic": text, "text": text}], SHEET, drafted=False, by={})
+
+
+# ------------------------------------------------------------------ the check with a real AI (scripts/live_check.py)
+
+class Answerer(Writer):
+    """Stands in for an AI that does all it is asked."""
+    city, tongue = "Mumbai", "यह सीमा जुटाई गई राशि का 15% या ₹10 करोड़ है, जो भी कम हो।"
+
+    def complete(self, system, prompt, schema, **kw):
+        if "city" in schema["properties"]:
+            return {"city": self.city, "year": 1992}
+        if "sentences" in schema["properties"]:
+            text = self.tongue if "in Hindi" in system else "At most 15% of the amount raised, or ₹10 crore if that is less."
+            return {"sentences": [{"text": text, "source": 1, "quote": "shall not exceed fifteen per cent. of the amount being raised by the issuer or ₹10 crores, whichever is less"}], "missing": ""}
+        return super().complete(system, prompt, schema, **kw)
+
+
+def test_the_live_check_notices_what_is_wrong(capsys):
+    from scripts import live_check
+    assert live_check.check(Answerer()) == [], capsys.readouterr().out
+    odd = Answerer(business=LLMError("no credit left"), industry=[("We are the market leader.", ["S1"])])
+    odd.city, odd.tongue = "Delhi", "It is 15%."
+    cache.clear()                                       # the good drafts are remembered for the same model
+    wrong = " | ".join(live_check.check(odd))
+    assert all(x in wrong for x in ("Delhi", "answered in English instead of Hindi", "no credit left", "None of the sentences it wrote passed the checks")), wrong
+
+
+# ------------------------------------------------------------------ text made to be slow
+
+@pytest.mark.parametrize("junk", ["₹1,", "1 ", "5 five ", " ", "a", "A. ", "Rs. ", "a, ", "(", "{{", "क ", "January 1, 2025 ", "Fiscal 25 and ", "the largest ", "revenue of 5 and ",
+                                  "{{revenue.FY2026}} ", "no legal proceedings "])
+def test_a_page_of_junk_cannot_keep_the_server_busy(junk):
+    """One paragraph of "₹1,₹1,₹1," used to take 48 seconds, and a section may have eighty."""
+    text = (junk * 8000)[:8000]
+    began = time.perf_counter()
+    made = section.build("risk-factors", [{"topic": "", "text": text}] * 80, SHEET, drafted=False, by={})
+    assert time.perf_counter() - began < 15
+    assert not made["paragraphs"] or not made["audit"]["clean"] or junk.strip() in ("a", "a,", "A.", "Rs.", "क", "("), made["audit"]
+
+
+def test_what_was_not_checked_is_said():
+    pages = [{"topic": "", "text": "The rates were " + ", ".join(f"{n}.5%" for n in range(k, k + 30)) + "."} for k in range(100, 160)]
+    made = section.build("business-overview", pages, SHEET, drafted=False, by={})
+    unread = [x for x in made["toConfirm"] if x["why"] == section.UNREAD]
+    assert len(made["paragraphs"]) == 60 and len(unread) == 10 and not made["audit"]["clean"]
+    assert "50 sentences" not in made["audit"]["verdict"] and made["audit"]["unsourced"] == 1500
+
+
+def test_a_text_without_a_full_stop_is_read_in_pieces_and_kept_word_for_word():
+    text = " ".join(f"part{chr(97 + n % 26)}" for n in range(1000))
+    parts = section.sentences(text)
+    assert len(parts) == 4 and all(len(p) <= section.SENTENCE for p in parts) and " ".join(parts) == text
+
+
+@pytest.mark.parametrize("figure,source,there", [
+    ("15%", "fifteen per cent. of the issue", True), ("4.2 crore", "₹420 lakh", True), ("4.2 crore", "a table (₹ in crore) 4.2 3.9", True), ("4.2 crore", "a table 4.2 3.9", False),
+    ("50%", "one-half of the shares", True), ("two-thirds", "66.67% of the votes", True), ("two-thirds", "60% of the votes", False), ("28.54", "Share (%) 28.54%", True),
+    ("1 year", "for one year", True), ("15", "15%", True), ("15%", "15 crore", False), ("₹10 crore", "10,00,00,000", True), ("तीन साल", "three years", True), ("3", "", False),
+])
+def test_a_figure_rests_on_a_source_that_has_it(figure, source, there):
+    from ipo_setu.figures import Source, figures
+    assert Source(source).has(figures(figure)[0]) is there

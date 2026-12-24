@@ -1,4 +1,7 @@
 """The server fits itself to the share of the machine it was given."""
+import re
+from pathlib import Path
+
 import pytest
 
 from ipo_setu import machine
@@ -45,3 +48,27 @@ def test_no_limit_means_the_machine_itself(container, monkeypatch, tmp_path):
     machine.memory_mb.cache_clear()
     assert machine.processors() >= 1 and machine.memory_mb() > 256
     assert 1 <= machine.helpers(200) <= 4
+
+
+def test_files_are_kept_on_the_volume_if_there_is_one(monkeypatch, tmp_path):
+    from ipo_setu.knowledge.store import Store
+    from ipo_setu.policy import registry, watch
+    for name in ("LIBRARY_DIR", "RAILWAY_VOLUME_MOUNT_PATH", "RAILWAY_ENVIRONMENT_ID"):
+        monkeypatch.delenv(name, raising=False)
+    assert machine.library_folder().parts[-2:] == ("data", "library") and not machine.storage_warning()
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_ID", "x")
+    assert "no permanent storage" in machine.storage_warning()
+    monkeypatch.setenv("RAILWAY_VOLUME_MOUNT_PATH", str(tmp_path / "volume"))
+    assert not machine.storage_warning() and machine.library_folder() == tmp_path / "volume" / "library"
+    monkeypatch.setenv("LIBRARY_DIR", str(tmp_path / "mine"))
+    assert {Store().where, registry._updates_path().parent, watch.folder().parent} == {tmp_path / "mine"}
+
+
+def test_every_setting_that_is_offered_is_read():
+    """A setting that nothing reads any more misleads whoever sets it."""
+    here = Path(__file__).resolve().parents[1]
+    code = "\n".join(p.read_text("utf-8") for p in [here / "api.py", *(here / "ipo_setu").rglob("*.py")])
+    offered = set(re.findall(r"^([A-Z][A-Z_]+)=", (here.parents[1] / ".env.example").read_text("utf-8"), re.M))
+    passed = set(re.findall(r'"\$\{([A-Z_]+):-', (here.parents[1] / "docker-compose.yml").read_text("utf-8")))
+    assert offered == passed and len(offered) > 20
+    assert {n for n in offered if f'"{n}"' not in code} == {"NEXT_PUBLIC_API_BASE"}         # that one is for the website

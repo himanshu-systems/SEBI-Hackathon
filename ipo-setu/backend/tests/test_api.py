@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import time
 import zipfile
 from pathlib import Path
@@ -159,6 +160,31 @@ def test_ai_calls_are_limited_per_visitor(client, me, monkeypatch):
     assert late.status_code == 429 and 0 < int(late.headers["retry-after"]) <= 61
 
 
+@pytest.mark.parametrize("header,peer,who", [
+    ("", "203.0.113.7", "203.0.113.7"),
+    ("X-Real-IP", "100.64.0.2", "198.51.100.4"),                    # the proxy's own address says nothing
+    ("X-Missing", "203.0.113.7", "203.0.113.7"),
+])
+def test_a_visitor_is_told_apart_behind_a_proxy(monkeypatch, header, peer, who):
+    from ipo_setu.routes import common
+    monkeypatch.setattr(common, "CLIENT_HEADER", header)
+    from_ = lambda ip: SimpleNamespace(headers={"X-Real-IP": ip}, client=SimpleNamespace(host=peer))
+    assert common.address(from_("198.51.100.4")) == who
+    if header == "X-Real-IP":
+        assert common.address(from_("2001:db8:1:2:aaaa::1")) == common.address(from_("2001:db8:1:2:bbbb::9")) != common.address(from_("2001:db8:1:3::1"))
+        assert common.address(from_("::ffff:198.51.100.4")) == who and common.address(from_("nonsense" * 50)) == ("nonsense" * 50)[:60]
+
+
+def test_a_header_from_the_visitor_buys_no_new_budget(client, monkeypatch):
+    """Without a proxy in front, anyone could write another address into the header."""
+    from ipo_setu.routes import common
+    monkeypatch.setattr(common, "AI_PER_MINUTE", 1)
+    monkeypatch.setattr(common, "LLM", lambda: SimpleNamespace(live=True))
+    ask = lambda n: client.post("/api/narrative/business", json=NORSPIN, headers={"X-Real-IP": f"198.51.100.{n}", "X-Forwarded-For": f"198.51.100.{n}"}).status_code
+    common._calls.clear()
+    assert [ask(n) for n in range(3)] == [200, 429, 429]
+
+
 def test_a_name_in_any_script_can_be_downloaded(client):
     for name in ("नॉरस्पिन इंजीनियरिंग लिमिटेड", 'A/B "Quoted"\r\nX: y Limited'):
         r = client.post("/api/generate/dap", json={**NORSPIN, "identity": {**NORSPIN["identity"], "legalName": name}})
@@ -189,6 +215,37 @@ def test_text_pasted_from_anywhere_ends_up_in_a_word_file(client):
         assert r.status_code == 200, r.text[:300]
         with zipfile.ZipFile(io.BytesIO(r.content)) as z:
             assert "We make garments" in z.read("word/document.xml").decode("utf-8")
+
+
+def test_odd_characters_in_a_review_or_a_question(client, me):
+    s = client.post("/api/review/init", json=NORSPIN, headers=me).json()
+    odd = lambda path, body: client.post(path, content=json.dumps(body).encode(), headers={**me, "content-type": "application/json"})
+    got = odd(f"/api/review/{s['id']}/section/{s['sections'][0]['id']}", {"comment": "Look\x00 at\ud800 this\u202e", "actor": "A\x1b Banker"})
+    note = got.json()["sections"][0]["comments"][0]
+    assert got.status_code == 200 and (note["text"], note["author"]) == ("Look at this", "A Banker") and got.json()["recordIntact"]
+    for path, body in (("/api/ask", {"question": "What is\ud800 lock-in\x00?", "write": False}), ("/api/law/search", {"question": "lock\u200b-in \udfff"}), ("/api/search", {"question": "rent\ud800", "docs": ["\ud800"]}),
+                       ("/api/facts/use", {"issuer": NORSPIN, "ids": ["\ud800"], "choice": {"\ud800": 1}})):
+        assert odd(path, body).status_code in (200, 404, 422), path
+    assert odd("/api/ask", {"question": "\x00\u200b"}).status_code < 500
+
+
+def test_every_text_a_person_can_send_is_cleaned():
+    """A new endpoint that takes a plain ``str`` fails here."""
+    from ipo_setu.routes import documents, law, review
+    from ipo_setu.routes.common import Text
+    seen = 0
+    for route in (*documents.router.routes, *law.router.routes, *review.router.routes):
+        for p in (*route.dependant.query_params, *route.dependant.body_params):
+            kind = p.field_info.annotation
+            seen += "Text" in str(kind)
+            assert kind is not str and "str" not in re.findall(r"\w+", str(kind).replace(str(Text), "")), f"{route.path}: {p.name}"
+    assert seen > 20
+
+
+def test_more_text_than_a_prospectus_is_refused_at_once(client):
+    for more in ({"overview": "a b " * 1_100_000}, {"riskFactors": [{"title": "a", "body": []}] * 120_000}):
+        got = client.post("/api/validate", json={**NORSPIN, "business": {**NORSPIN["business"], **more}})
+        assert got.status_code == 413 and got.json()["detail"]["path"][0] == "business", got.text[:200]
 
 
 @pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity", "1e999", "1e30", "-1e18"])

@@ -19,7 +19,7 @@ import functools
 import re
 from decimal import Decimal
 
-from ..figures import ONE, Figure, figures, supported
+from ..figures import ONE, Figure, Source, figures
 from . import query as Q
 from .textnorm import ascii_digits
 
@@ -173,7 +173,7 @@ def _limit(said: str, words: str) -> str:
             continue
         told = set()
         for g in theirs:
-            if supported(f, [g], words):
+            if Source(words, [g]).has(f):
                 other, _ = _bound(words, g, theirs)
                 # "If there are less than 200 allottees, the money goes back" is why at least 200 are needed
                 told.add("" if sets and other != bound and _CASE.search(words[:g.start]) else other)

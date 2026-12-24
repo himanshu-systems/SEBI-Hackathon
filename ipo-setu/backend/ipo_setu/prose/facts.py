@@ -11,6 +11,7 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from ..figures import Source, figures
 from ..knowledge import law
 from ..model import Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pct, fmt_rupees
 
@@ -58,6 +59,11 @@ _WHAT = {"criminal": "criminal", "tax": "tax", "statutory_regulatory": "statutor
 _SMALL = {"the", "and", "for", "of", "in", "our", "to", "a", "as", "from", "on", "with", "number", "total", "per", "by", "towards", "company"}
 
 
+def stems(text: str) -> set[str]:
+    """The longer words, each without its ending."""
+    return {w[:6] for w in re.findall(r"[^\W\d_]{4,}", text.lower())}
+
+
 @dataclass(frozen=True)
 class Fact:
     id: str
@@ -80,6 +86,14 @@ class Statement:
     group: str                          # business, offer, legal, people, risks, industry
     proven: bool = False                # rests on a source outside the company
 
+    @functools.cached_property
+    def stems(self) -> set[str]:
+        return stems(self.text)
+
+    @functools.cached_property
+    def figures(self) -> Source:
+        return Source(self.text)
+
 
 @dataclass
 class Sheet:
@@ -94,6 +108,16 @@ class Sheet:
         """The figure over the full years, earliest first."""
         got = {f.period: f.raw for f in self.facts.values() if f.measure == measure and f.raw is not None}
         return [got[p] for p in self.fiscals if p in got]
+
+    @functools.cached_property
+    def by_amount(self) -> dict[tuple, list[Fact]]:
+        """The facts that a typed figure can stand for, by its size. Ask only when the sheet is complete."""
+        out: dict[tuple, list[Fact]] = {}
+        for x in self.facts.values():
+            have = [] if x.raw is None else [g for g in figures(x.value) if not g.words]
+            if have:
+                out.setdefault((have[0].unit == "%", have[0].amount), []).append(x)
+        return out
 
     def public(self) -> list[dict]:
         return [{"id": f.id, "label": f.label, "value": f.value, "source": f.source} for f in self.facts.values()]

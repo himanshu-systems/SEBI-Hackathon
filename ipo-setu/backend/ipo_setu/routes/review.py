@@ -7,7 +7,7 @@ from fastapi import APIRouter, Body, HTTPException
 
 from ..knowledge.store import NotFound
 from ..review.workspace import Reviews, altered_at, gate
-from .common import Workspace, issuer, library
+from .common import Text, Workspace, issuer, library
 
 router = APIRouter(prefix="/api/review", tags=["review"])
 
@@ -40,19 +40,19 @@ def get_review(sid: str, wid: str = Workspace):
 
 
 @router.post("/{sid}/section/{section_id}")
-def review_section(sid: str, section_id: str, status: str | None = Body(None), comment: str | None = Body(None),
-                   actor: str = Body("reviewer", max_length=120), wid: str = Workspace):
+def review_section(sid: str, section_id: str, status: Text | None = Body(None), comment: Text | None = Body(None, max_length=4000),
+                   actor: Text = Body("reviewer", max_length=120), wid: str = Workspace):
     return _reply(reviews().update_section, wid, sid, section_id, status=status, comment=comment, actor=actor)
 
 
 @router.post("/{sid}/checklist/{item_id}")
-def review_checklist(sid: str, item_id: str, checked: bool = Body(...), actor: str = Body("reviewer", max_length=120),
+def review_checklist(sid: str, item_id: str, checked: bool = Body(...), actor: Text = Body("reviewer", max_length=120),
                      wid: str = Workspace):
     return _reply(reviews().tick, wid, sid, item_id, checked, actor=actor)
 
 
 @router.post("/{sid}/certify")
-def certify(sid: str, actor: str = Body("reviewer", max_length=120), company: dict | None = Body(None, alias="issuer"),
+def certify(sid: str, actor: Text = Body("reviewer", max_length=120), company: dict | None = Body(None, alias="issuer"),
             wid: str = Workspace):
     """Record the certification. Send the issuer as it is now, so what is certified is what will be filed."""
     if company:

@@ -8,6 +8,20 @@ import os
 from pathlib import Path
 
 _GROUP = Path("/sys/fs/cgroup")
+_HERE = Path(__file__).resolve().parents[1] / "data" / "library"
+
+
+def library_folder() -> Path:
+    """Where uploads, reviews and approvals live: LIBRARY_DIR, else the volume attached on Railway, else beside the program."""
+    volume = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+    return Path(os.environ.get("LIBRARY_DIR") or (Path(volume) / "library" if volume else _HERE))
+
+
+def storage_warning() -> str:
+    """A server on a hosting service starts with an empty disk after each update. Whoever uploads there has to know."""
+    if not os.environ.get("RAILWAY_ENVIRONMENT_ID") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH"):
+        return ""
+    return "This server has no permanent storage. Files, reviews and approvals disappear when it is updated or restarted. Attach a volume to keep them."
 
 
 def _numbers(name: str) -> list[str]:

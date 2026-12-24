@@ -156,6 +156,34 @@ def test_the_reply_language_is_asked_for_and_figures_are_checked_across_scripts(
     assert "in Hindi" in m.sent[0][0] and a["written"]["language"] == "hi" and len(a["written"]["sentences"]) == 1
 
 
+@pytest.mark.parametrize("asked,came", [("mr", "यह सीमा जुटाई गई राशि का 15% या ₹10 करोड़ है, जो भी कम हो।"), ("hi", "यह सीमा जुटाई गई राशि का 15% या ₹10 करोड़ है, जो भी कम हो।")])
+def test_hindi_and_marathi_are_not_told_apart_by_one_sentence(asked, came):
+    assert answer(GCP, llm=Model(says((came, 1, TRUE[2]))), reply_in=asked)["writtenProblem"] == ""
+
+
+def test_an_answer_in_another_language_than_asked_says_so():
+    a = answer(GCP, llm=Model(says(TRUE)), reply_in="gu")
+    assert a["written"]["sentences"] and a["writtenProblem"] == "The AI answered in English instead of Gujarati."
+    assert answer(GCP, llm=Model(says(TRUE)))["writtenProblem"] == ""
+
+
+def test_a_sentence_that_rests_on_a_decision_is_marked_as_not_yet_law():
+    m = Model(says())
+    ask = "What did SEBI decide about underwriting?"
+    answer(ask, llm=m)
+    sources = answer(ask, write=False)["sources"]
+    soon = next(s for s in sources if s["status"] == "approved")
+    now = next(s for s in sources if s["status"] == "in_force")
+    words = lambda s: " ".join(shown(s).replace("…", " ").split()[:14])
+    a = answer(ask, llm=Model(says(("The Board has decided this.", soon["n"], words(soon)), ("This applies today.", now["n"], words(now)))))
+    assert [s.get("notYetLaw", False) for s in a["written"]["sentences"]] == [True, False], a["written"]
+
+
+def test_characters_nobody_sees_do_not_change_a_question():
+    plain, odd = answer(GCP), answer(GCP.replace("maximum", "max\u200bimum") + "\x00\ud800")
+    assert odd["question"] == GCP and [s["id"] for s in odd["sources"]] == [s["id"] for s in plain["sources"]]
+
+
 def test_a_language_the_glossary_lacks_is_translated_first():
     m = Model({"english": "How long are the promoters' shares locked in?"}, says())
     a = answer("پروموٹرز کے حصص کتنی مدت کے لیے مقفل رہتے ہیں؟", llm=m)

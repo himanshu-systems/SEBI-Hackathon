@@ -15,11 +15,13 @@ from ..figures import figures
 from ..knowledge.textnorm import printable
 from ..model import Issuer
 from . import audit, check
-from .facts import Fact, Sheet, Statement, sheet
+from .facts import Sheet, Statement, sheet
 
 SECTIONS = {"business-overview": ("businessOverview", "Summary of our Business"), "risk-factors": ("riskFactors", "Risk Factors"),
             "industry-overview": ("industryOverview", "Industry Overview")}
 MOST_PARAGRAPHS, LONGEST = 80, 8000             # of a section; of a paragraph
+# What the checks read. More is no running text, and a page of digits without a full stop must not keep the server busy.
+MOST_FIGURES, SENTENCE, IN_ONE = 1500, 1500, 40         # figures in a section; characters of a sentence; figures in a sentence
 
 _END = re.compile(r"(?<=[.!?])[”\"’)]?\s+(?=[A-Z“\"(\[{•])")
 _NOT_END = re.compile(r"(?:\b(?:Rs|No|Nos|Ltd|Pvt|Co|Mr|Mrs|Ms|Dr|M/s|Smt|Shri|viz|i\.e|e\.g|etc|approx|Fig|Sec|Reg|Art|St|vs|Inc|Corp)|\b[A-Z])\.$")
@@ -30,15 +32,23 @@ _MARKUP = re.compile(r"\*\*|__|`|^\s*(?:#{1,6}|[-•*]|\(?\d{1,2}[.)]|\([a-z]\))
 def sentences(text: str) -> list[str]:
     out, start = [], 0
     for m in _END.finditer(text):
-        if not _NOT_END.search(text[start:m.start()]):
+        if not _NOT_END.search(text, max(start, m.start() - 12), m.start()):
             out.append(text[start:m.end()].strip())
             start = m.end()
-    return [s for s in (*out, text[start:].strip()) if s]
+    return [part for s in (*out, text[start:].strip()) if s for part in _cut(s)]
+
+
+def _cut(sentence: str) -> list[str]:
+    out = []
+    while len(sentence) > SENTENCE and (at := sentence.rfind(" ", 1, SENTENCE)) > 0:
+        out.append(sentence[:at])
+        sentence = sentence[at + 1:]
+    return [*out, sentence]
 
 
 def tidy(text: str) -> str:
     """One paragraph without list marks, markdown, line breaks and characters nobody can see."""
-    return re.sub(r"\s+", " ", _MARKUP.sub("", printable(text).strip())).strip()
+    return audit.TOKEN.sub(r"{{\1}}", re.sub(r"\s+", " ", _MARKUP.sub("", printable(text).strip())).strip())
 
 
 # ------------------------------------------------------------------ figures typed out
@@ -55,18 +65,19 @@ def tokenise(text: str, facts: Sheet) -> str:
 
 def _tokenise(sentence: str, facts: Sheet) -> str:
     plain = audit.bare(sentence)
+    typed = figures(plain)
+    if not typed or len(typed) > IN_ONE or len(sentence) > SENTENCE:
+        return sentence
     periods = audit.mentions(sentence, facts)
     swaps = []
-    for f in figures(plain):
+    for f in typed:
         if any(a <= f.start and f.end <= b for a, b, _ in periods):
             continue
         start = f.start
         if sign := re.search(r"(?:₹|\b(?:Rs\.?|INR))\s*\(?$", plain[:start]):
             start = sign.start()
         fits = []
-        for x in facts.facts.values():
-            if x.raw is None or not _same(f, x):
-                continue
+        for x in facts.by_amount.get((f.unit == "%", f.amount), []):
             test = sentence[:start] + "{{" + x.id + "}}" + sentence[f.end:]
             place = [(m.start(), m.end(), x) for m in audit.TOKEN.finditer(test) if m[1] == x.id and m.start() == start]
             if not check._name(test, place, facts) and not (periods and check._period(test, place, facts, "")):
@@ -79,11 +90,6 @@ def _tokenise(sentence: str, facts: Sheet) -> str:
     return sentence
 
 
-def _same(f, x: Fact) -> bool:
-    have = [g for g in figures(x.value) if not g.words]
-    return bool(have) and (f.unit == "%") == (have[0].unit == "%") and f.amount == have[0].amount
-
-
 # ------------------------------------------------------------------ putting a section together
 
 def build(key: str, paragraphs: list[dict], facts: Sheet, *, drafted: bool, by: dict, lead: str = "") -> dict:
@@ -93,12 +99,20 @@ def build(key: str, paragraphs: list[dict], facts: Sheet, *, drafted: bool, by: 
     title = SECTIONS[key][1]
     out, left, look, findings, gaps, used, seen = [], [], [], [], [], {}, set()
     counts = {"sourced": 0, "unsourced": 0, "benign": 0}
+    read = 0
     for p in paragraphs[:MOST_PARAGRAPHS]:
         kept, before, broken = [], "", False
-        for s in p.get("sentences") or [{"text": x, "basis": None} for x in sentences(tidy(p.get("text") or ""))]:
-            raw = tokenise(tidy(s.get("text") or "")[:LONGEST], facts)
+        for s in p.get("sentences") or [{"text": x, "basis": None} for x in sentences(tidy(p.get("text") or "")[:LONGEST])]:
+            raw = tidy(s.get("text") or "")[:LONGEST]
             if len(raw) < 3:
                 continue
+            read += len(figures(audit.bare(raw))) + len(audit.TOKEN.findall(raw))
+            if read > MOST_FIGURES:
+                (left if drafted else look).append({"text": audit.fill(raw, facts.facts)[0][:300], "why": UNREAD})
+                if not drafted:
+                    kept.append((raw, None))
+                continue
+            raw = tokenise(raw, facts)
             basis = [facts.statements[i] for i in dict.fromkeys(s.get("basis") or []) if i in facts.statements] if drafted else None
             why = _wrong(raw, facts, basis, before, key, s.get("basis") or [] if drafted else [], seen if drafted else set())
             if drafted and not why and broken and _BACK.search(audit.bare(raw)):
@@ -120,7 +134,7 @@ def build(key: str, paragraphs: list[dict], facts: Sheet, *, drafted: bool, by: 
         raw = " ".join(k[0] for k in kept)
         rendered, spans, missing = audit.fill(raw, facts.facts)
         rests = None if not drafted else [s for _, basis in kept for s in basis or []]
-        a = audit.audit(rendered, spans, facts, rests)
+        a = audit.audit(rendered, spans, facts, rests) if read <= MOST_FIGURES else {**dict.fromkeys(counts, 0), "findings": []}
         topic = tidy(p.get("topic") or "")[:80]
         if figures(topic) or check._BOAST.search(topic):
             topic = ""
@@ -136,6 +150,9 @@ def build(key: str, paragraphs: list[dict], facts: Sheet, *, drafted: bool, by: 
     return {"section": key, "title": title, "paragraphs": out, "provenance": sorted(used.values(), key=lambda u: -u["count"]),
             "audit": {**counts, "provenanceGaps": gaps, "clean": not (findings or gaps or flagged), "verdict": audit.verdict(len(findings), len(gaps), len(flagged)), "findings": findings},
             "leftOut": left, "toConfirm": look, "generatedBy": by}
+
+
+UNREAD = f"it was not checked: the section has more than {MOST_FIGURES:,} figures. Put them into a table"
 
 
 def _plain(raw: str) -> str:

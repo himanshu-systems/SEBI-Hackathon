@@ -7,6 +7,7 @@ revenue" contains two invented figures and no digit at all.
 """
 from __future__ import annotations
 
+import bisect
 import functools
 import json
 import re
@@ -61,6 +62,21 @@ class Figure:
 
 
 def figures(text: str) -> list[Figure]:
+    return list(_remembered(text) if len(text) <= 2000 else _figures(text))
+
+
+@functools.lru_cache(maxsize=4096)
+def _remembered(text: str) -> tuple[Figure, ...]:
+    return tuple(_figures(text))
+
+
+def _free(taken: list[Figure], a: int, b: int) -> bool:
+    """Whether none of the figures found so far stands here. ``taken`` is in the order of the text."""
+    i = bisect.bisect_left(taken, b, key=lambda f: f.start)
+    return not i or taken[i - 1].end <= a
+
+
+def _figures(text: str) -> list[Figure]:
     plain = ascii_digits(text)
     out: list[Figure] = []
     for m in _FIGURE.finditer(plain):
@@ -68,9 +84,9 @@ def figures(text: str) -> list[Figure]:
         if end < len(plain) and plain[end].isalpha() and not m.group(2):
             continue
         out.append(Figure(m.start(), end, text[m.start():end], Decimal(m.group(1).replace(",", "")), _unit(m.group(2))))
-    taken = [(f.start, f.end) for f in out]
+    spelled = []
     for m in _WORDS.finditer(plain):
-        if any(a < m.end() and m.start() < b for a, b in taken):
+        if not _free(out, m.start(), m.end()):
             continue
         parts = [w for w in re.split(r"[\s-]+", m.group(1).lower()) if w != "and"]
         unit = _unit(m.group(3))
@@ -81,14 +97,12 @@ def figures(text: str) -> list[Figure]:
             value *= _PART[m.group(2).lower()]
         elif value == 1 and not unit:                   # "one of the promoters"
             continue
-        out.append(Figure(m.start(), m.end(), text[m.start():m.end()], value, unit, True))
-    for m in _FRACTION.finditer(plain):
-        if not any(f.start < m.end() and m.start() < f.end for f in out):
-            word = m.group(1).split()[-1].lower()
-            out.append(Figure(m.start(1), m.end(1), text[m.start(1):m.end(1)], _PART[word], "", True))
-    if not text.isascii():
-        out += _native(text, out)
-    return sorted(out, key=lambda f: f.start)
+        spelled.append(Figure(m.start(), m.end(), text[m.start():m.end()], value, unit, True))
+    out = sorted(out + spelled, key=lambda f: f.start)
+    parts = [Figure(m.start(1), m.end(1), text[m.start(1):m.end(1)], _PART[m.group(1).split()[-1].lower()], "", True)
+             for m in _FRACTION.finditer(plain) if _free(out, m.start(), m.end())]
+    out = sorted(out + parts, key=lambda f: f.start)
+    return out if text.isascii() else sorted(out + _native(text, out), key=lambda f: f.start)
 
 
 @functools.lru_cache(maxsize=1)
@@ -105,7 +119,7 @@ def _native(text: str, taken: list[Figure]) -> list[Figure]:
     words, pattern = _native_words()
     out = []
     for m in pattern.finditer(text):
-        if any(f.start < m.end() and m.start() < f.end for f in taken):
+        if not _free(taken, m.start(), m.end()):
             continue
         total = current = 0
         for w in m.group(1).split():
@@ -139,32 +153,52 @@ def _spoken(parts: list[str]) -> Decimal:
     return Decimal(total + current)
 
 
-def supported(f: Figure, source: list[Figure], source_text: str = "") -> bool:
-    """Is this figure in the source? Fifteen per cent. supports 15%, and 420 lakh supports 4.2 crore."""
-    if f.value == 1 and not f.unit and _ONE.search(source_text):        # "1 year" for "one year"
-        return True
-    for s in source:
-        if f.unit == s.unit and f.value == s.value:
+_NAMED = re.compile(rf"(?<!\w)(?:{_UNIT})(?!\w)", re.I)
+_NEAR = Decimal("0.004")
+
+
+class Source:
+    """A text that figures may rest on: 15% on "fifteen per cent.", and 4.2 crore on 420 lakh. Read once, asked often."""
+
+    def __init__(self, text: str, have: list[Figure] | None = None):
+        self.text = text
+        have = figures(text) if have is None else have
+        self.units: dict[Decimal, set[str]] = {}
+        for s in have:
+            self.units.setdefault(s.value, set()).add(s.unit)
+        self.amounts = {s.amount for s in have if s.unit != "%"}
+        self.parts = {s.value for s in have if s.words and s.value < 1 and s.unit != "%"}       # one-half
+        self.shares = sorted({s.value for s in have if s.unit == "%"})
+
+    @functools.cached_property
+    def named(self) -> set[str]:
+        """The units the text names anywhere: in a table they stand in the heading, apart from the figures."""
+        return {_unit(m.group()) for m in _NAMED.finditer(self.text)}
+
+    @functools.cached_property
+    def one(self) -> bool:
+        return bool(_ONE.search(self.text))
+
+    def has(self, f: Figure) -> bool:
+        units = self.units.get(f.value, set())
+        if f.unit in units or f.value == 1 and not f.unit and self.one:         # "1 year" for "one year"
             return True
-        if (f.unit == "%") != (s.unit == "%"):
-            # a table prints 28.54 under a "%" heading, and one-half may be told as 50%
-            pct, other = (f, s) if f.unit == "%" else (s, f)
-            if pct.value == other.value and not other.unit and "%" in source_text:
-                return True
-            if other.words and other.value < 1 and abs(pct.value / 100 - other.value) < Decimal("0.004"):
-                return True
-            continue
-        if f.amount == s.amount:                        # ₹50 crore, fifty crore, 50,00,00,000
+        # a table prints 28.54 under a "%" heading, and one-half may be told as 50%
+        if f.unit == "%":
+            return "" in units and "%" in self.text or any(abs(f.value / 100 - p) < _NEAR for p in self.parts)
+        if not f.unit and "%" in units and "%" in self.text:
             return True
-        if f.value == s.value and (not f.unit or not s.unit):
-            # the unit stands apart from the number, as in a table headed "₹ in lakh"
-            unit = f.unit or s.unit
-            if any(_UNITS[u] == unit for u in _UNITS if re.search(rf"(?<!\w){re.escape(u)}(?!\w)", source_text, re.I)):
+        if f.words and f.value < 1:
+            i = bisect.bisect_right(self.shares, (f.value - _NEAR) * 100)
+            if i < len(self.shares) and self.shares[i] < (f.value + _NEAR) * 100:
                 return True
-    return False
+        if f.amount in self.amounts:                    # ₹50 crore, fifty crore, 50,00,00,000
+            return True
+        # the unit stands apart from the number, as in a table headed "₹ in lakh"
+        return bool({f.unit or u for u in units if u != "%" and not (f.unit and u)} & self.named)
 
 
 def unsupported(text: str, source_text: str) -> list[Figure]:
     """Figures stated in ``text`` that ``source_text`` does not contain."""
-    have = figures(source_text)
-    return [f for f in figures(text) if not supported(f, have, source_text)]
+    source = Source(source_text)
+    return [f for f in figures(text) if not source.has(f)]

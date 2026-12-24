@@ -20,13 +20,13 @@ services:
     ports:
       - "8471:8000"
     environment:
-      # Passed through from your shell / .env; empty ⇒ mock provider (no key needed).
+      # Passed through from your shell or .env. All of them may stay empty.
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       LLM_PROVIDER: "${LLM_PROVIDER:-}"
-      # Model selection — empty falls back to the per-provider default in ai/llm.py.
+      # Which model: empty takes the one named in ai/llm.py
       ANTHROPIC_MODEL: "${ANTHROPIC_MODEL:-}"
       GEMINI_MODEL: "${GEMINI_MODEL:-}"
       OPENAI_MODEL: "${OPENAI_MODEL:-}"
@@ -35,7 +35,12 @@ services:
       GEMINI_THINKING_LEVEL: "${GEMINI_THINKING_LEVEL:-}"
       GEMINI_MIN_OUTPUT_TOKENS: "${GEMINI_MIN_OUTPUT_TOKENS:-}"
       GEMINI_MAX_RPM: "${GEMINI_MAX_RPM:-}"
-      GEMINI_MAX_RETRIES: "${GEMINI_MAX_RETRIES:-}"
+      # How long, how often and how much (see .env.example)
+      LLM_TIMEOUT_S: "${LLM_TIMEOUT_S:-}"
+      LLM_RETRIES: "${LLM_RETRIES:-}"
+      LLM_AT_ONCE: "${LLM_AT_ONCE:-}"
+      AI_CALLS_PER_MINUTE: "${AI_CALLS_PER_MINUTE:-}"
+      AI_CALLS_PER_DAY: "${AI_CALLS_PER_DAY:-}"
       # Approving a change in the law, and origins other than localhost and *.netlify.app
       ADMIN_KEY: "${ADMIN_KEY:-}"
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
@@ -45,6 +50,9 @@ services:
       LAW_WATCH: "${LAW_WATCH:-}"
       KEEP_DAYS: "${KEEP_DAYS:-}"
       MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-}"
+      MAX_WORKSPACE_MB: "${MAX_WORKSPACE_MB:-}"
+      # Behind a proxy of your own: the header in which it names the visitor, e.g. X-Real-IP
+      CLIENT_IP_HEADER: "${CLIENT_IP_HEADER:-}"
     volumes:
       # Uploaded documents, review sign-offs and approved changes in the law. Without this a
       # `docker compose down` would silently discard them.

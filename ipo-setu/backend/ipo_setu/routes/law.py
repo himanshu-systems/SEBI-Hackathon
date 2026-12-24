@@ -13,7 +13,7 @@ from ..knowledge.answer import LONGEST
 from ..knowledge.law import library
 from ..policy import compare as compare_mod
 from ..policy import registry, watch
-from .common import issuer
+from .common import Text, issuer
 
 router = APIRouter(prefix="/api/law", tags=["law"])
 _checking = threading.Lock()
@@ -39,13 +39,13 @@ def sources():
 
 
 @router.post("/search")
-def search(question: str = Body(..., min_length=1, max_length=LONGEST), k: int = Body(6, ge=1, le=30), everything: bool = Body(False)):
+def search(question: Text = Body(..., min_length=1, max_length=LONGEST), k: int = Body(6, ge=1, le=30), everything: bool = Body(False)):
     """Passages of the law, of what is coming, and of the project's notes, kept apart."""
     return {name: v for name, v in library().search(question, k, everything=everything).items() if name != "query"}
 
 
 @router.get("/provision")
-def provision(source: str, ref: str = Query(..., max_length=200)):
+def provision(source: Text, ref: Text = Query(..., max_length=200)):
     """The words of one provision, the numbers it sets, the checks that use it and any change on its way."""
     law = library()
     if source not in law.sources:
@@ -106,7 +106,7 @@ def check_now():
 
 
 @router.post("/updates/{source}/adopt", dependencies=[Depends(approver)])
-def adopt(source: str, by: str = Body(..., embed=True, max_length=120)):
+def adopt(source: str, by: Text = Body(..., embed=True, max_length=120)):
     """Use the newer text from now on. Records who read the change."""
     try:
         return watch.adopt(source, by)
@@ -117,8 +117,8 @@ def adopt(source: str, by: str = Body(..., embed=True, max_length=120)):
 
 
 @router.post("/numbers/{pid}", dependencies=[Depends(approver)])
-def approve(pid: str, value: float | None = Body(...), effective: str = Body(...), quote: str = Body(..., max_length=2000),
-            source: str = Body(..., max_length=300), by: str = Body(..., max_length=120)):
+def approve(pid: str, value: float | None = Body(...), effective: Text = Body(...), quote: Text = Body(..., max_length=2000),
+            source: Text = Body(..., max_length=300), by: Text = Body(..., max_length=120)):
     """Record a new value for one number. Refused unless the quotation states it."""
     try:
         return registry.approve(pid, value, effective=effective, quote=quote, source=source, by=by)

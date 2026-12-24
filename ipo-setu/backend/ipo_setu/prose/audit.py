@@ -11,9 +11,9 @@ import bisect
 import datetime as dt
 import re
 
-from ..figures import Figure, figures, supported
+from ..figures import Figure, figures
 from ..model import PLACEHOLDER
-from .facts import Fact, Sheet, Statement
+from .facts import Fact, Sheet, Statement, stems
 
 TOKEN = re.compile(r"\{\{\s*([A-Za-z0-9_.:\-]+)\s*\}\}")
 # Numbers that name a law and measure nothing: Regulation 229(2), Section 26, Companies Act, 2013
@@ -123,7 +123,7 @@ def audit(rendered: str, spans: list[dict], sheet: Sheet, basis: list[Statement]
             figs.append(Figure(m.start(), m.end(), m.group(), 0, "date"))
     n_benign = 0
     for f in sorted(figs, key=lambda f: f.start):
-        if any(a <= f.start and f.end <= b for a, b in benign):
+        if _inside(benign, f.start, f.end):
             n_benign += 1
         elif _counted(rendered, f, spans, sheet):
             n_benign += 1
@@ -162,14 +162,11 @@ def _stated(text: str, f: Figure, statements) -> Statement | None:
     if f.unit == "date":
         day = _DATE.fullmatch(f.text)
         return next((s for s in statements if any(_day(m) == _day(day) for m in _DATE.finditer(s.text))), None)
-    near = {w[:6] for w in re.findall(r"[^\W\d_]{4,}", text[max(0, f.start - 90):f.end + 60].lower())}
+    near = stems(text[max(0, f.start - 90):f.end + 60])
     best, most = None, 0
     for s in statements:
-        have = figures(s.text)
-        if supported(f, have, s.text):
-            shared = len(near & {w[:6] for w in re.findall(r"[^\W\d_]{4,}", s.text.lower())})
-            if shared > most:
-                best, most = s, shared
+        if s.figures.has(f) and (shared := len(near & s.stems)) > most:
+            best, most = s, shared
     return best
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import collections
 import contextlib
 import functools
+import ipaddress
 import json
 import logging
 import os
@@ -16,6 +17,7 @@ from urllib.parse import quote as url_quote
 import jsonschema
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.responses import Response
+from pydantic_core import core_schema
 
 from ..ai.llm import LLM
 from ..knowledge.jobs import Worker
@@ -30,6 +32,19 @@ MAX_WORKSPACE = int(float(os.environ.get("MAX_WORKSPACE_MB") or 3000) * MB)   # 
 MAX_JSON = int(float(os.environ.get("MAX_JSON_MB") or 60) * MB)               # an issuer with its photographs
 KEEP_DAYS = float(os.environ.get("KEEP_DAYS") or 365)                         # erase a workspace nobody has opened for this long; 0 never
 AI_PER_MINUTE = int(os.environ.get("AI_CALLS_PER_MINUTE") or 20)              # one company; three times that from one address
+# Behind a proxy every visitor comes from the proxy's address, and the proxy says in a header who it is. A visitor can send
+# that header too, so it is believed only where the proxy is known to replace it: on Railway's edge, or where named here.
+CLIENT_HEADER = os.environ.get("CLIENT_IP_HEADER") or ("X-Real-IP" if os.environ.get("RAILWAY_ENVIRONMENT_ID") else "")
+
+
+class Text(str):
+    """Typed or pasted by a person: without characters that nobody can see and no file can hold. (A type of its own:
+    of an ``Annotated`` parameter the web framework keeps only the plain type.)"""
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source, handler):
+        return core_schema.no_info_after_validator_function(printable, core_schema.str_schema())
+
 
 
 # ------------------------------------------------------------------ the library
@@ -111,17 +126,27 @@ def _validator():
     return jsonschema.validators.validator_for(schema)(schema)
 
 
-def _sound(value, path: tuple = ()):
+# A whole prospectus of 500 pages has about 1.2 million characters.
+MOST_TEXT, MOST_VALUES = 4_000_000, 200_000
+
+
+def _sound(value, path: tuple = (), read: list | None = None):
     """The posted data without characters that no document can hold: text copied from Word or a PDF brings them along.
-    A number that is none, or one no company can have, is refused here rather than in the middle of a calculation."""
-    if isinstance(value, str):
-        return value if value.startswith("data:") else printable(value)
+    A number that is none, or one no company can have, is refused here rather than in the middle of a calculation, and
+    so is more text than an offer document has."""
+    read = read or [0, 0]
+    read[0] += 1
+    if isinstance(value, str) and not value.startswith("data:"):
+        read[1] += len(value)
+        value = printable(value)
+    if read[0] > MOST_VALUES or read[1] > MOST_TEXT:
+        raise HTTPException(413, detail={"schemaError": "This is more text than an offer document can have.", "path": list(path)})
     if isinstance(value, (int, float)) and not abs(value) < 1e18:          # also false for NaN
         raise HTTPException(422, detail={"schemaError": "This number cannot be right.", "path": list(path)})
     if isinstance(value, dict):
-        return {k: _sound(v, (*path, k)) for k, v in value.items()}
+        return {k: _sound(v, (*path, k), read) for k, v in value.items()}
     if isinstance(value, list):
-        return [_sound(v, (*path, i)) for i, v in enumerate(value)]
+        return [_sound(v, (*path, i), read) for i, v in enumerate(value)]
     return value
 
 
@@ -143,12 +168,23 @@ _calls: dict[str, collections.deque] = {}
 _calls_lock = threading.Lock()
 
 
+def address(request: Request) -> str:
+    said = (CLIENT_HEADER and request.headers.get(CLIENT_HEADER)) or (request.client.host if request.client else "")
+    try:
+        ip = ipaddress.ip_address(said.strip())
+    except ValueError:
+        return said.strip()[:60]
+    if ip.version == 6 and not ip.ipv4_mapped:          # one household has a whole /64 to choose from
+        return str(ipaddress.ip_network((ip, 64), strict=False).network_address)
+    return str(ip.ipv4_mapped if ip.version == 6 else ip)
+
+
 def ai_limit(request: Request) -> None:
     """Requests that reach a paid AI service are counted, so that one visitor cannot spend the whole budget: by company, and
     by address too, because anybody can open another workspace. A key that opens nothing is no name to count under."""
     if not LLM().live:
         return
-    counted = [(f"from {request.client.host if request.client else ''}", 3 * AI_PER_MINUTE)]
+    counted = [(f"from {address(request)}", 3 * AI_PER_MINUTE)]
     if key := request.headers.get("x-workspace"):
         with contextlib.suppress(NotFound):
             counted.append((library().workspace(key), AI_PER_MINUTE))

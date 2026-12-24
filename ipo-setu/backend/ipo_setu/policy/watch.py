@@ -35,6 +35,7 @@ from urllib.parse import urljoin, urlsplit
 
 from . import registry
 from ..clock import today
+from ..machine import library_folder
 from ..knowledge import corpus
 from ..knowledge.textnorm import clean, fold
 
@@ -60,7 +61,7 @@ _lock = threading.Lock()
 # ------------------------------------------------------------------ where things are kept
 
 def folder() -> Path:
-    return Path(os.environ.get("LIBRARY_DIR") or registry.FOLDER.parent / "library") / "law"
+    return library_folder() / "law"
 
 
 def _read(name: str, default):

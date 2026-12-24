@@ -210,7 +210,7 @@ def why_not(text: str, quotation: str, source: str, asked: str = "") -> str:
         # "Your issue of ₹60 crore is above ₹50 crore": the first figure is the reader's own. But a figure that
         # only the question states proves nothing by itself ("yes, the limit is 20%").
         backed = len(figures.figures(said)) > len(extra)
-        extra = [f for f in extra if not backed or not figures.supported(f, figures.figures(asked), asked)]
+        extra = [f for f in extra if not backed or not figures.Source(asked).has(f)]
     if extra:
         return f"it states {extra[0].text.strip()}, which its quotation does not"
     refs, known = ({n.ref.split("(")[0] for n in Q.named(t)} for t in (text, source))

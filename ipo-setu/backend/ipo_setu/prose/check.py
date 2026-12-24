@@ -23,7 +23,7 @@ import re
 
 from ..knowledge.textnorm import language
 from .audit import TOKEN, bare, mentions
-from .facts import CALLED, Fact, Sheet, Statement, vocabulary
+from .facts import CALLED, Fact, Sheet, Statement, stems, vocabulary
 
 # Names that exclude each other: a figure standing after one of them is read as that one.
 _RIVALS = ["revenue", "pat", "pbt", "ebitda", "ebitdamargin", "patmargin", "networth", "borrowings", "debtequity", "receivables", "inventory", "payables",
@@ -397,9 +397,12 @@ def _reason(text: str, tokens: list, sheet: Sheet, basis: list[Statement]) -> st
     for _, _, f in tokens:
         if p := sheet.called.get(f.of or f.measure):
             given = _pattern(p).sub(" ", given)
-    words = {w[:6] for w in re.findall(r"[^\W\d_]{4,}", given.lower())} - _COMMON
-    have = {w[:6] for s in basis for w in re.findall(r"[^\W\d_]{4,}", s.text.lower())}
-    return f"it gives a reason that your data does not (“{m.group()} …”)" if words and len(words & have) < 0.5 * len(words) else ""
+    words = stems(given) - _COMMON
+    return f"it gives a reason that your data does not (“{m.group()} …”)" if words and _known(words, basis) < 0.5 * len(words) else ""
+
+
+def _known(words: set[str], basis: list[Statement]) -> int:
+    return sum(any(w in s.stems for s in basis) for w in words)
 
 
 def _no_basis(text: str, tokens: list, basis: list[Statement], section: str) -> str:
@@ -417,6 +420,5 @@ def _no_basis(text: str, tokens: list, basis: list[Statement], section: str) -> 
 
 def far_from(text: str, basis: list[Statement]) -> bool:
     """Whether a sentence says much that the statements it names do not: worth a second look by a person."""
-    said = {w[:6] for w in re.findall(r"[^\W\d_]{4,}", TOKEN.sub(" ", text).lower())} - _COMMON
-    have = {w[:6] for s in basis for w in re.findall(r"[^\W\d_]{4,}", s.text.lower())}
-    return bool(basis) and len(said) >= 5 and len(said & have) < 0.34 * len(said) and not _DOUBT_MODAL.search(text)
+    said = stems(TOKEN.sub(" ", text)) - _COMMON
+    return bool(basis) and len(said) >= 5 and _known(said, basis) < 0.34 * len(said) and not _DOUBT_MODAL.search(text)

@@ -20,7 +20,7 @@ from ..policy.registry import coming, numbers, touches
 from . import facts, quote
 from . import query as Q
 from .law import library
-from .textnorm import LANGUAGE_NAMES, fold, language
+from .textnorm import LANGUAGE_NAMES, fold, language, printable
 
 LONGEST = 600           # characters of a question
 _OWN = re.compile(r"\b(?:our|ours|my|we|us|the company|hamari|hamara|humari|humara|meri|mera)\b|हमार|मेर[ाी]|आमच|आपल्या|અમાર|માર[ાીુ]|"
@@ -55,7 +55,7 @@ def answer(question: str, *, store=None, workspace: str = "", docs: list[str] | 
            llm: LLM | None = None, write: bool = True, reply_in: str = "", where: str = "all") -> dict:
     """``where`` is "all", "law" or "documents". ``write=False`` returns the quoted answer at once."""
     started = time.perf_counter()
-    question = re.sub(r"\s+", " ", question).strip()[:LONGEST]
+    question = re.sub(r"\s+", " ", printable(question)).strip()[:LONGEST]
     llm = llm or LLM()
     found = _look(question, store, workspace, docs, where)
     failed = ""
@@ -203,7 +203,7 @@ def _to_english(llm: LLM, question: str) -> str:
 
 
 def _write(llm: LLM, question: str, found: dict, reply_in: str) -> dict:
-    texts, listed = {}, []
+    texts, listed, open_ = {}, [], {s["n"] for s in found["sources"] if s["status"] in ("approved", "proposed")}
     for s in found["sources"]:
         texts[s["n"]] = s["text"]
         listed.append((s["n"], f"{s['title']}, {s['ref']}" + (f", {_STATUS[s['status']]}" if s["status"] in _STATUS else ""), s["text"]))
@@ -229,12 +229,14 @@ def _write(llm: LLM, question: str, found: dict, reply_in: str) -> dict:
         if why:
             dropped.append({"text": s["text"], "why": why})
             continue
-        kept.append({"text": s["text"].strip(), "source": s["source"], "quote": s["quote"].strip(), "at": quote.find(s["quote"], texts[s["source"]])})
+        kept.append({"text": s["text"].strip(), "source": s["source"], "quote": s["quote"].strip(), "at": quote.find(s["quote"], texts[s["source"]]),
+                     **({"notYetLaw": True} if s["source"] in open_ else {})})
     if not kept:
         return {"writtenProblem": "The AI's answer could not be matched to the sources, so it is not shown. The sources are quoted instead."
                 if dropped else "", "written": None, "dropped": dropped, "missing": got["missing"].strip()}
-    return {"written": {"sentences": kept, "missing": got["missing"].strip(), "dropped": dropped, "engine": llm.info(),
-                        "language": language(" ".join(k["text"] for k in kept)),
+    came = language(" ".join(k["text"] for k in kept))
+    return {"writtenProblem": "" if came == reply_in or {came, reply_in} == {"hi", "mr"} else f"The AI answered in {LANGUAGE_NAMES.get(came, 'another language')} instead of {name}.",
+            "written": {"sentences": kept, "missing": got["missing"].strip(), "dropped": dropped, "engine": llm.info(), "language": came,
                         "sources": [{"n": n, "about": about, "text": texts[n]} for n, about, _ in listed[len(found["sources"]):]]}}
 
 

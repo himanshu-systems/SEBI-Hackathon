@@ -17,7 +17,8 @@ from ..intake.reading import KINDS, report
 from ..knowledge import apart, embedder, ocr
 from ..knowledge.answer import LONGEST, answer
 from ..knowledge.store import NotFound
-from .common import (KEEP_DAYS, MAX_UPLOAD, MAX_WORKSPACE, MB, AiLimit, MaybeWorkspace, Workspace, ai_limit, attachment, incoming, issuer,
+from ..machine import storage_warning
+from .common import (KEEP_DAYS, MAX_UPLOAD, MAX_WORKSPACE, MB, AiLimit, MaybeWorkspace, Text, Workspace, ai_limit, attachment, incoming, issuer,
                      library, worker)
 
 router = APIRouter(prefix="/api", tags=["documents"])
@@ -42,7 +43,7 @@ def erase_workspace(wid: str = Workspace):
 def status():
     """What this server can read and how it searches."""
     return {"meaning": embedder.status(), "ocr": {"available": ocr.available(), "languages": ocr.languages()},
-            "maxUploadMb": MAX_UPLOAD // MB, "keptDays": KEEP_DAYS or None}
+            "maxUploadMb": MAX_UPLOAD // MB, "keptDays": KEEP_DAYS or None, "warning": storage_warning()}
 
 
 # ------------------------------------------------------------------ uploading
@@ -68,7 +69,7 @@ def _accept(wid: str, path: Path, name: str, category: str) -> dict:
 
 
 @router.post("/documents", status_code=201)
-async def upload(request: Request, name: str = Query(..., min_length=1, max_length=240), category: str = "", wid: str = Workspace):
+async def upload(request: Request, name: Text = Query(..., min_length=1, max_length=240), category: Text = "", wid: str = Workspace):
     """Upload a file as the request body: `curl --data-binary @file.pdf '…/api/documents?name=file.pdf'`.
     It is written to disk as it arrives and read in the background."""
     size = request.headers.get("content-length", "")
@@ -84,7 +85,7 @@ async def upload(request: Request, name: str = Query(..., min_length=1, max_leng
 
 
 @router.post("/uploads", status_code=201)
-def begin_upload(name: str = Query(..., min_length=1, max_length=240), size: int = Query(..., ge=1), category: str = "",
+def begin_upload(name: Text = Query(..., min_length=1, max_length=240), size: int = Query(..., ge=1), category: Text = "",
                  wid: str = Workspace):
     """Start a large upload that can continue after the connection drops. Send the parts with PATCH."""
     _check_room(wid, size)
@@ -191,7 +192,7 @@ def page(doc: str, number: int, wid: str = Workspace):
 
 
 @router.get("/documents/{doc}/pages/{number}/image")
-def page_image(doc: str, number: int, quote: str = Query("", max_length=1500), scale: float = Query(1.6, ge=0.4, le=3),
+def page_image(doc: str, number: int, quote: Text = Query("", max_length=1500), scale: float = Query(1.6, ge=0.4, le=3),
                wid: str = Workspace):
     """A picture of the page with the quoted words marked, so a source can be checked against the original."""
     kind = _found(library().document, wid, doc)["kind"]
@@ -229,15 +230,15 @@ def facts_by_ai(doc: str, kinds: list[_Kind] = Body(..., embed=True, min_length=
 
 
 @router.post("/facts/compare")
-def compare(company: dict = Body(..., alias="issuer"), docs: list[str] | None = Body(None), wid: str = Workspace):
+def compare(company: dict = Body(..., alias="issuer"), docs: list[Text] | None = Body(None), wid: str = Workspace):
     """The draft against the files: which values match a page, differ from one or have no source, and what the files hold that
     the draft does not."""
     return draft.compare(issuer(company).d, kept.readings(library(), wid, docs))
 
 
 @router.post("/facts/use")
-def use(company: dict = Body(..., alias="issuer"), ids: list[str] = Body(..., min_length=1, max_length=5000),
-        choice: dict[str, int] | None = Body(None), docs: list[str] | None = Body(None), wid: str = Workspace):
+def use(company: dict = Body(..., alias="issuer"), ids: list[Text] = Body(..., min_length=1, max_length=5000),
+        choice: dict[Text, int] | None = Body(None), docs: list[Text] | None = Body(None), wid: str = Workspace):
     """The draft with these values taken from the files, each with its page recorded. `choice` picks another of a row's answers.
     Nothing is stored: the caller keeps the draft."""
     new, changed = draft.use(issuer(company).d, kept.readings(library(), wid, docs), ids, choice)
@@ -247,15 +248,15 @@ def use(company: dict = Body(..., alias="issuer"), ids: list[str] = Body(..., mi
 # ------------------------------------------------------------------ finding and asking
 
 @router.post("/search")
-def search(question: str = Body(..., min_length=1, max_length=LONGEST), docs: list[str] | None = Body(None),
+def search(question: Text = Body(..., min_length=1, max_length=LONGEST), docs: list[Text] | None = Body(None),
            k: int = Body(10, ge=1, le=40), wid: str = Workspace):
     """Passages of this company's own files, best first."""
     return {name: v for name, v in library().search(wid, question, k, docs=docs).items() if name != "query"}
 
 
 @router.post("/ask")
-def ask(request: Request, question: str = Body(..., min_length=1, max_length=LONGEST), write: bool = Body(True), where: str = Body("all", pattern="^(all|law|documents)$"),
-        reply_in: str = Body("", alias="replyIn", max_length=12), docs: list[str] | None = Body(None),
+def ask(request: Request, question: Text = Body(..., min_length=1, max_length=LONGEST), write: bool = Body(True), where: Text = Body("all", pattern="^(all|law|documents)$"),
+        reply_in: Text = Body("", alias="replyIn", max_length=12), docs: list[Text] | None = Body(None),
         company: dict | None = Body(None, alias="issuer"), wid: str = MaybeWorkspace):
     """Answer from the regulations, this company's files and its own data, in the asker's language.
 

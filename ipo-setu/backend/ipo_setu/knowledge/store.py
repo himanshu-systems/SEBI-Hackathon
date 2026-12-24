@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import secrets
 import shutil
@@ -25,6 +24,7 @@ from typing import Iterable
 
 import numpy as np
 
+from ..machine import library_folder
 from . import embedder, query as Q
 from .rank import TOKENIZER, fiscal_years, fuse, idf, is_column_word, match_any, rerank, row_labels, says
 from .readers import Block, Page
@@ -58,13 +58,9 @@ class NotFound(LookupError):
     pass
 
 
-def folder() -> Path:
-    return Path(os.environ.get("LIBRARY_DIR") or Path(__file__).resolve().parents[2] / "data" / "library")
-
-
 class Store:
     def __init__(self, where: Path | None = None):
-        self.where = Path(where or folder())
+        self.where = Path(where or library_folder())
         self.files = self.where / "files"
         self.files.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()

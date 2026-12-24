@@ -22,13 +22,13 @@ import copy
 import datetime as dt
 import functools
 import json
-import os
 import threading
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..clock import today
+from ..machine import library_folder
 
 FOLDER = Path(__file__).resolve().parents[2] / "data" / "policy"
 _lock = threading.Lock()
@@ -65,7 +65,7 @@ def using(*, on: dt.date | str | None = None, upcoming: bool = False):
 # ------------------------------------------------------------------ the registry
 
 def _updates_path() -> Path:
-    return Path(os.environ.get("LIBRARY_DIR") or FOLDER.parent / "library") / "policy.json"
+    return library_folder() / "policy.json"
 
 
 @functools.lru_cache(maxsize=1)
