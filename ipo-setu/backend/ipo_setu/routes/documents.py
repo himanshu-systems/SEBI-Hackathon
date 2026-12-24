@@ -76,7 +76,7 @@ async def upload(request: Request, name: str = Query(..., min_length=1, max_leng
     await run_in_threadpool(_check_room, wid, int(size) if size.isdigit() else 0)
     path = incoming() / secrets.token_hex(8)
     try:
-        with open(path, "wb") as f:
+        with open(path, "wb") as f:          # noqa: ASYNC230  (small pieces, onto a local disk)
             async for chunk in request.stream():
                 f.write(chunk)
         return await run_in_threadpool(_accept, wid, path, name, category)
@@ -110,6 +110,9 @@ def upload_progress(uid: str, wid: str = Workspace):
     return {"id": uid, "have": path.stat().st_size, "size": got["size"]}
 
 
+_sending: dict[str, object] = {}       # upload -> the one request allowed to write to it
+
+
 @router.patch("/uploads/{uid}")
 async def continue_upload(uid: str, request: Request, at: int = Query(..., ge=0), wid: str = Workspace):
     """Append bytes starting at `at`. Returns the document once all of it is here."""
@@ -117,13 +120,22 @@ async def continue_upload(uid: str, request: Request, at: int = Query(..., ge=0)
     have = path.stat().st_size
     if at != have:
         raise HTTPException(409, detail={"message": f"{have} bytes have arrived, so continue from there.", "have": have})
-    with open(path, "ab") as f:
-        async for chunk in request.stream():
-            have += len(chunk)
-            if have > got["size"]:
-                break
-            f.write(chunk)
-            f.flush()
+    # A phone that lost its signal comes back while the server still waits on the old connection. The newest
+    # attempt wins: two of them appending in turn would leave a file of the right size with the wrong bytes.
+    mine = _sending[uid] = object()
+    try:
+        with open(path, "ab") as f:          # noqa: ASYNC230
+            async for chunk in request.stream():
+                if _sending.get(uid) is not mine:
+                    raise HTTPException(409, detail={"message": "This upload was continued from somewhere else.", "have": path.stat().st_size})
+                have += len(chunk)
+                if have > got["size"]:
+                    break
+                f.write(chunk)
+                f.flush()
+    finally:
+        if _sending.get(uid) is mine:
+            del _sending[uid]
     if have > got["size"]:
         path.unlink(missing_ok=True)
         raise HTTPException(422, detail="More arrived than was announced. The file may have changed while uploading. Start again.")

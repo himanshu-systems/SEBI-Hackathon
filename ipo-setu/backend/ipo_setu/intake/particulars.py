@@ -152,7 +152,7 @@ def _case(name: str) -> str:
 
 def _dated(ts: list[Text], field: str, rx: str, unless: str | None) -> list[Fact]:
     out = []
-    for i, t in enumerate(ts):
+    for t in ts:
         for m in re.finditer(rx, t.text, re.I):
             after = t.text[m.start():m.start() + 330]
             stop = re.search(r"(?<!No)(?<!Ltd)\.\s+(?=[A-Z])", after)

@@ -7,6 +7,7 @@ measured sample — see that spec's "Out of scope" section."""
 from __future__ import annotations
 
 import functools
+import logging
 import re
 from typing import TYPE_CHECKING
 
@@ -16,6 +17,8 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
+
+log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from ..model import Issuer
@@ -103,8 +106,8 @@ def _add_running_header(section, iss: "Issuer | None") -> None:
             raw = base64.b64decode(src.split(",", 1)[-1]) if isinstance(src, str) else bytes(src)
             header_para.add_run().add_picture(io.BytesIO(raw), width=Inches(1.1))
             return
-        except Exception:
-            pass  # fall through to the text fallback below
+        except Exception as e:                  # an unreadable logo: the name is printed instead
+            log.warning("the company's logo could not be used: %s", e)
     name = (iss.identity.get("legalName") or "").strip().upper()
     if name:
         run = header_para.add_run(name)

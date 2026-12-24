@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS document (
     id TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE,
     name TEXT NOT NULL, kind TEXT, category TEXT, bytes INTEGER, sha256 TEXT,
     state TEXT NOT NULL, error TEXT, pages INTEGER, read INTEGER DEFAULT 0,
-    passages INTEGER DEFAULT 0, vectors INTEGER DEFAULT 0, created REAL, finished REAL);
+    passages INTEGER DEFAULT 0, vectors INTEGER DEFAULT 0, created REAL, finished REAL,
+    starts INTEGER DEFAULT 0);
 CREATE UNIQUE INDEX IF NOT EXISTS document_once ON document(workspace, sha256);
 CREATE TABLE IF NOT EXISTS page (
     doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE, number INTEGER NOT NULL, label TEXT,
@@ -70,10 +71,9 @@ class Store:
         self._matrix: OrderedDict[str, tuple] = OrderedDict()      # workspace -> (stamp, ids, vectors)
         with self._write, self.db as db:
             db.executescript(_SCHEMA)
-            have = {r["name"] for r in db.execute("PRAGMA table_info(page)")}
-            for name, kind in (("layout", "BLOB"), ("unsure", "TEXT")):
-                if name not in have:                        # made by an earlier version
-                    db.execute(f"ALTER TABLE page ADD COLUMN {name} {kind}")
+            for table, name, kind in (("page", "layout", "BLOB"), ("page", "unsure", "TEXT"), ("document", "starts", "INTEGER DEFAULT 0")):
+                if name not in {r["name"] for r in db.execute(f"PRAGMA table_info({table})")}:      # made by an earlier version
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
             try:
                 db.execute("INSERT INTO words(words, rank) VALUES ('secure-delete', 1)")
                 self._scrubs = True
@@ -175,9 +175,16 @@ class Store:
         doc = secrets.token_hex(8)
         size = Path(source).stat().st_size
         shutil.move(str(source), self.path(doc))
-        with self._write, self.db as db:
-            db.execute("INSERT INTO document(id,workspace,name,category,bytes,sha256,state,created) "
-                       "VALUES (?,?,?,?,?,?,'queued',?)", (doc, wid, name[:240], category, size, sha, time.time()))
+        try:
+            with self._write, self.db as db:
+                db.execute("INSERT INTO document(id,workspace,name,category,bytes,sha256,state,created) "
+                           "VALUES (?,?,?,?,?,?,'queued',?)", (doc, wid, name[:240], category, size, sha, time.time()))
+        except sqlite3.IntegrityError:              # the same file arrived twice at once, or the workspace is gone
+            self.path(doc).unlink(missing_ok=True)
+            row = self.db.execute("SELECT * FROM document WHERE workspace=? AND sha256=?", (wid, sha)).fetchone()
+            if row is None:
+                raise NotFound("This workspace does not exist or has been erased.") from None
+            return self.describe(row), False
         return self.document(wid, doc), True
 
     def path(self, doc: str) -> Path:
@@ -239,6 +246,12 @@ class Store:
         with self._write, self.db as db:
             db.execute(f"UPDATE document SET {names} WHERE id=?", (*fields.values(), doc))
 
+    def begin(self, doc: str) -> int:
+        """How often reading has begun since a page was last saved. A file that takes the server down with it counts up."""
+        with self._write, self.db as db:
+            row = db.execute("UPDATE document SET starts=starts+1 WHERE id=? AND state NOT IN ('ready','failed') RETURNING starts", (doc,)).fetchone()
+        return row[0] if row else 0
+
     def unfinished(self) -> list[tuple[str, str]]:
         return [(r["workspace"], r["id"]) for r in self.db.execute(
             "SELECT id, workspace FROM document WHERE state NOT IN ('ready','failed') ORDER BY created")]
@@ -257,7 +270,7 @@ class Store:
                 for p in pages]
         with self._write, self.db as db:
             db.executemany("INSERT OR REPLACE INTO page(doc, number, label, method, language, confidence, problem, blocks, layout, unsure) VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
-            db.execute("UPDATE document SET read=(SELECT count(*) FROM page WHERE doc=?) WHERE id=?", (doc, doc))
+            db.execute("UPDATE document SET read=(SELECT count(*) FROM page WHERE doc=?), starts=0 WHERE id=?", (doc, doc))
 
     def pages(self, doc: str, start: int = 1, count: int | None = None) -> Iterable[Page]:
         sql = "SELECT * FROM page WHERE doc=? AND number>=? ORDER BY number" + (f" LIMIT {int(count)}" if count else "")

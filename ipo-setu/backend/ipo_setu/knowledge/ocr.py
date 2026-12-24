@@ -13,11 +13,14 @@ from __future__ import annotations
 
 import functools
 import io
+import logging
 import os
 import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+
+log = logging.getLogger(__name__)
 
 # UI language code -> Tesseract model name
 MODEL = {"en": "eng", "hi": "hin", "mr": "mar", "gu": "guj", "bn": "ben", "ta": "tam", "te": "tel",
@@ -49,7 +52,7 @@ def engine() -> dict | None:
     exe = shutil.which("tesseract")
     if exe:
         try:
-            out = subprocess.run([exe, "--list-langs"], capture_output=True, text=True, timeout=20)
+            out = subprocess.run([exe, "--list-langs"], capture_output=True, text=True, timeout=20, check=False)
             langs = [l.strip() for l in (out.stdout + out.stderr).splitlines()[1:] if l.strip()]
             return {"kind": "program", "name": "tesseract", "path": exe,
                     "languages": [l for l in langs if l not in ("osd", "snum")]}
@@ -61,8 +64,8 @@ def engine() -> dict | None:
         if langs:
             return {"kind": "module", "name": "tesserocr", "path": path,
                     "languages": [l for l in langs if l != "osd"]}
-    except Exception:
-        pass
+    except Exception as e:
+        log.info("no OCR engine on this machine (%s): scans are listed as unread", type(e).__name__)
     return None
 
 
@@ -139,7 +142,7 @@ def without_rules(image):
     from PIL import Image
     clean = grey.copy()
     clean[lines] = 255
-    return Image.fromarray(clean).convert("RGB")
+    return Image.fromarray(clean)
 
 
 def _runs(dark, long: int) -> list[tuple[int, int, int]]:
@@ -199,7 +202,7 @@ def _program(exe: str, image, languages: str, one_line: bool) -> OcrText:
     how = ["--psm", "7", "-c", f"tessedit_char_whitelist={_DIGITS}"] if one_line else ["--psm", "3"]
     out = subprocess.run([exe, "stdin", "stdout", "-l", languages, *how, "tsv"],
                          input=buf.getvalue(), capture_output=True, timeout=_TIMEOUT_S,
-                         env={**os.environ, "OMP_THREAD_LIMIT": "1"})
+                         env={**os.environ, "OMP_THREAD_LIMIT": "1"}, check=False)
     if out.returncode != 0:
         raise RuntimeError(out.stderr.decode("utf-8", "replace")[:200])
     return _parse(out.stdout.decode("utf-8", "replace").split("\n")[1:])
@@ -269,7 +272,7 @@ def _close_up(image, x0: float, x1: float, y: float, h: float) -> str:
     crop = image.crop((max(0, int(x0 - 0.5 * h)), max(0, int(y - 1.0 * h)), min(image.width, int(x1 + 0.5 * h)), min(image.height, int(y + 1.0 * h))))
     scale = min(4.0, max(1.0, 44 / max(h, 1)))
     crop = ImageOps.expand(crop.convert("L").resize((max(1, int(crop.width * scale)), max(1, int(crop.height * scale))), 1), 24, 255)
-    return " ".join(w[4] for w in _read(crop.convert("RGB"), "eng", True).words)
+    return " ".join(w[4] for w in _read(crop, "eng", True).words)
 
 
 # ------------------------------------------------------------------ words back into lines

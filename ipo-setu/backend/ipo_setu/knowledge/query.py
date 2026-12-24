@@ -98,7 +98,7 @@ _GENERIC = {"days", "months", "years", "period", "minimum", "maximum limit shall
             "compulsory required", "condition", "regulation", "per cent", "price", "report", "public", "crore",
             "lakh", "interest", "filing", "project", "bank", "sell", "loss", "land property", "tax", "customers",
             "suppliers", "proceeds of the issue", "announcement advertisement", "daily newspaper", "control",
-            "discount", "licence approval", "agreement", "signature", "quarterly", "project", "report",
+            "discount", "licence approval", "agreement", "signature", "quarterly",
             "plant and machinery", "converted", "application", "manufacturing facility factory"}
 
 _CHANGE = re.compile(

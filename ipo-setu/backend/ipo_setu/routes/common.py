@@ -22,11 +22,11 @@ from ..model import SCHEMA_PATH, Issuer
 
 log = logging.getLogger("ipo_setu")
 MB = 1024 * 1024
-MAX_UPLOAD = int(float(os.environ.get("MAX_UPLOAD_MB", 500)) * MB)          # one file
-MAX_WORKSPACE = int(float(os.environ.get("MAX_WORKSPACE_MB", 3000)) * MB)   # everything one company keeps here
-MAX_JSON = int(float(os.environ.get("MAX_JSON_MB", 60)) * MB)               # an issuer with its photographs
-KEEP_DAYS = float(os.environ.get("KEEP_DAYS", 365))                         # erase a workspace nobody has opened for this long; 0 never
-AI_PER_MINUTE = int(os.environ.get("AI_CALLS_PER_MINUTE", 20))              # per workspace or address
+MAX_UPLOAD = int(float(os.environ.get("MAX_UPLOAD_MB") or 500) * MB)          # one file
+MAX_WORKSPACE = int(float(os.environ.get("MAX_WORKSPACE_MB") or 3000) * MB)   # everything one company keeps here
+MAX_JSON = int(float(os.environ.get("MAX_JSON_MB") or 60) * MB)               # an issuer with its photographs
+KEEP_DAYS = float(os.environ.get("KEEP_DAYS") or 365)                         # erase a workspace nobody has opened for this long; 0 never
+AI_PER_MINUTE = int(os.environ.get("AI_CALLS_PER_MINUTE") or 20)              # per workspace or address
 
 
 # ------------------------------------------------------------------ the library
@@ -38,7 +38,7 @@ def library() -> Store:
 
 @functools.lru_cache(maxsize=1)
 def worker() -> Worker:
-    return Worker(library())
+    return Worker(library(), separate=True)
 
 
 def workspace(x_workspace: str = Header("", description="The key POST /api/workspace returned")) -> str:
@@ -74,6 +74,11 @@ def start() -> None:
                 log.exception("checking SEBI's site failed")
             time.sleep(6 * 3600)
     threading.Thread(target=run, name="housekeeping", daemon=True).start()
+
+
+def stop() -> None:
+    if worker.cache_info().currsize:
+        worker().stop()
 
 
 def tidy() -> None:

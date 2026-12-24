@@ -473,7 +473,6 @@ def _s7_kpis(doc, iss: Issuer):
     para(doc, "The table below sets out our key financial and operational metrics for " + _periods_phrase(periods) + ":")
     kpis = iss.financials.get("kpis") or []
     headers = ["Particulars", "Units"] + [_pshort(p) for p in periods]
-    rows = []
     groups = [("operational", "Operational KPIs"), ("financial-gaap", "Financial KPIs – GAAP Measures"),
               ("financial-nongaap", "Financial KPIs – Non-GAAP Measures")]
     n = len(headers)

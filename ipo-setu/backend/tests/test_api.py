@@ -165,3 +165,50 @@ def test_a_bad_issuer_is_refused_with_the_place(client):
     bad = {**NORSPIN, "offer": {**NORSPIN["offer"], "platform": "NASDAQ"}}
     got = client.post("/api/validate", json=bad)
     assert got.status_code == 422 and got.json()["detail"]["path"] == ["offer", "platform"]
+
+
+def test_two_attempts_at_once_do_not_mix_their_bytes(server):
+    """The signal drops, the phone reconnects and sends the same part while the server still holds the old connection."""
+    import threading
+
+    import httpx
+    me = {"X-Workspace": server.post("/api/workspace").json()["key"]}
+    data = DEED + b"\n%" + bytes(range(256)) * 3000
+    up = server.post("/api/uploads", params={"name": "deed.pdf", "size": len(data)}, headers=me).json()["id"]
+    released, first = threading.Event(), []
+
+    def slow():
+        yield data[:100_000]
+        released.wait(10)
+        yield data[100_000:]
+
+    def old_connection():
+        try:
+            with httpx.Client(base_url=server.base_url, trust_env=False, timeout=20) as c:
+                first.append(c.patch(f"/api/uploads/{up}", params={"at": 0}, content=slow(), headers=me).status_code)
+        except httpx.HTTPError as e:
+            first.append(type(e).__name__)
+    old = threading.Thread(target=old_connection)
+    old.start()
+    have, end = 0, time.monotonic() + 5
+    while have < 100_000 and time.monotonic() < end:
+        have = server.get(f"/api/uploads/{up}", headers=me).json()["have"]
+    got = server.patch(f"/api/uploads/{up}", params={"at": have}, content=data[have:], headers=me)
+    released.set()
+    old.join(10)
+    doc = got.json()["document"]["id"]
+    assert server.get(f"/api/documents/{doc}/file", headers=me).content == data
+    assert first[0] != 200
+
+
+def test_figures_in_a_spreadsheet_keep_every_digit(client, me):
+    import openpyxl
+    book = openpyxl.Workbook()
+    for row in (["Particulars", "Amount"], ["Land at Rajkot", 123456789.12], ["Rate", 0.1 + 0.2], ["Tiny", 1.5e-07], ["Large", 98765432109876]):
+        book.active.append(row)
+    out = io.BytesIO()
+    book.save(out)
+    d = put(client, me, "assets.xlsx", out.getvalue())
+    text = "\n".join(b["text"] for b in client.get(f"/api/documents/{d['id']}/pages/1", headers=me).json()["blocks"])
+    for shown in ("123456789.12", "0.3", "0.00000015", "98765432109876"):
+        assert shown in text, text

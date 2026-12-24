@@ -1,0 +1,6 @@
+# What the tests need on top of requirements.txt
+-r requirements.txt
+httpx>=0.27,<1
+ruff==0.17.8                # exact: a new version brings new rules
+pytest>=8,<10
+pytest-xdist>=3.6,<4

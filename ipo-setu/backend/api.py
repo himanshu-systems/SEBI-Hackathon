@@ -56,6 +56,7 @@ from ipo_setu.validation.engine import run_all, summary
 async def _lifespan(app: FastAPI):
     common.start()              # in the background, so the health check is answered at once
     yield
+    common.stop()               # a file being read goes on after the restart
 
 
 app = FastAPI(title="IPO Setu API", version="0.2.0", lifespan=_lifespan,

@@ -10,7 +10,6 @@ where each came from, its SHA-256 and the date it speaks to.
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -18,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from ipo_setu.clock import today                                      # noqa: E402
 from ipo_setu.knowledge.corpus import SOURCES, read_source          # noqa: E402
 
 OUT = ROOT / "data" / "law"
@@ -43,7 +43,7 @@ def main() -> int:
                     f.write(json.dumps(r, ensure_ascii=False) + "\n")
             known[src["id"]] = info
             print(f"{src['id']:24} {len(rows):5} passages   as of {info['as_of']}")
-        manifest = {"built": dt.date.today().isoformat(),
+        manifest = {"built": today().isoformat(),
                     "sources": [known[s["id"]] for s in SOURCES if s["id"] in known]}
         man_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf-8")
     if a.vectors:

@@ -1,5 +1,4 @@
 """Validate the full Laxyo Limited issuer dataset against the validation engine and document generators."""
-import json
 from pathlib import Path
 from ipo_setu.model import Issuer
 from ipo_setu.validation.engine import run_all, summary

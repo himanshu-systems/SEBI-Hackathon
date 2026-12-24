@@ -9,6 +9,7 @@ labels followed by a column of loose numbers.
 from __future__ import annotations
 
 import ctypes
+import logging
 import re
 import threading
 import unicodedata
@@ -20,6 +21,8 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from . import grid
+
+log = logging.getLogger(__name__)
 
 # PDFium is not thread-safe, not even across separate documents. Every call goes through here.
 LOCK = threading.RLock()
@@ -123,12 +126,12 @@ class PdfFile:
         for n in range(start, self.count + 1):
             yield self.page(n)
 
-    def render(self, number: int, scale: float = 2.0):
+    def render(self, number: int, scale: float = 2.0, grey: bool = False):
         """The page as a PIL image, for OCR and for showing a citation in place."""
         with LOCK:
             pg = self._doc[number - 1]
             try:
-                return pg.render(scale=scale).to_pil().convert("RGB")
+                return pg.render(scale=scale, grayscale=grey).to_pil().convert("L" if grey else "RGB")
             finally:
                 pg.close()
 
@@ -287,8 +290,8 @@ def _image_count(page, w: float, h: float) -> int:
             a, b, c, d = obj.get_bounds() if hasattr(obj, "get_bounds") else obj.get_pos()
             if (c - a) * (d - b) > 0.2 * w * h:
                 n += 1
-    except Exception:       # a malformed image object must not stop the text being read
-        pass
+    except Exception as e:              # a malformed image must not stop the text being read
+        log.debug("an image on this page could not be measured: %s", e)
     return n
 
 

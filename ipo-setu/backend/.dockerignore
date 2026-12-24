@@ -1,0 +1,11 @@
+# For a build whose context is this folder (Dockerfile.railway)
+**/__pycache__
+**/*.pyc
+.venv
+venv
+data/library
+data/models
+data/reviews
+out
+tests
+eval

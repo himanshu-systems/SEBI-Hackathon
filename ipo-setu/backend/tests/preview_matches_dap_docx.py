@@ -16,8 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import docx
-from docx.table import Table
-from docx.text.paragraph import Paragraph
 
 from ipo_setu.docgen import preview
 from ipo_setu.docgen.dap import build_dap

@@ -10,6 +10,7 @@ import csv
 import re
 import zipfile
 from dataclasses import dataclass, field
+from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Iterator
@@ -112,12 +113,13 @@ def sniff(path: Path, name: str) -> str:
 
 
 def open_document(path: str | Path, name: str | None = None, *, password: str | None = None,
-                  languages: list[str] | None = None) -> Reader:
+                  languages: list[str] | None = None, leave: set[int] = frozenset(), say=lambda word, number: None) -> Reader:
+    """``leave`` and ``say``: see ``jobs.read``."""
     path = Path(path)
     kind = sniff(path, name or path.name)
     if kind == "pdf":
         try:
-            return PdfReader(path, password, languages)
+            return PdfReader(path, password, languages, leave, say)
         except PdfError as e:
             raise UnreadableFile(str(e)) from None
     if kind == "docx":
@@ -138,16 +140,17 @@ def open_document(path: str | Path, name: str | None = None, *, password: str | 
 class PdfReader(Reader):
     kind = "pdf"
 
-    def __init__(self, path: Path, password: str | None = None, languages: list[str] | None = None):
+    def __init__(self, path: Path, password: str | None = None, languages: list[str] | None = None, leave: set[int] = frozenset(),
+                 say=lambda word, number: None):
         self._pdf = PdfFile(path, password)
         self.count = self._pdf.count
         self._languages = languages
-        self._furniture = self._running_lines()
+        self._furniture = self._running_lines(leave, say)
 
     def close(self) -> None:
         self._pdf.close()
 
-    def _running_lines(self) -> set[str]:
+    def _running_lines(self, leave: set[int], say) -> set[str]:
         """Headers and footers: lines repeated at the edge of many pages. Digits are masked, so
         a running page number does not make every footer look unique."""
         if self.count < 6:
@@ -156,7 +159,11 @@ class PdfReader(Reader):
         seen: dict[str, int] = {}
         sampled = 0
         for n in range(1, self.count + 1, step):
+            if n in leave:
+                continue
+            say("start", n)
             pg = self._pdf.page(n)
+            say("done", n)
             sampled += 1
             edge = [l for l in pg.lines if l.y < pg.height * 0.09 or l.y > pg.height * 0.92]
             for k in {_mask(l.text) for l in edge}:
@@ -188,7 +195,7 @@ class PdfReader(Reader):
             page.method, page.problem = "unread", f"{reason}, and no OCR engine is installed"
             return page
         try:
-            got, self._languages = ocr.read_scan(self._pdf.render(n, 300 / 72 if pg.width < 900 else 2.0), self._languages)
+            got, self._languages = ocr.read_scan(self._pdf.render(n, 300 / 72 if pg.width < 900 else 2.0, grey=True), self._languages)
         except Exception as e:
             page.method, page.problem = "unread", f"{reason}, and OCR failed: {str(e)[:120]}"
             return page
@@ -566,7 +573,7 @@ class CsvReader(_RowReader):
             yield "rows", csv.reader(f, dialect)
 
     def pages(self, start: int = 1) -> Iterator[Page]:
-        for title, rows in self.sheets():
+        for _, rows in self.sheets():
             for pg in self._paged("", rows, start):
                 pg.label = pg.label.strip()
                 yield pg
@@ -578,7 +585,9 @@ def _cell(v) -> str:
     if isinstance(v, bool):
         return "Yes" if v else "No"
     if isinstance(v, float):
-        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else f"{v:.10g}"
+        if v != v or v in (float("inf"), float("-inf")):
+            return ""
+        return f"{Decimal(f'{v:.15g}'):f}"          # the 15 digits a spreadsheet keeps, never as 1.2e+08
     if hasattr(v, "strftime"):
         return v.strftime("%d %b %Y") if getattr(v, "hour", 0) == 0 else v.strftime("%d %b %Y %H:%M")
     return clean(str(v)).replace("\n", " ").replace(" | ", " / ")
@@ -785,7 +794,11 @@ class ImageReader(Reader):
         try:
             with Image.open(self._path) as im:
                 im.seek(n - 1)
-                im = ImageOps.exif_transpose(im).convert("RGB")     # phones store rotation as metadata
+                im = ImageOps.exif_transpose(im)                    # phones store rotation as metadata
+                if im.has_transparency_data:                        # see-through reads as black on black
+                    im = im.convert("RGBA")
+                    im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im)
+                im = im.convert("L")
                 if max(im.size) < 1500:
                     k = 1500 / max(im.size)
                     im = im.resize((int(im.width * k), int(im.height * k)))

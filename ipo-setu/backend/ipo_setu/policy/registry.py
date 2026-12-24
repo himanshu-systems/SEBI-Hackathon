@@ -28,6 +28,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..clock import today
+
 FOLDER = Path(__file__).resolve().parents[2] / "data" / "policy"
 _lock = threading.Lock()
 
@@ -42,7 +44,8 @@ class Regime:
         return "Approved by SEBI's Board, not yet law" if self.upcoming else "Law in force"
 
 
-_regime: ContextVar[Regime] = ContextVar("regime", default=Regime())
+_IN_FORCE = Regime()
+_regime: ContextVar[Regime] = ContextVar("regime", default=_IN_FORCE)
 
 
 def current() -> Regime:
@@ -74,7 +77,7 @@ def _shipped() -> tuple[list[dict], dict]:
 def stamp() -> str:
     """Changes whenever something worked out from the law could change: a new day, an approved number,
     a new or adopted text. Remembered results carry it, so none outlives the law it was computed from."""
-    parts = [dt.date.today().isoformat()]
+    parts = [today().isoformat()]
     for path in (_updates_path(), _updates_path().parent / "law" / "watch.json"):
         try:
             parts.append(str(path.stat().st_mtime_ns))
@@ -139,7 +142,7 @@ def parameter(pid: str, regime: Regime | None = None) -> dict:
     if item is None:
         raise KeyError(f"unknown policy number '{pid}'")
     out = {**copy.deepcopy(item), "provision": item["ref"]}
-    on = (regime.on or dt.date.today()).isoformat()
+    on = (regime.on or today()).isoformat()
     if out["from"] and on < out["from"] and "before" in out:
         out.update(value=out["before"], quote="", superseded=True)
     for u in updates():

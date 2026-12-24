@@ -81,8 +81,8 @@ def _apart(word: str) -> str | None:
 
 
 def field_of(text: str) -> tuple[str, str] | None:
-    name = label_of(text)
-    for name in (name, " ".join(_apart(w) or w for w in name.split())):
+    said = label_of(text)
+    for name in (said, " ".join(_apart(w) or w for w in said.split())):
         for f, unit, rx in _ROWS:
             if rx.fullmatch(name):
                 return f, unit
@@ -185,7 +185,7 @@ def _misread_columns(facts: list[Fact]) -> list[Fact]:
         columns[f.page, f.period, f.weight].append(f)
     out = []
     for (_, period, weight), col in columns.items():
-        def fits(p: str) -> int:
+        def fits(p: str, col=col) -> int:
             return sum(1 for f in col if f.field in sure[p] and abs(Decimal(str(sure[p][f.field])) - Decimal(str(f.value))) < Decimal("0.02"))
         if weight < 3 and not fits(period) and any(fits(p) >= 2 for p in list(sure) if p != period):
             continue

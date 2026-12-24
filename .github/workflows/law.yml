@@ -1,0 +1,52 @@
+# Has SEBI published something newer than the law this project holds? The running server asks once a day
+# itself. This asks for the project, so whoever maintains it hears of an amendment even when no server runs.
+name: Has the law changed?
+
+on:
+  schedule:
+    - cron: "23 4 * * 1-6"
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/law.yml
+      - ipo-setu/backend/ipo_setu/policy/watch.py
+      - ipo-setu/backend/data/law/**
+
+permissions:
+  contents: read
+
+jobs:
+  sebi:
+    name: SEBI's lists against the texts we hold
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ipo-setu/backend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ipo-setu/backend/*.txt
+      - run: pip install -q -r requirements.txt -c constraints.txt
+      - name: Compare
+        env:
+          EMBEDDINGS: "off"
+          LIBRARY_DIR: ${{ runner.temp }}/library
+        run: |
+          set +e
+          for try in 1 2 3; do
+            python -m ipo_setu.policy.watch > said.txt 2>&1; code=$?
+            [ $code -eq 2 ] || break
+            sleep $((try * 60))
+          done
+          cat said.txt
+          { echo '```'; cat said.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          case $code in
+            0) echo "Every text is current." ;;
+            1) echo "::error::SEBI has published a newer text. Rebuild the library with scripts/build_law_corpus.py and approve the changed numbers." ;;
+            2) echo "::warning::SEBI's lists could not be read from here, so this run says nothing about changes."; exit 0 ;;
+          esac
+          exit $code

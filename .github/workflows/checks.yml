@@ -1,0 +1,151 @@
+# Every push and pull request, and once a week with the newest libraries, because a library can break
+# this project without anybody touching it. No AI key is needed: providers are played by a local server
+# that times out, cuts answers short, refuses and invents.
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 21 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ipo-setu/backend
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  LAW_WATCH: "off"
+  OCR_PACKAGES: >-
+    tesseract-ocr tesseract-ocr-hin tesseract-ocr-guj tesseract-ocr-mar tesseract-ocr-ben tesseract-ocr-tam
+    tesseract-ocr-tel tesseract-ocr-kan tesseract-ocr-mal tesseract-ocr-pan tesseract-ocr-ori
+
+jobs:
+  backend:
+    name: Backend, Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: "3.12", versions: "-c constraints.txt" }      # what the Docker image runs
+          - { python: "3.11", versions: "" }                        # the newest libraries that still fit
+          - { python: "3.13", versions: "" }
+    env:
+      EMBEDDINGS: "off"                                             # the search job tests with the model
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: ipo-setu/backend/*.txt
+      - name: Install Tesseract with the Indian languages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends $OCR_PACKAGES
+      - run: pip install -q -r requirements-dev.txt ${{ matrix.versions }}
+      - name: Mistakes that can be seen without running anything
+        run: ruff check --output-format github .
+      - name: Tests
+        run: python -m pytest -q -n auto --dist loadgroup --durations=12 tests
+
+  search:
+    name: Search and answers, with the meaning model
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ipo-setu/backend/*.txt
+      - run: pip install -q -r requirements-dev.txt -c constraints.txt
+      - uses: actions/cache@v5
+        with:
+          path: ipo-setu/backend/data/models
+          key: meaning-model-${{ hashFiles('ipo-setu/backend/ipo_setu/knowledge/embedder.py') }}
+      - name: Fetch the model (pinned, refused unless its checksum matches)
+        run: python -m ipo_setu.knowledge.embedder
+      - name: Questions about the law, 14 kinds of wording and 7 languages
+        run: python eval/run.py --min-top3 0.96
+      - name: The same without the model
+        run: EMBEDDINGS=off python eval/run.py --min-top3 0.94
+      - name: Questions about a 504-page filing
+        run: python eval/filing.py --min-top3 0.84
+
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ipo-setu/frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ipo-setu/frontend/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - name: Types
+        run: npx tsc --noEmit
+      - name: Build
+        run: npm run build
+
+  containers:
+    name: Docker, as a user would start it
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v6
+      - name: docker compose up
+        run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Ask it something
+        run: python3 ipo-setu/backend/scripts/smoke.py http://127.0.0.1:8471 http://127.0.0.1:3471
+      - name: Logs
+        if: failure()
+        run: docker compose logs --tail 200
+      - name: What is uploaded survives a restart
+        run: |
+          key=$(curl -fsS -X POST http://127.0.0.1:8471/api/workspace | python3 -c 'import json,sys; print(json.load(sys.stdin)["key"])')
+          curl -fsS -H "X-Workspace: $key" --data-binary 'The rent is Rs. 2,40,000 a month.' 'http://127.0.0.1:8471/api/documents?name=rent.txt'
+          docker compose down
+          docker compose up --detach --wait --wait-timeout 180
+          curl -fsS -H "X-Workspace: $key" http://127.0.0.1:8471/api/documents | grep -q rent.txt
+      - name: The image for a service that only gets the backend folder
+        run: docker build -q -f ipo-setu/backend/Dockerfile.railway ipo-setu/backend
+
+  safety:
+    name: Known holes in libraries, keys left in the code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Python libraries
+        run: pipx run pip-audit -r constraints.txt --no-deps --disable-pip
+      - name: Website libraries
+        working-directory: ipo-setu/frontend
+        run: npm audit --omit=dev --audit-level=high
+      - name: Keys and passwords in any file or commit
+        run: python scripts/find_secrets.py

@@ -9,9 +9,9 @@ import datetime as dt
 import re
 
 from .. import policy
-from ..model import Issuer, money, fmt_mn, fmt_shares, is_independent_director
+from ..clock import today
+from ..model import Issuer, money, fmt_shares, is_independent_director
 from .engine import make, rule
-from .offer_rules import is_unidentified_acquisition
 
 TOL = 0.011                            # ₹ mn tolerance for arithmetic ties (rounding)
 
@@ -32,7 +32,7 @@ def el_track_record(iss):
         return make(meta, "NEEDS_INPUT", "Date of incorporation is needed to measure the 3-year track record. Provide "
                     "identity.incorporationDate (YYYY-MM-DD, per the Certificate of Incorporation).",
                     ["identity.incorporationDate"])
-    years = ((dt.date.fromisoformat(draft) if draft else dt.date.today())
+    years = ((dt.date.fromisoformat(draft) if draft else today())
              - dt.date.fromisoformat(inc)).days / 365.25
     if years >= policy.value("track_record_years"):
         return make(meta, "GREEN", f"Track record of {years:.1f} years since incorporation on {inc}.")

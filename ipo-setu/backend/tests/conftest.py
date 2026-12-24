@@ -115,3 +115,26 @@ def client(tmp_path, monkeypatch):
     with TestClient(api.app) as c:
         yield c
     fresh()
+
+
+@pytest.fixture
+def server(client):
+    """The same server on a real port, for what only real connections show: slow senders, dropped lines, many at once."""
+    import threading
+    import time
+
+    import httpx
+    import uvicorn
+
+    import api
+    s = uvicorn.Server(uvicorn.Config(api.app, host="127.0.0.1", port=0, log_level="warning", lifespan="off"))
+    thread = threading.Thread(target=s.run, daemon=True)
+    thread.start()
+    end = time.monotonic() + 10
+    while not s.started and time.monotonic() < end:
+        time.sleep(0.01)
+    port = s.servers[0].sockets[0].getsockname()[1]
+    with httpx.Client(base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=30) as c:
+        yield c
+    s.should_exit = True
+    thread.join(10)

@@ -1,20 +1,35 @@
-# IPO Setu — backend (FastAPI + document generators + validation + AI)
-# Build context is the REPO ROOT (see docker-compose.yml) because the backend reads
-# the shared schema at <root>/schemas/issuer-data-model.schema.json.
+# IPO Setu backend: the API, the documents, the checks, the search and the answers.
+# Build from the REPOSITORY ROOT, because the shared data model lives in schemas/:
+#   docker build -f ipo-setu/backend/Dockerfile .
 FROM python:3.12-slim
 
-WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Install Python dependencies first (better layer caching)
-COPY ipo-setu/backend/requirements.txt ./ipo-setu/backend/requirements.txt
-RUN pip install --no-cache-dir -r ipo-setu/backend/requirements.txt
-
-# App code + the shared data-model schema (resolved relative to the repo root)
-COPY schemas ./schemas
-COPY ipo-setu/backend ./ipo-setu/backend
+# Scans and photographs, in English and ten Indian languages
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-hin tesseract-ocr-guj tesseract-ocr-mar \
+      tesseract-ocr-ben tesseract-ocr-tam tesseract-ocr-tel tesseract-ocr-kan tesseract-ocr-mal tesseract-ocr-pan tesseract-ocr-ori \
+ && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app/ipo-setu/backend
-EXPOSE 8000
+COPY ipo-setu/backend/requirements.txt ipo-setu/backend/constraints.txt ./
+RUN pip install -r requirements.txt -c constraints.txt
 
-# Shell form so $PORT (injected by Cloud Run / Railway) is expanded. Falls back to 8000 for local use.
-CMD python -m uvicorn api:app --host 0.0.0.0 --port ${PORT:-8000}
+# The model for searching by meaning (118 MB, a pinned revision, refused unless its checksum matches).
+# Without internet the build goes on: the server fetches it later, and searches by words until then.
+COPY ipo-setu/backend/ipo_setu/__init__.py ipo-setu/backend/ipo_setu/machine.py ./ipo_setu/
+COPY ipo-setu/backend/ipo_setu/knowledge/__init__.py ipo-setu/backend/ipo_setu/knowledge/embedder.py ./ipo_setu/knowledge/
+RUN python -m ipo_setu.knowledge.embedder || echo "The model was not fetched. The server will try again."
+
+COPY schemas /app/schemas
+COPY ipo-setu/backend ./
+
+# Uploaded files are not trusted, so nothing here runs as root. What must outlive the container (uploads,
+# reviews, approvals) is in data/library: mount a volume there, or anywhere with LIBRARY_DIR.
+RUN useradd --system --home-dir /app ipo && mkdir -p data/library && chown -R ipo data/library data/models
+USER ipo
+
+EXPOSE 8000
+# One process on purpose: reading files, uploads and approvals are coordinated inside it.
+# $PORT is set by Railway, Cloud Run and others.
+CMD ["sh", "-c", "exec python -m uvicorn api:app --host 0.0.0.0 --port ${PORT:-8000}"]

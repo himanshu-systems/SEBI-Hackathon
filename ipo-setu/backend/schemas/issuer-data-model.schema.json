@@ -1,0 +1,635 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sme-ipo-gen/schemas/issuer-data-model.schema.json",
+  "title": "Issuer Data Model — canonical single source of truth for SME IPO offer-document generation",
+  "description": "Every datum entered once; all documents (Draft Prospectus / DRHP chapters, Draft Abridged Prospectus, checklists) render from this model. Monetary amounts are in ₹ million with 2dp unless field says otherwise. Dates are ISO 8601. Fields whose values are price/allotment-dependent are omitted here and rendered as [●] by the generator.",
+  "type": "object",
+  "required": ["identity", "offer", "business", "financials", "capitalStructure", "people", "objects"],
+  "properties": {
+
+    "identity": {
+      "type": "object",
+      "required": ["legalName"],
+      "properties": {
+        "legalName": { "type": "string", "description": "Full legal name incl. 'Limited' (must be public limited before filing)" },
+        "formerNames": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "changedOn": { "type": "string", "format": "date" }, "reason": { "type": "string" } } }, "description": "Name changes — cooling-off/eligibility disclosure under ICDR" },
+        "cin": { "type": "string", "pattern": "^$|^[UL][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$", "description": "Empty is permitted at draft stage — a promoter clearing the field must not be rejected at the API boundary; CP-05 reports it as an answer needed." },
+        "incorporationDate": { "type": "string", "format": "date" },
+        "rocOffice": { "type": "string", "description": "e.g. RoC, Mumbai" },
+        "conversionToPublicDate": { "type": "string", "format": "date", "description": "Date of conversion from private to public limited, if applicable" },
+        "priorEntityType": { "enum": ["none", "proprietorship", "partnership", "llp"], "description": "Entity form before conversion to a company — drives the Reg 229(4) one-full-FY test (EL-10)" },
+        "conversionFromPriorEntityDate": { "type": ["string", "null"], "format": "date", "description": "Date of conversion from priorEntityType to a company; required when priorEntityType is not 'none'" },
+        "registeredOffice": { "$ref": "#/$defs/address" },
+        "corporateOffice": { "oneOf": [{ "$ref": "#/$defs/address" }, { "type": "null" }], "description": "null → render 'NA' or merge header cell as 'REGISTERED AND CORPORATE OFFICE'" },
+        "website": { "type": "string", "format": "uri", "description": "Functional website is an eligibility condition" },
+        "email": { "type": "string", "format": "email" },
+        "telephone": { "type": "string" },
+        "complianceOfficer": { "type": "object", "properties": { "name": { "type": "string" }, "designation": { "type": "string", "default": "Company Secretary and Compliance Officer" }, "email": { "type": "string" }, "telephone": { "type": "string" }, "membershipNumber": { "type": "string", "description": "ICSI membership number, printed under the CS's signature block in the Declaration chapter" } } }
+      }
+    },
+
+    "offer": {
+      "type": "object",
+      "required": ["platform", "mechanism", "faceValue", "components"],
+      "properties": {
+        "platform": { "enum": ["BSE_SME", "NSE_EMERGE", "BOTH_SME", "MAINBOARD"], "description": "SME platform choice drives listing legend, eligibility ruleset, designated stock exchange" },
+        "mechanism": { "enum": ["FIXED_PRICE", "BOOK_BUILT"], "description": "Drives BRLM-vs-Lead-Manager vocabulary, price-band vs offer-price wording, bid/offer table variant, §5/§9 column variants" },
+        "faceValue": { "type": "number", "description": "₹ per share (absolute ₹, not million)" },
+        "minimumApplicationLots": { "type": "integer", "minimum": 2, "description": "Minimum lots per application — the SME minimum moved from one lot to two lots" },
+        "components": {
+          "type": "object",
+          "properties": {
+            "freshIssue": { "type": "object", "properties": { "amountMn": { "type": "number" }, "shares": { "type": ["integer", "null"], "description": "null → [●]" } } },
+            "offerForSale": {
+              "type": "array",
+              "items": { "type": "object", "required": ["sellerName", "sellerType"], "properties": {
+                "sellerName": { "type": "string" },
+                "sellerType": { "enum": ["Promoter Selling Shareholder", "Promoter Group Selling Shareholder", "Other Selling Shareholder"] },
+                "shares": { "type": ["integer", "null"] },
+                "amountMn": { "type": ["number", "null"] },
+                "wacaPerShare": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible"] }], "description": "CA-certified; validation: OFS in SME IPO capped (Ch.IX limits)" }
+              } }
+            }
+          }
+        },
+        "preIpoPlacement": { "type": "object", "properties": { "intended": { "type": "boolean" }, "capMn": { "type": "number", "description": "≤20% of fresh issue — validation rule" } } },
+        "reservations": { "type": "object", "properties": { "marketMakerPortionShares": { "type": ["integer", "null"], "description": "SME issues: market maker reservation portion" }, "employeeReservationMn": { "type": ["number", "null"] }, "anchorIntended": { "type": "boolean", "description": "Book-built only" } }, "description": "Net offer computed = total − reservations" },
+        "priceBand": { "type": "object", "properties": { "floor": { "type": ["number", "null"] }, "cap": { "type": ["number", "null"] }, "fixedPrice": { "type": ["number", "null"] } }, "description": "Usually null at draft stage → [●]" },
+        "listingExchangesText": { "type": "string", "description": "Override for listing legend; else derived from platform" },
+        "eligibilityRegulation": { "type": "string", "description": "e.g. 'Regulation 229(1) of Chapter IX of the SEBI ICDR Regulations' — derived from platform+financials but overridable" },
+        "documentDates": { "type": "object", "properties": { "draftDate": { "type": "string", "format": "date" }, "boardApprovalDate": { "type": "string", "format": "date" }, "shareholderApprovalDate": { "type": "string", "format": "date" } } },
+        "qrCodeUrl": { "type": "string", "description": "URL the DAP QR code resolves to (hosted draft document)" }
+      }
+    },
+
+    "intermediaries": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "leadManagers": { "type": "array", "minItems": 0, "items": { "$ref": "#/$defs/intermediary" }, "description": "Rendered as 'LEAD MANAGER' (fixed price) or 'BOOK RUNNING LEAD MANAGER' (book built)" },
+        "registrar": { "$ref": "#/$defs/intermediary" },
+        "marketMaker": { "$ref": "#/$defs/intermediary" },
+        "underwriters": { "type": "array", "items": { "$ref": "#/$defs/intermediary" }, "description": "SME: 100% underwriting mandatory; ≥15% by LM own account" },
+        "bankers": { "type": "array", "items": { "$ref": "#/$defs/intermediary" } },
+        "statutoryAuditor": { "type": "object", "properties": { "firmName": { "type": "string" }, "frn": { "type": "string" }, "peerReviewCertNo": { "type": "string", "description": "Peer-reviewed auditor mandatory for restated financials" } } },
+        "certifyingCA": { "type": "object", "properties": { "firmName": { "type": "string" }, "frn": { "type": "string" }, "certificates": { "type": "array", "items": { "type": "object", "properties": { "purpose": { "enum": ["WACA", "KPI", "other"] }, "date": { "type": "string", "format": "date" } } } } }, "description": "Feeds the 'As certified by …' footnotes in §9, §7, header WACA table" },
+        "legalCounsel": { "$ref": "#/$defs/intermediary" }
+      }
+    },
+
+    "business": {
+      "type": "object",
+      "required": ["overview", "verticals", "strengths", "strategies"],
+      "properties": {
+        "overview": { "type": "string", "description": "§1(a) raw input: what the company does, business model. LLM polishes to legal-formal register; positioning claims must reference industry.report" },
+        "verticals": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "description": { "type": "string" }, "revenueByPeriod": { "type": "object", "additionalProperties": { "type": "number" }, "description": "periodId → ₹mn; validation: Σ verticals = revenueFromOperations per period" } } } },
+        "industriesServed": { "type": "string", "description": "§1(b)" },
+        "customerClasses": { "type": "array", "items": { "type": "string" }, "description": "e.g. Central/State Government, PSUs, private corporates, D2C retail" },
+        "segmentReporting": { "type": "object", "properties": { "single": { "type": "boolean" }, "basis": { "type": "string", "description": "e.g. 'geographical' — drives §1(c) variant (single-segment Ind AS 108 statement vs table)" } } },
+        "geographies": { "type": "object", "properties": { "statesCount": { "type": "integer" }, "utCount": { "type": "integer" }, "narrative": { "type": "string" }, "topStatesByRevenue": { "type": "array", "items": { "type": "object", "properties": { "state": { "type": "string" }, "revenueSharePct": { "type": "number" } } } } } },
+        "facilities": { "type": "array", "items": { "type": "object", "properties": { "kind": { "enum": ["manufacturing", "warehouse", "office", "other"] }, "location": { "type": "string" }, "tenure": { "enum": ["owned", "leased"] }, "detail": { "type": "string" } } } },
+        "customerConcentration": {
+          "type": "object",
+          "properties": {
+            "applicable": { "type": "boolean", "description": "false → §1(e) renders 'Not applicable.' (project businesses)" },
+            "byPeriod": { "type": "object", "additionalProperties": { "type": "object", "properties": {
+              "top5AmountMn": { "type": "number" }, "top5Pct": { "type": "number" },
+              "top10AmountMn": { "type": "number" }, "top10Pct": { "type": "number" },
+              "named": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string", "description": "Use 'Customer N' when consent not obtained (footnote auto-added)" }, "amountMn": { "type": "number" }, "pct": { "type": "number" }, "consentToName": { "type": "boolean" } } } }
+            } } }
+          }
+        },
+        "supplierConcentration": { "type": "object", "properties": { "top10PctByPeriod": { "type": "object", "additionalProperties": { "type": "number" } } }, "description": "Feeds risk factor archetype" },
+        "strengths": { "type": "array", "items": { "type": "object", "properties": { "text": { "type": "string" }, "sourcedClaim": { "type": "boolean", "description": "true → must carry industry-report attribution" } } }, "minItems": 0 },
+        "strategies": { "type": "array", "items": { "type": "string" }, "minItems": 0 },
+        "glossary": {
+          "type": "array",
+          "items": { "type": "object", "required": ["term", "meaning"], "properties": {
+            "term": { "type": "string" },
+            "meaning": { "type": "string" }
+          } },
+          "description": "Technical and industry terms used in the document. Undefined technical terms are a published ground for exchange observations (XD-12)."
+        },
+        "riskFactors": {
+          "type": "array",
+          "items": { "type": "object", "required": ["title", "body"], "properties": {
+            "category": { "enum": ["internal_business", "internal_financial", "internal_legal", "internal_management", "external_industry", "external_macro", "offer_related"] },
+            "title": { "type": "string", "description": "The bold lead-in sentence, as filed" },
+            "body": { "type": "array", "items": { "type": "string" }, "description": "One or more paragraphs elaborating the risk" },
+            "quantification": { "type": "string", "description": "The figure that sizes the risk — exchanges reject unquantified risk factors" }
+          } },
+          "description": "The numbered risk-factor register. Real filings carry 40–70; they are ordered internal-then-external and each must be specific and quantified."
+        },
+        "employees": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "periodId → headcount" },
+        "epfEsicDetails": {
+          "type": "object",
+          "properties": {
+            "epfRegistered": { "type": "boolean" },
+            "esicRegistered": { "type": "boolean" },
+            "epfMonthlyData": { "type": "array", "items": { "$ref": "#/$defs/statutoryDuesMonth" }, "description": "Month-wise EPF contributions, typically for the 3 preceding FYs" },
+            "esicMonthlyData": { "type": "array", "items": { "$ref": "#/$defs/statutoryDuesMonth" }, "description": "Month-wise ESIC contributions, typically for the 3 preceding FYs" }
+          },
+          "description": "Employee statutory-dues compliance — rendered as month-wise tables in Our Business; exchange due-diligence item"
+        },
+        "orderBook": { "type": "object", "additionalProperties": { "type": "number" }, "description": "periodId → ₹mn (project businesses; feeds KPI + risk archetype)" },
+        "exports": { "type": "object", "properties": { "byPeriod": { "type": "object", "additionalProperties": { "type": "object", "properties": { "domesticMn": { "type": "number" }, "exportMn": { "type": "number" } } } }, "markets": { "type": "string" } } }
+      }
+    },
+
+    "financials": {
+      "type": "object",
+      "required": ["basis", "periods"],
+      "properties": {
+        "basis": { "enum": ["standalone", "consolidated"], "description": "Drives '[Consolidated]' in §6 heading and notes" },
+        "gaap": { "enum": ["IndAS", "AS"], "description": "SME issuers may report under AS — affects EPS/segment note citations" },
+        "periods": {
+          "type": "array", "minItems": 0, "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": ["periodId", "label", "kind"],
+            "properties": {
+              "periodId": { "type": "string", "description": "e.g. FY2026, 9M-FY2026" },
+              "label": { "type": "string", "description": "e.g. 'As at and for the Financial Year ended March 31, 2026'" },
+              "shortLabel": { "type": "string", "description": "Column heading form, e.g. 'Fiscal 2026' — used by docgen in tables" },
+              "phraseLabel": { "type": "string", "description": "Mid-sentence form, e.g. 'the Financial Year ended March 31, 2026' — used by docgen in narrative prose" },
+              "kind": { "enum": ["fiscal", "stub"] },
+              "endDate": { "type": "string", "format": "date" },
+              "equityShareCapitalMn": { "type": "number" },
+              "netWorthMn": { "type": "number", "description": "Per Reg 2(1)(hh) ICDR — standard note auto-attached" },
+              "revenueFromOperationsMn": { "type": "number" },
+              "otherIncomeMn": { "type": "number" },
+              "totalIncomeMn": { "type": "number" },
+              "ebitdaMn": { "type": "number", "description": "Derived if absent: PBT + finance costs + D&A − other income" },
+              "pbtMn": { "type": "number" },
+              "patMn": { "type": "number" },
+              "basicEps": { "type": "number" },
+              "dilutedEps": { "type": "number" },
+              "navPerShare": { "type": "number" },
+              "totalBorrowingsMn": { "type": "number" },
+              "cashFlowOperatingMn": { "type": "number" },
+              "cashFlowInvestingMn": { "type": "number" },
+              "cashFlowFinancingMn": { "type": "number" },
+              "tradeReceivablesMn": { "type": "number" },
+              "inventoryMn": { "type": "number" },
+              "tradePayablesMn": { "type": "number" },
+              "netWorkingCapitalMn": { "type": "number" },
+              "operatingProfitMn": { "type": "number", "description": "For SME eligibility check (EBITDA per exchange definition)" },
+              "financeCostsMn": { "type": "number" },
+              "depreciationAmortisationMn": { "type": "number" },
+              "weightedAvgShares": { "type": "number", "description": "Post bonus/split adjustment — for EPS derivation checks" },
+              "sharesOutstandingEnd": { "type": "integer", "description": "Equity shares outstanding as at period end — NAV per share derivation" },
+              "ronwPct": { "type": "number", "description": "Return on Net Worth %, as disclosed (recomputed by model.derived())" },
+              "netTangibleAssetsMn": { "type": "number", "description": "Net Tangible Assets — BSE SME eligibility requires ≥ ₹ 30.00 mn (₹3 crore) for the last FY" },
+              "fcfeMn": { "type": "number", "description": "Free Cash Flow to Equity per NSE's revised methodology (April 2026) — NSE Emerge requires positive FCFE in 2 of the 3 preceding FYs" }
+            }
+          }
+        },
+        "kpis": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name", "unit", "kind"], "properties": {
+            "name": { "type": "string" },
+            "unit": { "type": "string" },
+            "kind": { "enum": ["operational", "financial-gaap", "financial-nongaap"] },
+            "byPeriod": { "type": "object", "additionalProperties": { "oneOf": [{ "type": "number" }, { "type": "string" }] }, "description": "Optional at creation — the wizard's KPI table has no per-period widget yet, so a KPI can be named before its figures are known" },
+            "definition": { "type": "string", "description": "Rendered as numbered note under §7 table" }
+          } },
+          "description": "KPI framework: audit-committee approved; CA/auditor certified; 'no other KPIs shared with investors in preceding 3 years' confirmation"
+        },
+        "kpiCertification": { "type": "object", "properties": { "certDate": { "type": "string", "format": "date" }, "auditCommitteeResolutionDate": { "type": "string", "format": "date" } } },
+        "auditorQualifications": { "type": "object", "properties": { "status": { "enum": ["none", "emphasis_of_matter", "qualifications_not_given_effect"] }, "detail": { "type": "string" }, "crossRefs": { "type": "array", "items": { "type": "string" } } }, "description": "Drives §11 variant" },
+        "restatementAdjustments": { "type": "string", "description": "Summary of material restatement adjustments, acquisitions/common-control notes (SWARA-style note under KPI table)" },
+        "mdnaNotes": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Restated P&L line item (exact `particulars` text) → the issuer's explanation of why it moved. The movement itself is computed from the statements, so this supplies only the reason, which is the part a company alone knows."
+        },
+        "mdnaFactors": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Significant factors affecting results of operations, in the issuer's own terms. Falls back to a generic list when absent."
+        },
+        "relatedParty": {
+          "type": "object",
+          "properties": {
+            "armsLengthConfirmed": { "type": ["boolean", "null"], "description": "Whether every related-party transaction in the periods presented was on an arm's length basis" },
+            "auditCommitteeApproved": { "type": ["boolean", "null"], "description": "Whether the transactions were approved by the Audit Committee" },
+            "byPeriod": { "type": "object", "additionalProperties": { "type": "number" }, "description": "periodId → aggregate value of related-party transactions, ₹ mn. Must tie to the sum of transactions[]" },
+            "transactions": {
+              "type": "array",
+              "items": { "type": "object", "required": ["party", "nature"], "properties": {
+                "party": { "type": "string" },
+                "relationship": { "type": "string", "description": "e.g. Promoter, Director, Entity controlled by a Promoter" },
+                "nature": { "type": "string", "description": "e.g. Remuneration, Rent paid, Unsecured loan taken" },
+                "byPeriod": { "type": "object", "additionalProperties": { "type": "number" } }
+              } }
+            }
+          },
+          "description": "Related-party transactions. The exchanges test these as a percentage of revenue and ask whether they were at arm's length — a published ground for observations (XD-10)."
+        },
+        "statements": {
+          "type": "object",
+          "properties": {
+            "balanceSheet": { "$ref": "#/$defs/financialSchedule" },
+            "profitAndLoss": { "$ref": "#/$defs/financialSchedule" },
+            "cashFlow": { "$ref": "#/$defs/financialSchedule" }
+          },
+          "description": "The restated primary statements in full line-item detail. Omitted → the chapter renders the summary table only."
+        },
+        "annexures": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/financialSchedule" },
+          "description": "Notes to the restated financial information (share capital, reserves, PPE, receivables ageing, related-party transactions, contingent liabilities, ratios …). A real filing carries 35–45 of these and they account for most of its page count."
+        }
+      }
+    },
+
+    "capitalStructure": {
+      "type": "object",
+      "_draftNote": "Nothing required: a cap table may legitimately be incomplete before filing. CS-01 checks the tie and CP-05 asks for what is missing.",
+      "properties": {
+        "authorizedCapitalMn": { "type": "number" },
+        "sharesOutstanding": { "type": "integer" },
+        "allConvertiblesConverted": { "type": ["boolean", "null"], "description": "Whether all outstanding convertible securities (ESOPs excepted) have been converted before filing — Reg 228(e) (EL-12)" },
+        "partlyPaidShares": { "type": ["boolean", "null"], "description": "Whether any existing share is only partly paid up — Reg 230(1)(c) (EL-15)" },
+        "requiredHoldingsDematerialised": { "type": ["boolean", "null"], "description": "Whether every holding listed in Reg 230(1)(d) is in demat form: promoters, promoter group, selling shareholders, directors, KMP, senior management, QIBs, employees and others (EL-14)" },
+        "holders": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name", "category", "shares"], "properties": {
+            "name": { "type": "string" },
+            "category": { "enum": ["promoter", "promoter_group", "public"] },
+            "shares": { "type": ["integer", "null"] },
+            "isSellingShareholder": { "type": "boolean" },
+            "dematerialised": { "type": ["boolean", "null"], "description": "Whether this holder's shares are in demat form (EL-14)" },
+            "waca": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible"] }, { "type": "null" }] },
+            "sharesAcquiredLast1Yr": { "type": ["integer", "null"] },
+            "wacaLast1Yr": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible", "NA"] }, { "type": "null" }] },
+            "wacaLast3Yr": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible", "NA"] }, { "type": "null" }] },
+            "wacaFootnote": { "type": "string", "description": "e.g. 'acquired pursuant to bonus issue', 'gift'" }
+          } },
+          "description": "§5 renders promoters, promoter group, top-10 public from this; validation: Σ shares = sharesOutstanding"
+        },
+        "shareCapitalHistory": {
+          "type": "array",
+          "items": { "type": "object", "required": ["date"], "properties": {
+            "date": { "type": "string", "format": "date" },
+            "shares": { "type": ["integer", "null"], "description": "Number of Equity Shares allotted" },
+            "faceValue": { "type": ["number", "null"] },
+            "issuePrice": { "type": ["number", "null"], "description": "₹ per share; null → allotted for consideration other than cash" },
+            "nature": { "type": "string", "description": "e.g. Subscription to the Memorandum, Bonus issue, Preferential allotment" },
+            "considerationKind": { "enum": ["cash", "other_than_cash", "bonus"] },
+            "cumulativeShares": { "type": ["integer", "null"] }
+          } },
+          "description": "Build-up of the equity share capital since incorporation. A real filing devotes several pages to this and it is certified by an independent CA (cert.share-capital-buildup)."
+        },
+        "corporateActions": { "type": "array", "items": { "type": "object", "properties": { "kind": { "enum": ["bonus", "split", "rights", "preferential", "esop", "buyback", "warrant", "debenture", "ncd"] }, "date": { "type": "string", "format": "date" }, "detail": { "type": "string" } } }, "description": "Drives 'after giving effect of bonus and split' footnotes; WACA adjustments" },
+        "pledgedShares": {
+          "type": "array",
+          "items": { "type": "object", "required": ["holderName", "sharesPledged", "pledgee"], "properties": {
+            "holderName": { "type": "string", "description": "Must match a name in holders[]" },
+            "sharesPledged": { "type": "integer" },
+            "pledgee": { "type": "string", "description": "The lender or entity holding the pledge" },
+            "dateOfPledge": { "type": ["string", "null"], "format": "date" },
+            "purpose": { "type": ["string", "null"], "description": "e.g. security for a loan availed by the Company or a Promoter Group entity" },
+            "status": { "enum": ["subsisting", "released"] }
+          } },
+          "description": "Encumbrance on Promoter/Promoter Group shareholding — a real filing states this affirmatively either way, not just when non-empty. Key ABSENT (vs. an empty list) means the question has not been addressed at all; CS-12 tells the two apart."
+        },
+        "periodWaca": {
+          "type": "object",
+          "properties": {
+            "last1Yr": { "$ref": "#/$defs/periodWacaRow" },
+            "last18Mo": { "$ref": "#/$defs/periodWacaRow" },
+            "last3Yr": { "$ref": "#/$defs/periodWacaRow" }
+          },
+          "description": "§9 second table; 'Cap/Offer Price is X times' always [●] at draft stage"
+        },
+        "esops": { "type": "object", "properties": { "outstandingOptions": { "type": "integer" }, "schemeName": { "type": "string" } } }
+      }
+    },
+
+    "people": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "promoters": {
+          "type": "array", "minItems": 0,
+          "items": { "type": "object", "required": ["name", "kind"], "properties": {
+            "name": { "type": "string" },
+            "kind": { "enum": ["individual", "body_corporate", "llp"] },
+            "pronoun": { "type": "string", "description": "Subject pronoun for individual promoters, e.g. 'He' / 'She' — used by docgen to compose promoter bios" },
+            "designations": { "type": "array", "items": { "type": "string" } },
+            "qualifications": { "type": "array", "items": { "type": "string" }, "description": "Individual: degrees + institutions, exhaustive" },
+            "experienceYears": { "type": ["number", "null"] },
+            "experienceDomain": { "type": "string" },
+            "priorAssociations": { "type": "array", "items": { "type": "string" } },
+            "associatedSince": { "type": "string" },
+            "responsibilities": { "type": "string" },
+            "corporateDetail": { "type": "object", "properties": { "incorporationDate": { "type": "string", "format": "date" }, "registeredOffice": { "type": "string" }, "businessDescription": { "type": "string" }, "rocDetail": { "type": "string" } }, "description": "For body_corporate / llp promoters" },
+            "din": { "type": "string" },
+            "pan": { "type": "string", "description": "Not rendered; for checklist completeness" }
+          } }
+        },
+        "promoterGroup": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "relationship": { "type": "string" } } } },
+        "directors": {
+          "type": "array", "minItems": 0,
+          "items": { "type": "object", "required": ["name", "designation"], "properties": {
+            "name": { "type": "string" },
+            "designation": { "type": "string", "description": "Controlled vocabulary: Chairman and Managing Director / Whole-Time Director / Executive Director / Non-Executive Director / Non-Executive Non-Independent Director / Independent Director" },
+            "din": { "type": "string" },
+            "isKmp": { "type": "boolean" },
+            "nomineeOf": { "type": ["string", "null"] },
+            "age": { "type": ["integer", "null"] },
+            "nationality": { "type": "string", "default": "Indian" },
+            "address": { "type": "string" },
+            "qualification": { "type": "string", "description": "Academic and professional qualifications, as disclosed" },
+            "experience": { "type": "string", "description": "Biography paragraph — the substance of the Our Management chapter" },
+            "dateOfAppointment": { "type": ["string", "null"], "format": "date" },
+            "termExpiry": { "type": ["string", "null"], "format": "date" },
+            "otherDirectorships": { "type": "array", "items": { "type": "string" } },
+            "shareholding": { "type": ["integer", "null"], "description": "Equity Shares held, pre-issue" },
+            "remunerationByPeriod": { "type": "object", "additionalProperties": { "type": "number" }, "description": "periodId → remuneration, ₹ mn" }
+          } },
+          "description": "Validation: board composition (independent directors requirement), at least one woman director where applicable"
+        },
+        "kmp": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "designation": { "type": "string" } } } },
+        "seniorManagement": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "designation": { "type": "string" } } } },
+        "groupCompanies": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "hasMaterialLitigation": { "type": "boolean" } } } },
+        "committees": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name"], "properties": {
+            "name": { "type": "string", "description": "e.g. Audit Committee" },
+            "constitutedOn": { "type": ["string", "null"], "format": "date" },
+            "members": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "role": { "type": "string", "description": "Chairperson or Member" } } } },
+            "terms": { "type": "string", "description": "Scope and terms of reference" }
+          } },
+          "description": "Board committees — composition is certified by a practising company secretary (cert.corporate-governance)."
+        },
+        "subsidiaries": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "holdingPct": { "type": "number" } } }, "description": "Presence adds Subsidiaries rows to §12 litigation matrix and 'Consolidated' basis" }
+      }
+    },
+
+    "objects": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array", "minItems": 0,
+          "items": { "type": "object", "required": ["kind", "particulars"], "properties": {
+            "kind": { "enum": ["capex", "working_capital", "debt_repayment", "subsidiary_investment", "inorganic_growth", "issue_expenses", "general_corporate"] },
+            "particulars": { "type": "string" },
+            "briefDescription": { "type": "string" },
+            "amountMn": { "type": ["number", "null"], "description": "null → [●] (GCP always [●] at draft)" },
+            "detail": { "type": "object", "description": "kind-specific: capex → project location/capacity; debt → lender list; WC → fiscal years funded" }
+          } },
+          "description": "Validation: SME GCP cap; no promoter-loan repayment; unidentified-acquisition caps; deployment schedule required per object"
+        },
+        "issueExpensesMn": { "type": ["number", "null"] },
+        "monitoringAgencyRequired": { "type": "boolean" },
+        "otherFinanceMn": { "type": ["number", "null"], "description": "What the project needs from sources other than this issue and internal accruals, ₹ mn; 0 if none — Reg 230(1)(e) (OS-20)" },
+        "firmlyArrangedMn": { "type": ["number", "null"], "description": "How much of otherFinanceMn is firmly arranged, ₹ mn — Reg 230(1)(e) (OS-20)" },
+        "issueExpenses": {
+          "type": "array",
+          "items": { "type": "object", "required": ["particulars"], "properties": {
+            "particulars": { "type": "string" },
+            "amountMn": { "type": ["number", "null"] },
+            "pctOfTotalExpenses": { "type": ["number", "null"] },
+            "pctOfIssueSize": { "type": ["number", "null"] }
+          } },
+          "description": "Break-up of the estimated issue expenses. Certified by an independent CA (cert.issue-expenses)."
+        },
+        "appraisedBy": { "type": ["string", "null"], "description": "Agency that appraised the objects; null → not appraised, which must be stated" },
+        "interimUse": { "type": "string", "description": "How Net Proceeds will be deployed pending utilisation — Reg 230 requires this to be stated" },
+        "bridgeFinancing": { "type": ["string", "null"], "description": "Bridge loans to be repaid from the Net Proceeds; null → none availed" },
+        "bankSanctionLetterDisclosed": { "type": ["boolean", "null"], "description": "Where an object is part-funded by a bank/FI, whether the sanction-letter details are disclosed in the offer document" },
+        "merchantBankerFees": {
+          "type": "object",
+          "properties": {
+            "fixedFeeMn": { "type": ["number", "null"] },
+            "successFeeMn": { "type": ["number", "null"] },
+            "otherFeeMn": { "type": ["number", "null"] },
+            "totalFeeMn": { "type": ["number", "null"] },
+            "feeDescription": { "type": "string" }
+          },
+          "description": "All fees payable to the merchant banker(s) in any form, name or purpose — disclosed in Objects of the Offer"
+        }
+      }
+    },
+
+    "legal": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "materialityPolicy": { "type": "object", "properties": { "civilThresholdDescription": { "type": "string" }, "boardResolutionDate": { "type": "string", "format": "date" } } },
+        "litigation": {
+          "type": "array",
+          "items": { "type": "object", "required": ["entityClass", "direction", "category", "count"], "properties": {
+            "entityClass": { "enum": ["company", "subsidiaries", "directors", "promoters", "kmp", "senior_management", "group_companies"] },
+            "direction": { "enum": ["by", "against"] },
+            "category": { "enum": ["criminal", "tax", "statutory_regulatory", "sebi_exchange_disciplinary_5yr", "material_civil"] },
+            "count": { "oneOf": [{ "type": "integer" }, { "enum": ["Nil", "NA"] }, { "type": "null" }] },
+            "amountMn": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Not Quantifiable", "NA"] }, { "type": "null" }] },
+            "description": { "type": "string", "description": "For full-prospectus litigation chapter, not the DAP matrix" }
+          } },
+          "description": "§12 matrix cells derived by aggregation; missing combinations default NA/Nil per matrix template"
+        },
+        "groupCompanyLitigationStatement": { "type": "boolean", "description": "true → standard 'no material impact' paragraph" },
+        "regulatoryDeclarations": {
+          "type": "object",
+          "properties": {
+            "debarredBySebi": { "type": "boolean" },
+            "wilfulDefaulter": { "type": "boolean" },
+            "fugitiveEconomicOffender": { "type": "boolean" },
+            "promoterGroupWilfulDefaulter": { "type": ["boolean", "null"], "description": "Whether any promoter GROUP member is a wilful defaulter or fraudulent borrower — Reg 228 reaches the group, not only the promoters" },
+            "promoterGroupFugitiveEO": { "type": ["boolean", "null"], "description": "Whether any promoter group member is a fugitive economic offender (s.12, FEO Act 2018)" },
+            "promoterGroupDebarredBySebi": { "type": ["boolean", "null"], "description": "Whether any promoter group member is debarred from the capital market by SEBI" },
+            "promoterDirectorOfDebarredCompany": { "type": ["boolean", "null"], "description": "Whether any promoter or director is a promoter/director of another company debarred from the capital market by SEBI" },
+            "promoterChangeLastYear": { "type": "boolean" },
+            "promoterChangeDate": { "type": ["string", "null"], "format": "date", "description": "Date of the last complete change of promoters, or of a new promoter acquiring >50% — drives the 1-year exchange cooling-off (EL-11)" },
+            "insolvencyProceedings": { "type": "boolean" },
+            "bifrReferred": { "type": "boolean" }
+          },
+          "description": "All must be false for eligibility — hard validation gates (Reg 230 / Ch.IX)"
+        },
+        "litigationDetails": {
+          "type": "array",
+          "items": { "type": "object", "required": ["entityClass", "direction", "category"], "properties": {
+            "entityClass": { "enum": ["company", "subsidiaries", "directors", "promoters", "kmp", "senior_management", "group_companies"] },
+            "direction": { "enum": ["by", "against"] },
+            "category": { "enum": ["criminal", "tax", "statutory_regulatory", "sebi_exchange_disciplinary_5yr", "material_civil"] },
+            "caseNumber": { "type": "string" },
+            "forum": { "type": "string", "description": "Court, tribunal or authority before which the matter is pending" },
+            "parties": { "type": "string" },
+            "filedOn": { "type": ["string", "null"], "format": "date" },
+            "amountMn": { "oneOf": [{ "type": "number" }, { "type": "null" }, { "enum": ["Nil", "Not Quantifiable", "NA"] }] },
+            "brief": { "type": "string", "description": "Narrative of the matter, as disclosed in the filing" },
+            "status": { "type": "string", "description": "Current stage, e.g. pending for hearing" }
+          } },
+          "description": "Case-by-case litigation. The aggregate `litigation` matrix drives the summary table; this drives the narrative, which is where a real filing spends 5–9 pages."
+        },
+        "governmentApprovals": {
+          "type": "array",
+          "items": { "type": "object", "required": ["approval"], "properties": {
+            "approval": { "type": "string" },
+            "id": { "type": "string", "description": "Optional catalogue id from ipo_setu.sectors (e.g. 'gst', 'factory.licence') — tags this record so SEC-01 can credit it explicitly rather than inferring one from the registration number's format." },
+            "status": { "enum": ["obtained", "applied", "not_yet_applied"] },
+            "category": { "enum": ["incorporation", "tax", "labour", "environment", "business_specific", "intellectual_property"], "description": "Groups the approval in the chapter, as filings do" },
+            "authority": { "type": "string", "description": "Issuing authority" },
+            "registrationNumber": { "type": "string" },
+            "issuedOn": { "type": ["string", "null"], "format": "date" },
+            "validUntil": { "type": ["string", "null"], "format": "date", "description": "null → valid until cancelled" }
+          } }
+        },
+        "keyRegulations": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name"], "properties": {
+            "name": { "type": "string", "description": "Short title of the statute, rule or policy" },
+            "description": { "type": "string", "description": "What it requires of the issuer" },
+            "applicability": { "type": "string", "description": "Why it applies to this issuer specifically" }
+          } },
+          "description": "Statutes and policies material to the business. Absent → the generator falls back to a generic list, which is the weaker disclosure."
+        },
+        "articlesProvisions": {
+          "type": "array",
+          "items": { "type": "object", "required": ["heading", "text"], "properties": {
+            "articleNumber": { "type": "string" },
+            "heading": { "type": "string" },
+            "text": { "type": "string", "description": "The article reproduced as adopted — filings quote these verbatim rather than summarising" }
+          } },
+          "description": "Main provisions of the Articles of Association, reproduced from the issuer's own AoA. This is the single largest chapter of a real filing that cannot be derived from any other data."
+        }
+      }
+    },
+
+    "industry": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "reportSource": { "type": "string", "description": "Commissioned report short name, e.g. 'CRISIL Report', 'F&S Report' — every market claim cites this" },
+        "reportProvider": { "type": "string" },
+        "reportDate": { "type": "string", "format": "date" },
+        "summaryParagraphs": { "type": "array", "items": { "type": "string" }, "description": "§2 content: market size, CAGR, drivers, policy tailwinds — LLM distills from provided report text" },
+        "marketFacts": { "type": "array", "items": { "type": "object", "properties": { "fact": { "type": "string" }, "value": { "type": "string" }, "page": { "type": "string" } } }, "description": "Extracted facts with report page refs — provenance for numeric audit" },
+        "peerCompanies": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "listed": { "type": "boolean" }, "peRatio": { "type": ["number", "null"] } } }, "description": "Basis for Offer Price peer table (full prospectus)" }
+      }
+    },
+
+    "assets": {
+      "type": "object",
+      "description": "Uploaded visual assets, keyed by catalogue id from ipo_setu/assets.py (e.g. 'logo.company', 'logo.brlm', 'code.qr'). Each value is either a single asset object or an array of them, for slots that expect more than one file (e.g. one photo per director).",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string", "description": "A data: URL or bare base64 payload" },
+          { "type": "object", "properties": { "data": { "type": "string" }, "caption": { "type": "string" } }, "description": "data: URL/base64 payload plus an optional caption" },
+          { "type": "array", "items": { "oneOf": [
+            { "type": "string" },
+            { "type": "object", "properties": { "data": { "type": "string" }, "caption": { "type": "string" } } }
+          ] } }
+        ]
+      }
+    },
+
+    "riskFactors": {
+      "type": "object",
+      "description": "Optional overrides; if absent, generator drafts top-10 from data archetypes (concentration %, receivables, order book, litigation, working capital, imports, competition, geography, growth CAGR, auditor EoM)",
+      "properties": {
+        "top10": { "type": "array", "maxItems": 10, "items": { "type": "object", "properties": { "text": { "type": "string" }, "archetype": { "type": "string" }, "approved": { "type": "boolean" } } } }
+      }
+    },
+
+    "evidence": {
+      "type": "object",
+      "description": "What backs the disclosures. A draft offer document is an assembly in which every disclosure should trace to a certificate, a consent, an executed agreement or a source document; the exchange's observations are largely about disclosures that do not. The catalogue (ipo_setu/evidence.py) supplies titles, issuing parties, citations and applicability — this records only what has actually been obtained.",
+      "properties": {
+        "certificates": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } },
+        "consents": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } },
+        "agreements": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } },
+        "documents": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } }
+      }
+    },
+
+    "meta": {
+      "type": "object",
+      "properties": {
+        "modelVersion": { "type": "string" },
+        "fieldProvenance": { "type": "object", "additionalProperties": { "$ref": "#/$defs/provenanceEntry" }, "description": "fieldPath → where this value came from. Lets the reviewer trace any figure back to the document it was read from and the person who approved it." }
+      }
+    }
+  },
+
+  "$defs": {
+    "address": {
+      "type": "object",
+      "_draftNote": "No sub-field is required: a partly-known address is normal before filing and is reported by the completeness rules, not rejected at the API boundary.",
+      "properties": { "line1": { "type": "string" }, "line2": { "type": "string" }, "city": { "type": "string" }, "state": { "type": "string" }, "pincode": { "type": "string" }, "country": { "type": "string", "default": "India" } }
+    },
+    "provenanceEntry": {
+      "type": "object",
+      "properties": {
+        "source": { "enum": ["wizard", "upload", "derived", "reviewer", "demo"] },
+        "documentRef": { "type": "string", "description": "Evidence catalogue id or data-room reference the value was read from" },
+        "document": { "type": "string", "description": "Id of the uploaded file in the document library" },
+        "page": { "type": "integer", "minimum": 1, "description": "Page of that file, counted from its first page" },
+        "quote": { "type": "string", "description": "The printed words the value stands in" },
+        "shown": { "type": "string", "description": "The value as printed, before conversion: 10,064.84 lakh" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Extraction confidence; absent for hand-entered values" },
+        "approvedBy": { "type": "string" },
+        "approvedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "evidenceItem": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "description": "Catalogue id from ipo_setu/evidence.py, e.g. 'cert.waca'" },
+        "status": { "enum": ["not_started", "requested", "received", "not_applicable"], "default": "not_started" },
+        "dateOfIssue": { "type": ["string", "null"], "format": "date" },
+        "udin": { "type": "string", "description": "UDIN of the issuing CA/CS — traceable to the ICAI/ICSI portal" },
+        "issuedByName": { "type": "string", "description": "Firm or individual who signed" },
+        "reference": { "type": "string", "description": "Data-room path, file name or document reference" },
+        "note": { "type": "string" }
+      },
+      "description": "One item of backing evidence. The catalogue supplies the title, issuing party, citation and applicability; this records only what the issuer has actually obtained."
+    },
+    "scheduleRow": {
+      "type": "object",
+      "required": ["particulars"],
+      "properties": {
+        "particulars": { "type": "string" },
+        "indent": { "type": "integer", "default": 0, "description": "0-2 — nesting depth within the schedule" },
+        "emphasis": { "type": "boolean", "description": "true → subtotal/total row, rendered bold" },
+        "values": { "type": "object", "additionalProperties": { "type": ["number", "string", "null"] }, "description": "periodId → amount; null → [●]; strings pass through (e.g. 'Nil')" }
+      }
+    },
+    "financialSchedule": {
+      "type": "object",
+      "required": ["title", "rows"],
+      "properties": {
+        "note": { "type": "string", "description": "Annexure/note number as it appears in the restated financials, e.g. '2.14'" },
+        "title": { "type": "string" },
+        "unit": { "type": "string", "default": "₹ mn" },
+        "rows": { "type": "array", "items": { "$ref": "#/$defs/scheduleRow" } },
+        "footnotes": { "type": "array", "items": { "type": "string" } }
+      },
+      "description": "One restated statement or note — particulars × period columns. The generator renders any number of these, which is where the bulk of a real offer document's financial section lives."
+    },
+    "statutoryDuesMonth": {
+      "type": "object",
+      "required": ["month"],
+      "properties": { "period": { "type": "string", "description": "periodId the month falls in, e.g. FY2026" }, "month": { "type": "string", "description": "e.g. April 2025" }, "employeesRegistered": { "type": "integer" }, "amountDepositedRs": { "type": "number", "description": "absolute ₹, not million" }, "delayInDays": { "type": "integer", "description": "0 → deposited on or before the due date" } }
+    },
+    "intermediary": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "name": { "type": "string" }, "formerName": { "type": "string" }, "contactPerson": { "type": "string" }, "email": { "type": "string" }, "telephone": { "type": "string" }, "website": { "type": "string" }, "sebiRegistrationNo": { "type": "string" } }
+    },
+    "periodWacaRow": {
+      "type": "object",
+      "properties": {
+        "waca": { "oneOf": [{ "type": "number" }, { "enum": ["Nil", "Negligible"] }] },
+        "rangeLow": { "oneOf": [{ "type": "number" }, { "const": "Nil" }] },
+        "rangeHigh": { "type": "number" },
+        "footnote": { "type": "string" }
+      }
+    }
+  }
+}

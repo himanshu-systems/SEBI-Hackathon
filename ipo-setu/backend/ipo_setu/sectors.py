@@ -29,8 +29,7 @@ the legal due diligence the merchant banker's counsel performs.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from typing import Callable
+from dataclasses import dataclass
 
 from .model import Issuer
 

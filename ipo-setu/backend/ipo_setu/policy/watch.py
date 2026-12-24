@@ -34,6 +34,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from . import registry
+from ..clock import today
 from ..knowledge import corpus
 from ..knowledge.textnorm import clean, fold
 
@@ -176,7 +177,7 @@ def check() -> dict:
                 f"SEBI's list could not be read ({problems[url]})." if url in problems else
                 "SEBI's list no longer shows this title, or shows no date for it. Check it by hand.")}
     held = {s["page"] for s in law.sources.values()}
-    since = (dt.date.today() - dt.timedelta(days=120)).isoformat()
+    since = (today() - dt.timedelta(days=120)).isoformat()
     news = [{"kind": kind, **r, "new": r["date"] > law.built[:10]} for kind, url in NEWS.items() for r in pages.get(url, [])
             if r["date"] >= since and _ABOUT.search(r["title"]) and r["url"] not in held]
     news.sort(key=lambda r: r["date"], reverse=True)
@@ -389,3 +390,26 @@ def every_day() -> None:
     if last and dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(last) < dt.timedelta(hours=20):
         return
     check()
+
+
+def main() -> int:
+    """For a scheduled job. 0: the law here is current. 1: SEBI has published something newer. 2: a list could not be read."""
+    from ..knowledge.law import library
+    s, sources = check(), library().sources
+    newer = {sid: f for sid, f in s["sources"].items() if f["newer"]}
+    for sid, f in s["sources"].items():
+        held = sources[sid]["as_of"]
+        print(f"{'NEWER' if f['newer'] else 'unknown' if f['problem'] else 'current':8} {sources[sid]['short']}: we hold {held}, SEBI shows {f['latest'] or '?'}"
+              + (f"  {f['page']}" if f["newer"] else "") + (f"  {f['problem']}" if f["problem"] else ""))
+    for sid in newer:
+        if i := s["impact"].get(sid):
+            print(f"\n{i['title']}: {len(i['provisions'])} provisions changed, {len(i['numbers'])} numbers to check again.")
+    for n in [n for n in s["news"] if n["new"]][:10]:
+        print(f"to read  {n['date']} {n['title']}  {n['url']}")
+    if s["problem"]:
+        print(s["problem"])
+    return 1 if newer else 2 if s["problem"] or any(f["problem"] for f in s["sources"].values()) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

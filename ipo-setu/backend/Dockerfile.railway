@@ -1,23 +1,25 @@
-# IPO Setu — backend (FastAPI + document generators + validation + AI)
-# Railway Dockerfile — build context is ipo-setu/backend itself.
-# The schema file is bundled inside ipo_setu/ (see railway-deploy notes).
+# The same image as ./Dockerfile, for a service whose Root Directory is set to ipo-setu/backend instead of
+# the repository root (which is what railway.json and railway.toml use):
+#   docker build -f ipo-setu/backend/Dockerfile.railway ipo-setu/backend
+# The data model comes from the copy in ./schemas, which a test keeps equal to the one in the repository root.
 FROM python:3.12-slim
 
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-hin tesseract-ocr-guj tesseract-ocr-mar \
+      tesseract-ocr-ben tesseract-ocr-tam tesseract-ocr-tel tesseract-ocr-kan tesseract-ocr-mal tesseract-ocr-pan tesseract-ocr-ori \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
-
-# Install Python dependencies first (better layer caching)
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
-
-# App code (schema is inside ipo_setu/ or pulled from schemas/ at repo root)
+COPY requirements.txt constraints.txt ./
+RUN pip install -r requirements.txt -c constraints.txt
+COPY ipo_setu/__init__.py ipo_setu/machine.py ./ipo_setu/
+COPY ipo_setu/knowledge/__init__.py ipo_setu/knowledge/embedder.py ./ipo_setu/knowledge/
+RUN python -m ipo_setu.knowledge.embedder || echo "The model was not fetched. The server will try again."
 COPY . .
 
-# Railway also needs the shared schema — copy it in from the repo if present,
-# otherwise the app finds it via ipo_setu/model.py's SCHEMA_PATH.
-# We handle both cases with a fallback in the entrypoint.
-COPY schemas/ ./schemas/ 2>/dev/null || true
-
+RUN useradd --system --home-dir /app ipo && mkdir -p data/library && chown -R ipo data/library data/models
+USER ipo
 EXPOSE 8000
-
-# Railway injects $PORT; uvicorn must bind 0.0.0.0 on that port.
-CMD python -m uvicorn api:app --host 0.0.0.0 --port ${PORT:-8000}
+CMD ["sh", "-c", "exec python -m uvicorn api:app --host 0.0.0.0 --port ${PORT:-8000}"]

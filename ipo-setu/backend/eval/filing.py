@@ -51,6 +51,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--held", action="store_true")
     ap.add_argument("--misses", action="store_true")
+    ap.add_argument("--min-top3", type=float, help="exit 1 when top-3 accuracy falls below this")
     ap.add_argument("--where", type=Path, default=ROOT / "data" / "library" / "eval")
     a = ap.parse_args()
     embedder.get(wait=True)
@@ -77,6 +78,11 @@ def main() -> int:
               f"{sum(r is not None and r < 3 for r, _ in v) / n:4.0%}  top 5 "
               f"{sum(r is not None and r < 5 for r, _ in v) / n:4.0%}  answered {sum(x for _, x in v) / n:4.0%}")
     print(f"  time per question: median {statistics.median(took):.0f} ms")
+    every = [x for r in ranks.values() for x in r]
+    top3 = sum(r is not None and r < 3 for r, _ in every) / len(every)
+    if a.min_top3 is not None and top3 < a.min_top3:
+        print(f"\nFAILED: top-3 accuracy {top3:.0%} is below {a.min_top3:.0%}")
+        return 1
     return 0
 
 

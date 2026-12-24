@@ -1,6 +1,5 @@
 """When SEBI amends a regulation: it is noticed, explained, and nothing keeps passing on the old words."""
 import copy
-import datetime as dt
 import json
 import os
 from pathlib import Path
@@ -9,6 +8,7 @@ import pytest
 
 os.environ.setdefault("EMBEDDINGS", "off")
 
+from ipo_setu.clock import today
 from ipo_setu.knowledge import corpus
 from ipo_setu.knowledge.law import library as law
 from ipo_setu.model import Issuer
@@ -34,7 +34,7 @@ def lists(icdr_date="March 21, 2026"):
         watch.LISTS["rules"]: page("", (1957, "Securities Contracts (Regulations) Rules, 1957 Last amended on March 13, 2026]", w + "scrr.html")),
         watch.LISTS["circular"]: page("", ("Jul 14, 2026", "Master Circular for Merchant Bankers", w + "mb.html"),
                                       ("Feb 09, 2026", "Master Circular for Issue of Capital and Disclosure Requirements", w + "mc.html")),
-        **{u: page("", (dt.date.today().strftime("%b %d, %Y"), t, w + k)) for (k, u), t in zip(watch.NEWS.items(), (
+        **{u: page("", (today().strftime("%b %d, %Y"), t, w + k)) for (k, u), t in zip(watch.NEWS.items(), (
             "Review of the framework for public issues by SMEs", "Cautionary notice on fractional ownership", "Consultation on gold", "BSE Clearing"))},
         w + "icdr.html": f"<iframe src='../../../web/?file={PDF}'></iframe>"}
 

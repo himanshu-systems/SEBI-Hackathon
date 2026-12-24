@@ -4,10 +4,9 @@
 #
 # Then open http://localhost:3471   (the API and its docs are at http://localhost:8471/docs)
 #
-# Works with no API key: the AI layer falls back to a deterministic mock and says so
-# in the header. To use a live model, put a key in a .env file next to this one —
-# e.g. ANTHROPIC_API_KEY=sk-ant-... — AND uncomment that provider's SDK in
-# ipo-setu/backend/requirements.txt before building.
+# Works with no API key: every check, search and document does, and the header says that
+# no model is live. To use one, put a key in a .env file next to this one, e.g.
+# ANTHROPIC_API_KEY=... (see .env.example).
 
 services:
   backend:
@@ -37,10 +36,19 @@ services:
       GEMINI_MIN_OUTPUT_TOKENS: "${GEMINI_MIN_OUTPUT_TOKENS:-}"
       GEMINI_MAX_RPM: "${GEMINI_MAX_RPM:-}"
       GEMINI_MAX_RETRIES: "${GEMINI_MAX_RETRIES:-}"
+      # Approving a change in the law, and origins other than localhost and *.netlify.app
+      ADMIN_KEY: "${ADMIN_KEY:-}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
+      # auto: search by meaning when the server has 1.2 GB of memory; off: by words only
+      EMBEDDINGS: "${EMBEDDINGS:-}"
+      # The daily look at SEBI's site for amendments; off stops it
+      LAW_WATCH: "${LAW_WATCH:-}"
+      KEEP_DAYS: "${KEEP_DAYS:-}"
+      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-}"
     volumes:
-      # Review sessions are written to disk and keyed by CIN. Without this a
-      # `docker compose down` would silently discard a part-finished sign-off.
-      - review-sessions:/app/ipo-setu/backend/data/reviews
+      # Uploaded documents, review sign-offs and approved changes in the law. Without this a
+      # `docker compose down` would silently discard them.
+      - library:/app/ipo-setu/backend/data/library
     healthcheck:
       # python:slim has neither curl nor wget. Use the interpreter that is there.
       test: ["CMD", "python", "-c",
@@ -74,4 +82,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  review-sessions:
+  library:

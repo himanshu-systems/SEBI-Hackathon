@@ -1,0 +1,26 @@
+# Only rules that find mistakes. Layout and taste are left to whoever writes the code.
+line-length = 160
+target-version = "py311"
+extend-exclude = ["data"]
+
+[lint]
+select = [
+  "F",                  # names that do not exist, imports nobody uses, a key twice in one dictionary
+  "E9",                 # files that do not parse
+  "B",                  # default arguments shared between calls, loop variables caught in a function, ...
+  "PLE", "PLW1508", "PLW1510",
+  "ASYNC",              # waiting inside the event loop
+  "DTZ011",             # today() on a server is not today in India: use ipo_setu.clock
+  "S110", "S112",       # errors swallowed without a word
+  "S307", "S324", "S501", "S506", "S602", "S604", "S605", "S608", "S701",       # eval, weak hashes, TLS checks off, shell and SQL built from text
+]
+ignore = [
+  "F541",               # an f-string without a placeholder does no harm
+  "B008",               # FastAPI is written this way: Query(...) and Depends(...) as defaults
+  "B904",               # "raise ... from": the first error is shown either way
+  "B905",               # zip() of neighbours in one list is one short on purpose
+]
+
+[lint.per-file-ignores]
+"ipo_setu/knowledge/store.py" = ["S608"]      # only question marks and column names from this file go into the text; every value is bound
+"tests/*" = ["S110"]

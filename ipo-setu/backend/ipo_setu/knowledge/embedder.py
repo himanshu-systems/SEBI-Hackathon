@@ -24,11 +24,14 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import machine
+
 log = logging.getLogger(__name__)
 
 MODEL = "multilingual-e5-small"
 DIM = 384
 _MAX_TOKENS = 512
+_ROOM_MB = 1200             # the model takes about 480 MB, the server and reading a file the rest
 _HF = "https://huggingface.co/"
 # (file, url, sha256). The ONNX build uses 7-bit weights, so it is exact on CPUs without VNNI too.
 FILES = [
@@ -52,7 +55,7 @@ class Embedder:
         from tokenizers import Tokenizer
         opts = ort.SessionOptions()
         # leave a core for serving requests while a large file is being indexed
-        opts.intra_op_num_threads = int(os.environ.get("EMBEDDING_THREADS", 0) or max(1, (os.cpu_count() or 2) - 1))
+        opts.intra_op_num_threads = int(os.environ.get("EMBEDDING_THREADS") or max(1, machine.processors() - 1))
         opts.inter_op_num_threads = 1
         self._session = ort.InferenceSession(str(where / "model.onnx"), opts, providers=["CPUExecutionProvider"])
         self._inputs = {i.name for i in self._session.get_inputs()}
@@ -113,8 +116,10 @@ _state: dict = {"embedder": None, "tried": 0.0, "error": None, "busy": False}
 
 
 def mode() -> str:
-    """auto: use the model, downloading it once if absent. local: use only if present. off."""
-    return (os.environ.get("EMBEDDINGS") or "auto").strip().lower()
+    """auto: use the model, downloading it once if absent, unless the server is too small. on: also then.
+    local: use only if present. off."""
+    said = (os.environ.get("EMBEDDINGS") or "auto").strip().lower()
+    return "small" if said == "auto" and (machine.memory_mb() or _ROOM_MB) < _ROOM_MB else said
 
 
 def present() -> bool:
@@ -125,7 +130,7 @@ def get(wait: bool = False) -> Embedder | None:
     """The embedder, or None while it is unavailable. Never blocks on a download unless asked."""
     if _state["embedder"] is not None:
         return _state["embedder"]
-    if mode() == "off":
+    if mode() in ("off", "small"):
         return None
     if not present():
         if mode() == "local":
@@ -150,6 +155,9 @@ def status() -> dict:
         return {"state": "ready", "model": MODEL, "runs": "on this server"}
     if mode() == "off":
         return {"state": "off", "detail": "Turned off with EMBEDDINGS=off. Search uses keywords and the topic index."}
+    if mode() == "small":
+        return {"state": "off", "detail": f"This server has {machine.memory_mb()} MB of memory and the language model needs {_ROOM_MB}. "
+                                          "Search uses keywords and the topic index. EMBEDDINGS=on uses the model anyway."}
     if _state["busy"]:
         return {"state": "downloading", "detail": "Fetching the language model once. Keyword search works meanwhile."}
     if _state["error"]:
@@ -187,7 +195,7 @@ def fetch(say=None) -> Path:
             say(f"downloading {name}")
         part = path.with_suffix(path.suffix + f".{os.getpid()}.part")
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "ipo-setu"})
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; model-download/1.0)"})
             with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
                 for block in iter(lambda: r.read(1 << 20), b""):
                     f.write(block)

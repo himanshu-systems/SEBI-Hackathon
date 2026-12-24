@@ -19,7 +19,6 @@ no API key required.
 """
 from __future__ import annotations
 
-import json
 import re
 
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,

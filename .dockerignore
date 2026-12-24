@@ -9,5 +9,9 @@
 **/venv
 ipo-setu/backend/out
 ipo-setu/backend/data/reviews
+ipo-setu/backend/data/library
+ipo-setu/backend/data/models
+ipo-setu/backend/tests
+ipo-setu/backend/eval
 ipo-setu/frontend
 *.pdf

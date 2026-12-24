@@ -1,20 +1,30 @@
-# IPO Setu — backend dependencies
-# Install with:  pip install -r requirements.txt
+# IPO Setu backend. Python 3.11 or newer.
+#
+#   pip install -r requirements.txt                        the newest versions known to be compatible
+#   pip install -r requirements.txt -c constraints.txt     exactly the versions the tests and the Docker image use
 
-# --- Core (required to generate documents, validate, and run the API) ---
-python-docx>=1.1        # DOCX generation
-qrcode>=7.4             # QR code on the offer-document cover
-pillow>=10.0            # image backend for qrcode
-jsonschema>=4.0         # Issuer Data Model validation
-fastapi>=0.110          # REST API
-uvicorn>=0.29           # ASGI server to run the API
-pypdf>=4.0              # extract the text layer from uploaded PDFs
+# --- The API, the offer documents and the checks ---
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+jsonschema>=4.18,<5
+python-docx>=1.1,<2
+qrcode>=7.4,<9
+pillow>=10.1,<14
 
-# --- Optional: DOCX -> PDF conversion (needs Microsoft Word / Office installed) ---
-docx2pdf>=0.1.8
+# --- Reading what the company uploads ---
+pypdfium2>=5,<6            # PDF text, positions and page images
+openpyxl>=3.1,<4           # Excel
+lxml>=5,<7                 # Word
+# Scans and photos also need the Tesseract program with its Indian languages:
+#   apt-get install tesseract-ocr tesseract-ocr-hin tesseract-ocr-guj ...   (the Docker image has them)
 
-# --- Optional: live LLM (ANY ONE). The app runs fully without a key using a
-#     deterministic mock, so these are only needed for real AI extraction/drafting. ---
-# anthropic>=0.40
-google-genai>=2.0
-# openai>=1.30
+# --- Search by meaning, on this machine: no page leaves it ---
+numpy>=1.26,<3
+onnxruntime>=1.18,<2
+tokenizers>=0.20,<2
+
+# --- A live AI model. None is needed: without a key every check, search and document still works.
+#     Set one of ANTHROPIC_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY. ---
+anthropic>=2.25,<3
+google-genai>=3.12,<4
+openai>=3.76,<4
