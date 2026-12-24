@@ -43,10 +43,17 @@ class OcrText:
     confidence: float       # 0..100, word-weighted
     doubtful: float = 0.0   # share of the letters in words the engine was unsure of
     words: list[Word] = field(default_factory=list)
+    sure: list[float] = field(default_factory=list)     # how sure the engine is of each of ``words``, 0..100
     weak: list[tuple[float, int]] = field(default_factory=list)     # (height on the page, letters) of the words it was unsure of
     unsure: dict[str, list[str]] = field(default_factory=dict)      # a figure as printed here -> how else it was read
     coarse: bool = False    # so many are unsure that none is to be relied on
     grids: list[grid.Grid] = field(default_factory=list)            # tables with drawn borders; their text is not in ``lines``
+
+    @property
+    def fits(self) -> float:
+        """How well the language fits, 0..100, told by the words alone: figures are read right with any."""
+        words = [(len(w[4]), s) for w, s in zip(self.words, self.sure) if s >= 0 and not _is_figure(w[4])]
+        return sum(n * s for n, s in words) / sum(n for n, _ in words) if words else self.confidence
 
     @property
     def items(self) -> list["tuple | grid.Grid"]:
@@ -126,7 +133,7 @@ def read_scan(image, hints: list[str] | None = None) -> tuple[OcrText, list[str]
     got, hints, turned = _best_language(bare, hints, _photographs(image) if pictures else [])
     if turned:
         bare, rules = without_rules(image.transpose(3))
-    return _tabled(bare, _figures_checked(bare, got), rules, choose_languages(hints)), hints
+    return _tabled(bare, _read_again(bare, got, pictures and _latin(got)), rules, choose_languages(hints)), hints
 
 
 def _tabled(image, got: OcrText, rules: tuple[list, list], languages: str) -> OcrText:
@@ -473,10 +480,10 @@ def _best_language(image, hints: list[str] | None, pictures: list) -> tuple[OcrT
         return got, hints, False
     usual = choose_languages([])
     others = [m for m in (engine() or {}).get("languages", []) if m in _INDIC and m not in usual.split("+")]
-    now = best = read_image(strip, langs).confidence
+    now = best = read_image(strip, langs).fits
     found = None
     for turned, tried in [(True, langs), (True, "eng"), *((t, m) for t in (False, True) for m in (usual, *others))]:
-        if (turned, tried) != (False, langs) and (score := read_image(strip.transpose(3) if turned else strip, tried).confidence) > max(best, now + 15):
+        if (turned, tried) != (False, langs) and (score := read_image(strip.transpose(3) if turned else strip, tried).fits) > max(best, now + 15):
             best, found = score, (turned, tried)
             if best >= 80:                                  # with the wrong one it is 55 at most
                 break
@@ -531,13 +538,17 @@ def _engine(image, languages: str, as_: int = PAGE) -> list[str]:
 def _program(exe: str, image, languages: str, as_: int) -> list[str]:
     buf = io.BytesIO()
     image.save(buf, "PNG")
-    how = ["--psm", str(min(as_, BLOCK)), *(["-c", f"tessedit_char_whitelist={_DIGITS}"] if as_ == FIGURE else [])]
-    out = subprocess.run([exe, "stdin", "stdout", "-l", languages, *how, "tsv"],
+    # not the word "tsv", which names a file that a folder of models may lack: the answer would then be plain text
+    how = ["--psm", str(min(as_, BLOCK)), "-c", "tessedit_create_tsv=1", *(["-c", f"tessedit_char_whitelist={_DIGITS}"] if as_ == FIGURE else [])]
+    out = subprocess.run([exe, "stdin", "stdout", "-l", languages, *how],
                          input=buf.getvalue(), capture_output=True, timeout=_TIMEOUT_S,
                          env={**os.environ, "OMP_THREAD_LIMIT": "1"}, check=False)
     if out.returncode != 0:
         raise RuntimeError(out.stderr.decode("utf-8", "replace")[:200])
-    return out.stdout.decode("utf-8", "replace").split("\n")[1:]
+    rows = out.stdout.decode("utf-8", "replace").split("\n")
+    if not rows[0].startswith("level\t"):                   # else the page would pass for a blank one
+        raise RuntimeError("Tesseract did not answer in columns")
+    return rows[1:]
 
 
 def _module(path: str, image, languages: str, as_: int) -> list[str]:
@@ -567,15 +578,25 @@ def _same(t: str) -> str:
     return ("-" if re.match(r"\W*[(\-–]", t) else "") + m.group(0) if m else ""
 
 
-def _figures_checked(image, got: OcrText) -> OcrText:
+def _read_again(image, got: OcrText, captions: bool = False) -> OcrText:
     """A misread digit looks like any other digit, and 3,430.59 without its point is a hundred times too
     much. So every figure is read again at another size. Where the two differ a close-up of it decides,
-    and a figure with three different readings is listed as unsure."""
+    and a figure with three different readings is listed as unsure.
+
+    ``captions``: on a page with photographs the engine loses whole lines, not the same ones at every size, so
+    a line of words it is sure of is added when only the second reading has it."""
     figures = [i for i, w in enumerate(got.words) if _is_figure(w[4])]
-    if not figures:
+    if not figures and not captions:
         return got
-    again = read_image(image.resize((int(image.width * 0.8), int(image.height * 0.8)), 1)).words
-    again = [(a / 0.8, b / 0.8, y / 0.8, h / 0.8, t, k) for a, b, y, h, t, k in again]
+    second = read_image(image.resize((int(image.width * 0.8), int(image.height * 0.8)), 1))
+    again = [(a / 0.8, b / 0.8, y / 0.8, h / 0.8, t, k) for a, b, y, h, t, k in second.words]
+    if captions:
+        for (x0, x1, y, h, text, line), sure in zip(again, second.sure):
+            if sure >= 90 and re.fullmatch(r"[^\W\d_][\w'’&./-]{2,}", text) and not any(
+                    min(x1, w[1]) > max(x0, w[0]) and abs(w[2] - y) < max(h, w[3]) for w in got.words):
+                got.words.append((x0, x1, y, h, text, (0, *line)))      # a line of its own
+                got.sure.append(sure)
+        got.lines = _lines(got.words)
     open_ = []
     for i in figures:
         x0, x1, y, h, text, _ = got.words[i]
@@ -619,6 +640,7 @@ def _parse(tsv: list[str], pictures: list | tuple = ()) -> OcrText:
     """The words with their places. In a photograph, folds and hair are read as letters, so there only a word
     the engine is sure of counts."""
     words: list[Word] = []
+    sureness: list[float] = []
     weak: list[tuple[float, int]] = []
     conf = weight = 0.0
     for row in tsv:
@@ -633,11 +655,12 @@ def _parse(tsv: list[str], pictures: list | tuple = ()) -> OcrText:
             word = "I" * len(word)
         word = _POINTS.sub(_with_commas, word)
         words.append((x, x + w, y + h / 2, h, word, tuple(f[2:5])))
+        sureness.append(sure)
         if sure >= 0:
             conf, weight = conf + sure * len(word), weight + len(word)
             if sure < 60:
                 weak.append((y + h / 2, len(word)))
-    return OcrText(_lines(words), conf / weight if weight else 0.0, sum(n for _, n in weak) / weight if weight else 0.0, words, weak)
+    return OcrText(_lines(words), conf / weight if weight else 0.0, sum(n for _, n in weak) / weight if weight else 0.0, words, sureness, weak)
 
 
 def _parts(tsv: list[str], tops: list[int]) -> list[OcrText]:
@@ -670,7 +693,7 @@ def _lines(words: list[Word]) -> list[tuple[float, list[tuple[float, float, str]
             beside.join(l)
         else:
             out.append(l)
-    if any(o.figures for o in out):
+    if any(o.figures for o in out) or any(len(w[5]) > 3 for w in words):
         out.sort(key=lambda o: o.y)
     return [(o.y, o.cells()) for o in out]
 

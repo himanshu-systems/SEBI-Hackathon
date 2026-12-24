@@ -8,9 +8,10 @@ import papers
 import pytest
 from papers import scanned
 
-from ipo_setu.intake import reading
-from ipo_setu.knowledge import ocr
-from ipo_setu.knowledge.readers import open_document
+from ipo_setu.intake import reading, statements
+from ipo_setu.knowledge import grid, ocr
+from ipo_setu.knowledge.pdftext import Char
+from ipo_setu.knowledge.readers import Page, open_document
 
 pytestmark = pytest.mark.skipif(not ocr.available(), reason="no OCR engine on this machine")
 STATEMENTS = (311, 313)             # the balance sheet and the profit and loss account
@@ -37,7 +38,7 @@ def _against(path, printed) -> tuple[float, dict]:
     return sum(k in got and k not in wrong for k in printed) / len(printed), wrong
 
 
-@pytest.mark.parametrize("dpi,least", [(200, 0.9), (150, 0.8)])
+@pytest.mark.parametrize("dpi,least", [(200, 0.92), (150, 0.92)])
 def test_figures_of_a_scanned_statement(filing, printed, tmp_path, dpi, least):
     right, wrong = _against(scanned(filing, STATEMENTS, dpi, tmp_path / "scan.pdf"), printed)
     assert wrong == {}, "misread figures that nothing warns about"
@@ -48,7 +49,7 @@ def test_figures_of_a_scanned_statement(filing, printed, tmp_path, dpi, least):
 def test_a_scan_lying_any_way_in_the_scanner(filing, printed, tmp_path, turn):
     right, wrong = _against(scanned(filing, STATEMENTS, 200, tmp_path / "scan.pdf", turn), printed)
     assert wrong == {}, "misread figures that nothing warns about"
-    assert right >= 0.85
+    assert right >= 0.92
 
 
 @pytest.mark.parametrize("language", sorted(p.stem for p in papers.SCANS.glob("*.png")))
@@ -150,6 +151,79 @@ def test_a_scan_too_coarse_to_trust_says_so(filing, tmp_path):
                                            ("11.10", "11.10"), ("1,00,72,581", "1,00,72,581"), ("12.08.25", "12.08.25"), ("1.234.567.8901", "1.234.567.8901")])
 def test_a_comma_read_as_a_point(read, printed_):
     assert ocr._parse(["\t".join(["5", "1", "1", "1", "1", "1", "10", "10", "90", "20", "91", read])]).words[0][4] == printed_
+
+
+@pytest.mark.parametrize("name,field", [
+    ("I Revenue from Operations", "revenueFromOperationsMn"), ("I Revenue from Operations —", "revenueFromOperationsMn"), ("| Revenue from operations", "revenueFromOperationsMn"),
+    ("I] Other Income", "otherIncomeMn"), ("ll, Total Income (I+I1)", "totalIncomeMn"), ("Ill, Total Income (I+II)", "totalIncomeMn"), ("II Total Income (I+tI)", "totalIncomeMn"),
+    ("ill Total Income (I+)", "totalIncomeMn"), ("III Total Income (I+11)", "totalIncomeMn"), ("VII Profit Before Tax (V-Vl)", "pbtMn"), ("IX. Profit / (Loss) for the Year (Vil-Vill)", "patMn"),
+    ("Income", None), ("Total Income Tax", None), ("Illegal Total Income", None), ("(e) Finance costs", "financeCostsMn"), ("Profit Before Exceptional Items and Taxes (III-IV)", None)])
+def test_the_name_of_a_row_survives_its_misread_numbering(name, field):
+    assert (statements.field_of(name) or (None,))[0] == field
+
+
+def _statement(notes: list[str]) -> Page:
+    """A table with drawn borders and a column of annexure numbers, as a scan gives it."""
+    rows = [["Particulars", "Ann exur e No.", "March 31, 2025", "March 31, 2024"], ["I Revenue from Operations", notes[0], "10,064.84", "6,070.89."],
+            ["II Other Income", notes[1], "0.37", "0.07"], ["III Total Income (I+II)", "", "10,065.21", "6,070.96"], ["Total expenses", notes[2], "8,628.28", "5,519.67"],
+            ["Note: read this with the accounting policies"]]
+    cells = [[i, j, i + 1, j + 1 if len(r) > 1 else 4, t] for i, r in enumerate(rows) for j, t in enumerate(r) if t]
+    return Page(1, "page 1", [], "ocr", layout=[[60.0, [[60.0, 500.0, "Restated Statement of Profit and Loss (₹ in lakhs)"]]], [90.0, {"rows": 6, "cols": 4, "cells": cells}]])
+
+
+@pytest.mark.parametrize("notes", [["II.1", "II.2", "II.7"], ["W.1", "W.2", "7"], ["lee", "1.2", "I-11"], ["Wd", "i.2", "Il.7"], ["—", "Wi", "W.7"]])
+def test_misread_note_numbers_are_neither_names_nor_figures(notes):
+    got = {(f["field"], f["period"]): f["value"] for f in reading.read([_statement(notes)])["facts"]}
+    assert got == {("revenueFromOperationsMn", "FY2025"): 1006.484, ("revenueFromOperationsMn", "FY2024"): 607.089,      # a spot after a figure is no second point
+                   ("otherIncomeMn", "FY2025"): 0.037, ("otherIncomeMn", "FY2024"): 0.007, ("totalIncomeMn", "FY2025"): 1006.521, ("totalIncomeMn", "FY2024"): 607.096}
+
+
+def test_a_line_the_scanner_lost_does_not_join_the_last_figures_to_the_note():
+    """The line under the last row is too faint. The upright lines still stop there."""
+    names = ["Basic", "Diluted", "Note: read this with the policies"]
+    across = [(100, 50, 410), (120, 50, 410), (160, 50, 410)]
+    down = [(50, 100, 160), (410, 100, 160), (250, 100, 140), (330, 100, 140)]
+    words = [("Basic", 55, 110), ("11.89", 260, 110), ("8.90", 340, 110), ("Diluted", 55, 130), ("12.00", 260, 130), ("8.99", 340, 130), (names[2], 55, 150)]
+    chars = [Char(t, x, x + 5 * len(t), y + 3, 10, False) for t, x, y in words]
+    for lines in (across, [*across, (140, 50, 410)], [*across, (140, 50, 250)]):
+        (g,), _ = grid.find(chars, lines, down, ocr._joined)
+        assert [[c.text for c in r if c.text] for r in g.lines()] == [["Basic", "11.89", "8.90"], ["Diluted", "12.00", "8.99"], [names[2]]], lines
+
+
+def test_cells_that_are_joined_on_purpose_stay_joined():
+    """A heading over two columns, and a name beside two rows: no line is missing there."""
+    across = [(100, 50, 350), (120, 150, 350), (140, 50, 350), (160, 150, 350), (180, 50, 350)]
+    down = [(50, 100, 180), (350, 100, 180), (150, 100, 180), (250, 120, 180)]
+    words = [("Name", 60, 120), ("Shares", 160, 110), ("before", 160, 130), ("after", 260, 130), ("Asha", 60, 160), ("10", 160, 150), ("20", 260, 150), ("30", 160, 170), ("40", 260, 170)]
+    (g,), _ = grid.find([Char(t, x, x + 5 * len(t), y + 3, 10, False) for t, x, y in words], across, down, ocr._joined)
+    assert {(c.row, c.col, c.row_end, c.col_end): c.text for c in g.cells} == {
+        (0, 0, 2, 1): "Name", (0, 1, 1, 3): "Shares", (1, 1, 2, 2): "before", (1, 2, 2, 3): "after",
+        (2, 0, 4, 1): "Asha", (2, 1, 3, 2): "10", (2, 2, 3, 3): "20", (3, 1, 4, 2): "30", (3, 2, 4, 3): "40"}
+
+
+def _tsv(*words: tuple[str, float]) -> list[str]:
+    return ["\t".join(["5", "1", "1", "1", "1", str(i), str(100 * i), "10", "90", "20", str(sure), w]) for i, (w, sure) in enumerate(words, 1)]
+
+
+def test_a_language_is_judged_by_its_words_not_by_the_figures():
+    """In a table of figures any language reads half the page surely."""
+    wrong = ocr._parse(_tsv(("BAQIAT", 20), ("Hodmsa", 25), ("7,466.76", 96), ("5,598.90", 96), ("2,300.43", 95), ("2,932.24", 95)))
+    assert wrong.confidence > 65 and wrong.fits < 25
+    only = ocr._parse(_tsv(("7,466.76", 90), ("5,598.90", 90)))
+    assert only.fits == only.confidence, "nothing but figures: they are all there is to judge by"
+
+
+def test_the_engine_answers_in_columns_even_without_its_extra_files(monkeypatch, tmp_path):
+    """The word "tsv" on its command line names a file that a folder of models may lack. It then prints plain text,
+    and the page would come back empty without a word about it."""
+    from PIL import Image
+    paper, asked, answer = Image.new("L", (300, 300), 255), [], b"level\tpage_num\ttext\n"
+    monkeypatch.setattr(ocr.subprocess, "run", lambda cmd, **_: asked.append(cmd) or ocr.subprocess.CompletedProcess(cmd, 0, answer, b""))
+    monkeypatch.setattr(ocr, "engine", lambda: {"kind": "program", "path": "tesseract", "languages": ["eng"]})
+    assert ocr.read_image(paper).words == [] and "tsv" not in asked[0] and "tessedit_create_tsv=1" in asked[0]
+    answer = b"Revenue from operations 10,064.84\n"
+    with pytest.raises(RuntimeError, match="columns"):
+        ocr.read_image(paper)
 
 
 def test_an_unclear_figure_is_shown_but_never_filled_in():

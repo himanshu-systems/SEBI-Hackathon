@@ -47,8 +47,10 @@ ROWS: list[tuple[str, str, str]] = [
     ("ronwPct", "percent", r"(?:return on net ?worth|ronw)(?: \(?%\)?)?(?: \(ronw\))?"),
 ]
 _ROWS = [(f, unit, re.compile(rf"(?:{rx})", re.I)) for f, unit, rx in ROWS]
-_LEAD = re.compile(r"^(?:[-•●▪➢*]\s*|\(?(?:\d{1,2}|[a-z]|[ivx]{1,5})(?:\.\d+)?\s?[.):]+\)?\s*|[IVX]{1,5}\s+)+", re.I)
-_TAIL = re.compile(r"\s*(?:\(\s*[ivxla-c\d|!]*\s*[-+±/=]\s*[ivxla-c\d|!+\-= ]*\)|\b[IVX]{1,4}[.\-]\d{1,2}|(?<=\D)\s\d{1,2}(?:\.\d{1,2})?|[*#^@]+|\(\d{1,2}\)|\(?₹\s?(?:in )?\w*\)?|:)\s*$", re.I)
+# "III Total income" is "Ill, Total income" on a scan, and "II" is "I]"
+_LEAD = re.compile(r"^(?:[-•●▪➢*]\s*|\(?(?:\d{1,2}|[a-z]|[ivxl]{1,5})(?:\.\d+)?\s?[.):]+\)?\s*|[IVXl1|!\]\[]{1,5}[.,;:]?\s+)+", re.I)
+# "(I+II)", "(III-IV)": a formula of roman numbers, also as a scan gives them: "(I+tI)", "(Vil-Vill)", "(I+11)"
+_TAIL = re.compile(r"\s*(?:\(\s*[ivxla-c\dtjfH|!]{0,5}\s*[-+±/=]\s*[ivxla-c\dtjfH|!+\-= ]*\)|\b[IVX]{1,4}[.\-]\d{1,2}|(?<=\D)\s\d{1,2}(?:\.\d{1,2})?|[*#^@]+|\(\d{1,2}\)|\(?₹\s?(?:in )?\w*\)?|:)\s*$", re.I)
 
 STATEMENTS = {
     "balanceSheet": ("Restated Statement of Assets and Liabilities", re.compile(r"total (?:equity|liabilit|assets)|reserves|current assets|non-current", re.I)),
@@ -62,7 +64,7 @@ def label_of(text: str) -> str:
     t = _LEAD.sub("", text.strip())
     while (u := _TAIL.sub("", t)) != t:
         t = u
-    return re.sub(r"\s+", " ", t.replace("’", "'")).strip(" .-:")
+    return re.sub(r"\s+", " ", t.replace("’", "'")).strip(" .-:—–_~|'\"")
 
 
 _WORDS = set(("other total income revenue from operations operation finance financing costs cost depreciation and amortisation amortization expense expenses profit loss before after tax "

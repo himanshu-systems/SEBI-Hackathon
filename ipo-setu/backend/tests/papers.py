@@ -51,10 +51,11 @@ def tilted(degrees: float, stamped: bool = False) -> bytes:
 
 def office(image, dpi: int, seed: int):
     """What an office scanner makes of a clean page: blurred, speckled and compressed."""
+    import numpy as np
     from PIL import Image, ImageFilter
-    random.seed(seed)
     image = image.convert("L").filter(ImageFilter.GaussianBlur(0.6 if dpi < 200 else 0.9))
-    image = Image.blend(image, Image.effect_noise(image.size, 26), 0.12)
+    noise = np.random.default_rng(seed).normal(128, 26, (image.height, image.width))        # Pillow's own cannot be repeated
+    image = Image.blend(image, Image.fromarray(noise.clip(0, 255).astype(np.uint8)), 0.12)
     out = io.BytesIO()
     image.save(out, "JPEG", quality=45)
     return Image.open(out).convert("RGB")

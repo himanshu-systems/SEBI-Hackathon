@@ -62,6 +62,7 @@ def find(chars: list, across: list[Rule], down: list[Rule], line) -> tuple[list[
     used: set[int] = set()
     for hs, vs in _groups(_merged(across), _merged(down)):
         ys, xs = _edges([h[0] for h in hs]), _edges([v[0] for v in vs])
+        ys = _edges([*ys, *_stops(ys, vs)])
         if len(ys) < 3 or len(xs) < 3 or len(ys) * len(xs) > 9000:
             continue
         inside = [c for c in chars if xs[0] - 1 < (c.x0 + c.x1) / 2 < xs[-1] + 1 and ys[0] - 1 < c.y - 0.3 * c.size < ys[-1] + 1]
@@ -78,6 +79,12 @@ def _edges(at: list[float]) -> list[float]:
         if not out or v - out[-1] > 2.5:
             out.append(v)
     return out
+
+
+def _stops(ys: list[float], down: list[Rule]) -> list[float]:
+    """Where two upright lines or more stop inside the table and none across is seen: a scan has lost it."""
+    ends = sorted(end for _, y0, y1 in down for end in (y0, y1) if ys and ys[0] < end < ys[-1] and all(abs(end - y) > 2 * NEAR for y in ys))
+    return [a for a, b in zip(ends, ends[1:]) if b - a <= 1.5]
 
 
 def _merged(rules: list[Rule]) -> list[Rule]:
@@ -129,30 +136,69 @@ def _covers(rules: list[Rule], at: float, a: float, b: float) -> bool:
     return any(abs(r[0] - at) <= 2.5 and r[1] <= a + slack and r[2] >= b - slack for r in rules)
 
 
+Spot = tuple[int, int]                      # row, column
+
+
+def _shapes(rows: int, cols: int, right: set[Spot], below: set[Spot]) -> dict[Spot, list[Spot]]:
+    """The squares that form one cell because no line parts them, by the last of them. ``right`` and ``below``
+    hold the squares with a line on that side."""
+    parent = {(r, c): (r, c) for r in range(rows) for c in range(cols)}
+
+    def root(s: Spot) -> Spot:
+        while parent[s] != s:
+            parent[s] = parent[parent[s]]
+            s = parent[s]
+        return s
+    for r, c in list(parent):
+        if c + 1 < cols and (r, c) not in right:
+            parent[root((r, c))] = root((r, c + 1))
+        if r + 1 < rows and (r, c) not in below:
+            parent[root((r, c))] = root((r + 1, c))
+    out: dict[Spot, list[Spot]] = defaultdict(list)
+    for s in parent:
+        out[root(s)].append(s)
+    return out
+
+
+def _mended(rows: int, cols: int, right: set[Spot], below: set[Spot]) -> dict[Spot, list[Spot]]:
+    """``_shapes``, with the lines a scan has lost put back. A cell is a rectangle with no line inside it. If a faint
+    line under the last row of figures is missing, that row runs into the note below it, and the lines between its
+    figures end up inside one "cell": so where those lines stop, a line must have been."""
+    for _ in range(6):
+        shapes = _shapes(rows, cols, right, below)
+        lost = False
+        for at in shapes.values():
+            if len(at) < 3:
+                continue
+            here = set(at)
+            upright = {s for s in here & right if (s[0], s[1] + 1) in here}
+            level = {s for s in here & below if (s[0] + 1, s[1]) in here}
+            if upright:
+                inside = {r: {c for q, c in upright if q == r} for r, _ in here}
+                add = {s for s in here - below if (s[0] + 1, s[1]) in here and inside[s[0]] != inside[s[0] + 1]}
+                below |= add
+                lost = lost or bool(add)
+            elif level:
+                inside = {c: {r for r, q in level if q == c} for _, c in here}
+                add = {s for s in here - right if (s[0], s[1] + 1) in here and inside[s[1]] != inside[s[1] + 1]}
+                right |= add
+                lost = lost or bool(add)
+        if not lost:
+            break
+    return shapes
+
+
 def _fill(hs, vs, ys, xs, chars, line) -> Grid | None:
     rows, cols = len(ys) - 1, len(xs) - 1
-    parent = list(range(rows * cols))
-
-    def root(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-    for r in range(rows):
-        for c in range(cols):
-            if c + 1 < cols and not _covers(vs, xs[c + 1], ys[r], ys[r + 1]):
-                parent[root(r * cols + c)] = root(r * cols + c + 1)
-            if r + 1 < rows and not _covers(hs, ys[r + 1], xs[c], xs[c + 1]):
-                parent[root(r * cols + c)] = root((r + 1) * cols + c)
-    spots: dict[int, list[tuple[int, int]]] = defaultdict(list)
-    for r in range(rows):
-        for c in range(cols):
-            spots[root(r * cols + c)].append((r, c))
-    held: dict[int, list] = defaultdict(list)
+    right = {(r, c) for r in range(rows) for c in range(cols - 1) if _covers(vs, xs[c + 1], ys[r], ys[r + 1])}
+    below = {(r, c) for r in range(rows - 1) for c in range(cols) if _covers(hs, ys[r + 1], xs[c], xs[c + 1])}
+    spots = _mended(rows, cols, right, below)
+    owner = {s: k for k, at in spots.items() for s in at}
+    held: dict[Spot, list] = defaultdict(list)
     for ch in chars:
         r = min(rows - 1, max(0, bisect_right(ys, ch.y - 0.3 * ch.size) - 1))
         c = min(cols - 1, max(0, bisect_right(xs, (ch.x0 + ch.x1) / 2) - 1))
-        held[root(r * cols + c)].append(ch)
+        held[owner[r, c]].append(ch)
 
     out, broken, counted = [], 0, 0
     printed = {k: [line(r) for r in _baselines(cs)] for k, cs in held.items()}

@@ -23,10 +23,11 @@ _MONEY = r"(?:₹|rs\.?|inr|`)?"
 _NUM = re.compile(rf"^[*#^†@]*{_MONEY}\s*[(\-–−]?\s*{_MONEY}\s*(?:\d{{1,3}}(?:,\d{{2,3}})+|\d+)?(?:\.\d+)?\s*%?\s*\)?\s*%?\s*(?:/-)?\s*[*#^†@]*$", re.I)
 _NIL = re.compile(r"^(?:[-–—−]{1,3}|nil|n\.?\s?a\.?|\[?\s?●\s?\]?)$", re.I)
 _YEAR = re.compile(r"^(?:19|20)\d\d$")
+_SPECK = re.compile(r"(?<=,\d{3}\.\d\d)[.,]$")            # "5,121.35.": a spot on the paper, not a second point
 _NOTE = re.compile(r"^(?:[A-Z]{1,4}[-. ]?)?\d{1,2}(?:[.\-]\d{1,2})?(?:\([a-z]\)|[A-Za-z])?(?:\s*[&,]\s*\d{1,2}(?:\.\d{1,2})?)*$|^[A-Z]{1,2}$")
 _NOTE_HEAD = re.compile(r"\b(?:notes?|ann(?:ex(?:ure)?)?s?|sch(?:edule)?|ref)\b", re.I)
 _RULE = re.compile(r"^[\s\-–—_=.*|]{6,}$")
-_ENUM = re.compile(r"^(?:\(?(?:\d{1,2}|[a-zA-Z]|[ivxIVX]{1,5})[.)]|[IVX]{1,5}\s|[-•●▪➢]\s|less\b|add\b|total\b|net\b)", re.I)
+_ENUM = re.compile(r"^(?:\(?(?:\d{1,2}|[a-zA-Z]|[ivxlIVX]{1,5})[.)]|[IVXl]{1,5}\s|[-•●▪➢]\s|less\b|add\b|total\b|net\b)", re.I)
 _OPEN = re.compile(r"(?:[&/,(\-–]|\b(?:and|or|of|the|in|for|to|by|from|on|with|as|per|at|before|after|other|than|net|non|under|"
                    r"used|short|long|year|period|trade|share|equity))$", re.I)
 
@@ -101,7 +102,7 @@ def amount(cell: str | None) -> Decimal | None:
     """The figure in a cell. A dash or "Nil" is a stated nought; [●] and "N.A." say nothing."""
     if cell is None:
         return None
-    t = ascii_digits(cell).strip()
+    t = _SPECK.sub("", ascii_digits(cell).strip())
     if _NIL.match(t):
         return Decimal(0) if not re.match(r"n\.?\s?a|\[?\s?●", t, re.I) else None
     m = re.search(r"\d[\d,]*(?:\.\d+)?|\.\d+", t)
@@ -172,7 +173,7 @@ def _items(page: Page) -> list["_Line | dict"]:
 
 
 def _is_num(t: str) -> bool:
-    t = ascii_digits(t).strip()
+    t = _SPECK.sub("", ascii_digits(t).strip())
     return bool(re.fullmatch(r"up\s?to(?:\s+[\d,.]+)?", t, re.I) or _NIL.match(t) or (_NUM.match(t) and any(c.isdigit() for c in t) and not _YEAR.match(t)))
 
 
@@ -283,6 +284,9 @@ def _known(page: int, g: dict, above: list[_Line], before: Table | None) -> list
     if start is None:           # words only, or figures from the very first column: the first column names the row
         start = next((c for c in used if c != serial), 0) + 1
     names = [c for c in used if c < start and c not in (serial, note)]
+    # a scan gives the note numbers II.1, II.2 as "W.1", "lee": no figures any more, but no part of the row's name either
+    marked = [c for c in names if _NOTE_HEAD.search(heads[c]) and all(len(at[r][c]) <= 8 for r in body if not joined[r][c])]
+    names = [c for c in names if c not in marked] or names
     values = [c for c in used if c >= start and c != note]
     if not names or not values:
         return []
@@ -429,6 +433,7 @@ def _assemble(page: Page, head: list[_Line], body: list[_Line], lines: list[_Lin
     lefts, rights = [min(c[0] for c in col) for col in column], [median(c[1] for c in col) for col in column]
     centres = [median((c[0] + c[1]) / 2 for c in col) for col in column]
     notes_x = min((l.cells[l.nums[drop]][0] for l in full), default=None) if drop is not None else None
+    over_notes = [c for l in head[-10:] for c in l.cells if len(c[2]) <= 16 and _NOTE_HEAD.search(c[2])]
 
     rows: list[tuple[_Line, list[Cell], list[str | None]]] = []
     for l in body:
@@ -459,7 +464,8 @@ def _assemble(page: Page, head: list[_Line], body: list[_Line], lines: list[_Lin
         else:
             first = lefts[0]
         label = [c for i, c in enumerate(l.cells) if i not in taken and c[0] < first
-                 and not (len(l.cells) > 1 and i > 0 and _NOTE.match(c[2]) and (drop is not None or i == len(l.cells) - len(taken) - 1))]
+                 and not (len(l.cells) > 1 and i > 0 and _NOTE.match(c[2]) and (drop is not None or i == len(l.cells) - len(taken) - 1))
+                 and not (i > 0 and len(c[2]) <= 8 and any(h[0] - 12 < (c[0] + c[1]) / 2 < h[1] + 12 for h in over_notes))]
         rows.append((l, label, cells))
     if not any(label for _, label, cells in rows if any(cells)):
         return None
