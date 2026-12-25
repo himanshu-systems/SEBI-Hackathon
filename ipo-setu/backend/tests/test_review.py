@@ -37,6 +37,17 @@ def review(library, monkeypatch):
     return r, wid, s["id"]
 
 
+def test_a_change_in_the_law_is_named_in_the_review(client):
+    from ipo_setu.policy import watch
+    me = {"X-Workspace": client.post("/api/workspace").json()["key"]}
+    first = client.post("/api/review/init", json=NORSPIN, headers=me).json()
+    assert first["lawChanges"] == []
+    watch._change(lambda s: s["impact"].update({"icdr-2018": {
+        "title": "ICDR Regulations", "to": "2027-01-05", "readAt": "2027-01-06", "provisions": [{"refs": ["Reg 229"], "rules": ["EL-01"]}], "numbers": []}}))
+    assert client.get(f"/api/review/{first['id']}", headers=me).json()["lawChanges"] == [
+        {"source": "icdr-2018", "title": "ICDR Regulations", "on": "2027-01-05", "why": "nobody has read the change here yet", "refs": ["Reg 229"]}]
+
+
 def test_chapters_are_numbered_once_everywhere():
     nums = [n for _, n in TOC if n]
     assert nums == list(range(1, 37)) and len(CHAPTER_NUM) == 36

@@ -62,7 +62,7 @@ def test_an_upload_survives_a_dropped_connection(client, me, filing):
 
 
 def test_a_source_opens_at_the_words_it_quotes(client, me):
-    from PIL import Image
+    from PIL import Image, ImageChops
     d = put(client, me, "deed.pdf", DEED)
     a = client.post("/api/ask", json={"question": "What is the monthly rent?", "where": "documents", "write": False}, headers=me).json()
     src = a["sources"][0]
@@ -75,6 +75,8 @@ def test_a_source_opens_at_the_words_it_quotes(client, me):
     assert plain.headers["x-marked"] == "0" and marked.headers["x-marked"] == "1"
     a, b = (Image.open(io.BytesIO(r.content)).convert("RGB") for r in (plain, marked))
     assert a.size == b.size and a.tobytes() != b.tobytes()
+    top = ImageChops.difference(a, b).convert("L").point(lambda v: 255 * (v > 40)).getbbox()[1] / a.height
+    assert abs(float(marked.headers["x-mark-at"]) - top) < 0.01 and plain.headers["x-mark-at"] == "", "a reader is taken to the wrong place"
     assert client.get(url, params={"quote": "The monthly rent is Rs. 9,99,999"}, headers=me).headers["x-marked"] == "0"
     assert client.get(f"/api/documents/{d['id']}/pages/3/image", headers=me).status_code == 404
 
@@ -260,6 +262,25 @@ def test_a_bad_issuer_is_refused_with_the_place(client):
     bad = {**NORSPIN, "offer": {**NORSPIN["offer"], "platform": "NASDAQ"}}
     got = client.post("/api/validate", json=bad)
     assert got.status_code == 422 and got.json()["detail"]["path"] == ["offer", "platform"]
+
+
+@pytest.mark.parametrize("path, value, words", [
+    (["identity", "cin"], "U18209", "21 characters, such as U"),
+    (["identity", "legalName"], 5, "needs text, not “5”"),
+    (["offer", "platform"], "NASDAQ", "not one of the choices: BSE_SME"),
+    (["financials", "periods", 0, "revenueFromOperationsMn"], "lots", "needs a number, not “lots”"),
+    (["objects", "items", 0, "amountMn"], [1], "needs a number, not a list"),
+    (["people", "directors", 0], {"designation": "Director"}, "has no name yet"),
+])
+def test_a_bad_value_is_refused_in_words(client, path, value, words):
+    """A first-time issuer reads this, not a programmer."""
+    bad = at = json.loads(json.dumps(NORSPIN))
+    for k in path[:-1]:
+        at = at[k]
+    at[path[-1]] = value
+    detail = client.post("/api/validate", json=bad).json()["detail"]
+    assert words in detail["schemaError"] and detail["path"] == path
+    assert not re.search(r"\^|\$|\bpattern\b|\bNone\b|\bnull\b|is not of type", detail["schemaError"]), detail
 
 
 def test_two_attempts_at_once_do_not_mix_their_bytes(server):

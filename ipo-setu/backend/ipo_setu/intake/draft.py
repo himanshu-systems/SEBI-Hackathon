@@ -227,6 +227,7 @@ def compare(issuer: dict, readings: list[dict]) -> dict:
     """{"rows": [...], "counts": {...}}. A row's ``status``: matches | differs | nosource (only in the draft) | missing (only in the documents)."""
     found = together(readings)
     draft = said(issuer)
+    when = _periods_in_words(issuer, found)
     taken: dict[int, dict] = {}
     by_key = {(d["kind"], d["field"], d["period"], same_name(d["of"])): i for i, d in reversed(list(enumerate(draft)))}
     for g in found:
@@ -249,7 +250,7 @@ def compare(issuer: dict, readings: list[dict]) -> dict:
     for i, d in enumerate(draft):
         g = taken.get(i)
         row = {"id": g["id"] if g else "/".join((d["kind"], d["field"], d["period"], same_name(d["of"]))), "kind": d["kind"], "field": d["field"], "period": d["period"],
-               "path": d["path"], "label": d["label"], "draft": _in_words(d["field"], d["value"])}
+               "when": when.get(d["period"], d["period"]), "path": d["path"], "label": d["label"], "draft": _in_words(d["field"], d["value"])}
         if g is None:
             rows.append(row | {"status": "nosource"})
             continue
@@ -263,7 +264,7 @@ def compare(issuer: dict, readings: list[dict]) -> dict:
     for g in found:
         if id(g) not in used:
             label = _STATEMENTS.get(g["field"].split(".")[-1]) or (f"{_LISTS[g['kind'], g['field']][1]}: {_called(g['value'])}" if (g["kind"], g["field"]) in _LISTS else _label(g["field"]))
-            rows.append({"id": g["id"], "kind": g["kind"], "field": g["field"], "period": g["period"], "path": "", "label": label, "status": "missing", "found": _in_words(g["field"], g["value"]),
+            rows.append({"id": g["id"], "kind": g["kind"], "field": g["field"], "period": g["period"], "when": when.get(g["period"], g["period"]), "path": "", "label": label, "status": "missing", "found": _in_words(g["field"], g["value"]),
                          "places": g["places"], "ai": g["ai"], "unsure": g["unsure"], "problem": g["problem"], "disputed": bool(g["others"]),
                          "others": [{"found": _in_words(g["field"], o["value"]), "places": o["places"]} for o in g["others"]]})
     order = list(KINDS)
@@ -271,6 +272,27 @@ def compare(issuer: dict, readings: list[dict]) -> dict:
     rows.sort(key=lambda r: (order.index(r["kind"]), fields.get(r["field"], -1), "" if not r["period"] else str(9999 - int(r["period"][-4:]))))
     counts = {s: sum(r["status"] == s for r in rows) for s in ("matches", "differs", "nosource", "missing")}
     return {"rows": rows, "counts": counts | {"disputed": sum(bool(r.get("disputed")) for r in rows)}}
+
+
+def named(report: dict) -> dict:
+    """One file's facts (``reading.report``) with the name, the value and the period of each in a reader's words."""
+    def words(f: dict) -> dict:
+        entry = (f["kind"], f["field"]) in _LISTS and isinstance(f["value"], dict)
+        return {"label": f"{_LISTS[f['kind'], f['field']][1]}: {_called(f['value'])}" if entry else _label(f["field"]), "said": _in_words(f["field"], f["value"]),
+                "when": _in_full(f["period_end"], f.get("months")) if f.get("period_end") else ""}
+    facts = [f | words(f) for f in report["facts"]]
+    called = {f["period"]: f["when"] for f in facts if f.get("period")}
+    return report | {"facts": facts, "checks": [c | {"when": called.get(c.get("period"), c.get("period") or "")} for c in report["checks"]]}
+
+
+def _in_full(end: str, months: int | None) -> str:
+    return periods.Period(datetime.strptime(end, "%Y-%m-%d").date(), months or 12).names()["shortLabel"]
+
+
+def _periods_in_words(issuer: dict, found: list[dict]) -> dict[str, str]:
+    """FY2025 -> "Fiscal 2025", the way the draft calls it if the draft has the period."""
+    out = {g["period"]: _in_full(g["periodEnd"], g["months"]) for g in found if g["period"] and g["periodEnd"]}
+    return out | {_period(p): p["shortLabel"] for p in (issuer.get("financials") or {}).get("periods") or [] if p.get("shortLabel")}
 
 
 def _comparable(field: str, v):

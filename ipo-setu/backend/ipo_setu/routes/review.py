@@ -6,6 +6,7 @@ import functools
 from fastapi import APIRouter, Body, HTTPException
 
 from ..knowledge.store import NotFound
+from ..policy import watch
 from ..review.workspace import Reviews, altered_at, gate
 from .common import Text, Workspace, issuer, library
 
@@ -24,7 +25,8 @@ def _reply(do, *args, **kw) -> dict:
         raise HTTPException(404, detail=str(e))
     except ValueError as e:
         raise HTTPException(409 if do == reviews().certify else 422, detail=str(e))
-    return {**session, "gate": gate(session), "recordIntact": altered_at(session["audit"]) is None}
+    return {**session, "gate": gate(session), "recordIntact": altered_at(session["audit"]) is None,
+            "lawChanges": [{k: d[k] for k in ("source", "title", "on", "why", "refs")} for d in watch.doubts()]}
 
 
 @router.post("/init")

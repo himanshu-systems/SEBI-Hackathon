@@ -74,7 +74,7 @@ app.add_middleware(
     allow_origin_regex=_ORIGIN_RE.pattern,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition", "X-Marked", "Retry-After"],
+    expose_headers=["Content-Disposition", "X-Marked", "X-Mark-At", "Retry-After"],
 )
 app.add_middleware(BodyLimit)
 for part in (documents, law, review):

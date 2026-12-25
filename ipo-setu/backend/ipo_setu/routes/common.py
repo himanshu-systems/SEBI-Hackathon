@@ -20,6 +20,7 @@ from fastapi.responses import Response
 from pydantic_core import core_schema
 
 from ..ai.llm import LLM
+from ..knowledge.facts import say
 from ..knowledge.jobs import Worker
 from ..knowledge.store import NotFound, Store
 from ..knowledge.textnorm import printable
@@ -150,12 +151,40 @@ def _sound(value, path: tuple = (), read: list | None = None):
     return value
 
 
+_TYPES = {"number": "a number", "integer": "a whole number", "string": "text", "boolean": "yes or no", "array": "a list", "object": "a group of fields"}
+_FORMS = {"cin": "A CIN has 21 characters, such as U18209HR2018PLC073551."}
+
+
+def _complaint(e: jsonschema.ValidationError) -> str:
+    """What the schema objects to, as a sentence for the person who filled in the field."""
+    v, want = e.instance, e.validator_value
+    got = f"“{str(v)[:60]}”" if isinstance(v, (str, int, float)) else {list: "a list", dict: "a group of fields"}.get(type(v), "nothing")
+    named = e.message.split("'")[1] if "'" in e.message else ""
+    if e.validator == "pattern":
+        return f"{got} does not have the right form. {_FORMS.get(str(e.absolute_path[-1]) if e.absolute_path else '', '')}".strip()
+    if e.validator == "type":
+        return f"This needs {' or '.join(_TYPES.get(t, t) for t in ([want] if isinstance(want, str) else want) if t != 'null')}, not {got}."
+    if e.validator in ("enum", "const"):
+        return f"{got} is not one of the choices: {', '.join(str(x) for x in (want if isinstance(want, list) else [want]) if x is not None)}."
+    if e.validator == "required":
+        return f"This has no {say(named)} yet."
+    if e.validator == "additionalProperties":
+        return f"There is no field called “{named}”."
+    limits = {"minimum": "at least", "exclusiveMinimum": "more than", "maximum": "at most", "exclusiveMaximum": "less than"}
+    if e.validator in limits:
+        return f"This must be {limits[e.validator]} {want}, not {got}."
+    many = {"minItems": ("at least", "entries"), "maxItems": ("at most", "entries"), "minLength": ("at least", "characters"), "maxLength": ("at most", "characters")}
+    if e.validator in many:
+        return f"This can have {many[e.validator][0]} {want} {many[e.validator][1]} and has {len(v)}."
+    return e.message[:500]
+
+
 def issuer(payload: dict) -> Issuer:
     """The posted data model, checked against the schema, with a clear message when it does not fit."""
     payload = _sound(payload)
     error = jsonschema.exceptions.best_match(_validator().iter_errors(payload))
     if error is not None:
-        raise HTTPException(422, detail={"schemaError": error.message[:500], "path": list(error.absolute_path)})
+        raise HTTPException(422, detail={"schemaError": _complaint(error), "path": list(error.absolute_path)})
     try:
         return Issuer(payload)
     except KeyError as e:

@@ -167,10 +167,11 @@ def _once(what: str, job: dict, seconds: float) -> tuple[dict, bytes]:
         return json.loads(about), rest
 
 
-def draw(path: Path, kind: str, number: int, quote: str = "", scale: float = 1.6) -> tuple[bytes, bool]:
-    """A page as a WebP picture with the quoted words marked, and whether they were found. Raises Lost."""
+def draw(path: Path, kind: str, number: int, quote: str = "", scale: float = 1.6) -> tuple[bytes, float | None]:
+    """A page as a WebP picture with the quoted words marked, and how far down the first of them is (0 to 1), or
+    None when they were not found. Raises Lost."""
     about, picture = _once("draw", {"path": str(path), "kind": kind, "number": number, "quote": quote, "scale": scale}, 30)
-    return picture, about["marked"]
+    return picture, about["at"]
 
 
 def pages(path: Path, name: str) -> list[Page]:
@@ -206,7 +207,7 @@ def _drawn(job: dict) -> tuple[dict, bytes]:
         im = ImageChops.multiply(im, paint)
     out = io.BytesIO()
     im.save(out, "WEBP", quality=82, method=3)
-    return {"marked": bool(boxes)}, out.getvalue()
+    return {"at": min(max(0.0, box[1]) for box in boxes) if boxes else None}, out.getvalue()
 
 
 def _paged(job: dict) -> tuple[dict, bytes]:

@@ -150,9 +150,10 @@ async def continue_upload(uid: str, request: Request, at: int = Query(..., ge=0)
 
 @router.get("/documents")
 def documents(wid: str = Workspace):
-    """Every file, how much of it was read, the pages that could not be, and how many facts were found in it."""
+    """Every file, how much of it was read, the pages that could not be, and how many facts were found in it. `facts` is
+    null until they have been looked for, which is a moment after the last page was read."""
     found = kept.counts(library(), wid)
-    return {"documents": [d | {"facts": found.get(d["id"], {})} for d in library().documents(wid)]}
+    return {"documents": [d | {"facts": found.get(d["id"])} for d in library().documents(wid)]}
 
 
 def _found(fn, *args):
@@ -202,11 +203,13 @@ def page_image(doc: str, number: int, quote: Text = Query("", max_length=1500), 
     try:
         if apart.was_left_out(page):
             raise apart.Lost
-        picture, marked = apart.draw(library().path(doc), kind, number, quote, scale)
+        picture, at = apart.draw(library().path(doc), kind, number, quote, scale)
     except apart.Lost:
         raise HTTPException(422, detail="There is no picture of this page: drawing it fails. Open the file itself to see it.") from None
-    return Response(picture, media_type="image/webp",
-                    headers={"Cache-Control": "private, max-age=86400", "X-Marked": str(int(marked)), "Access-Control-Expose-Headers": "X-Marked"})
+    # Where the first mark is, as a share of the page's height, so a reader can be taken to it.
+    return Response(picture, media_type="image/webp", headers={
+        "Cache-Control": "private, max-age=86400", "X-Marked": str(int(at is not None)), "X-Mark-At": "" if at is None else f"{at:.3f}",
+        "Access-Control-Expose-Headers": "X-Marked, X-Mark-At"})
 
 
 # ------------------------------------------------------------------ facts: what a file says, and what the draft says
@@ -218,7 +221,7 @@ _Kind = Literal["financials", "identity", "capital", "people", "objects", "legal
 def facts(doc: str, wid: str = Workspace):
     """Figures, names, dates, cases and licences read from one file, each with its page and the printed words."""
     got = _found(kept.facts, library(), wid, doc)
-    return {"document": doc, "problem": got.get("problem", ""), "kinds": {k: report(k, got) for k in KINDS}}
+    return {"document": doc, "problem": got.get("problem", ""), "kinds": {k: draft.named(report(k, got)) for k in KINDS}}
 
 
 @router.post("/documents/{doc}/facts/ai", dependencies=[AiLimit])
@@ -226,7 +229,7 @@ def facts_by_ai(doc: str, kinds: list[_Kind] = Body(..., embed=True, min_length=
     """Ask the AI for what the rules did not find in this file. Each value it returns is checked against the page before it is
     kept, and `account` says what was asked, found and dropped."""
     got, account = _found(kept.with_ai, library(), wid, doc, list(dict.fromkeys(kinds)))
-    return {"document": doc, "kinds": {k: report(k, got) for k in kinds}, "account": account}
+    return {"document": doc, "kinds": {k: draft.named(report(k, got)) for k in kinds}, "account": account}
 
 
 @router.post("/facts/compare")

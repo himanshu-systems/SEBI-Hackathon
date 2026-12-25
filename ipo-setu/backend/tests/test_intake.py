@@ -187,6 +187,7 @@ def test_one_wrong_digit_in_the_draft_is_found_with_its_page(demo, sources):
     rows = {(r["field"], r["period"]): r for r in draft.compare(bad, sources)["rows"] if r["status"] == "differs"}
     pat = rows["patMn", "FY2025"]
     assert pat["places"][0]["page"] >= 1 and pat["draft"] != pat["found"] and pat["path"].endswith("patMn")
+    assert pat["when"] == p["shortLabel"], "a reader sees the period in the draft's words, not FY2025"
     assert any(f == "directors" for f, _ in rows) and len(rows) == 2
 
 
@@ -211,6 +212,7 @@ def test_two_documents_that_disagree_are_both_shown_and_a_person_chooses(tmp_pat
         return reading_of(_write(tmp_path / name, f"{TITLE}\n{UNIT}\nParticulars\tMarch 31, 2025\tMarch 31, 2024\nRevenue from operations\t10,064.84\t6,070.89\nProfit after tax\t{pat}\t387.92\n"), created=len(name))
     both = [statement("audited.txt", "1,058.30"), statement("management.txt", "1,085.30")]
     row = next(r for r in draft.compare({"financials": {"periods": []}}, both)["rows"] if r["field"] == "patMn" and r["period"] == "FY2025")
+    assert row["when"] == "Fiscal 2025"
     assert row["disputed"] and len(row["others"]) == 1 and {row["places"][0]["name"], row["others"][0]["places"][0]["name"]} == {"audited.txt", "management.txt"}
     first, _ = draft.use({}, both, [row["id"]])
     other, _ = draft.use({}, both, [row["id"]], {row["id"]: 0})
@@ -332,7 +334,13 @@ def test_facts_over_http(client):
     assert common.worker().wait(60)
     got = client.get(f"/api/documents/{doc}/facts", headers=key)
     assert got.status_code == 200 and len(got.json()["kinds"]["financials"]["periods"]) == 3
+    named = {(f["label"], f["when"]) for f in got.json()["kinds"]["financials"]["facts"]}
+    assert ("Profit after tax", "Fiscal 2025") in named and all(label and when and "Mn" not in label for label, when in named)
+    assert "Fiscal 2025" in {c["when"] for c in got.json()["kinds"]["financials"]["checks"]}
     assert client.get("/api/documents", headers=key).json()["documents"][0]["facts"]["financials"] >= 21
+    client.post("/api/documents", params={"name": "broken.pdf"}, content=b"%PDF-1.4 not really", headers=key)
+    assert common.worker().wait(60)
+    assert [d["facts"] is None for d in client.get("/api/documents", headers=key).json()["documents"] if d["state"] == "failed"] == [True]
     assert client.get(f"/api/documents/{doc}/facts", headers=other).status_code == 404
     issuer = client.get("/api/demo").json()
     same = client.post("/api/facts/compare", json={"issuer": issuer}, headers=key).json()
