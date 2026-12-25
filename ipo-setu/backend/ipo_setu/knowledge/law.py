@@ -37,15 +37,27 @@ FOLDER = Path(__file__).resolve().parents[2] / "data" / "law"
 LANES = {"in_force": "law", "approved": "coming", "proposed": "coming", "notes": "notes"}
 _TAKE = 60
 _SAYS = set("say says said mean means meaning require requires required state states tell explain provide provides regulation regulations "
-            "rule rules section sections schedule clause item part form text".split())       # words about a provision, not about its subject
+            "rule rules section sections schedule clause item part form text sebi".split())       # words about a provision, not about its subject
+#: A question is ours when a topic is this much closer in meaning than any everyday question. In English, where every word
+#: is understood, it takes more to outweigh the words. It is somebody else's when an everyday question is ``_THEIRS`` closer
+#: in meaning, or ``_THEIRS_SAID`` more alike in its words. One topic wins outright when it is ``_AHEAD`` of the next
+#: and ``_SURE`` closer than any everyday question.
+_OURS, _OURS_EN, _THEIRS, _THEIRS_SAID, _AHEAD, _SURE = 0.03, 0.05, 0.02, 0.22, 0.013, 0.015
+_HEARD = 0.3                    # the part of a question a topic must say to be found by its words
 _ENOUGH = 0.35                  # halfway between what the development questions that have an answer here score and what the others do
+_PLAIN_END = re.compile(r"(?:ings?|e[dsr]|ers|ments?|ly|ions?|s)$")
+_ENDING = re.compile(r"(?:e?s|ings?|e?d|ers?|ors?|ments?|ly|ions?|ional|ables?|als?|ives?|ance|ity|y|ies|e)")
 _FIRST = re.compile(r"(?:Reg|Rule) \w+\(1\)")
 _OTHER_THAN = re.compile(r"\bother than (?:the )?(\w{5,})", re.I)
+#: chapters that are not about an SME's public issue are searched when the question names what they are about
+_OTHER_ISSUE = re.compile(r"\b(?:main ?board|rights? (?:issues?|entitlements?)|renounc\w*|further public|fpo|preferential (?:issues?|allotments?)|"
+                          r"qualified institutions placements?|qips?|idrs?|depository receipts?|innovators growth|social stock exchange)\b")
 _NEEDED = re.compile(r"^(?!\W*(?:which|who|what|how|where)\b).*\b(?:need(?:ed|s)?|requir\w+|compulsory|mandatory|necessary|"
                      r"appl(?:y|ies|icable)|have to|must)\b", re.I | re.S)
 #: (oo) “promoter” includes a person: …, with its other names: “wilful defaulter” or “fraudulent borrower”
 _DEFINED = re.compile(r"(?:^\((?P<label>\w{1,4})\)\s*)?[“\"](?P<term>[^”\"\n]{2,90})[”\"](?P<more>(?:\s*(?:,|or|and|/)+\s*[“\"][^”\"\n]{2,90}[”\"])*)\s*,?\s*"
                       r"(?:(?:when used|in relation to|for the purposes? of)[^,;\n]{0,80},\s*)?(?:shall\s+)?(?:mean|means|include|includes|(?:have|has) the (?:same )?meaning)\b", re.M | re.I)
+_MEANING = re.compile(r"\b(?:mean(?:s|ing|ings)?|defin(?:e|es|ed|ition|itions)|what (?:is|are) (?:it|they|these|those)|differen(?:t|ce) (?:between|from))\b")
 _ACT = re.compile(r"\bcompanies act\b|\bsections? \d|\bs\. ?\d|" + COMPANIES_ACT, re.I)
 
 
@@ -77,8 +89,8 @@ class Law:
             for level in dict.fromkeys(x for ref in (r["ref"], *r["refs"]) for x in _levels(_plain(ref))):
                 self._by_ref.setdefault((r["source"], level), []).append(r["id"])
         for t in self.topics:
-            source, ref = t["ref"].split("#")
-            t["passages"] = self.find(source, ref)
+            source, _, ref = t["ref"].partition("#")
+            t["passages"] = self.find(source, ref) if ref else self.saying(source, t["says"])
         self._variants = [(i, text) for i, t in enumerate(self.topics) for text in [t["topic"], *t["ask"]]]
         self._is_note = np.array([self.sources[r["source"]]["status"] == "notes" for r in self.rows])
         self._lock = threading.Lock()
@@ -86,11 +98,19 @@ class Law:
         self._counts = self._vocabulary()
         self._usual = {w for line in self.everyday for w in Q.tokens(line)}
         self._defined = self._definitions()
-        ours = " ".join(fold(" ".join((t["topic"], *t["ask"]))) for t in self.topics) + " ".join((*Q.SYNONYMS, *Q.SYNONYMS.values(), *(g["en"] for g in Q.glossary())))
+        ours = " ".join(fold(" ".join((t["topic"], *t["ask"]))) for t in self.topics) + " ".join((*Q.SYNONYMS, *Q.SYNONYMS.values(), *(g["en"] for g in Q.glossary() if not g.get("everyday"))))
         self.folded = [fold(line) for line in self.everyday]
-        self._topic_words = [fold(" ".join((t["topic"], *t["ask"]))) for t in self.topics]
+        self._lines = [[fold(line) for line in (t["topic"], *t["ask"])] for t in self.topics]
+        self._topic_words = [" ".join(lines) for lines in self._lines]
+        self._asked = {t["topic"]: lines for t, lines in zip(self.topics, self._lines)}
         #: words of everyday questions that no topic has and the law hardly ever: "passport", "recipe"
         self._elsewhere = {w for line in self.everyday for w in Q.tokens(line) if len(w) > 2 and w not in Q._STOP and not Q.present(w, ours) and self.count(w) < 4}
+        #: subjects of the glossary that belong to a company's life and not to this law, by the name they have there
+        self._everyday = {g["en"]: {w for w in Q.tokens(g["en"]) if not Q.present(w, " ".join(self._topic_words))} for g in Q.glossary() if g.get("everyday")}
+        for w in sorted(self._elsewhere):               # so that "passport" and "ration" are known in every script
+            if w.isalpha() and len(w) > 3:
+                self.sounds.setdefault(Q.sound(w), []).append(w)
+                self.sounds.setdefault("ta:" + Q.sound(w, hard=True), []).append(w)
         #: neighbours in everyday questions that the law never brings together: "home loan", "driving licence"
         self._together = {p for line in self.everyday for p in _pairs(line) if not self._near(*p)}
         self._vectors, self._topic_vectors, self._everyday_vectors = self._load_vectors()
@@ -209,6 +229,11 @@ class Law:
             want = want[:want.rindex("(")].strip() if want.endswith(")") else ""    # a finer clause than the passages record
         return []
 
+    def saying(self, source: str, words: str) -> list[int]:
+        """Passages of a circular or a note, which have no numbers, by words that stand in them."""
+        want = fold(words)
+        return [r["id"] for r in self.rows if r["source"] == source and want in fold(r["text"])]
+
     def holds(self, source: str, ref: str) -> bool:
         """Whether there is a provision with this very number. ``find`` is kinder: for Regulation 230(9) it gives Regulation 230."""
         want, finer = _plain(ref), []
@@ -254,9 +279,10 @@ class Law:
 
     def written(self, word: str) -> bool:
         """Whether a word is spelt as the law or a topic spells it, whatever its ending. ``known`` is too kind for
-        this: to the search index "hering" is a form of "here"."""
-        ends = re.sub(r"(?:ings?|e[dsr]|ers|ment|ments|ly|ions?|s)$", "", word)
-        return word in self._usual or len(ends) >= 4 and any(w.startswith(ends) for w, _, _ in self._spelt.get(word[0], ()))
+        this: to the search index "hering" is a form of "here". And "discont" is no form of "discontinue"."""
+        ends = _PLAIN_END.sub("", word)
+        return word in self._usual or len(ends) >= 4 and any(w.startswith(ends) and _ENDING.fullmatch(w[len(ends):] or "s")
+                                                             for w, _, _ in self._spelt.get(word[0], ()))
 
     def near(self, word: str, least: int = 5, before: str = "", after: str = "", among=None) -> str:
         """The word of the law that a misspelt one stands for, or "". Between two, the one its neighbours go with.
@@ -287,7 +313,7 @@ class Law:
         started = time.perf_counter()
         q = Q.parse(text, self.sounds, self.known, self.near, self.written)
         q.refs = [self._settled(*r) for r in q.refs]
-        lists, topic_hits, best = self._candidates(q)
+        lists, topic_hits, best, closest = self._candidates(q)
         scores = fuse(lists)
         for i, s in list(scores.items()):
             scores[i] = s * self._prior(i, q)
@@ -303,11 +329,12 @@ class Law:
         if rest and len(q.refs) == 1:               # "what does regulation 230 say about firm finance?"
             exact.sort(key=lambda i: -scores.get(i, 0.0))
         lanes: dict[str, list[dict]] = {"law": [], "coming": [], "notes": []}
-        wide = everything or bool(re.search(r"\bmain ?board\b", fold(q.english)) and not q.refs)
+        wide = everything or bool(_OTHER_ISSUE.search(fold(q.english)) and not q.refs)
+        its = set(self.topics[closest]["passages"]) if closest is not None else set()
         for i in exact + about + sorted((i for i in scores if i not in {*exact, *about}), key=scores.get, reverse=True):
             row = self.rows[i]
             lane = LANES[self.sources[row["source"]]["status"]]
-            if len(lanes[lane]) >= k or (row["scope"] != "sme" and not wide and i not in exact and i not in about):
+            if len(lanes[lane]) >= k or (row["scope"] != "sme" and not wide and i not in its and i not in exact and i not in about):
                 continue
             lanes[lane].append({**self.present(i, scores.get(i, 0.0), topic_hits.get(i), i in exact), "clause": meant.get(i, ""),
                                 "mentions": i in about})
@@ -322,10 +349,12 @@ class Law:
             if not rest or trust["score"] < 0.6:
                 trust = {"ok": False, "score": min(trust["score"], 0.3), "why": _away(q.foreign, False)}
             return self._result(q, lanes, leads, meant, trust, _away(q.foreign, False) if trust["ok"] else "", started)
-        act = bool(_ACT.search(q.text)) and not exact and not about
-        if act or not trust["ok"]:                  # the Companies Act is only in the notes
+        # the Companies Act and the fees of the exchanges are only in the notes
+        act = not exact and not about and bool(_ACT.search(q.text))
+        nearest = not exact and not about and best["ours"] >= _OURS and any(self._is_note[i] for i in its)
+        if act or nearest or not trust["ok"]:
             other = self._trust(q, best, "notes", lanes["notes"], [])
-            if other["ok"] and (act or other["score"] >= 0.6):
+            if other["ok"] and (act or nearest or other["score"] >= 0.6):
                 leads, trust = "notes", other
         note = _away(q.foreign, bool(about)) or self._numbered(q)
         if note and not trust["ok"]:
@@ -366,24 +395,40 @@ class Law:
                 if words else []
             kt = [r[0] - 1 for r in self._db.execute(
                 "SELECT rowid FROM t WHERE t MATCH ? ORDER BY bm25(t, 2.5, 1.0) LIMIT 25", (words,))] if words else []
-        best = {"law": 0.0, "notes": 0.0, "topic": 0.0, "elsewhere": 0.0}       # closest meaning found, by lane
+        best = dict.fromkeys(("law", "notes", "topic", "elsewhere", "ours", "theirs"), 0.0)     # closest meaning found, by lane
+        # a definition is not what a question about a limit asks for, however much alike the words are
+        meanings = {t for t in kt if any(self._only_defines(self.rows[i]) for i in self.topics[t]["passages"][:1])} \
+            if not self._asks_meaning(q) else set()
         dense: list[int] = []
-        dt: list[int] = []
+        read: list[int] = []
+        typed: list[int] = []
+        clear: list[int] = []
         model = embedder.get()
-        if model is not None and self._vectors is not None and q.english:
-            v = model.query(q.english)
-            s = self._vectors @ v
-            dense = np.argsort(-s)[:4 * _TAKE].tolist()
-            best |= {"law": float(s[~self._is_note].max()), "notes": float(s[self._is_note].max(initial=0.0))}
-            st = self._topic_vectors @ v
-            best["topic"] = float(st.max())
-            best["elsewhere"] = float((self._everyday_vectors @ v).max())
-            if q.asked:                             # a word that was mended may have been right: "driving"
-                best["elsewhere"] = max(best["elsewhere"], float((self._everyday_vectors @ model.query(q.asked)).max()))
-            seen: dict[int, float] = {}
-            for j in np.argsort(-st)[:60]:
-                seen.setdefault(self._variants[j][0], float(st[j]))
-            dt = list(seen)[:25]
+        if model is None or self._vectors is None:
+            clear, best["theirs"] = self._same_words(q, [t for t in kt if t not in meanings])
+            best["ours"] = _OURS_EN if clear else 0.0
+        else:
+            if q.english:
+                v = model.query(q.english)
+                s = self._vectors @ v
+                dense = np.argsort(-s)[:4 * _TAKE].tolist()
+                best |= {"law": float(s[~self._is_note].max()), "notes": float(s[self._is_note].max(initial=0.0)),
+                         "topic": float((self._topic_vectors @ v).max()), "elsewhere": float((self._everyday_vectors @ v).max())}
+                read, ahead = self._closest_topics(v)
+            asked = q.asked or q.text
+            if asked != q.english:                  # what we recognised of another language is often only half the question
+                v = model.query(asked)
+                typed, ahead = self._closest_topics(v)
+                if q.asked:                         # a word that was mended may have been right: "driving"
+                    best["elsewhere"] = max(best["elsewhere"], float((self._everyday_vectors @ v).max()))
+            best["ours"] = float((self._topic_vectors @ v).max()) - float((self._everyday_vectors @ v).max())
+            best["theirs"] = best["ours"] <= -_THEIRS
+            if ahead >= _AHEAD and best["ours"] >= _SURE:
+                clear = [t for t in (typed or read)[:1] if t not in meanings]
+        # a topic found by its words has to say a good part of the question: "fee" alone leads anywhere
+        asked_for = {w: self._weight(w) for w in self._content(q)}
+        part = _HEARD * sum(asked_for.values())
+        kt = [t for t in kt if sum(n for w, n in asked_for.items() if Q.present(w, self._topic_words[t])) >= part]
         topic_hits: dict[int, int] = {}
 
         def spread(topics: list[int]) -> list[int]:
@@ -396,7 +441,35 @@ class Law:
                         out.append(i)
             return out
 
-        return [(kw, 1.0), (dense, 1.0), (spread(kt), 1.3), (spread(dt), 1.6)], topic_hits, best
+        return [(kw, 1.0), (dense, 1.0), (spread(kt), 1.3), (spread(read), 0.8 if typed else 1.6), (spread(typed), 2.0),
+                (spread(clear), 3.0)], topic_hits, best, clear[0] if clear else None
+
+    def _same_words(self, q: Q.Query, topics: list[int]) -> tuple[list[int], bool]:
+        """Without the model: the topic with a line that says nearly all the question says and little else, when it stands
+        out; and whether an everyday question says it better."""
+        weights = {w: self._weight(w) for w in dict.fromkeys(q.words + q.unknown)}
+        total = sum(weights.values())
+        if not total:
+            return [], False
+
+        def alike(line: str) -> float:
+            said = [w for w in weights if Q.present(w, line)]
+            words = [w for w in Q.tokens(line) if w not in Q._STOP] if said else []
+            return sum(weights[w] for w in said) / total + 0.4 * sum(any(Q.present(w, x) for w in said) for x in words) / max(1, len(words))
+        scores = {t: max(map(alike, self._lines[t])) for t in topics}
+        best = sorted(scores, key=scores.get, reverse=True)
+        first, second = [*(scores[t] for t in best[:2]), 0.0, 0.0][:2]
+        theirs = max(map(alike, self.folded), default=0.0) - first >= _THEIRS_SAID
+        return best[:1] if first >= 1.0 and first - second >= 0.05 else [], theirs
+
+    def _closest_topics(self, v) -> tuple[list[int], float]:
+        """The topics closest in meaning, and how far the first is ahead of the second."""
+        similar = self._topic_vectors @ v
+        seen: dict[int, float] = {}
+        for j in np.argsort(-similar)[:60]:
+            seen.setdefault(self._variants[j][0], float(similar[j]))
+        first = [*seen.values(), 0.0][:2]
+        return list(seen)[:25], first[0] - first[1]
 
     def usual(self, q: Q.Query, model) -> float | None:
         """How close in meaning a question is to the everyday questions that no filing answers. Without their
@@ -406,16 +479,28 @@ class Law:
         asked = [q.text if q.language == "en" or not q.english else q.english, q.asked, q.text if q.language != "en" else ""]
         return max(float((self._everyday_vectors @ model.query(t)).max()) for t in dict.fromkeys(asked) if t)
 
+    def _asks_meaning(self, q: Q.Query) -> bool:
+        return q.defines or bool(self.defined(q)) or bool(_MEANING.search(fold(q.text)))
+
+    @staticmethod
+    def _only_defines(row: dict) -> bool:
+        """Says what a word means. "How much may go to general corporate purposes?" does not ask what these are."""
+        return row["source"] == "icdr-2018" and row["ref"].startswith("Reg 2(1)")
+
     def _prior(self, i: int, q: Q.Query) -> float:
         row = self.rows[i]
         src = self.sources[row["source"]]
         p = {1: 1.0, 2: 0.85, 3: 1.15, 4: 1.0, 5: 1.0}[src["authority"]]
+        if row["source"] == q.law:
+            p *= 1.3
         if row["source"] == "lodr-2015":
             # LODR governs a company after it lists; before that the ICDR answers
             p *= 1.1 if re.search(r"\b(listed|after listing|post.listing|annual report|lodr)\b", fold(q.english)) else 0.8
         # A Board decision replaces the consultation it came from, unless the paper itself is asked about
         if src["status"] == "proposed" and not re.search(r"\b(consult\w*|propos\w*|paper|october)\b", fold(q.english)):
             p *= 0.75
+        if self._only_defines(row) and not self._asks_meaning(q):
+            p *= 0.7
         # "held by persons other than the promoters" is not about promoters
         if (m := _OTHER_THAN.search(row["heading"])) and m.group(1).lower()[:7] in fold(q.english) \
                 and not re.search(r"\b(other|others|non|not|except|public|besides)\b", fold(q.english)):
@@ -437,15 +522,19 @@ class Law:
             return {"ok": True, "score": 1.0, "why": ""}
         if not lead:
             return {"ok": False, "score": 0.0, "why": "Nothing in the library matches this question."}
-        content = [w for w in Q.tokens(q.text) if w not in Q._STOP] if q.language == "en" else q.words + q.unknown
-        weights = {w: self._weight(w) for w in dict.fromkeys(content)}
+        weights = {w: self._weight(w) for w in self._content(q)}
         total = sum(weights.values()) or 1.0
 
         def covers(body: str) -> float:
             return sum(weights[w] for w in weights if Q.present(w, body)) / total
         bodies = [fold(f"{h['ref']} {h['heading']} {h['topic']} {h['text']}") for h in lead[:3]]
         covered = max(map(covers, bodies))
+        said = max((covers(line) for h in lead[:3] for line in self._asked.get(h["topic"], ())), default=0.0)
+        if said >= 0.6:                             # a line of its topic asks the same; a word here and there proves nothing
+            covered = max(covered, said)
         strange = self._elsewhere | {w for p in _pairs(q.text) if p in self._together for w in p}
+        if q.language != "en":                          # in English a "house" may be a clearing house
+            strange |= {w for term in q.gloss if term in self._everyday for w in Q.tokens(term)}
         away = sum(weights[w] for w in weights if w in strange) / total
         meaning = max(best[lane], best["topic"] if lane == "law" else 0.0)
         if meaning:
@@ -454,12 +543,21 @@ class Law:
         else:
             score = covered - away - 0.5 * _within(max(map(covers, self.folded), default=0.0) - covered, 0.3)
         score = round(max(0.0, score), 2)
-        if q.language != "en" and not q.specific and not self._one_topic(q):        # only everyday words were recognised
+        if q.language != "en" and (not q.specific and not self._one_topic(q) or q.daily):       # only everyday words were recognised
+            score = min(score, 0.3)
+        ours = _OURS if q.language != "en" else _OURS_EN
+        if lane == "law" and best["ours"] >= ours and not away:
+            score = max(score, round(0.5 + 0.4 * _within(best["ours"] - ours, 0.05), 2))
+        elif best["theirs"]:
             score = min(score, 0.3)
         lost = [w for w in weights if not Q.present(w, " ".join(bodies))]
         why = "" if score >= _ENOUGH else "The regulations here do not seem to cover this" + (
             ": nothing found about " + ", ".join(f"“{w}”" for w in lost[:3]) if lost else "") + "."
         return {"ok": score >= _ENOUGH, "score": score, "why": why}
+
+    def _content(self, q: Q.Query) -> list[str]:
+        """The words of a question that say what it is about."""
+        return list(dict.fromkeys([w for w in Q.tokens(q.subject) if w not in Q._STOP] if q.language == "en" else q.words + q.unknown))
 
     def _one_topic(self, q: Q.Query) -> bool:
         """Everyday words that belong together in one topic of the law: "newspaper" and "advertisement"."""
@@ -475,7 +573,7 @@ class Law:
         return {"id": i, "ref": row["ref"], "refs": row["refs"], "heading": row["heading"], "text": row["text"],
                 "page": row["page"], "kind": row["kind"], "meta": row.get("meta", {}), "score": round(score, 5),
                 "topic": self.topics[topic]["topic"] if topic is not None else "",
-                "topicRef": self.topics[topic]["ref"].split("#")[1] if topic is not None else "", "exact": exact,
+                "topicRef": self.topics[topic]["ref"].partition("#")[2] if topic is not None else "", "exact": exact,
                 "source": {k: src[k] for k in ("id", "title", "short", "status", "as_of", "url", "page")}}
 
 

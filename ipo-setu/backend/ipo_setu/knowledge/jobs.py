@@ -163,6 +163,8 @@ def read(store: Store, doc: str, *, leave: dict[int, str] | None = None, careful
     except Exception as e:
         if sys.is_finalizing() or "interpreter shutdown" in str(e):
             return                                      # a script that ended without stopping the worker
+        if not store.has(doc):
+            return                                      # erased while it was being read
         log.exception("could not read %s", doc)
         ours = isinstance(e, sqlite3.OperationalError) or isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT, errno.EMFILE)
         store.update(doc, state="failed", finished=time.time(), error=(

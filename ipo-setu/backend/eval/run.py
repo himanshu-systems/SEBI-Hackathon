@@ -105,11 +105,10 @@ def main() -> int:
         "keywords, glossary and topic index only"
     if a.compare:
         full = law._candidates
-        for name, keep in (("keywords only", (0,)), ("meaning only", (1,)), ("both, no topic index", (0, 1)),
-                           ("everything", (0, 1, 2, 3))):
+        for name, keep in (("keywords only", {0}), ("meaning only", {1}), ("both, no topic index", {0, 1}), ("everything", range(99))):
             def cut(q, keep=keep):
-                lists, hits, best = full(q)
-                return [x for i, x in enumerate(lists) if i in keep], hits, best
+                lists, *rest = full(q)
+                return [x for i, x in enumerate(lists) if i in keep], *rest
             law._candidates = cut
             show(name, run(law, questions))
         law._candidates = full

@@ -12,7 +12,8 @@ from ipo_setu.knowledge.law import library as law_library
 from ipo_setu.knowledge.query import parse
 from ipo_setu.knowledge.textnorm import fold
 
-DEMO = json.loads((Path(__file__).resolve().parents[1] / "data" / "demo-norspin.json").read_text("utf-8"))
+BACKEND = Path(__file__).resolve().parents[1]
+DEMO, EVAL = json.loads((BACKEND / "data" / "demo-norspin.json").read_text("utf-8")), BACKEND / "eval"
 GCP = "What is the maximum amount for general corporate purposes?"
 
 
@@ -66,14 +67,28 @@ def test_an_excerpt_keeps_what_introduces_it_and_what_limits_it(question, openin
 
 
 def test_quotes_are_positions_in_the_text_for_every_topic():
-    """158 topics, every quotation cut out of the source by position and never empty."""
+    """Every quotation is cut out of the source by position and never empty."""
     law = law_library()
     for t in law.topics:
         for i in t["passages"][:2]:
             hit = law.present(i)
-            spans = quote.from_provision(hit["text"], t["ref"].split("#")[1], parse(t["ask"][0] if t["ask"] else t["topic"]))
+            spans = quote.from_provision(hit["text"], t["ref"].partition("#")[2], parse(t["ask"][0] if t["ask"] else t["topic"]))
             assert spans and all(0 <= a < b <= len(hit["text"]) for a, b in spans), t["ref"]
             assert spans == sorted(spans) and quote.is_verbatim(quote.excerpt(hit["text"], spans), hit["text"]), t["ref"]
+
+
+def test_the_answer_does_not_decline_what_the_search_found():
+    """The answer step once asked for more certainty than the search: twenty questions were declined although their rule had been found."""
+    asked = [json.loads(line) for name in ("asks_dev", "asks_test", "asks_faq") for line in open(EVAL / f"{name}.jsonl", encoding="utf-8")]
+    found = [q["q"] for q in asked if q["expect"] and law_library().search(q["q"])["answerable"]]
+    assert len(found) > 200
+    assert [q for q in found if answer(q, write=False)["status"] != "answered"] == []
+
+
+@pytest.mark.parametrize("question", ["which cloud provider does the company use", "who is the company's chief technology officer", "what was our EBITDA for fiscal 2020",
+                                      "How many patents does the company hold?", "where are the company's factories"])
+def test_a_fact_about_a_company_is_not_answered_with_a_rule(question):
+    assert answer(question, write=False)["status"] == "not_covered"
 
 
 def test_off_topic_is_declined_and_no_model_is_asked():
@@ -101,8 +116,23 @@ def test_own_answers_are_searched(question, path, value):
     assert (top["path"], top["shown"]) == (path, value)
 
 
+@pytest.mark.parametrize("question,said", [
+    ("Who are the promoters?", ["Manoj Saini", "Manoj"]), ("कंपनी के प्रमोटर कौन हैं?", ["Manoj Saini", "Manoj"]),
+    ("Who are the independent directors?", ["Keshav Ahuja", "Swati Bansal"]), ("How many directors are on the board?", ["5"]),
+    ("How many employees does the company have?", ["71", "68", "54", "41"]), ("कंपनी में कितने कर्मचारी हैं?", ["71", "68", "54", "41"]),
+    ("What was the revenue in fiscal 2024?", ["₹60.65 crore"]), ("Who chairs the audit committee?", ["Keshav Ahuja"]),
+    ("How many shares will be issued?", ["40,00,000"]), ("Where is the factory?", ["Pace City 2, Sector 37, Gurgaon, Haryana (leased): our existing manufacturing and finishing unit"])])
+def test_the_draft_answers_with_names_counts_and_places(question, said):
+    got = [a["shown"] for a in answer(question, issuer=DEMO)["answers"]]
+    assert got[:len(said)] == said, got
+
+
 def test_a_year_nobody_entered_is_not_answered_with_another_year():
     assert facts.search(DEMO, parse("What was our turnover in FY2019?")) == []
+
+
+def test_a_question_about_banks_is_not_answered_with_the_merchant_banker():
+    assert not [a for a in answer("Which banks does the company use?", issuer=DEMO)["answers"] if "intermediaries" in a["path"]]
 
 
 # ------------------------------------------------------------------ with a model

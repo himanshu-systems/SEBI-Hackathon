@@ -1,0 +1,38 @@
+# What stands over a table | the unit of its amounts
+(₹ करोड़ में) | crore
+(₹ लाख में) | lakh
+(रु. करोड़ में) | crore
+(रु. लाख में) | lakh
+(₹ કરોડમાં) | crore
+(₹ કરોડ માં) | crore
+(રૂ. લાખમાં) | lakh
+(₹ কোটি) | crore
+(₹ in crore) | crore
+(रुपये लाखात) | lakh
+(₹ करोड में) | crore
+(राशि लाख में) | lakh
+(राशि ₹ लाख में) | lakh
+(लाख रुपये में) | lakh
+(रक्कम रु. लाखात) | lakh
+(টাকা লক্ষে) | lakh
+(ரூ. லட்சத்தில்) | lakh
+(ரூபாய் கோடியில்) | crore
+(రూ. లక్షల్లో) | lakh
+(రూ. కోట్లలో) | crore
+(ರೂ. ಲಕ್ಷಗಳಲ್ಲಿ) | lakh
+(₹ ലക്ഷത്തിൽ) | lakh
+(ਰੁਪਏ ਲੱਖਾਂ ਵਿੱਚ) | lakh
+(₹ ଲକ୍ଷରେ) | lakh
+(₹ हज़ार में) | thousand
+(₹ मिलियन में) | million
+Rs. in Lakhs | lakh
+(Amount in ₹) | rupee
+राशि | -
+हमारा लक्ष्य | -
+₹ लक्ष्य | -
+(₹ million) | million
+(रुपये में) | rupee
+(राशि रुपये में) | rupee
+(₹ में) | rupee
+(ரூபாயில்) | rupee
+(टिप्पणी) | -

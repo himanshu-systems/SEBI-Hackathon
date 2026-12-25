@@ -1,11 +1,10 @@
 """The merchant banker's review (see ipo_setu.review.workspace)."""
 from __future__ import annotations
 
-import functools
-
 from fastapi import APIRouter, Body, HTTPException
 
 from ..knowledge.store import NotFound
+from ..machine import once
 from ..policy import watch
 from ..review.workspace import Reviews, altered_at, gate
 from .common import Text, Workspace, issuer, library
@@ -13,7 +12,7 @@ from .common import Text, Workspace, issuer, library
 router = APIRouter(prefix="/api/review", tags=["review"])
 
 
-@functools.lru_cache(maxsize=1)
+@once
 def reviews() -> Reviews:
     return Reviews(library())
 

@@ -35,6 +35,7 @@ _RULE = re.compile(r"\b(?:need(?:s|ed)?|necessary|required?|requirements?|must|s
                    r"ਚਾਹੀਦ|ਜ਼ਰੂਰੀ|ਲਾਜ਼ਮੀ|ਨਿਯਮ|ਸੀਮਾ|ଦରକାର|ଆବଶ୍ୟକ|ନିୟମ|ସୀମା"), re.I)
 
 _IS_IT = re.compile(r"\W*(?:is|are|was|were|has|have|did|does|do)\b", re.I)
+_WHICH = re.compile(r"\W*(?:who|whose|which|where|when|how (?:many|much))\b", re.I)
 
 _SYSTEM = """You help people at small Indian companies who are preparing an SME public issue. Many of them are not lawyers.
 
@@ -115,11 +116,9 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     q = base["query"]
     legal, refs = _legal(law, q) if law else ([], [])
     files = [_file(h, own["query"], store) for h in own["hits"][:3]] if own else []
-    rule = _is_rule(q) or bool(law and (law["defines"] or law["leads"] == "coming"))
-    # A regulation holds no names, days, places, counts or years of a company, nor whether something is so
-    ours = bool(_OWN.search(question) or _IS_IT.match(q.text) or q.expects in ("name", "date", "place") or q.counted or fiscal_years(fold(q.text), loose=True))
-    # "How many patents does the company hold?" is not answered by a rule that patents must be disclosed.
-    law_ok = bool(law and law["answerable"] and (rule or law["confidence"] >= _SURE and not (q.counted and _OWN.search(question))))
+    rule = _asks_for_a_rule(law) if law else _is_rule(q)
+    ours = _about_the_company(q, question)
+    law_ok = bool(law and rules_answer(law, question, beside_files=own is not None))
     own_ok = bool(own and own["answerable"])
     if law_ok and own_ok:
         mine = 2.0 if q.expects in ("place", "date") else own["confidence"] + (0.35 if ours else -0.05)
@@ -142,6 +141,32 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     return {"ok": law_ok or own_ok, "leads": lead, "sources": sources, "refs": refs if law_ok and first == "law" else [], "why": why,
             "confidence": max(r["confidence"] for r in (law, own) if r), "language": q.language,
             "understoodAs": base["understoodAs"], "query": q, "rule": rule, "note": law["note"] if law and first == "law" else ""}
+
+
+def rules_answer(law: dict, question: str, beside_files: bool = False) -> bool:
+    """Whether what was found in the law answers a question. Beside a company's files the law has to be surer of a question
+    that may be about the company. "How many patents does the company hold?" is never answered by a rule that
+    patents must be disclosed, nor "which cloud provider does the company use?" by one on outsourcing, nor "EBITDA for fiscal
+    2020" by what EBITDA is."""
+    if not law["answerable"] or _asks_for_a_rule(law):
+        return law["answerable"]
+    q = law["query"]
+    if _of_a_year(q) or _OWN.search(question) and (q.counted or _WHICH.match(question) and law["confidence"] < 0.9):
+        return False
+    return law["confidence"] >= _SURE or not beside_files or not _about_the_company(q, question)
+
+
+def _about_the_company(q, question: str) -> bool:
+    """A regulation holds no names, days, places, counts or years of a company, nor whether something is so."""
+    return bool(_OWN.search(question) or _IS_IT.match(q.text) or q.expects in ("name", "date", "place") or q.counted or _of_a_year(q))
+
+
+def _of_a_year(q) -> bool:
+    return bool(fiscal_years(fold(q.subject or q.text), loose=True))        # "the ICDR Regulations 2018" is the name of a law
+
+
+def _asks_for_a_rule(law: dict) -> bool:
+    return _is_rule(law["query"]) or law["defines"] or law["leads"] == "coming"
 
 
 def _is_rule(q) -> bool:

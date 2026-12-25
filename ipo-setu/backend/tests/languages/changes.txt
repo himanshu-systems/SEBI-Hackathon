@@ -1,0 +1,61 @@
+# Questions about what is going to change (+) are led by what SEBI decided or proposed, marked "not yet law".
+# Questions that only sound like it (-) are led by the law in force: something changes in the issue, not in the rules.
+# sign | question
++ | What did SEBI decide about underwriting?
++ | Has SEBI decided to end market making?
++ | What is SEBI planning for SME IPOs?
++ | What will change for SME IPOs in 2027?
++ | new rules for SME IPO
++ | What has SEBI proposed for market making?
++ | Is the minimum application size going to be reduced?
++ | What did the SEBI board decide in December 2026?
++ | Are the SME rules being changed?
++ | Will SEBI remove compulsory market making?
++ | Are there any upcoming changes to the eligibility criteria?
++ | What amendments has SEBI approved for SME IPOs?
++ | 2027 में एसएमई आईपीओ के नियम कैसे बदलेंगे?
++ | एसएमई आईपीओ के नए नियम क्या हैं?
++ | क्या सेबी मार्केट मेकिंग के नियम बदल रहा है?
++ | एसएमई आयपीओचे नियम कसे बदलणार आहेत?
++ | SME IPO ના નિયમો કેવી રીતે બદલાશે?
++ | এসএমই আইপিওর নিয়ম কীভাবে বদলাবে?
++ | எஸ்எம்இ ஐபிஓ விதிகள் எப்படி மாறும்?
++ | SME IPO నియమాలు ఎలా మారుతాయి?
++ | SME IPO ನಿಯಮಗಳು ಹೇಗೆ ಬದಲಾಗುತ್ತವೆ?
++ | എസ്എംഇ ഐപിഒ നിയമങ്ങൾ എങ്ങനെ മാറും?
++ | SME IPO ਦੇ ਨਿਯਮ ਕਿਵੇਂ ਬਦਲਣਗੇ?
++ | SME IPO ର ନିୟମ କିପରି ବଦଳିବ?
++ | sme ipo ke niyam kaise badlenge
++ | sme ipo ke naye niyam
++ | एसएमई आयपीओचे नवीन नियम
++ | SME IPO ના નવા નિયમો
++ | এসএমই আইপিওর নতুন নিয়ম কী?
++ | எஸ்எம்இ ஐபிஓவின் புதிய விதிகள் என்ன?
++ | SME IPO కొత్త నియమాలు ఏమిటి?
++ | SME IPO ಹೊಸ ನಿಯಮಗಳು ಯಾವುವು?
++ | എസ്എംഇ ഐപിഒയുടെ പുതിയ നിയമങ്ങൾ
++ | SME IPO ਦੇ ਨਵੇਂ ਨਿਯਮ ਕੀ ਹਨ?
++ | SME IPO ର ନୂଆ ନିୟମ କଣ?
+- | Must the prospectus be approved by SEBI?
+- | Does SEBI approve the draft offer document?
+- | How long will the promoters' shares be locked?
+- | Can a new company do an SME IPO?
+- | What happens if the price band is revised?
+- | Will the underwriter have to buy the unsold shares?
+- | To how many people will shares be allotted at least?
+- | When will the shares be listed after the issue closes?
+- | What will happen if the issue is not fully subscribed?
+- | Who is being appointed as compliance officer?
+- | Can the objects of the issue be changed after listing?
+- | Can the lead manager be replaced?
+- | What if the promoter group changes?
+- | Can the issue size be increased after filing the draft?
+- | क्या इश्यू के बाद उद्देश्य बदले जा सकते हैं?
+- | क्या शेयर लॉक-इन के बदले लोन मिल सकता है?
+- | कंपनी का नाम बदलने पर क्या बताना होगा?
+- | कंपनीचे नाव बदलल्यास काय सांगावे लागेल?
+- | नई कंपनी के लिए क्या नियम हैं?
+- | নতুন কোম্পানির জন্য নিয়ম কী?
+- | புதிய நிறுவனத்திற்கான விதிகள் என்ன?
+- | nayi company ke liye kya niyam hai
+- | प्राइस बैंड बदलने का नियम क्या है?

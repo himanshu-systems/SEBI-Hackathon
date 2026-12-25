@@ -9,7 +9,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Body, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from .. import cache
 from ..intake import draft, kept
@@ -36,7 +36,12 @@ def open_workspace():
 @router.delete("/workspace")
 def erase_workspace(wid: str = Workspace):
     """Erase every file, page, passage and review in this workspace. It cannot be undone."""
-    return {"erasedDocuments": library().erase_workspace(wid)}
+    begun = library().records(wid, "upload")
+    erased = library().erase_workspace(wid)
+    for up in begun:                    # what arrived of files that were never finished
+        (incoming() / up["id"]).unlink(missing_ok=True)
+    cache.forget("ask")                 # answers quote the files
+    return {"erasedDocuments": erased}
 
 
 @router.get("/library/status")
@@ -58,7 +63,12 @@ def _check_room(wid: str, size: int) -> None:
         raise HTTPException(507, detail="The server is short of storage, so the file was not accepted. Nothing was lost.")
 
 
+_ENDED = "This upload has finished or expired. Start again."
+
+
 def _accept(wid: str, path: Path, name: str, category: str) -> dict:
+    if not path.exists():
+        raise HTTPException(404, detail=_ENDED)
     if not path.stat().st_size:
         path.unlink()
         raise HTTPException(422, detail="That file is empty.")
@@ -99,7 +109,7 @@ def _part(wid: str, uid: str) -> tuple[dict, Path]:
     got = library().record(wid, "upload", uid) if re.fullmatch(r"[0-9a-f]{16}", uid) else None
     path = incoming() / uid
     if not got or not path.exists():
-        raise HTTPException(404, detail="This upload has finished or expired. Start again.")
+        raise HTTPException(404, detail=_ENDED)
     return got, path
 
 
@@ -174,14 +184,25 @@ def document(doc: str, wid: str = Workspace):
 def delete_document(doc: str, wid: str = Workspace):
     """Erase one file and everything read from it."""
     _found(library().delete, wid, doc)
+    cache.forget("ask")
     return {"erased": doc}
+
+
+class _Original(FileResponse):
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        except RuntimeError:
+            if Path(self.path).exists():        # noqa: ASYNC240  (only after something went wrong)
+                raise
+            await JSONResponse({"detail": "This file has just been erased."}, 404)(scope, receive, send)
 
 
 @router.get("/documents/{doc}/file")
 def original(doc: str, wid: str = Workspace):
     """The file exactly as it was uploaded."""
     about = _found(library().document, wid, doc)
-    return FileResponse(library().path(doc), media_type="application/octet-stream", headers=attachment(about["name"]))
+    return _Original(library().path(doc), media_type="application/octet-stream", headers=attachment(about["name"]))
 
 
 @router.get("/documents/{doc}/pages/{number}")
@@ -205,6 +226,7 @@ def page_image(doc: str, number: int, quote: Text = Query("", max_length=1500), 
             raise apart.Lost
         picture, at = apart.draw(library().path(doc), kind, number, quote, scale)
     except apart.Lost:
+        _found(library().document, wid, doc)            # or was it erased meanwhile?
         raise HTTPException(422, detail="There is no picture of this page: drawing it fails. Open the file itself to see it.") from None
     # Where the first mark is, as a share of the page's height, so a reader can be taken to it.
     return Response(picture, media_type="image/webp", headers={

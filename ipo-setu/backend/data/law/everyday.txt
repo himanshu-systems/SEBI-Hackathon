@@ -12,6 +12,7 @@ Who won yesterday's cricket match?
 live score of the football game
 when does the next season of the series start
 which film should I watch tonight
+new movies and shows, when do they come out
 lyrics of a song
 who is the president of the United States
 latest news headlines
@@ -90,6 +91,7 @@ how to prepare for a job interview
 write a letter or an email for me
 write a poem, a story or a joke
 translate a sentence into another language
+how do you say hello in French, translate it
 how do I learn English
 solve this equation
 convert dollars into rupees
@@ -126,3 +128,48 @@ property dispute between brothers
 how do I find a lawyer
 consumer court complaint
 how to write a will
+
+# offices, papers and bills in India
+how do I apply for a ration card for my family
+documents needed for a voter card
+how many years is a passport valid
+school parents' meeting, date and time
+documents needed for admission to a government school
+electricity complaint, where to complain about a power cut
+what happens if the electricity or water bill is not paid
+refund for a cancelled train ticket
+how do I get a gas cylinder connection
+old age pension from the government
+scholarship for students
+how do I get an income certificate or a caste certificate
+# an investor's own decisions, accounts and apps
+is it safe to put money into the shares of small companies
+how risky are SME IPOs for small investors
+what are the advantages of buying shares in an IPO
+what should I check before I put money into an IPO
+how can I improve my chances of getting shares in an IPO
+will the share price go up on the day of listing
+what is the grey market premium of this IPO
+when should I sell the shares I got in an IPO
+how much tax do I pay when I sell IPO shares at a profit
+capital gains tax on shares sold after listing
+how do I open a demat account
+how do I apply for an IPO in my broker's app
+the payment app shows an error when I approve the IPO request
+I entered the wrong PIN or declined the payment request by mistake
+I changed my bank after applying, where will my money go
+can I apply for several IPOs at the same time with one demat account
+what do the letters after the name of a share mean
+why can I not sell my shares on the day I bought them
+# going public in general, figures and history
+what are the benefits and drawbacks of going public
+how does a company benefit from having its shares listed
+why should a small business go public at all
+why does it cost so much to go public
+history of the SME exchanges in India
+in which year was the SME platform started
+how many companies went public last year and how much money did they raise
+statistics of the primary market
+what is the telephone number or e-mail address of SEBI
+does SEBI answer questions of the public by letter
+has SEBI approved the document of this company yet

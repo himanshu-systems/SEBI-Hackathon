@@ -6,6 +6,7 @@ a newly amended text and compare it with the one we have.
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 from . import chunker, readers, regparse
@@ -67,13 +68,17 @@ SOURCES = [
     dict(id="notes-companies-act", file="../../research/07-companies-act-scrr.md", repo=True, kind="notes",
          authority=5, status="notes", title="Project notes: Companies Act 2013 and SCRR for an SME prospectus",
          short="Project notes, Companies Act", as_of="2026-07-08", page="", url=""),
-    dict(id="notes-process", file="../../docs/SME-IPO-PROCESS-VERIFIED.md", repo=True, kind="notes", authority=5,
-         status="notes", title="Project notes: the SME IPO process, step by step", short="Project notes, process",
-         as_of="2026-07-08", page="", url=""),
+    dict(id="notes-process", file="../../docs/SME-IPO-STEPS.md", repo=True, kind="notes", authority=5,
+         status="notes", title="Project notes: the steps of an SME IPO", short="Project notes, steps of an IPO",
+         as_of="2026-03-21", page="", url=""),
     dict(id="notes-who-supplies", file="../../research/03-WHO-SUPPLIES-WHAT.md", repo=True, kind="notes",
          authority=5, status="notes", title="Project notes: who supplies which document", short="Project notes, "
          "who supplies what", as_of="2026-07-08", page="", url=""),
 ]
+
+
+#: parts of the project's notes that speak of the program or its sources: no answer to a company's question
+_INTERNAL = re.compile(r"IPO Setu|^.*> (?:\d+\. )?(?:Sources|Open questions)|Companion to `", re.M)
 
 
 def scope_of(src: str, passage) -> str:
@@ -108,7 +113,7 @@ def read_source(src: dict, path: Path) -> tuple[dict, list[dict]]:
             got = list(chunker.passages(pg for pg in r.pages() if first <= pg.number <= last))
     rows = []
     for p in got:
-        if len(p.text.strip()) < 25:
+        if len(p.text.strip()) < 25 or src["status"] == "notes" and _INTERNAL.search(f"{p.heading}\n{p.text}"):
             continue
         rows.append({"ref": p.ref, "refs": p.refs, "heading": p.heading, "text": p.text, "kind": p.kind,
                      "page": [p.page_from, p.page_to], "scope": scope_of(src["id"], p), **({"meta": p.meta}

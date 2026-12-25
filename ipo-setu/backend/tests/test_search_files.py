@@ -83,6 +83,19 @@ def test_no_word_is_lost_when_a_file_is_cut(what):
     assert all(p.text.strip() for p in chunker.passages(pages))
 
 
+def test_the_last_passage_of_a_file_keeps_its_heading():
+    """It had none: the way back up at the end of a file came before the last text was written down."""
+    text = "The company was incorporated in Panipat and makes home textiles for its customers. " * 3
+    pages = [Page(1, "page 1", [Block("heading", "OUR BUSINESS"), Block("para", text), Block("heading", "OUR AUDITORS"), Block("para", text)])]
+    assert [p.heading for p in chunker.passages(pages)] == ["OUR BUSINESS", "OUR AUDITORS"]
+
+
+@pytest.mark.parametrize("before", ["A line.", "A longer line that can stand alone. " * 12])
+def test_a_heading_at_the_very_end_of_a_file_is_a_line_of_its_own(before):
+    got = list(chunker.passages([Page(1, "page 1", [Block("heading", "OUR BUSINESS"), Block("para", before), Block("heading", "ANNEXURE")])]))
+    assert got[0].heading == "OUR BUSINESS" and before.split()[-1] in got[0].text and "ANNEXURE" in got[-1].text
+
+
 # ------------------------------------------------------------------ what a line of a table is about
 
 def test_a_serial_number_is_not_what_a_line_is_about():

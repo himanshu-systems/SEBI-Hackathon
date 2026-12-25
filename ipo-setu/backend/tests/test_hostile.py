@@ -29,7 +29,7 @@ def read(tmp_path_factory):
         path.write_bytes(build())
         doc = store.add(wid, name, path)[0]["id"]
         worker.submit(doc)
-        came_back = worker.wait(40)
+        came_back = worker.wait(150)         # one of them takes 15 seconds on an idle machine
         out[name] = (store.document(wid, doc) | {"came_back": came_back}, "\n".join(p.text for p in store.pages(doc)))
     worker.stop()
     return out

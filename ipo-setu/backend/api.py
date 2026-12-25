@@ -31,7 +31,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from ipo_setu import assets as assets_mod
 from ipo_setu import cache
@@ -45,6 +45,7 @@ from ipo_setu.docgen import preview as preview_mod
 from ipo_setu.docgen.dap import build_dap
 from ipo_setu.docgen.prospectus import build_prospectus
 from ipo_setu.knowledge.readers import UnreadableFile
+from ipo_setu.knowledge.store import NotFound
 from ipo_setu.model import SCHEMA_PATH, fmt_date_long
 from ipo_setu.routes import common, documents, law, review
 from ipo_setu.routes.common import AiLimit, BodyLimit, ai_limit, download, issuer as _issuer
@@ -81,6 +82,12 @@ for part in (documents, law, review):
     app.include_router(part.router)
 
 logger = logging.getLogger("ipo_setu")
+
+@app.exception_handler(NotFound)
+async def _not_there(request: Request, exc: NotFound):
+    """Something erased between two steps of a request is not there any more. That is no fault of the server."""
+    return JSONResponse({"detail": str(exc)}, 404)
+
 
 @app.exception_handler(Exception)
 async def _global_exception_handler(request: Request, exc: Exception):

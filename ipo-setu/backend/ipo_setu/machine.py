@@ -5,10 +5,28 @@ from __future__ import annotations
 import functools
 import math
 import os
+import threading
 from pathlib import Path
 
 _GROUP = Path("/sys/fs/cgroup")
 _HERE = Path(__file__).resolve().parents[1] / "data" / "library"
+
+
+def once(make):
+    """``make()``, called a single time however many ask at the same moment. ``lru_cache`` would let the first two
+    requests after a start make two of a thing that must exist once, such as the one that reads uploaded files."""
+    lock, made = threading.RLock(), []
+
+    @functools.wraps(make)
+    def get():
+        for it in made:
+            return it
+        with lock:
+            if not made:
+                made.append(make())
+            return made[0]
+    get.made, get.cache_clear = made, made.clear
+    return get
 
 
 def library_folder() -> Path:

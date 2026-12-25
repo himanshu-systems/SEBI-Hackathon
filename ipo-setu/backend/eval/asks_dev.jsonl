@@ -93,3 +93,102 @@
 {"kind": "elsewhere", "q": "what does section 13 of the RERA act say", "expect": null}
 {"kind": "elsewhere", "q": "धारा 498A क्या है", "expect": null}
 {"kind": "elsewhere", "q": "article 21 of the constitution", "expect": null}
+{"kind": "elsewhere", "q": "घर के लोन पर ब्याज दर कितनी है?", "expect": null}
+{"kind": "elsewhere", "q": "शादी का रजिस्ट्रेशन कैसे कराएं?", "expect": null}
+{"kind": "elsewhere", "q": "गृहकर्जावर किती व्याज लागते?", "expect": null}
+{"kind": "elsewhere", "q": "विवाह नोंदणी कशी करावी?", "expect": null}
+{"kind": "elsewhere", "q": "હોમ લોન પર વ્યાજ દર કેટલો છે?", "expect": null}
+{"kind": "elsewhere", "q": "લગ્ન નોંધણી કેવી રીતે કરાવવી?", "expect": null}
+{"kind": "elsewhere", "q": "বাড়ির ঋণে সুদের হার কত?", "expect": null}
+{"kind": "elsewhere", "q": "বিমান দেরি হলে অভিযোগ কোথায় করব?", "expect": null}
+{"kind": "elsewhere", "q": "வீட்டுக் கடனுக்கு வட்டி எவ்வளவு?", "expect": null}
+{"kind": "elsewhere", "q": "திருமணத்தை எப்படி பதிவு செய்வது?", "expect": null}
+{"kind": "elsewhere", "q": "గృహ రుణంపై వడ్డీ ఎంత?", "expect": null}
+{"kind": "elsewhere", "q": "పెళ్లి నమోదు ఎలా చేయాలి?", "expect": null}
+{"kind": "elsewhere", "q": "ಗೃಹ ಸಾಲದ ಬಡ್ಡಿ ಎಷ್ಟು?", "expect": null}
+{"kind": "elsewhere", "q": "ಮದುವೆ ನೋಂದಣಿ ಹೇಗೆ ಮಾಡುವುದು?", "expect": null}
+{"kind": "elsewhere", "q": "ഭവന വായ്പയുടെ പലിശ എത്രയാണ്?", "expect": null}
+{"kind": "elsewhere", "q": "വിവാഹം എങ്ങനെ രജിസ്റ്റർ ചെയ്യാം?", "expect": null}
+{"kind": "elsewhere", "q": "ਘਰ ਦੇ ਕਰਜ਼ੇ ਤੇ ਵਿਆਜ ਕਿੰਨਾ ਹੈ?", "expect": null}
+{"kind": "elsewhere", "q": "ਵਿਆਹ ਦੀ ਰਜਿਸਟ੍ਰੇਸ਼ਨ ਕਿਵੇਂ ਕਰਵਾਈਏ?", "expect": null}
+{"kind": "elsewhere", "q": "ଘର ଋଣ ଉପରେ ସୁଧ କେତେ?", "expect": null}
+{"kind": "elsewhere", "q": "ବିବାହ ପଞ୍ଜୀକରଣ କିପରି କରିବେ?", "expect": null}
+{"kind": "elsewhere", "q": "ghar ke loan par byaj kitna hai", "expect": null}
+{"kind": "elsewhere", "q": "shaadi ka registration kaise karaye", "expect": null}
+{"kind": "everyday", "q": "निवेशकों की शिकायतों को सुलझाने के लिए कौन जिम्मेदार है?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "रिफंड में देरी होने पर कितना ब्याज देना पड़ता है?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "किन अखबारों में विज्ञापन प्रकाशित करना जरूरी है?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "निर्गम बंद होने की घोषणा कब की जा सकती है?", "expect": ["Reg 264(5)", "Reg 264(3)"]}
+{"kind": "everyday", "q": "ऑडिट समिति की साल में कितनी बैठकें होनी चाहिए?", "expect": ["lodr-2015#Reg 18(2)"]}
+{"kind": "everyday", "q": "समूह कंपनियों के बारे में क्या जानकारी देनी होती है?", "expect": ["Schedule VI, Part A, item 13"]}
+{"kind": "elsewhere", "q": "ट्रेन का टिकट रद्द करने पर कितना पैसा वापस मिलता है?", "expect": null}
+{"kind": "everyday", "q": "गुंतवणूकदारांच्या तक्रारी सोडवण्याची जबाबदारी कोणाची आहे?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "परतावा देण्यास उशीर झाल्यास किती व्याज द्यावे लागते?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "जाहिरात कोणत्या वृत्तपत्रांत प्रसिद्ध करावी लागते?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "मुख्य बोर्डावर जाण्यासाठी भागधारकांचा कोणता ठराव लागतो?", "expect": ["Reg 277", "Reg 280(2)"]}
+{"kind": "everyday", "q": "लेखापरीक्षण समितीत किती स्वतंत्र संचालक असावेत?", "expect": ["lodr-2015#Reg 18(1)"]}
+{"kind": "everyday", "q": "कोणती कागदपत्रे तपासणीसाठी उपलब्ध ठेवावी लागतात?", "expect": ["Schedule VI, Part A, item 18"]}
+{"kind": "elsewhere", "q": "सरकारी शाळेत प्रवेशासाठी कोणती कागदपत्रे लागतात?", "expect": null}
+{"kind": "everyday", "q": "રોકાણકારોની ફરિયાદોના નિકાલ માટે કોણ જવાબદાર છે?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "રિફંડમાં વિલંબ થાય તો કેટલું વ્યાજ ચૂકવવું પડે?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "જાહેરાત કયા અખબારોમાં પ્રકાશિત કરવી પડે?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "ઇશ્યૂ બંધ થયાની જાહેરાત ક્યારે કરી શકાય?", "expect": ["Reg 264(5)", "Reg 264(3)"]}
+{"kind": "everyday", "q": "ઓડિટ સમિતિની વર્ષમાં કેટલી બેઠકો થવી જોઈએ?", "expect": ["lodr-2015#Reg 18(2)"]}
+{"kind": "everyday", "q": "ડ્રાફ્ટ ફાઇલ કર્યા પછી લિસ્ટિંગ સુધી નવા શેર બહાર પાડી શકાય?", "expect": ["Reg 278"]}
+{"kind": "elsewhere", "q": "પાસપોર્ટની માન્યતા કેટલા વર્ષની હોય છે?", "expect": null}
+{"kind": "everyday", "q": "বিনিয়োগকারীদের অভিযোগ নিষ্পত্তির দায়িত্ব কার?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "টাকা ফেরত দিতে বিলম্ব হলে কত সুদ দিতে হয়?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "বিজ্ঞাপন কোন কোন সংবাদপত্রে প্রকাশ করতে হয়?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "প্রধান বোর্ডে যেতে শেয়ারহোল্ডারদের কী ধরনের সংকল্প পাস করতে হয়?", "expect": ["Reg 277", "Reg 280(2)"]}
+{"kind": "everyday", "q": "অডিট কমিটিতে কতজন স্বাধীন পরিচালক থাকতে হবে?", "expect": ["lodr-2015#Reg 18(1)"]}
+{"kind": "everyday", "q": "কোম্পানির বিরুদ্ধে আদালতে চলা মামলা কি প্রকাশ করতে হবে?", "expect": ["Schedule VI, Part A, item 12", "Schedule VI, Part A, item 5"]}
+{"kind": "elsewhere", "q": "পরিবারের জন্য রেশন কার্ডের আবেদন কীভাবে করব?", "expect": null}
+{"kind": "everyday", "q": "முதலீட்டாளர்களின் புகார்களைத் தீர்க்க யார் பொறுப்பு?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "பணத்தைத் திருப்பித் தர தாமதமானால் எவ்வளவு வட்டி செலுத்த வேண்டும்?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "அறிவிப்பை எந்த செய்தித்தாள்களில் வெளியிட வேண்டும்?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "வெளியீடு முடிவடைந்ததாக எப்போது அறிவிக்கலாம்?", "expect": ["Reg 264(5)", "Reg 264(3)"]}
+{"kind": "everyday", "q": "தணிக்கைக் குழு ஆண்டுக்கு எத்தனை முறை கூட வேண்டும்?", "expect": ["lodr-2015#Reg 18(2)"]}
+{"kind": "everyday", "q": "குழும நிறுவனங்களைப் பற்றி என்ன தகவல் தர வேண்டும்?", "expect": ["Schedule VI, Part A, item 13"]}
+{"kind": "elsewhere", "q": "மின்சார புகார் எங்கே அளிக்க வேண்டும்?", "expect": null}
+{"kind": "everyday", "q": "పెట్టుబడిదారుల ఫిర్యాదులను పరిష్కరించే బాధ్యత ఎవరిది?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "రీఫండ్ ఆలస్యమైతే ఎంత వడ్డీ చెల్లించాలి?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "ప్రకటనను ఏ వార్తాపత్రికలలో ప్రచురించాలి?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "మెయిన్ బోర్డుకు మారడానికి వాటాదారుల ఏ తీర్మానం కావాలి?", "expect": ["Reg 277", "Reg 280(2)"]}
+{"kind": "everyday", "q": "ఆడిట్ కమిటీలో ఎంతమంది స్వతంత్ర డైరెక్టర్లు ఉండాలి?", "expect": ["lodr-2015#Reg 18(1)"]}
+{"kind": "everyday", "q": "కంపెనీకి ఉన్న ప్రభుత్వ అనుమతులను వెల్లడించాలా?", "expect": ["Schedule VI, Part A, item 12(B)"]}
+{"kind": "elsewhere", "q": "ఓటరు కార్డు కోసం ఏ పత్రాలు కావాలి?", "expect": null}
+{"kind": "everyday", "q": "ಹೂಡಿಕೆದಾರರ ದೂರುಗಳನ್ನು ಪರಿಹರಿಸಲು ಯಾರು ಜವಾಬ್ದಾರರು?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "ಮರುಪಾವತಿ ವಿಳಂಬವಾದರೆ ಎಷ್ಟು ಬಡ್ಡಿ ಕೊಡಬೇಕು?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "ಪ್ರಕಟಣೆಯನ್ನು ಯಾವ ಪತ್ರಿಕೆಗಳಲ್ಲಿ ಪ್ರಕಟಿಸಬೇಕು?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "ಪ್ರವರ್ತಕರ ಷೇರು ವ್ಯವಹಾರಗಳನ್ನು ಎಷ್ಟು ಸಮಯದೊಳಗೆ ವರದಿ ಮಾಡಬೇಕು?", "expect": ["Reg 274(1)"]}
+{"kind": "everyday", "q": "ಲೆಕ್ಕಪರಿಶೋಧನಾ ಸಮಿತಿ ವರ್ಷಕ್ಕೆ ಎಷ್ಟು ಸಭೆ ನಡೆಸಬೇಕು?", "expect": ["lodr-2015#Reg 18(2)"]}
+{"kind": "everyday", "q": "ಕಂಪನಿಯ ವಿರುದ್ಧ ನ್ಯಾಯಾಲಯದಲ್ಲಿರುವ ಪ್ರಕರಣಗಳನ್ನು ಬಹಿರಂಗಪಡಿಸಬೇಕೇ?", "expect": ["Schedule VI, Part A, item 12", "Schedule VI, Part A, item 5"]}
+{"kind": "elsewhere", "q": "ಶಾಲೆಯ ಸಭೆ ಯಾವ ದಿನಾಂಕದಂದು ಇದೆ?", "expect": null}
+{"kind": "everyday", "q": "നിക്ഷേപകരുടെ പരാതികൾ പരിഹരിക്കാൻ ആരാണ് ഉത്തരവാദി?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "റീഫണ്ട് വൈകിയാൽ എത്ര പലിശ നൽകണം?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "പരസ്യം ഏതൊക്കെ പത്രങ്ങളിൽ പ്രസിദ്ധീകരിക്കണം?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "മെയിൻ ബോർഡിലേക്ക് മാറാൻ ഓഹരി ഉടമകളുടെ എന്ത് പ്രമേയം വേണം?", "expect": ["Reg 277", "Reg 280(2)"]}
+{"kind": "everyday", "q": "ഓഡിറ്റ് കമ്മിറ്റിയിൽ എത്ര സ്വതന്ത്ര ഡയറക്ടർമാർ വേണം?", "expect": ["lodr-2015#Reg 18(1)"]}
+{"kind": "everyday", "q": "ലിസ്റ്റിംഗിന് മുമ്പ് പുതിയ ഓഹരികൾ ഇഷ്യൂ ചെയ്യാമോ?", "expect": ["Reg 278"]}
+{"kind": "elsewhere", "q": "ഡ്രൈവിംഗ് ലൈസൻസിന്റെ കാലാവധി എത്ര വർഷമാണ്?", "expect": null}
+{"kind": "everyday", "q": "ਨਿਵੇਸ਼ਕਾਂ ਦੀਆਂ ਸ਼ਿਕਾਇਤਾਂ ਦੇ ਨਿਪਟਾਰੇ ਲਈ ਕੌਣ ਜ਼ਿੰਮੇਵਾਰ ਹੈ?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "ਰਿਫੰਡ ਵਿੱਚ ਦੇਰੀ ਹੋਣ ਤੇ ਕਿੰਨਾ ਵਿਆਜ ਦੇਣਾ ਪੈਂਦਾ ਹੈ?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "ਇਸ਼ਤਿਹਾਰ ਕਿਹੜੇ ਅਖ਼ਬਾਰਾਂ ਵਿੱਚ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰਨਾ ਪੈਂਦਾ ਹੈ?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "ਇਸ਼ੂ ਖੁੱਲ੍ਹਣ ਤੋਂ ਕਿੰਨੇ ਦਿਨ ਪਹਿਲਾਂ ਕੀਮਤ ਦਾ ਐਲਾਨ ਕਰਨਾ ਪੈਂਦਾ ਹੈ?", "expect": ["Reg 250(4)"]}
+{"kind": "everyday", "q": "ਆਡਿਟ ਕਮੇਟੀ ਦੀਆਂ ਸਾਲ ਵਿੱਚ ਕਿੰਨੀਆਂ ਬੈਠਕਾਂ ਹੋਣੀਆਂ ਚਾਹੀਦੀਆਂ ਹਨ?", "expect": ["lodr-2015#Reg 18(2)"]}
+{"kind": "everyday", "q": "ਸਮੂਹ ਕੰਪਨੀਆਂ ਬਾਰੇ ਕੀ ਜਾਣਕਾਰੀ ਦੇਣੀ ਪੈਂਦੀ ਹੈ?", "expect": ["Schedule VI, Part A, item 13"]}
+{"kind": "elsewhere", "q": "ਵਿਦੇਸ਼ ਜਾਣ ਲਈ ਵੀਜ਼ਾ ਕਿਵੇਂ ਮਿਲਦਾ ਹੈ?", "expect": null}
+{"kind": "everyday", "q": "ନିବେଶକଙ୍କ ଅଭିଯୋଗର ସମାଧାନ ପାଇଁ କିଏ ଦାୟୀ?", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "ଟଙ୍କା ଫେରସ୍ତ କରିବାରେ ବିଳମ୍ବ ହେଲେ କେତେ ସୁଧ ଦେବାକୁ ପଡ଼ିବ?", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "ବିଜ୍ଞାପନ କେଉଁ ସମ୍ବାଦପତ୍ରରେ ପ୍ରକାଶିତ କରିବାକୁ ପଡ଼ିବ?", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "ପ୍ରବର୍ତ୍ତକଙ୍କ ଅଂଶଧନ କାରବାର କେତେ ସମୟ ମଧ୍ୟରେ ଜଣାଇବାକୁ ପଡ଼ିବ?", "expect": ["Reg 274(1)"]}
+{"kind": "everyday", "q": "ଅଡିଟ୍ କମିଟିରେ କେତେ ଜଣ ସ୍ୱାଧୀନ ନିର୍ଦ୍ଦେଶକ ରହିବା ଦରକାର?", "expect": ["lodr-2015#Reg 18(1)"]}
+{"kind": "everyday", "q": "କମ୍ପାନୀ ବିରୋଧରେ ଅଦାଲତରେ ଥିବା ମାମଲା ପ୍ରକାଶ କରିବା ବାଧ୍ୟତାମୂଳକ କି?", "expect": ["Schedule VI, Part A, item 12", "Schedule VI, Part A, item 5"]}
+{"kind": "elsewhere", "q": "ବିଦ୍ୟୁତ ବିଲ ପଇଠ ନକଲେ କ'ଣ ହେବ?", "expect": null}
+{"kind": "everyday", "q": "investors ki shikayat ka zimmedar kaun hai", "expect": ["Reg 244(8)", "Reg 271(2)", "lodr-2015#Reg 13"]}
+{"kind": "everyday", "q": "refund me deri hone par kitna byaj dena padega", "expect": ["Reg 269(3)", "Reg 272(2)"]}
+{"kind": "everyday", "q": "vigyapan kis akhbar me chhapwana hai", "expect": ["Reg 247(2)", "Reg 250(4)", "Reg 264(1)"]}
+{"kind": "everyday", "q": "audit committee ki saal me kitni baithak honi chahiye", "expect": ["lodr-2015#Reg 18(2)"]}
+{"kind": "everyday", "q": "group company ke bare me kya jankari deni hai", "expect": ["Schedule VI, Part A, item 13"]}
+{"kind": "everyday", "q": "main board par jane ke liye kaunsa resolution chahiye", "expect": ["Reg 277", "Reg 280(2)"]}
+{"kind": "elsewhere", "q": "train cancel hone par paisa wapas kab milega", "expect": null}

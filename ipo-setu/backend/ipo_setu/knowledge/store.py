@@ -19,6 +19,7 @@ import threading
 import time
 import zlib
 from collections import Counter, OrderedDict
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Iterable
 
@@ -57,6 +58,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(heading, labels, body, token
 """
 
 
+_GONE = "This workspace does not exist or has been erased."
+
+
 class NotFound(LookupError):
     pass
 
@@ -68,7 +72,8 @@ class Store:
         self.files.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
         self._write = threading.RLock()
-        self._matrix: OrderedDict[str, tuple] = OrderedDict()      # workspace -> (stamp, ids, vectors)
+        self._matrix: OrderedDict[str, tuple] = OrderedDict()      # workspace -> (stamp, ids, documents, vectors)
+        self._matrices = threading.Lock()
         with self._write, self.db as db:
             db.executescript(_SCHEMA)
             for table, name, kind in (("page", "layout", "BLOB"), ("page", "unsure", "TEXT"), ("document", "starts", "INTEGER DEFAULT 0"), ("document", "cut", "INTEGER")):
@@ -99,6 +104,20 @@ class Store:
             self._local.db = c
         return c
 
+    @contextmanager
+    def _moment(self):
+        """Everything read inside is as it was at one moment. The numbers of erased passages are given out again: without
+        this, a search that began before a file was erased could end by showing a passage of the file saved after it."""
+        db = self.db
+        if db.in_transaction:
+            yield
+            return
+        db.execute("BEGIN")
+        try:
+            yield
+        finally:
+            db.commit()
+
     # -------------------------------------------------------------- workspaces
 
     def open_workspace(self) -> str:
@@ -118,15 +137,17 @@ class Store:
                     with self._write, self.db as db:
                         db.execute("UPDATE workspace SET used=? WHERE id=?", (time.time(), wid))
                 return wid
-        raise NotFound("This workspace does not exist or has been erased.")
+        raise NotFound(_GONE)
 
     def erase_workspace(self, wid: str) -> int:
-        docs = [r["id"] for r in self.db.execute("SELECT id FROM document WHERE workspace=?", (wid,))]
-        for d in docs:
-            self.delete(wid, d)
-        with self._write, self.db as db:
-            db.execute("DELETE FROM workspace WHERE id=?", (wid,))
-        return len(docs)
+        gone = 0
+        while True:
+            for r in self.db.execute("SELECT id FROM document WHERE workspace=?", (wid,)).fetchall():
+                gone += self._delete(wid, r["id"])
+            with self._write, self.db as db:                # not while a file that arrived meanwhile still has to be erased
+                db.execute("DELETE FROM workspace WHERE id=? AND NOT EXISTS (SELECT 1 FROM document WHERE workspace=?)", (wid, wid))
+                if not db.execute("SELECT 1 FROM workspace WHERE id=?", (wid,)).fetchone():
+                    return gone
 
     def expire(self, days: float) -> int:
         """Erase workspaces nobody has opened for this many days."""
@@ -135,6 +156,16 @@ class Store:
         for wid in old:
             self.erase_workspace(wid)
         return len(old)
+
+    def sweep(self) -> int:
+        """Erase files no document points to: a server that stops in the middle of an erase leaves one behind."""
+        gone = 0
+        for file in self.files.iterdir():
+            with suppress(FileNotFoundError):
+                if time.time() - file.stat().st_mtime > 3600 and not self.has(file.name):
+                    file.unlink()
+                    gone += 1
+        return gone
 
     # -------------------------------------------------------------- other things kept with the documents
 
@@ -147,16 +178,22 @@ class Store:
         return [json.loads(r["body"]) for r in self.db.execute(
             "SELECT body FROM record WHERE workspace=? AND kind=? ORDER BY changed DESC", (wid, kind))]
 
-    def change(self, wid: str, kind: str, id: str, fn) -> dict:
-        """Read, change and write one record in a single step, so two people working at once both count."""
+    def change(self, wid: str, kind: str, id: str, fn, *, about: str = "") -> dict:
+        """Read, change and write one record in a single step, so two people working at once both count. ``about`` is the
+        document it was made from: when that has been erased meanwhile, nothing is written."""
         with self._write:
             db = self.db
             db.execute("BEGIN IMMEDIATE")           # other processes wait here too
             try:
+                if about:
+                    self._row(wid, about)
                 body = fn(self.record(wid, kind, id))
                 db.execute("INSERT OR REPLACE INTO record VALUES (?,?,?,?,?)",
                            (wid, kind, id, json.dumps(body, ensure_ascii=False), time.time()))
                 db.commit()
+            except sqlite3.IntegrityError:
+                db.rollback()
+                raise NotFound(_GONE) from None
             except BaseException:
                 db.rollback()
                 raise
@@ -176,7 +213,7 @@ class Store:
             Path(source).unlink(missing_ok=True)
             return self.describe(row), False
         if row:
-            self.delete(wid, row["id"])
+            self._delete(wid, row["id"])
         doc = secrets.token_hex(8)
         size = Path(source).stat().st_size
         shutil.move(str(source), self.path(doc))
@@ -188,7 +225,7 @@ class Store:
             self.path(doc).unlink(missing_ok=True)
             row = self.db.execute("SELECT * FROM document WHERE workspace=? AND sha256=?", (wid, sha)).fetchone()
             if row is None:
-                raise NotFound("This workspace does not exist or has been erased.") from None
+                raise NotFound(_GONE) from None
             return self.describe(row), False
         return self.document(wid, doc), True
 
@@ -204,11 +241,13 @@ class Store:
         return row
 
     def document(self, wid: str, doc: str) -> dict:
-        return self.describe(self._row(wid, doc))
+        with self._moment():
+            return self.describe(self._row(wid, doc))
 
     def documents(self, wid: str) -> list[dict]:
-        return [self.describe(r) for r in self.db.execute(
-            "SELECT * FROM document WHERE workspace=? ORDER BY created DESC", (wid,))]
+        with self._moment():
+            return [self.describe(r) for r in self.db.execute(
+                "SELECT * FROM document WHERE workspace=? ORDER BY created DESC", (wid,))]
 
     def describe(self, row: sqlite3.Row) -> dict:
         """What was read, how, and — just as prominently — what was not."""
@@ -233,18 +272,25 @@ class Store:
         return d
 
     def delete(self, wid: str, doc: str) -> None:
-        self._row(wid, doc)
+        if not self._delete(wid, doc):
+            raise NotFound("No such document in this workspace.")
+
+    def _delete(self, wid: str, doc: str) -> bool:
+        """Whether it was there. Of two who erase the same file at once, one finds it gone."""
         with self._write, self.db as db:
-            db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=?)", (doc,))
-            db.execute("DELETE FROM document WHERE id=?", (doc,))
+            db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=(SELECT id FROM document WHERE id=? AND workspace=?))", (doc, wid))
+            if not db.execute("DELETE FROM document WHERE id=? AND workspace=?", (doc, wid)).rowcount:
+                return False
             db.execute("DELETE FROM record WHERE workspace=? AND id=? AND kind IN ('facts','found')", (wid, doc))
             if not self._scrubs:
                 db.execute("INSERT INTO words(words) VALUES ('optimize')")
             self._touch(db, wid)
         self.path(doc).unlink(missing_ok=True)
-        self._matrix.pop(wid, None)
+        with self._matrices:
+            self._matrix.pop(wid, None)
         with self._write:                                   # the write-ahead log still holds the old pages
             self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return True
 
     def update(self, doc: str, **fields) -> None:
         names = ", ".join(f"{k}=?" for k in fields)
@@ -260,6 +306,9 @@ class Store:
     def unfinished(self) -> list[tuple[str, str]]:
         return [(r["workspace"], r["id"]) for r in self.db.execute(
             "SELECT id, workspace FROM document WHERE state NOT IN ('ready','failed') ORDER BY created")]
+
+    def has(self, doc: str) -> bool:
+        return self.db.execute("SELECT 1 FROM document WHERE id=?", (doc,)).fetchone() is not None
 
     def finished(self, doc: str) -> str | None:
         """The workspace of a file whose pages have all been read."""
@@ -288,9 +337,13 @@ class Store:
             db.execute("UPDATE document SET read=(SELECT count(*) FROM page WHERE doc=?), starts=0 WHERE id=?", (doc, doc))
 
     def pages(self, doc: str, start: int = 1, count: int | None = None) -> Iterable[Page]:
-        sql = "SELECT * FROM page WHERE doc=? AND number>=? ORDER BY number" + (f" LIMIT {int(count)}" if count else "")
-        for r in self.db.execute(sql, (doc, start)):
-            yield _page(r)
+        """A few at a time. Whoever is erased has to wait for everybody who is in the middle of reading, and cutting a long
+        file into passages takes a while."""
+        last = start + count if count else None
+        while rows := self.db.execute("SELECT * FROM page WHERE doc=? AND number>=? AND (? IS NULL OR number<?) ORDER BY number LIMIT 50",
+                                      (doc, start, last, last)).fetchall():
+            yield from map(_page, rows)
+            start = rows[-1]["number"] + 1
 
     def page(self, wid: str, doc: str, number: int) -> Page:
         self._row(wid, doc)
@@ -312,8 +365,8 @@ class Store:
     def replace_passages(self, doc: str, passages: list, version: int) -> None:
         """New passages for old ones in one step, so that nobody who searches meanwhile finds neither."""
         with self._write, self.db as db:
-            if not db.execute("SELECT 1 FROM document WHERE id=?", (doc,)).fetchone():
-                return                                  # deleted meanwhile
+            if not self.has(doc):
+                return                                  # erased meanwhile
             self._clear(db, doc)
             self._add(db, doc, passages)
             db.execute("UPDATE document SET vectors=0, cut=? WHERE id=?", (version, doc))
@@ -340,14 +393,17 @@ class Store:
     def save_vectors(self, doc: str, ids: list[int], vectors: np.ndarray) -> None:
         packed = embedder.pack(vectors)
         with self._write, self.db as db:
-            db.executemany("UPDATE passage SET vector=? WHERE id=?", [(packed[i].tobytes(), pid)
-                                                                      for i, pid in enumerate(ids)])
+            db.executemany("UPDATE passage SET vector=? WHERE id=? AND doc=?", [(packed[i].tobytes(), pid, doc) for i, pid in enumerate(ids)])
             db.execute("UPDATE document SET vectors=(SELECT count(*) FROM passage WHERE doc=? AND vector IS NOT NULL) "
                        "WHERE id=?", (doc, doc))
 
     # -------------------------------------------------------------- searching
 
     def search(self, wid: str, text: str, k: int = 8, *, docs: list[str] | None = None) -> dict:
+        with self._moment():
+            return self._search(wid, text, k, docs)
+
+    def _search(self, wid: str, text: str, k: int, docs: list[str] | None) -> dict:
         started = time.perf_counter()
         scope = [r["id"] for r in self.db.execute("SELECT id FROM document WHERE workspace=?", (wid,))
                  if not docs or r["id"] in docs]
@@ -401,7 +457,7 @@ class Store:
                         tokens=Q.tokens, question=fold(q.text if q.language == "en" else q.english + " " + q.text),
                         expects=q.expects, counted=q.counted, also=q.also)
         best = sorted(scores, key=scores.get, reverse=True)[:k]
-        hits = self._load(best, scores)
+        hits = self._load(best, scores, scope)
         score, lost = trust(q, [(fold(h["heading"]), fold_lines(h["text"])) for h in hits[:3]], weight=weight, tokens=Q.tokens,
                             nowhere=lambda w: not known(w), everyday=_law().folded, near=near)
         why = "" if score >= ENOUGH else "Your documents do not seem to cover this" + (
@@ -441,13 +497,12 @@ class Store:
 
     def _vectors(self, wid: str):
         """All vectors of a workspace as one matrix, kept until its documents change."""
-        stamp = self.db.execute("SELECT count(*), coalesce(sum(vectors),0), coalesce(max(created),0) FROM document "
-                                "WHERE workspace=?", (wid,)).fetchone()
-        stamp = tuple(stamp)
-        got = self._matrix.get(wid)
-        if got and got[0] == stamp:
-            self._matrix.move_to_end(wid)
-            return got[1:]
+        stamp = [tuple(r) for r in self.db.execute("SELECT id, vectors, cut FROM document WHERE workspace=? ORDER BY id", (wid,))]
+        with self._matrices:
+            got = self._matrix.get(wid)
+            if got and got[0] == stamp:
+                self._matrix.move_to_end(wid)
+                return got[1:]
         ids, owners, blobs = [], [], []
         for r in self.db.execute("SELECT p.id, p.doc, p.vector FROM passage p JOIN document d ON d.id = p.doc "
                                  "WHERE d.workspace=? AND p.vector IS NOT NULL", (wid,)):
@@ -456,17 +511,20 @@ class Store:
             blobs.append(r["vector"])
         matrix = np.frombuffer(b"".join(blobs), dtype=np.int8).reshape(len(ids), -1).astype(np.float32) / 127 \
             if ids else np.zeros((0, embedder.DIM), dtype=np.float32)
-        self._matrix[wid] = (stamp, np.array(ids), np.array(owners), matrix)
-        while len(self._matrix) > 8:
-            self._matrix.popitem(last=False)
-        return self._matrix[wid][1:]
+        made = np.array(ids), np.array(owners), matrix
+        with self._matrices:
+            self._matrix[wid] = (stamp, *made)
+            self._matrix.move_to_end(wid)
+            while len(self._matrix) > 8:
+                self._matrix.popitem(last=False)
+        return made
 
-    def _load(self, ids: list[int], scores: dict) -> list[dict]:
+    def _load(self, ids: list[int], scores: dict, scope: list[str]) -> list[dict]:
         if not ids:
             return []
-        marks = ",".join("?" * len(ids))
         rows = {r["id"]: r for r in self.db.execute(
-            f"SELECT p.*, d.name AS doc_name FROM passage p JOIN document d ON d.id=p.doc WHERE p.id IN ({marks})", ids)}
+            f"SELECT p.*, d.name AS doc_name FROM passage p JOIN document d ON d.id=p.doc "
+            f"WHERE p.id IN ({','.join('?' * len(ids))}) AND p.doc IN ({','.join('?' * len(scope))})", (*ids, *scope))}
         return [{"id": i, "doc": rows[i]["doc"], "name": rows[i]["doc_name"], "page": [rows[i]["first"], rows[i]["last"]],
                  "label": rows[i]["label"], "kind": rows[i]["kind"], "heading": rows[i]["heading"],
                  "language": rows[i]["language"], "text": rows[i]["body"], "score": round(scores[i], 5)}

@@ -26,6 +26,8 @@ from ipo_setu.validation.engine import registered
 
 BACKEND = Path(__file__).resolve().parents[1]
 DATA, EVAL = BACKEND / "data", BACKEND / "eval"
+QUESTIONS = ("law_dev", "law_test", "asks_dev", "asks_test", "asks_faq")
+NUMBERED = re.compile(r"(?:Reg|Rule|Schedule) ")
 
 
 def lines_of(path: Path) -> list[dict]:
@@ -115,6 +117,14 @@ def test_each_provision_goes_with_the_law_named_beside_it(text, wanted):
     assert [(n.source, n.ref) for n in named(text) if not n.law] == wanted
 
 
+@pytest.mark.parametrize("text", ["regulation 7 of SEBI (Research Analysts) Regulations", "regulation 7 of the SEBI Research Analysts Regulations",
+                                  "regulation 12 of SEBI (Merchant Bankers) Regulations", "rule 3 of the Companies (Prospectus and Allotment of Securities) Rules"])
+def test_the_name_of_another_law_is_not_what_a_question_is_about(text):
+    """"Research analysts" is also in our law's publicity rules; asked for by the name of their own regulations, they are not meant."""
+    got = law().search(text)
+    assert not got["answerable"] and "not in this library" in got["why"]
+
+
 def test_the_subject_is_what_is_left():
     assert without("What does regulation 230(1)(h) of ICDR say about loans from promoters?") == "what does of say about loans from promoters?"
 
@@ -162,7 +172,8 @@ def stored_references():
         for n in named(r["citation"]):
             yield f"citation of {r['rule_id']}", n.source, "" if n.law else n.ref
     for t in law().topics:
-        yield f"topic “{t['topic']}”", *t["ref"].split("#")
+        source, _, ref = t["ref"].partition("#")
+        yield f"topic “{t['topic']}”", source, ref
     for i in json.loads((DATA / "due_diligence.json").read_text("utf-8"))["items"]:
         for ref in (i["ref"], *i["checks"]):
             yield f"checklist {i['id']}", "icdr-2018", ref
@@ -175,11 +186,45 @@ def stored_references():
     for e in evidence.CATALOGUE:
         for n in named(e.citation):
             yield f"evidence {e.id}", n.source, "" if n.law else n.ref
-    for name in ("law_dev", "law_test", "asks_dev", "asks_test"):
+    for name in QUESTIONS:
         for q in lines_of(EVAL / f"{name}.jsonl"):
             for wanted in q["expect"] or ():
                 source, _, ref = wanted.rpartition("#")
-                yield f"{name}: {q['q']}", source, "" if ref.startswith("src:") else ref
+                yield f"{name}: {q['q']}", source, ref if NUMBERED.match(ref) else ""
+
+
+def test_every_topic_leads_to_a_passage():
+    """Passages of circulars and notes have no numbers: their topics name them by words that stand in them."""
+    unnumbered = [t for t in law().topics if "#" not in t["ref"]]
+    assert len(unnumbered) > 60
+    for t in law().topics:
+        assert t["passages"], t["topic"]
+    for t in unnumbered:
+        said = [law().rows[i] for i in t["passages"]]
+        assert all(r["source"] == t["ref"] and fold(t["says"]) in fold(r["text"]) for r in said), t["topic"]
+
+
+def test_every_part_of_a_circular_that_a_question_expects_exists():
+    seen = 0
+    for name in QUESTIONS:
+        for q in lines_of(EVAL / f"{name}.jsonl"):
+            for wanted in q["expect"] or ():
+                source, _, part = wanted.rpartition("#")
+                if part.startswith("src:"):
+                    seen += 1
+                    assert part[4:].split("/")[0] in law().sources, wanted
+                elif not NUMBERED.match(part):
+                    seen += 1
+                    begins = re.compile(re.escape(part) + r"\b")
+                    assert any(begins.match(p) for r in law().rows if r["source"] == source for p in r["heading"].split(" > ")), (q["q"], wanted)
+    assert seen > 30
+
+
+def test_nothing_of_our_own_notes_on_the_program_is_shown_as_law():
+    """The library once held a note on how the program was researched, with headings such as "Defects found"."""
+    for row in law().rows:
+        assert "IPO Setu" not in row["text"] + row["heading"], row["heading"]
+        assert not re.search(r"> (?:\d+\. )?(?:Sources|Open questions)", row["heading"]), row["heading"]
 
 
 def test_every_reference_in_the_program_leads_to_its_text():
@@ -344,10 +389,42 @@ def test_a_slip_is_mended_only_with_words_of_ones_own_documents(library):
 
 # ------------------------------------------------------------------ nothing is made up where there is nothing
 
-@pytest.mark.parametrize("question", [q["q"] for q in lines_of(EVAL / "asks_dev.jsonl") if q["expect"] is None and "tax return" not in q["q"]])
+@pytest.mark.parametrize("question", [q["q"] for q in lines_of(EVAL / "asks_dev.jsonl") if q["expect"] is None])
 def test_a_question_about_something_else_is_declined(question):
     got = answer.answer(question, write=False)
     assert got["status"] == "not_covered" and got["why"] and not got["checks"] and not got["numbers"]
+
+
+@pytest.mark.parametrize("question, says", [
+    ("up to what amount can one apply by UPI", "upi"), ("how many days after closing are the shares listed", "listing of shares"),
+    ("has the one per cent security deposit been abolished", "security deposit"), ("at what time does bidding close on the last day", "5 pm"),
+    ("audiovisual presentation of the offer document", "audiovisual"), ("what does the issue summary document contain", "issue summary document"),
+    ("what does it cost to list on the SME platform", "listing fee"), ("stamp duty on new shares", "stamp"),
+    ("how long does an SME IPO take", "how long does an sme ipo take"), ("what are the steps of an SME IPO", "merchant banker"),
+])
+def test_what_only_a_circular_or_a_note_says_is_found(question, says):
+    assert says in fold(first(question)["text"] + " " + first(question)["heading"])
+
+
+class Remembering:
+    """Stands in for the meaning model and keeps what it was asked."""
+    def __init__(self):
+        self.asked = []
+
+    def query(self, text):
+        self.asked.append(text)
+        return np.eye(1, embedder.DIM, dtype=np.float32)[0]
+
+
+def test_the_model_gets_the_question_as_typed(monkeypatch):
+    """What we recognise of a question in another language is often half of it; the model understands the whole."""
+    model = Remembering()
+    monkeypatch.setattr(embedder, "get", lambda wait=False: model)
+    law().search("प्रमोटर के शेयर कितने साल लॉक-इन रहते हैं?")
+    assert "प्रमोटर के शेयर कितने साल लॉक-इन रहते हैं?" in model.asked and any(re.search(r"promoter.*lock", t) for t in model.asked)
+    model.asked.clear()
+    law().search("What must the prospectus contain?")
+    assert model.asked == ["What must the prospectus contain?"], "a question in plain English needs one look, not two"
 
 
 def odd_questions(n: int):
@@ -404,7 +481,7 @@ The Company\u2019s  \u201cOffice\u201d \ufb01ling \u2013 Caf\u00e9, ﬂoor 2"""
 def test_a_change_in_how_files_are_cut_comes_with_a_new_version():
     cut = digest(f"{p.kind}|{p.heading}|{p.page_from}-{p.page_to}|{p.text}" for p in chunker.passages(SAMPLE))
     spelt = digest([fold_lines(SPELLED)])
-    assert (chunker.VERSION, cut, spelt) == (2, "d1589596b66552b8", "de53a733d65affa8"), (
+    assert (chunker.VERSION, cut, spelt) == (3, "954a542551648a12", "de53a733d65affa8"), (
         "Files are cut or spelt differently in the index than before. Raise chunker.VERSION, so that files already stored are "
         "cut again, and write the new line here.")
 

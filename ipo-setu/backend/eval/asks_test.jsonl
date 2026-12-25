@@ -108,3 +108,69 @@
 {"kind": "elsewhere", "q": "ভালো মোবাইল ফোন কোনটা", "expect": null}
 {"kind": "elsewhere", "q": "ఈరోజు బంగారం ధర ఎంత", "expect": null}
 {"kind": "elsewhere", "q": "ਕਣਕ ਦਾ ਭਾਅ ਕੀ ਹੈ", "expect": null}
+{"kind": "everyday", "q": "कम से कम कितने लोगों को शेयर मिलने चाहिए?", "expect": ["Reg 268(1)"]}
+{"kind": "everyday", "q": "क्या आवेदन करने वालों को कंपनी उपहार दे सकती है?", "expect": ["Reg 258"]}
+{"kind": "everyday", "q": "लोग मसौदे पर कितने दिनों तक अपनी राय भेज सकते हैं?", "expect": ["Reg 247(1)"]}
+{"kind": "everyday", "q": "अगर एक्सचेंज लिस्टिंग से मना कर दे तो क्या होगा?", "expect": ["Reg 272(2)"]}
+{"kind": "everyday", "q": "कोणी न घेतलेले शेअर्स कोण विकत घेतो?", "expect": ["Reg 260(1)"]}
+{"kind": "everyday", "q": "इश्यू किमान किती दिवस खुला राहिला पाहिजे?", "expect": ["Reg 266(1)"]}
+{"kind": "everyday", "q": "जमा झालेला पैसा कसा वापरला जातो हे कोण तपासते?", "expect": ["Reg 262(1)"]}
+{"kind": "everyday", "q": "प्रवर्तक आपले लॉक-इन शेअर्स कुटुंबातील व्यक्तीला देऊ शकतो का?", "expect": ["Reg 243"]}
+{"kind": "everyday", "q": "કર્મચારીઓ માટે કેટલા શેર અનામત રાખી શકાય?", "expect": ["Reg 254"]}
+{"kind": "everyday", "q": "ડ્રાફ્ટ પર લોકો કેટલા દિવસ સુધી સૂચનો મોકલી શકે?", "expect": ["Reg 247(1)"]}
+{"kind": "everyday", "q": "કંપની કેટલાં વર્ષ જૂની હોવી જોઈએ?", "expect": ["Reg 229(3)"]}
+{"kind": "everyday", "q": "લિસ્ટેડ કંપનીમાં કેટલા સ્વતંત્ર ડિરેક્ટર હોવા જોઈએ?", "expect": ["lodr-2015#Reg 17(1)"]}
+{"kind": "everyday", "q": "অন্তত কতজনকে শেয়ার দিতে হবে?", "expect": ["Reg 268(1)"]}
+{"kind": "everyday", "q": "আবেদনকারীদের কি উপহার দেওয়া যায়?", "expect": ["Reg 258"]}
+{"kind": "everyday", "q": "কোন নথিগুলি মানুষ দেখতে পারবে?", "expect": ["Schedule VI, Part A, item 18"]}
+{"kind": "everyday", "q": "বিনিয়োগকারীর অভিযোগ কত দিনের মধ্যে মেটাতে হবে?", "expect": ["lodr-2015#Reg 13(1)"]}
+{"kind": "everyday", "q": "யாரும் விண்ணப்பிக்காத பங்குகளை யார் வாங்குவார்?", "expect": ["Reg 260(1)"]}
+{"kind": "everyday", "q": "வெளியீடு எத்தனை நாட்கள் திறந்திருக்க வேண்டும்?", "expect": ["Reg 266(1)"]}
+{"kind": "everyday", "q": "பரிமாற்றகம் பட்டியலிட மறுத்தால் என்ன ஆகும்?", "expect": ["Reg 272(2)"]}
+{"kind": "everyday", "q": "பட்டியலிடும் வரை புதிய பங்குகளை வெளியிடலாமா?", "expect": ["Reg 278"]}
+{"kind": "everyday", "q": "ఉద్యోగులకు ఎన్ని షేర్లు కేటాయించవచ్చు?", "expect": ["Reg 254"]}
+{"kind": "everyday", "q": "సేకరించిన డబ్బు ఎలా వాడుతున్నారో ఎవరు తనిఖీ చేస్తారు?", "expect": ["Reg 262(1)"]}
+{"kind": "everyday", "q": "ప్రమోటర్ లాక్ అయిన షేర్లను కుటుంబ సభ్యులకు ఇవ్వవచ్చా?", "expect": ["Reg 243"]}
+{"kind": "everyday", "q": "డ్రాఫ్ట్‌పై ప్రజలు ఎన్ని రోజులు అభిప్రాయాలు పంపవచ్చు?", "expect": ["Reg 247(1)"]}
+{"kind": "everyday", "q": "ಕನಿಷ್ಠ ಎಷ್ಟು ಜನರಿಗೆ ಷೇರು ಹಂಚಬೇಕು?", "expect": ["Reg 268(1)"]}
+{"kind": "everyday", "q": "ಕಂಪನಿ ಎಷ್ಟು ವರ್ಷ ಹಳೆಯದಾಗಿರಬೇಕು?", "expect": ["Reg 229(3)"]}
+{"kind": "everyday", "q": "ಅರ್ಜಿದಾರರಿಗೆ ಉಡುಗೊರೆ ನೀಡಬಹುದೇ?", "expect": ["Reg 258"]}
+{"kind": "everyday", "q": "ಪಟ್ಟಿಯಾದ ಕಂಪನಿಗೆ ಎಷ್ಟು ಸ್ವತಂತ್ರ ನಿರ್ದೇಶಕರು ಬೇಕು?", "expect": ["lodr-2015#Reg 17(1)"]}
+{"kind": "everyday", "q": "ഇഷ്യൂ എത്ര ദിവസം തുറന്നിരിക്കണം?", "expect": ["Reg 266(1)"]}
+{"kind": "everyday", "q": "എക്സ്ചേഞ്ച് ലിസ്റ്റിംഗ് നിഷേധിച്ചാൽ എന്ത് സംഭവിക്കും?", "expect": ["Reg 272(2)"]}
+{"kind": "everyday", "q": "പൊതുജനങ്ങൾക്ക് പരിശോധിക്കാവുന്ന രേഖകൾ ഏതൊക്കെ?", "expect": ["Schedule VI, Part A, item 18"]}
+{"kind": "everyday", "q": "നിക്ഷേപകരുടെ പരാതികൾ എത്ര ദിവസത്തിനകം പരിഹരിക്കണം?", "expect": ["lodr-2015#Reg 13(1)"]}
+{"kind": "everyday", "q": "ਜਿਹੜੇ ਸ਼ੇਅਰ ਕਿਸੇ ਨੇ ਨਹੀਂ ਲਏ ਉਹ ਕੌਣ ਖਰੀਦੇਗਾ?", "expect": ["Reg 260(1)"]}
+{"kind": "everyday", "q": "ਕਰਮਚਾਰੀਆਂ ਲਈ ਕਿੰਨੇ ਸ਼ੇਅਰ ਰਾਖਵੇਂ ਰੱਖੇ ਜਾ ਸਕਦੇ ਹਨ?", "expect": ["Reg 254"]}
+{"kind": "everyday", "q": "ਇਕੱਠੇ ਕੀਤੇ ਪੈਸੇ ਦੀ ਵਰਤੋਂ ਦੀ ਜਾਂਚ ਕੌਣ ਕਰਦਾ ਹੈ?", "expect": ["Reg 262(1)"]}
+{"kind": "everyday", "q": "ਲੋਕ ਖਰੜੇ ਬਾਰੇ ਕਿੰਨੇ ਦਿਨ ਸੁਝਾਅ ਦੇ ਸਕਦੇ ਹਨ?", "expect": ["Reg 247(1)"]}
+{"kind": "everyday", "q": "ଅତି କମରେ କେତେ ଜଣଙ୍କୁ ସେୟାର ଦେବାକୁ ହେବ?", "expect": ["Reg 268(1)"]}
+{"kind": "everyday", "q": "ଇସ୍ୟୁ କେତେ ଦିନ ଖୋଲା ରହିବ?", "expect": ["Reg 266(1)"]}
+{"kind": "everyday", "q": "ପ୍ରମୋଟର ନିଜ ଲକ-ଇନ ସେୟାର ପରିବାର ସଦସ୍ୟଙ୍କୁ ଦେଇପାରିବେ କି?", "expect": ["Reg 243"]}
+{"kind": "everyday", "q": "ନିବେଶକଙ୍କ ଅଭିଯୋଗ କେତେ ଦିନରେ ସମାଧାନ କରିବାକୁ ହେବ?", "expect": ["lodr-2015#Reg 13(1)"]}
+{"kind": "everyday", "q": "kya apply karne walo ko gift de sakte hai", "expect": ["Reg 258"]}
+{"kind": "everyday", "q": "exchange ne listing mana kar di to kya hoga", "expect": ["Reg 272(2)"]}
+{"kind": "everyday", "q": "company kitne saal purani honi chahiye", "expect": ["Reg 229(3)"]}
+{"kind": "everyday", "q": "listed company me kitne independent director chahiye", "expect": ["lodr-2015#Reg 17(1)"]}
+{"kind": "elsewhere", "q": "कर्मचारी को साल में कितनी छुट्टियां मिलती हैं?", "expect": null}
+{"kind": "elsewhere", "q": "ट्रेन लेट होने पर किराया वापस मिलता है क्या?", "expect": null}
+{"kind": "elsewhere", "q": "कर्मचाऱ्याला वर्षाला किती सुट्ट्या मिळतात?", "expect": null}
+{"kind": "elsewhere", "q": "घरभाडे करार कसा करायचा?", "expect": null}
+{"kind": "elsewhere", "q": "કર્મચારીને વર્ષમાં કેટલી રજા મળે?", "expect": null}
+{"kind": "elsewhere", "q": "ભાડા કરાર કેવી રીતે બનાવવો?", "expect": null}
+{"kind": "elsewhere", "q": "কর্মচারী বছরে কত দিন ছুটি পান?", "expect": null}
+{"kind": "elsewhere", "q": "জমির দলিল কীভাবে নিবন্ধন করব?", "expect": null}
+{"kind": "elsewhere", "q": "ஊழியருக்கு ஆண்டுக்கு எத்தனை நாள் விடுப்பு கிடைக்கும்?", "expect": null}
+{"kind": "elsewhere", "q": "நிலப் பத்திரத்தை எப்படி பதிவு செய்வது?", "expect": null}
+{"kind": "elsewhere", "q": "ఉద్యోగికి సంవత్సరానికి ఎన్ని రోజుల సెలవు లభిస్తుంది?", "expect": null}
+{"kind": "elsewhere", "q": "భూమి దస్తావేజు రిజిస్ట్రేషన్ ఎలా చేయాలి?", "expect": null}
+{"kind": "elsewhere", "q": "ನೌಕರರಿಗೆ ವರ್ಷಕ್ಕೆ ಎಷ್ಟು ದಿನ ರಜೆ ಸಿಗುತ್ತದೆ?", "expect": null}
+{"kind": "elsewhere", "q": "ಜಮೀನಿನ ಪತ್ರ ನೋಂದಣಿ ಹೇಗೆ?", "expect": null}
+{"kind": "elsewhere", "q": "ജീവനക്കാരന് വർഷത്തിൽ എത്ര ദിവസം അവധി ലഭിക്കും?", "expect": null}
+{"kind": "elsewhere", "q": "വാഹന ഇൻഷുറൻസ് എങ്ങനെ പുതുക്കാം?", "expect": null}
+{"kind": "elsewhere", "q": "ਕਰਮਚਾਰੀ ਨੂੰ ਸਾਲ ਵਿੱਚ ਕਿੰਨੀਆਂ ਛੁੱਟੀਆਂ ਮਿਲਦੀਆਂ ਹਨ?", "expect": null}
+{"kind": "elsewhere", "q": "ਗੱਡੀ ਦਾ ਬੀਮਾ ਕਿਵੇਂ ਕਰਵਾਈਏ?", "expect": null}
+{"kind": "elsewhere", "q": "କର୍ମଚାରୀ ବର୍ଷକୁ କେତେ ଦିନ ଛୁଟି ପାଆନ୍ତି?", "expect": null}
+{"kind": "elsewhere", "q": "ଗାଡ଼ି ବୀମା କିପରି କରିବେ?", "expect": null}
+{"kind": "elsewhere", "q": "employee ko saal me kitni chhutti milti hai", "expect": null}
+{"kind": "elsewhere", "q": "gaadi ka insurance kaise kare", "expect": null}

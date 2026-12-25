@@ -29,6 +29,10 @@ _HERE = (
     ("lodr-2015", re.compile(any_spelling(r"\blodr\b|listing obligations|\blisting regulations|एलओडीआर|એલઓડીઆર|এলওডিআর|எல்ஓடிஆர்|ఎల్ఓడిఆర్|ಎಲ್ಒಡಿಆರ್|എൽഒഡിആർ|ਐਲਓਡੀਆਰ|ଏଲଓଡିଆର"))),
     ("scrr-1957", re.compile(r"\bscrr\b|securities contracts? ?\(? ?regulations? ?\)? ?rules")),
 )
+_TITLE = re.compile(r"(?:\b(?:sebi|securities and exchange board of india)\b[\s,]*)?\(?\s*\b(?:icdr|issue of capital and disclosure requirements|lodr|"
+                    r"listing obligations and disclosure requirements|scrr|securities contracts \(regulation\) rules)\b\s*\)?"
+                    r"(?:\s*(?:regulations?|rules)\b)?(?:\s*,?\s*\b(?:2018|2015|1957)\b)?", re.I)
+_ASKING = set("what does about under with from which where when mean means meaning that this tell explain full form stand stands says".split())
 # the name shown, what it is made of (an Act has sections, regulations have regulations), and how it is written
 _AWAY = (
     ("the rules under the Companies Act", "rule", r"companies ?\([^()]{3,90}\)[^.?;]{0,40}\brules|\bpas rules|\bcompanies rules"),
@@ -61,6 +65,7 @@ _ANOTHER = re.compile(r"([^.?;:]{0,90}?)\b(regulations|rules|act|code)\b")
 _MADE_OF = {"reg": ("regulations", "code"), "rule": ("rules", "act", "code")}
 
 
+_BELONGS = re.compile(r"[\s,]*(?:of|under|in|from|to|as per)\s+(?:the )?")
 _CONTRACTS = re.compile(r"(?:scra\b|securities contracts?)")
 
 
@@ -69,7 +74,7 @@ def _whose(kind: str, before: str, after: str, whole: str) -> tuple[str, str]:
     what was last named in front of it, else the one text of ours the question names at all."""
     if kind == "art":
         return "", next((name for name, kinds, how in _AWAY if "art" in kinds and how.search(whole)), "the articles of association")
-    if m := re.match(r"[\s,]*(?:of|under|in|from|to|as per)\s+(?:the )?", after):
+    if m := _BELONGS.match(after):
         rest = after[m.end():m.end() + 110]
         if kind == "rule" and _CONTRACTS.match(rest):       # its rules are here, the Act is not
             return "scrr-1957", ""
@@ -247,8 +252,19 @@ def named(text: str) -> list[Named]:
 def without(text: str) -> str:
     """What is left of a question when the provisions and the laws it names are taken out: what it is about."""
     t, found = _scan(text)
-    cut = [(a, b) for a, b, _, _ in found] + [m.span() for how in (*(h for _, h in _HERE), *(h for _, _, h in _AWAY)) for m in how.finditer(t)]
+    ends = [b for _, b, kind, _ in found if _whose(kind, "", t[b:], t)[1] == "another law"]     # "of SEBI (Research Analysts) Regulations"
+    cut = [(b, b + (m := _BELONGS.match(t[b:])).end() + _ANOTHER.match(t[b + m.end():]).end()) for b in ends]
+    cut += [(a, b) for a, b, _, _ in found] + [m.span() for how in (*(h for _, h in _HERE), *(h for _, _, h in _AWAY)) for m in how.finditer(t)]
     return " ".join("".join(" " if any(a <= i < b for a, b in cut) else c for i, c in enumerate(t)).split())
+
+
+def titled(text: str) -> tuple[str, str]:
+    """The law held here that a question names, "" when none, and the question without that name: "what do the ICDR
+    Regulations 2018 say about market making" is about market making, not about regulations or 2018."""
+    m = _TITLE.search(text)
+    source = next((s for s, how in _HERE if m and how.search(m[0].lower())), "")
+    rest = " ".join(_TITLE.sub(" ", text).split()) if source else text
+    return source, rest if set(re.findall(r"\w{4,}", rest.lower())) - _ASKING else text
 
 
 def references(text: str) -> list[tuple[str, str]]:

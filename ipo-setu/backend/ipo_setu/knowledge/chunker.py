@@ -20,7 +20,7 @@ from . import numbering
 from .readers import Page
 from .textnorm import language
 
-VERSION = 2             # of how documents are cut. Raise it with every change here: stored files are then cut again
+VERSION = 3             # of how documents are cut. Raise it with every change here: stored files are then cut again
 TARGET = 1100           # characters; about 250 tokens of English, 350 of Hindi
 LIMIT = 1700
 MIN_ALONE = 180         # shorter than this joins its neighbour
@@ -53,6 +53,7 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
     header: list[str] = []
     caption = ""
     last_para = ""
+    bare = False                            # a heading came, and nothing under it yet
 
     def path() -> str:
         return " > ".join(h[1] for h in trail)
@@ -107,8 +108,9 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
                 lvl = _level(b.text)
                 leave(lvl)
                 trail.append([lvl, b.text, page.number, page.label, False])
-                last_para = b.text
+                last_para, bare = b.text, True
                 continue
+            bare = False
             if b.kind == "row":
                 if not table:
                     # the line above a table is its caption ("Amount in ₹ lakhs") and changes what it means
@@ -142,6 +144,9 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
                         buf = [tail]
                 buf.append((piece, page.number, page.label))
     yield from close_table()
+    if bare:                                # the document ends with a heading: a line of its own
+        leave(trail[-1][0])
+    yield from close_text()
     leave(0)
     yield from close_text()
 

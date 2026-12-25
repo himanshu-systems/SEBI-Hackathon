@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .refs import Named, named, references, without  # noqa: F401  (also used from here)
+from .refs import Named, named, references, titled, without  # noqa: F401  (also used from here)
 from .textnorm import BEGINS, ENDS, INDIAN, any_spelling, fold, language, one_spelling
 
 _DATA = Path(__file__).resolve().parents[2] / "data"
@@ -79,7 +79,10 @@ def _small_words() -> tuple[set[str], set[str]]:
     indic, latin = set(), set()
     for line in (_DATA / "small_words.txt").read_text(encoding="utf-8").splitlines():
         lang, colon, words = line.partition(":")
-        if colon and not line.startswith("#"):
+        if lang.endswith("*"):                          # everyday verbs: every beginning with every ending
+            stems, _, ends = words.partition("|")
+            indic.update(one_spelling(s + e).strip() for s in stems.split() for e in ends.split())
+        elif colon and not line.startswith("#"):
             (latin if lang == "hi-Latn" else indic).update(fold(w) for w in words.split())
     return indic, latin
 
@@ -92,12 +95,36 @@ _GENERIC = {"days", "months", "years", "period", "minimum", "maximum limit shall
             "lakh", "interest", "filing", "project", "bank", "sell", "loss", "land property", "tax", "customers",
             "suppliers", "proceeds of the issue", "announcement advertisement", "daily newspaper", "control",
             "discount", "licence approval", "agreement", "signature", "quarterly",
-            "plant and machinery", "converted", "application", "manufacturing facility factory", "fees", "value"}
+            "plant and machinery", "converted", "application", "manufacturing facility factory", "fees", "value",
+            # what any office, school or bank is asked about, too: only together do they make a question about an issue
+            "published publication", "withdrawal withdrawn", "cancelled cancellation", "opening commencement", "closing closure",
+            "ended expiry", "increase", "decrease reduction", "document", "person", "relative family", "complaint grievance",
+            "responsible liable", "meeting", "chairman chairperson", "offer proposal", "exemption relaxation", "delay", "business",
+            "information", "valid validity", "foreign non-resident", "independent", "committee", "date", "language",
+            "inspection verification", "removal removed", "calculated computation", "payment", "transactions dealings",
+            "redressal resolved", "available", "right entitlement", "officer", "declaration undertaking affidavit", "government",
+            "court"}
 
+#: subjects of a company's life that everybody has, too
+_DAILY = {"loan", "repayment", "insurance", "lease rent", "certificate", "remuneration salary", "guarantee", "pledge", "price", "buy", "sell", "gift",
+          "old", "cash", "account", "expenses", "interest rate", "land property", "registered office address", "notice", "employees"}
+
+# A question about the law changing. "Will", "new" or "changed" alone say nothing: "how many days will the issue stay
+# open", "can new shares be issued", "the company changed its name".
+_ALTER = r"(?:chang\w*|revis\w+|replac\w+|remov\w+|abolish\w*|relax\w*|tighten\w*|increas\w+|reduc\w+|rais\w+|lower\w*|scrap\w*|end(?:ed|ing)?|introduc\w+)"
+_LAWS = r"(?:rules?|regulations?|norms?|framework|regime|laws?|requirements?|criteria|eligibility|limits?|thresholds?|conditions?|minimum|maximum)"
 _CHANGE = re.compile(
-    r"\b(propos\w*|approved?|new|revised?|upcoming|coming|chang\w+|will|consult\w*|board (?:meeting|decision|decid\w*)|"
-    r"decid\w*|decision|transition|existing (?:and|or|versus)|replac\w*|remov\w*|being|future|not yet|notified|"
-    r"december 2026|dec 2026|october 2026|amend\w*)\b", re.I)
+    r"\b(propos(?:e|es|ed|al|als|ing)|consultation|sebi(?:'s)? board|board (?:decision|decid\w*)|transition|notified|not yet|upcoming|"
+    r"in (?:the )?future|amend(?:s|ed|ing|ment|ments)|existing (?:and|or|versus)|(?:dec(?:ember)?|oct(?:ober)?) 2026|"
+    rf"what (?:will |is |has |have |are )?(?:be )?chang\w+|(?:new|latest|recent|revised|changed|coming) (?:\w+ ){{0,2}}{_LAWS}|"
+    rf"{_LAWS} (?:\w+ ){{0,3}}{_ALTER}|decided by sebi|sebi(?:'s)? (?:\w+ ){{0,2}}(?:decid\w*|decisions?|plans?|planning)|"
+    rf"(?:will|being|going to|about to) (?:[\w-]+ ){{0,4}}{_ALTER}|chang\w+ .*\b20(?:2[7-9]|3\d)|20(?:2[7-9]|3\d)\b.* chang\w+)\b", re.I)
+_YEAR_AHEAD = re.compile(r"(?<!\d)20(?:2[7-9]|3\d)(?!\d)")
+_CHANGING_INDIC = re.compile(any_spelling(
+    r"बदलेंग|बदलेग|बदल रह|बदल गए|बदल गये|बदलने वाल|बदलाव|संशोधन|बदलणार|बदलत|बदलले|सुधारणा|બદલાશે|બદલાય|બદલાઈ|સુધાર|বদলাবে|বদলাচ্ছে|বদলেছে|পাল্টাবে|"
+    r"সংশোধন|மாறும்|மாறுகி|மாறப்|மாறிய|திருத்த|మారుతా|మారుతున్న|మారబో|మారాయి|సవరణ|ಬದಲಾಗ|ತಿದ್ದುಪಡಿ|മാറും|മാറുന്ന|മാറിയ|ഭേദഗതി|ਬਦਲਣਗੇ|ਬਦਲੇਗ|ਬਦਲ ਰਹ|"
+    r"ਬਦਲ ਰਿਹ|ਬਦਲ ਗਏ|ਸੋਧ|ବଦଳିବ|ବଦଳୁଛ|ବଦଳିଛ|ସଂଶୋଧନ|\bbadlenge\b|\bbadleg|\bbadal rah|\bbadalne wal|\bsanshodhan\b"), re.I)
+_IN_CASE = re.compile(rf"\b(?:if|when|once|after|in case|where)\b[^?.]{{0,80}}\b{_ALTER}\b", re.I)     # "what will happen if the price band is revised"
 
 
 # Of these, the ones that say how much, how long or whether, and never what about.
@@ -251,6 +278,8 @@ class Query:
     unknown: list[str] = field(default_factory=list)    # content words nothing recognised
     refs: list[tuple[str, str]] = field(default_factory=list)   # (source, if the question says, and "Reg 230(1)(d)")
     foreign: list[Named] = field(default_factory=list)  # provisions named that are in a law not held here
+    law: str = ""                                       # one of the laws held here, when the question names it
+    subject: str = ""                                   # the question without the name of that law
     asks_change: bool = False                           # about proposals or decisions, not today's law
     expects: str = ""                                   # "duration", "amount", "name", "date", "place", or nothing in particular
     counted: tuple[str, ...] = ()                       # "how many directors" -> ("directors",)
@@ -264,7 +293,7 @@ class Query:
         """The content words the person actually used, without the synonyms added for searching."""
         if self.language != "en":
             return self.words
-        words = tokens(self.text)
+        words = tokens(self.subject or self.text)
         if "employees" in self.counted:                 # "how many people work for you" asks for employees, not for work
             words = ["employees" if w in _STAFF else w for w in words if w not in ("work", "works", "working", "employ", "employed", "payroll")]
         return [w for w in dict.fromkeys(words) if w not in _STOP and len(w) > 1]
@@ -309,6 +338,11 @@ class Query:
         return any(c not in _GENERIC for c in self.concepts)
 
     @property
+    def daily(self) -> bool:
+        """About a home loan, the insurance of a car: an everyday subject, and nothing that only a public issue has."""
+        return bool(_everyday() & set(self.concepts)) and all(c in _everyday() or c in _GENERIC or c in _DAILY for c in self.concepts)
+
+    @property
     def subjects(self) -> list[tuple[str, ...]]:
         """``units`` without those that only measure: of "is a newspaper advertisement compulsory", the first two."""
         measures = {tuple(w for w in tokens(m) if w not in _STOP) for m in _MEASURE}
@@ -320,6 +354,21 @@ class Query:
 @functools.lru_cache(maxsize=1)
 def glossary() -> list[dict]:
     return json.loads((_DATA / "glossary.json").read_text("utf-8"))["terms"]
+
+
+@functools.lru_cache(maxsize=1)
+def _new_rules() -> re.Pattern:
+    """"New rules" in ten languages, but not the rules for a new company."""
+    rules = next(t for t in glossary() if t["en"] == "regulation")
+    stems = "|".join(w for stems in rules.values() if isinstance(stems, list) for w in stems)
+    return re.compile(BEGINS + "(?:" + any_spelling("नए|नये|नवीन|नवे|નવા|নতুন|புதிய|కొత్త|ಹೊಸ|പുതിയ|ਨਵੇਂ|ନୂଆ|ନୂତନ|naye|nae|naya") + r")\s+(?:"
+                      + any_spelling(stems) + ")", re.I)
+
+
+@functools.lru_cache(maxsize=1)
+def _everyday() -> frozenset[str]:
+    """Subjects no securities law is about: they help to search a company's own files."""
+    return frozenset(t["en"] for t in glossary() if t.get("everyday"))
 
 
 @functools.lru_cache(maxsize=1)
@@ -363,8 +412,10 @@ def _stem(word: str, stem: str, last: bool) -> bool:
         return True
     if word.isascii():                                  # Hindi in Latin letters: "banate" (makes) is not "ban"
         return len(stem) >= 4 and word.startswith(stem) and len(word) - len(stem) <= 3
-    # inflections are suffixes: प्रमोटर -> प्रमोटरों. A short stem must not swallow a long, different word.
-    return word.startswith(stem) and len(word) - len(stem) <= (6 if len(stem) >= 4 else 3)
+    # Inflections are suffixes: प्रमोटर -> प्रमोटरों. A short stem must not swallow a long, different word. The southern
+    # languages put whole phrases into the ending: ನ್ಯಾಯಾಲಯದಲ್ಲಿರುವ is "that is in the court".
+    southern = 0x0B80 <= ord(word[0]) < 0x0D80
+    return word.startswith(stem) and len(word) - len(stem) <= (3 if len(stem) < 4 else 12 if southern and len(stem) > 4 else 6)
 
 
 # ------------------------------------------------------------------ recognising borrowed words by sound
@@ -595,8 +646,9 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
     asked, text = text.strip(), respelt(text, lang, written or known, near) if near else text
     names = named(text)
     q = Query(text=text.strip(), language=lang, english="", refs=[(n.source, n.ref) for n in names if not n.law], foreign=[n for n in names if n.law],
-              asks_change=bool(_CHANGE.search(text)), asked=asked if asked != text.strip() else "")
-    words = tokens(text)
+              asks_change=bool(_CHANGE.search(text) and not _IN_CASE.search(text)), asked=asked if asked != text.strip() else "")
+    q.law, q.subject = titled(q.text)
+    words = tokens(q.subject if lang == "en" else text)
     gloss: list[str] = []
     if lang == "en":
         q.expects = "duration" if _DURATION.search(text) else "name" if _WHO.match(text) else "amount" if _AMOUNT.search(text) else \
@@ -668,6 +720,9 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
         q.native.append(w)
     q.gloss = list(dict.fromkeys(gloss))
     q.english = " ".join(q.gloss)
+    changing = {"change", "proposed"} & set(q.concepts) or _CHANGING_INDIC.search(text)
+    if changing and ("regulation" in q.concepts or _YEAR_AHEAD.search(text)) or _new_rules().search(text):
+        q.asks_change = True
     if _HOW_MUCH_INDIC.search(text):
         q.expects = "duration" if {"days", "months", "years", "period"} & set(q.concepts) else "amount"
     elif _NAME_INDIC.search(text):

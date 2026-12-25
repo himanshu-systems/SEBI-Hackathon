@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import time
 
-from ..knowledge.store import Store
+from ..knowledge.store import NotFound, Store
 from . import reading, written
 from .facts import VERSION
 
@@ -36,9 +36,11 @@ def facts(store: Store, wid: str, doc: str, about: dict | None = None, *, alone:
     none = {"version": VERSION, "facts": [], "statements": {}}
     if tries >= _TRIES:
         return _keep(store, wid, doc, {**none, "problem": NO_FACTS})
-    store.change(wid, "facts", doc, lambda _: {**none, "begun": time.time(), "tries": tries + 1})
+    store.change(wid, "facts", doc, lambda _: {**none, "begun": time.time(), "tries": tries + 1}, about=doc)
     try:
         return _keep(store, wid, doc, reading.read(store.pages(doc)))
+    except NotFound:                                            # erased meanwhile, so nothing of it may be kept
+        raise
     except Exception:
         log.exception("could not read facts from %s", doc)
         return _keep(store, wid, doc, {**none, "problem": NO_FACTS})
@@ -48,8 +50,8 @@ def _keep(store: Store, wid: str, doc: str, got: dict) -> dict:
     count: dict[str, int] = {}
     for f in got["facts"]:
         count[f["kind"]] = count.get(f["kind"], 0) + 1
-    store.change(wid, "facts", doc, lambda _: got)
-    store.change(wid, "found", doc, lambda _: {"doc": doc, "count": count, "version": VERSION})
+    store.change(wid, "facts", doc, lambda _: got, about=doc)
+    store.change(wid, "found", doc, lambda _: {"doc": doc, "count": count, "version": VERSION}, about=doc)
     return got
 
 
@@ -69,7 +71,7 @@ def readings(store: Store, wid: str, docs: list[str] | None = None) -> list[dict
         if d["state"] in _READ and (docs is None or d["id"] in docs):
             try:
                 got = facts(store, wid, d["id"], d)
-            except NotReadYet:
+            except (NotReadYet, NotFound):
                 continue
             out.append({"doc": d["id"], "name": d["name"], "category": d["category"], "created": d["created"], "facts": got["facts"], "statements": got["statements"]})
     return out

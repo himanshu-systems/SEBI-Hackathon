@@ -125,21 +125,21 @@
       "url": "",
       "watch": "",
       "sha256": "3552e5989c829fa36ceed000063ac01656533c0f6cb3bd06ed5e93f3235582c5",
-      "passages": 57
+      "passages": 50
     },
     {
       "id": "notes-process",
-      "title": "Project notes: the SME IPO process, step by step",
-      "short": "Project notes, process",
+      "title": "Project notes: the steps of an SME IPO",
+      "short": "Project notes, steps of an IPO",
       "kind": "notes",
       "authority": 5,
       "status": "notes",
-      "as_of": "2026-07-08",
+      "as_of": "2026-03-21",
       "page": "",
       "url": "",
       "watch": "",
-      "sha256": "db1a97e63f6fd388bd01150ddc9a3d5c82897c3bf00d595a433e835d04b05e54",
-      "passages": 11
+      "sha256": "de2cbe2e6c29593d27528bec1d450f76a1db0ecabe7dfc06782fddba4a25fcc6",
+      "passages": 12
     },
     {
       "id": "notes-who-supplies",
@@ -153,7 +153,7 @@
       "url": "",
       "watch": "",
       "sha256": "d9a662c74461f8b5b17c4046df373cf53912ce3b60986fe247138eb014472a31",
-      "passages": 12
+      "passages": 9
     }
   ]
 }

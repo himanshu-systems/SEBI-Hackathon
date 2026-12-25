@@ -24,6 +24,7 @@ from ..knowledge.facts import say
 from ..knowledge.jobs import Worker
 from ..knowledge.store import NotFound, Store
 from ..knowledge.textnorm import printable
+from ..machine import once
 from ..model import SCHEMA_PATH, Issuer
 
 log = logging.getLogger("ipo_setu")
@@ -50,12 +51,12 @@ class Text(str):
 
 # ------------------------------------------------------------------ the library
 
-@functools.lru_cache(maxsize=1)
+@once
 def library() -> Store:
     return Store()
 
 
-@functools.lru_cache(maxsize=1)
+@once
 def worker() -> Worker:
     return Worker(library(), separate=True)
 
@@ -78,26 +79,40 @@ def start() -> None:
     from ..knowledge.law import library as law
     from ..policy import watch
 
+    closing = threading.Event()
+
     def run() -> None:
         try:
             embedder.get()
             law().search("lock-in of promoters", k=1)
+            if closing.is_set():
+                return
             worker().start()
+            if closing.is_set():                        # the server stopped just now
+                worker().stop()
         except Exception:
             log.exception("warming up failed")
-        while True:
+        while not closing.is_set():
             tidy()
             try:
                 watch.every_day()
             except Exception:
                 log.exception("checking SEBI's site failed")
-            time.sleep(6 * 3600)
-    threading.Thread(target=run, name="housekeeping", daemon=True).start()
+            closing.wait(6 * 3600)
+    thread = threading.Thread(target=run, name="housekeeping", daemon=True)
+    _housekeeping[:] = [(thread, closing)]
+    thread.start()
 
 
-def stop() -> None:
-    if worker.cache_info().currsize:
-        worker().stop()
+_housekeeping: list[tuple[threading.Thread, threading.Event]] = []
+
+
+def stop(seconds: float = 5) -> None:
+    for thread, closing in _housekeeping:
+        closing.set()
+        thread.join(seconds)
+    if worker.made:
+        worker().stop(seconds)
 
 
 def tidy() -> None:
@@ -106,6 +121,7 @@ def tidy() -> None:
             gone = library().expire(KEEP_DAYS)
             if gone:
                 log.info("erased %d workspaces unused for %g days", gone, KEEP_DAYS)
+        library().sweep()
         for part in incoming().iterdir():               # uploads somebody gave up on
             if time.time() - part.stat().st_mtime > 86400:
                 part.unlink(missing_ok=True)

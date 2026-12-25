@@ -218,7 +218,7 @@ def _scalar(f: Fact, what: str, row: dict, quote: str, page: str, text: str) -> 
             f.value = int(v)
         if f.kind == "financials":
             head = row.get("period") or ""
-            p = periods.parse(head, text[:1500])
+            p = periods.parse(head, _above(f.quote, text))
             if p is None or flat(head) not in page:
                 return "the period is not printed on that page"
             f.period, f.period_end, f.months = p.id, p.end, p.months
@@ -246,6 +246,12 @@ def _scalar(f: Fact, what: str, row: dict, quote: str, page: str, text: str) -> 
         f.value = re.sub(r"\s+", " ", said)
         f.of = f.value if f.field == "formerName" else ""
     return f
+
+
+def _above(quote: str, text: str) -> str:
+    """What stands over the quotation: the title of its table. The page as a whole may speak of a quarter elsewhere."""
+    at = text.find(quote.strip().split("\n", 1)[0][:40])
+    return text[max(0, at - 500):at] if at >= 0 else text[:500]
 
 
 def _told(row: dict, part: str, page: str) -> str | None:

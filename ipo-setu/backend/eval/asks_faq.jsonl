@@ -1,0 +1,123 @@
+{"kind": "faq", "q": "What are the different kinds of issues which can be made by an Indian company in India?", "expect": ["Reg 3"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is an offer document?", "expect": ["Reg 2(1)(kk)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "I hear various terms like draft offer document, Red Herring prospectus, etc. what are they and how are they different from each other?", "expect": ["Reg 2(1)(n)", "Reg 2(1)(kk)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Are there any entry requirements for an issuer to make an issue / offer to public?", "expect": ["Reg 228", "Reg 229"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Is a listed company making a rights issue required to satisfy any entry norm?", "expect": ["Reg 61", "Reg 62"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Besides entry norms, are there any mandatory provisions which an issuer is expected to comply before making an issue?", "expect": ["Reg 230"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Whether I will get allotment of shares/convertible securities in case sufficient number of prospective allottees is not found?", "expect": ["Reg 268(1)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Can I be entitled to make an application for convertible securities in the company, if the company has not issued equity shares to the public and get it listed in stock exchange?", "expect": ["Reg 231"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is Offer for Sale?", "expect": ["Reg 2(1)(w)", "Reg 230"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Who fixes the price of securities in an issue?", "expect": ["Reg 249(1)", "Reg 250(1)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is the difference between “Fixed price issue” and “Book Built issue”?", "expect": ["Reg 2(1)(g)", "Reg 249", "Reg 250(1)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Where can I see the price and price band?", "expect": ["Reg 250", "Reg 264"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "How many days before the opening of issue, price band should be published by the issuer?", "expect": ["Reg 250(4)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "I came across an offer from the Issuer at initial public offer stating that it is issuing shares/ convertible securities to retail individual investors and employees of the company at a price 10% lesser than the price offered to others, Can I apply?", "expect": ["Reg 251"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is Book Building?", "expect": ["Reg 2(1)(g)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is a price band?", "expect": ["Reg 250"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "How does Book Building work?", "expect": ["Schedule XIII", "Reg 249(2)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "How does “cut-off” option works for investors?", "expect": ["Schedule XIII, Part A, item 12"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Can I (retail investor) change/revise my bid?", "expect": ["Schedule XIII, Part A, item 12", "Schedule VI, Part A, item 15(B)", "mc-icdr-2026#Annexure XV"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Can I (retail investor) cancel my Bid?", "expect": ["Schedule XIII, Part A, item 12", "Schedule VI, Part A, item 15(B)", "mc-icdr-2026#Annexure XV"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "When is the company mandated to go for compulsory book building issue?", "expect": ["Reg 6(2)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What are the categories of investors in primary market?", "expect": ["Reg 253", "Reg 2(1)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Which are the investor categories to whom reservations can be made in an initial public issue on competitive basis?", "expect": ["Reg 254"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Is there any discretion while doing the allotment amongst various investor categories as per the permissible allocations?", "expect": ["Reg 268", "Reg 253"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Where can I get application forms for applying/ bidding for the shares?", "expect": ["Reg 257", "mc-icdr-2026#Chapter 9"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Is it compulsory to have PAN?", "expect": ["Schedule VI, Part A, item 15(B)", "mc-icdr-2026#Chapter 11"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "For how many days an issue is required to be kept open?", "expect": ["Reg 266(1)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "When do I get the refund of money?", "expect": ["Reg 269", "Reg 272(2)", "Reg 260", "mc-icdr-2026#Chapter 9", "mc-icdr-2026#Chapter 10", "mc-icdr-2026#Chapter 11", "mc-icdr-2026#Annexure XXI", "mc-icdr-2026#Annexure XXIII"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "How can I know about the demand for an issue at any point of time?", "expect": ["Schedule XIII, Part A, item 12", "Schedule XIII, Part B"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "When will the shares allotted to me get listed?", "expect": ["Reg 269", "Reg 264(5)", "Reg 272", "mc-icdr-2026#Chapter 11", "mc-icdr-2026#Annexure XXIII"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Where do I get the copies of the offer document?", "expect": ["Reg 247(5)", "Reg 257"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Whom do I approach if I have grievances in respect of non receipt of shares, delay in refund etc.?", "expect": ["Reg 271", "Reg 244(8)", "Reg 269(3)", "mc-icdr-2026#Annexure XXI", "mc-icdr-2026#Chapter 10"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Which are the intermediaries involved in an issue?", "expect": ["Reg 244"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is SEBI’s role in an issue?", "expect": ["Reg 246"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is the maximum tenure in case of public issue of convertible securities?", "expect": ["Reg 235", "Reg 13", "Reg 234", "Reg 12"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Who is eligible to issue IDRs?", "expect": ["Reg 183"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Whether the draft prospectus for IDRs has to be filed with SEBI?", "expect": ["Reg 186"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is “ASBA”?", "expect": ["Reg 2(1)(d)", "mc-icdr-2026#Chapter 9"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is Self-certified Syndicate Bank (SCSB)?", "expect": ["Reg 2(1)(aaa)", "mc-icdr-2026#Chapter 9"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Is issuer required to provide ASBA facility for all issues?", "expect": ["Reg 256", "mc-icdr-2026#Chapter 9"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is meant by SME exchange?", "expect": ["Reg 2(1)(ddd)"], "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "faq", "q": "What are the requirements to list on SME exchange?", "expect": ["Reg 229", "Reg 230", "Reg 228"], "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "faq", "q": "What is the minimum lot to apply for SME IPOs for retail and HNI categories?", "expect": ["Reg 267"], "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "faq", "q": "Can retail investors apply in SME IPOs?", "expect": ["Reg 253", "Reg 267", "Reg 268"], "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "faq", "q": "Can we invest in SME IPO through ASBA ?", "expect": ["Reg 256", "mc-icdr-2026#Chapter 9", "mc-icdr-2026#Chapter 10"], "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "faq", "q": "Can SME go for an IPO?", "expect": ["Reg 229", "Reg 228", "Reg 227"], "from": "chittorgarh.com, SME IPO eligibility"}
+{"kind": "faq", "q": "Is it possible for a new business to go public with an SME IPO?", "expect": ["Reg 229(3)"], "from": "chittorgarh.com, SME IPO eligibility"}
+{"kind": "faq", "q": "Can a partnership firm issue an IPO?", "expect": ["Reg 229(4)"], "from": "chittorgarh.com, SME IPO eligibility"}
+{"kind": "faq", "q": "What are the eligibility criteria for listing on the NSE EMERGE platform?", "expect": ["Reg 229", "Reg 228"], "from": "indiafilings.com, listing on NSE Emerge"}
+{"kind": "faq", "q": "What are the additional conditions that companies must meet to list on NSE EMERGE?", "expect": ["Reg 230", "Reg 229"], "from": "indiafilings.com, listing on NSE Emerge"}
+{"kind": "faq", "q": "What changes need to be made to the company's Articles of Association before listing on NSE EMERGE?", "expect": ["Rule 19(2)(a)"], "from": "indiafilings.com, listing on NSE Emerge"}
+{"kind": "faq", "q": "What is the role of the Merchant Banker in the listing process on NSE EMERGE?", "expect": ["Reg 244", "Reg 245", "Reg 246", "Reg 271", "Schedule I", "Schedule V"], "from": "indiafilings.com, listing on NSE Emerge"}
+{"kind": "faq", "q": "What are the key documents required for filing the listing application on NSE EMERGE?", "expect": ["Rule 19(1)", "Reg 246"], "from": "indiafilings.com, listing on NSE Emerge"}
+{"kind": "faq", "q": "Are there any restrictions on the type of companies that can list on NSE EMERGE?", "expect": ["Reg 228", "Reg 229"], "from": "indiafilings.com, listing on NSE Emerge"}
+{"kind": "faq", "q": "What are the listing requirements for Small and Medium Enterprises (SMEs), and how are they different from mainboard IPOs?", "expect": ["Reg 229", "Reg 230"], "from": "support.zerodha.com, listing requirements for SMEs"}
+{"kind": "faq", "q": "What is the lot size for an IPO?", "expect": ["Reg 267"], "from": "support.zerodha.com, listing requirements for SMEs"}
+{"kind": "faq", "q": "What is the minimum lot size for individual investors to apply for an SME IPO?", "expect": ["Reg 267(2)"], "from": "support.zerodha.com, listing requirements for SMEs"}
+{"kind": "faq", "q": "What is the minimum application in an SME IPO?", "expect": ["Reg 267(2)"], "from": "calcguru.in, SME IPO rules"}
+{"kind": "faq", "q": "Can I bid at cut-off in an SME IPO?", "expect": ["Schedule XIII, Part A, item 12"], "from": "calcguru.in, SME IPO rules"}
+{"kind": "faq", "q": "How long are promoters and pre-IPO investors locked in after an SME IPO?", "expect": ["Reg 238", "Reg 239"], "from": "calcguru.in, SME IPO rules"}
+{"kind": "faq", "q": "When does an SME company move to the main board?", "expect": ["Reg 277", "Reg 280"], "from": "calcguru.in, SME IPO rules"}
+{"kind": "faq", "q": "Can retail investors invest in SME IPOs?", "expect": ["Reg 253", "Reg 267", "Reg 268"], "from": "5paisa.com, what is an SME IPO"}
+{"kind": "faq", "q": "What is the minimum investment in SME IPOs?", "expect": ["Reg 267(2)"], "from": "5paisa.com, what is an SME IPO"}
+{"kind": "faq", "q": "What is a fungibility window?", "expect": ["mc-icdr-2026#Chapter 15", "Reg 211"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "How many applications can be made from a bank account?", "expect": ["mc-icdr-2026#Chapter 10"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Whether my bank account will be blocked or only the amount to the extent of application money is blocked?", "expect": ["mc-icdr-2026#Chapter 9", "Reg 2(1)(d)"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Can a Cooperative Bank, become an SCSB?", "expect": ["mc-icdr-2026#Chapter 9"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "How does a SCSB get the file formats for uploading of bids?", "expect": ["mc-icdr-2026#Annexure XII"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Can ASBA be made against overdraft facility, credit limits etc?", "expect": ["mc-icdr-2026#Chapter 9"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is a UPI ID?", "expect": ["mc-icdr-2026#Annexure XV", "mc-icdr-2026#Chapter 10"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Up to what limit can I apply for a public issue in UPI?", "expect": ["mc-icdr-2026#Chapter 10"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "Can I use third party UPI ID or a third party bank account for making payment in public issues?", "expect": ["mc-icdr-2026#Chapter 10"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "How do I know that the block request is not fraudulent?", "expect": ["mc-icdr-2026#Annexure XV"], "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "faq", "q": "What is the listing fee on SME platform?", "expect": ["notes-companies-act#9.3 Exchange fees"], "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "faq", "q": "What is the annual maintenance cost on SME platform?", "expect": ["notes-companies-act#9.3 Exchange fees"], "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "faq", "q": "What time does bidding close in an SME IPO?", "expect": ["mc-icdr-2026#Annexure XXIII"], "from": "calcguru.in, SME IPO rules"}
+{"kind": "translated", "q": "इश्यू खुलने से कितने दिन पहले कंपनी को प्राइस बैंड प्रकाशित करना चाहिए?", "expect": ["Reg 250(4)"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "इश्यू किती दिवस खुला ठेवावा लागतो?", "expect": ["Reg 266(1)"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "ઑફર ડોક્યુમેન્ટની નકલ ક્યાંથી મળશે?", "expect": ["Reg 247(5)", "Reg 257"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "শেয়ার না পেলে বা টাকা ফেরত পেতে দেরি হলে কার কাছে অভিযোগ করব?", "expect": ["Reg 271", "Reg 244(8)", "Reg 269(3)", "mc-icdr-2026#Annexure XXI", "mc-icdr-2026#Chapter 10"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "ஒரு வெளியீட்டில் எந்த இடைத்தரகர்கள் ஈடுபடுகிறார்கள்?", "expect": ["Reg 244"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "వివిధ పెట్టుబడిదారుల వర్గాల మధ్య షేర్ల కేటాయింపులో విచక్షణ ఉంటుందా?", "expect": ["Reg 268", "Reg 253"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "SME IPO ನಲ್ಲಿ ಕನಿಷ್ಠ ಅರ್ಜಿ ಮೊತ್ತ ಎಷ್ಟು?", "expect": ["Reg 267(2)"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "എസ്എംഇ ഐപിഒയ്ക്ക് ശേഷം പ്രൊമോട്ടർമാരുടെയും നേരത്തെയുള്ള നിക്ഷേപകരുടെയും ഓഹരികൾ എത്ര കാലം ലോക്ക്-ഇൻ ആയിരിക്കും?", "expect": ["Reg 238", "Reg 239"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "ਕੀ ਕੋਈ ਨਵਾਂ ਕਾਰੋਬਾਰ SME IPO ਲਿਆ ਸਕਦਾ ਹੈ?", "expect": ["Reg 229(3)"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "SME କମ୍ପାନୀ କେବେ ମେନ୍ ବୋର୍ଡକୁ ଯାଏ?", "expect": ["Reg 277", "Reg 280"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "क्या मैं (रिटेल निवेशक) अपनी बोली रद्द कर सकता हूँ?", "expect": ["Schedule XIII, Part A, item 12", "Schedule VI, Part A, item 15(B)", "mc-icdr-2026#Annexure XV"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "इश्यूमध्ये शेअर्सची किंमत कोण ठरवतो?", "expect": ["Reg 249(1)", "Reg 250(1)"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "શું ભાગીદારી પેઢી આઈપીઓ લાવી શકે?", "expect": ["Reg 229(4)"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "ইস্যুর চাহিদা কত তা যেকোনো সময় কীভাবে জানব?", "expect": ["Schedule XIII, Part A, item 12", "Schedule XIII, Part B"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "பங்குகளுக்கு விண்ணப்பிக்க விண்ணப்பப் படிவம் எங்கே கிடைக்கும்?", "expect": ["Reg 257", "mc-icdr-2026#Chapter 9"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "పబ్లిక్ ఇష్యూలో సెబీ పాత్ర ఏమిటి?", "expect": ["Reg 246"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "SME ಎಕ್ಸ್‌ಚೇಂಜ್‌ನಲ್ಲಿ ಲಿಸ್ಟ್ ಆಗಲು ಏನು ಅಗತ್ಯ?", "expect": ["Reg 229", "Reg 230", "Reg 228"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "എല്ലാ ഇഷ്യൂകൾക്കും കമ്പനി ASBA സൗകര്യം നൽകണോ?", "expect": ["Reg 256", "mc-icdr-2026#Chapter 9"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "ਨਿਵੇਸ਼ਕਾਂ ਦੀਆਂ ਕਿਹੜੀਆਂ ਸ਼੍ਰੇਣੀਆਂ ਹਨ?", "expect": ["Reg 253", "Reg 2(1)"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "PAN କାର୍ଡ ଥିବା ବାଧ୍ୟତାମୂଳକ କି?", "expect": ["Schedule VI, Part A, item 15(B)", "mc-icdr-2026#Chapter 11"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "ब्लॉक रिक्वेस्ट के लिए मुझे यूपीआई पिन कितनी बार डालना होगा?", "expect": ["mc-icdr-2026#Annexure XV"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "పబ్లిక్ ఇష్యూలో దరఖాస్తుకు నా ప్రస్తుత UPI ID వాడవచ్చా?", "expect": ["mc-icdr-2026#Annexure XV", "mc-icdr-2026#Chapter 10"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "SME ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ನಲ್ಲಿ ಲಿಸ್ಟಿಂಗ್ ಶುಲ್ಕ ಎಷ್ಟು?", "expect": ["notes-companies-act#9.3 Exchange fees"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "ମୋ UPI ଆପରେ ଅନୁରୋଧର ସ୍ଥିତି କେଉଁଠି ଦେଖିବି?", "expect": ["mc-icdr-2026#Annexure XV"], "from": "translated by us from a question of the pages above"}
+{"kind": "translated", "q": "SME IPO-வில் ஏலம் எத்தனை மணிக்கு முடிவடையும்?", "expect": ["mc-icdr-2026#Annexure XXIII"], "from": "translated by us from a question of the pages above"}
+{"kind": "elsewhere", "q": "How do I find the status of offer documents filed by issuers with SEBI?", "expect": null, "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "elsewhere", "q": "Where do I get data on primary issues?", "expect": null, "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "elsewhere", "q": "Will SEBI answers my queries pertaining to primary market?", "expect": null, "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "elsewhere", "q": "Can an IDR holder appoint any nominee in case of death?", "expect": null, "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "elsewhere", "q": "What if I erroneously decline the request to block funds?", "expect": null, "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "elsewhere", "q": "What if I get a technical error on the UPI App while accepting the block request?", "expect": null, "from": "SEBI, FAQs on the ICDR Regulations, 15 May 2025"}
+{"kind": "elsewhere", "q": "Explain history of SME Platform or SME IPO in India?", "expect": null, "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "elsewhere", "q": "What are the capital gain tax benefits by listing on BSE SME?", "expect": null, "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "elsewhere", "q": "Can one apply for multiple IPOs with the same demat account?", "expect": null, "from": "chittorgarh.com, SME IPO FAQs"}
+{"kind": "elsewhere", "q": "What are the key benefits of listing on the NSE EMERGE platform?", "expect": null, "from": "indiafilings.com, listing on NSE Emerge"}
+{"kind": "elsewhere", "q": "What are the potential drawbacks or limitations of listing on NSE EMERGE?", "expect": null, "from": "indiafilings.com, listing on NSE Emerge"}
+{"kind": "elsewhere", "q": "Can I submit applications for SME IPOs through Zerodha?", "expect": null, "from": "support.zerodha.com, listing requirements for SMEs"}
+{"kind": "elsewhere", "q": "What does the SM or M symbol beside a stock mean?", "expect": null, "from": "support.zerodha.com, listing requirements for SMEs"}
+{"kind": "elsewhere", "q": "Why is SME IPO costly?", "expect": null, "from": "5paisa.com, what is an SME IPO"}
+{"kind": "elsewhere", "q": "What are the advantages of investing in SME IPOs?", "expect": null, "from": "5paisa.com, what is an SME IPO"}
+{"kind": "elsewhere", "q": "Are SME IPOs a safe investment option?", "expect": null, "from": "5paisa.com, what is an SME IPO"}
+{"kind": "elsewhere", "q": "How Do Companies Benefit from SME IPO?", "expect": null, "from": "5paisa.com, what is an SME IPO"}
+{"kind": "elsewhere", "q": "एकाच डिमॅट खात्यातून अनेक आयपीओसाठी अर्ज करता येतो का?", "expect": null, "from": "translated by us from a question of the pages above"}
+{"kind": "elsewhere", "q": "જો હું ખોટો UPI પિન નાખું તો શું થાય?", "expect": null, "from": "translated by us from a question of the pages above"}
+{"kind": "elsewhere", "q": "বিএসই এসএমই-তে তালিকাভুক্ত হলে মূলধনী লাভ করের কী সুবিধা?", "expect": null, "from": "translated by us from a question of the pages above"}
+{"kind": "elsewhere", "q": "ഐപിഒ മാൻഡേറ്റ് സ്വീകരിച്ച ശേഷം ഞാൻ ഡിഫോൾട്ട് അക്കൗണ്ട് മാറ്റിയാൽ എന്ത് സംഭവിക്കും?", "expect": null, "from": "translated by us from a question of the pages above"}
+{"kind": "elsewhere", "q": "ਕੀ SME IPO ਨਿਵੇਸ਼ ਲਈ ਸੁਰੱਖਿਅਤ ਹਨ?", "expect": null, "from": "translated by us from a question of the pages above"}

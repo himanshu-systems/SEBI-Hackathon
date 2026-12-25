@@ -72,3 +72,49 @@ def test_every_setting_that_is_offered_is_read():
     passed = set(re.findall(r'"\$\{([A-Z_]+):-', (here.parents[1] / "docker-compose.yml").read_text("utf-8")))
     assert offered == passed and len(offered) > 20
     assert {n for n in offered if f'"{n}"' not in code} == {"NEXT_PUBLIC_API_BASE"}         # that one is for the website
+
+
+def test_what_must_exist_once_is_made_once_however_many_ask():
+    """The first requests after a start come together: two libraries would mean two readers taking up the same file."""
+    import threading
+    import time
+    made, start = [], threading.Barrier(16)
+
+    @machine.once
+    def reader():
+        time.sleep(0.05)
+        made.append(object())
+        return made[-1]
+
+    def ask():
+        start.wait()
+        got.append(reader())
+    got = []
+    threads = [threading.Thread(target=ask) for _ in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(got) == 16 and len(made) == 1 and set(got) == set(made)
+    reader.cache_clear()
+    assert reader() is not got[0] and len(made) == 2
+
+
+def test_the_library_its_reader_and_the_reviews_exist_once():
+    from ipo_setu.routes import common, review
+    assert all(hasattr(f, "made") for f in (common.library, common.worker, review.reviews))
+
+
+def test_a_server_that_stops_takes_its_background_work_along(client):
+    """Left alone it would go on in the folder of the next one."""
+    import threading
+
+    from ipo_setu.routes import common
+    (thread, closing), = common._housekeeping
+    assert thread.is_alive() and not closing.is_set()
+    client.__exit__(None, None, None)
+    assert closing.is_set()
+    thread.join(60)            # it may still be loading the law
+    assert not thread.is_alive()
+    assert not [t for t in threading.enumerate() if t.name == "library-reader" and t.is_alive() and t is getattr(common.worker(), "_thread", None)]
+    client.__enter__()          # the fixture closes it once more

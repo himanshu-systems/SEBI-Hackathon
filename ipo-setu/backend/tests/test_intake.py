@@ -266,6 +266,27 @@ def test_what_the_ai_reads_is_converted_here_and_marked(tmp_path):
     assert row["ai"] is True
 
 
+def test_a_quarter_spoken_of_elsewhere_on_the_page_does_not_hide_the_year(tmp_path):
+    text = ("Our order book grew in the quarter ended June 30, 2025.\n\nMore about our customers.\n\n" + "We make garments. " * 40
+            + "\n\nThe audited accounts say it all.\nIn 2025 the net profit stood at Rs. 1,058.30 lakhs.")
+    row = GOOD | {"period": "2025", "quote": "In 2025 the net profit stood at Rs. 1,058.30 lakhs"}
+    got, account, _ = ask(tmp_path, row, text=text)
+    assert account["found"] == 1 and next(f for f in got["facts"] if f["field"] == "patMn")["period"] == "FY2025"
+    _, account, _ = ask(tmp_path, row, text="Unaudited quarterly results\nIn 2025 the net profit stood at Rs. 1,058.30 lakhs")
+    assert account["found"] == 0
+
+
+@pytest.mark.parametrize("title,headings,years", [
+    ("Restated statement of profit and loss", "March 31, 2025\tMarch 31, 2024", ["FY2024", "FY2025"]),
+    ("Unaudited quarterly results", "March 31, 2025\tMarch 31, 2024", []),
+    ("Unaudited quarterly results", "Year ended March 31, 2025\tYear ended March 31, 2024", ["FY2024", "FY2025"]),
+    ("Statement of profit and loss", "Quarter ended March 31, 2025\tQuarter ended March 31, 2024", []),
+    ("Statement of profit and loss", "Half year ended March 31, 2025\tYear ended March 31, 2024", ["FY2024"])])
+def test_a_quarter_is_never_read_as_the_year(tmp_path, title, headings, years):
+    got = reading_of(_write(tmp_path / "a.txt", f"{title}\n{UNIT}\nParticulars\t{headings}\nRevenue from operations\t10,064.84\t6,070.89\nProfit after tax\t1,058.30\t387.92\n"))
+    assert sorted({f["period"] for f in got["facts"] if f["kind"] == "financials"}) == years
+
+
 @pytest.mark.parametrize("change,why", [
     ({"printed": "9,999.00"}, "not in the quotation"), ({"quote": "the net profit stood at Rs. 9,999.00 lakhs"}, "not on that page"), ({"page": 7}, "not sent"),
     ({"unit": "crore"}, "does not say the figure is in crore"), ({"unit": "none", "quote": "stood at Rs. 1,058.30 lakhs"}, "quotation says lakh"), ({"unit": "rupee"}, "quotation says lakh"),

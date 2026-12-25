@@ -68,6 +68,13 @@ def _hit(key: tuple[str, ...]) -> Any:
     return _store[key]
 
 
+def forget(name: str) -> None:
+    """Drop everything remembered under this name."""
+    with _lock:
+        for key in [k for k in _store if k[0] == name]:
+            del _store[key]
+
+
 def stats() -> dict:
     with _lock:
         total = _stats["hit"] + _stats["miss"]

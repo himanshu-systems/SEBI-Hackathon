@@ -45,6 +45,11 @@ _HINGLISH = {
     "kahan", "kyun", "kyu", "liye", "aur", "agar", "lagta", "lagega", "milega", "hona", "hoga", "hogi",
     "wala", "wale", "zaroori", "zaruri", "paisa", "paise", "matlab", "batao", "sakte", "sakta", "sakti",
     "kitney", "dena", "lena", "kaunsa", "kaunse", "jaruri", "karein", "kare", "raha", "rahi", "abhi",
+    "kaunsi", "kis", "kise", "kisko", "kiske", "kiska", "kiski", "kisi", "kiya", "karke", "karta", "karti", "karte", "karega",
+    "karenge", "rahega", "rahegi", "rahenge", "honi", "hote", "hoti", "hota", "hue", "hui", "chahie", "chahte", "deni", "dene",
+    "deta", "dete", "lene", "leni", "mera", "meri", "hamare", "apna", "apni", "apne", "uska", "uske", "unka", "unke", "iska",
+    "iske", "iski", "kyon", "pehle", "baad", "tak", "saal", "mahine", "lekin", "yeh", "woh", "bhi", "bataiye", "samjhao", "jaise",
+    "naye", "naya", "nayi", "niyam", "naam", "purana", "purani", "purane", "badlenge", "badlega", "badal", "kharid", "khareed", "paison",
 }
 
 
@@ -257,8 +262,8 @@ def any_spelling(pattern: str) -> str:
                 continue
             else:
                 way = _WAYS.get(c, c)
-                if base == _MLYM and i == len(s) - 1 and c + "\u0d4d" in _WAYS:
-                    way = f"(?:{way}|{_WAYS[c + chr(0x0D4D)]})"
+                if i == len(s) - 1 and (two := c + chr(base + _STOP_SIGN)) in _WAYS:
+                    way = f"(?:{way}|{_WAYS[two]})"     # the ৎ that ends অর্থাৎ, the ൽ that ends a Malayalam word
                 if base in (_BENG, _ORIYA) and at < 0x4D and after not in _SIGNS:
                     way += chr(base + 0x01) + "?"       # পাঁচ, also without its moon
                 if base == _GURU and i and 0x15 <= at < 0x3A:

@@ -177,3 +177,32 @@ def test_no_line_of_the_law_contradicts_itself():
                 if why := claims.differs(f"As the text has it: {line}", line, line):
                     wrong.append((r["source"], r["ref"], why, re.sub(r"\s+", " ", line)[:200]))
     assert len(seen) > 5000 and not wrong, wrong[:5]
+
+
+# ------------------------------------------------------------------ amounts, their units and their years
+
+LIMIT = "Provided that the amount for general corporate purposes shall not exceed fifteen per cent. of the amount being raised by the issuer or ₹10 crores, whichever is lower."
+RESULTS = "Restated statement of profit and loss (₹ in lakhs)\nParticulars | 2025 | 2024\nRevenue from operations | 10,064.84 | 6,070.89\nProfit after tax | 1,058.30 | 387.92"
+RATIOS = "Accounting ratios (₹ in lakhs, except per share data)\nEarnings per share | 10.50 | 3.85\nNet worth | 2,038.07 | 979.77"
+FACE = "The equity shares have a face value of ₹10 each and the issue aggregates to ₹45 crore."
+REVENUE = "Revenue from operations | 10,064.84 | 6,070.89"
+
+
+@pytest.mark.parametrize("sentence,quotation,source", [
+    ("The limit is ₹10 crore, or 15% if that is lower.", LIMIT, LIMIT), ("The limit is 15% or ₹10 crore, whichever is lower.", LIMIT, LIMIT),
+    ("सीमा ₹10 करोड़ है।", LIMIT, LIMIT), ("limit ₹10 karod hai", LIMIT, LIMIT), ("Each share has a face value of ₹10.", FACE, FACE),
+    ("Revenue in fiscal 2025 was ₹10,064.84 lakh.", REVENUE, RESULTS), ("Revenue in fiscal 2024 was ₹6,070.89 lakh.", REVENUE, RESULTS),
+    ("Revenue rose from ₹6,070.89 to ₹10,064.84 lakh.", REVENUE, RESULTS), ("Revenue (₹ in lakh) was 10,064.84.", REVENUE, RESULTS),
+    ("Earnings per share were ₹10.50.", "Earnings per share | 10.50 | 3.85", RATIOS)])
+def test_an_amount_told_with_its_unit_and_its_year_passes(sentence, quotation, source):
+    assert why_not(sentence, quotation, source) == ""
+
+
+@pytest.mark.parametrize("sentence,quotation,source", [
+    ("The limit is ₹10.", LIMIT, LIMIT), ("सीमा ₹10 है।", LIMIT, LIMIT), ("सीमा रु. 10 है।", LIMIT, LIMIT), ("வரம்பு ₹10 ஆகும்.", LIMIT, LIMIT),
+    ("The limit is ₹10 lakh.", LIMIT, LIMIT), ("The issue is of ₹45.", FACE, FACE),
+    ("Revenue in fiscal 2025 was ₹10,064.84.", REVENUE, RESULTS), ("Net worth was ₹2,038.07.", "Net worth | 2,038.07 | 979.77", RATIOS),
+    ("Revenue in fiscal 2024 was ₹10,064.84 lakh.", REVENUE, RESULTS), ("Revenue in fiscal 2025 was ₹6,070.89 lakh.", REVENUE, RESULTS),
+    ("Revenue in fiscal 2025 was ₹10,064.84 crore.", REVENUE, RESULTS)])
+def test_an_amount_without_its_crore_or_from_another_year_is_refused(sentence, quotation, source):
+    assert why_not(sentence, quotation, source)
