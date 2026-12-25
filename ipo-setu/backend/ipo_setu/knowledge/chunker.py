@@ -7,6 +7,8 @@ things make that hard in this domain, and each has a rule here:
   is only a prohibition because of "(1) An issuer … shall ensure that". Split clauses carry it.
 * A table row means nothing without its column headings, so every slice of a table repeats them.
 * A paragraph means less without its section, so each passage keeps its heading path.
+
+And no word may get lost: whatever is in no passage can never be found.
 """
 from __future__ import annotations
 
@@ -18,11 +20,13 @@ from . import numbering
 from .readers import Page
 from .textnorm import language
 
-VERSION = 1             # of how documents are cut. Raise it with every change here: stored files are then cut again
+VERSION = 2             # of how documents are cut. Raise it with every change here: stored files are then cut again
 TARGET = 1100           # characters; about 250 tokens of English, 350 of Hindi
 LIMIT = 1700
 MIN_ALONE = 180         # shorter than this joins its neighbour
 WHOLE = 2000            # a clause stays in one piece up to here, which is as much as the search model reads
+HEADING = 140           # what is longer is a sentence in bold type
+_ANNOUNCES = re.compile(r"(?::|\b(?:below|as follows|as under|given (?:here)?under|(?:the )?following(?: \w+){0,3}|set (?:out|forth)[^.]{0,40}))\W*$", re.I)
 
 
 @dataclass
@@ -43,7 +47,7 @@ class Passage:
 
 def passages(pages: Iterable[Page]) -> Iterator[Passage]:
     """Stream passages from pages. Holds one passage in memory at a time."""
-    trail: list[tuple[int, str]] = []       # (level, heading)
+    trail: list[list] = []                  # [level, heading, page, label, whether a passage carries it yet]
     buf: list[tuple[str, int, str]] = []    # (text, page, label)
     table: list[tuple[str, int, str]] = []
     header: list[str] = []
@@ -51,11 +55,19 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
     last_para = ""
 
     def path() -> str:
-        return " > ".join(h for _, h in trail)
+        return " > ".join(h[1] for h in trail)
+
+    def leave(level: int) -> None:
+        """Go back up to this level. A heading that nothing stood under is a line of its own ("100% Book Built Issue")."""
+        at = next((i for i, h in enumerate(trail) if h[0] >= level), len(trail))
+        buf.extend((text, number, label) for _, text, number, label, carried in trail[at:] if not carried)
+        del trail[at:]
 
     def emit(items, kind, prefix="") -> Iterator[Passage]:
         if not items:
             return
+        for h in trail:
+            h[4] = True
         body = "\n".join(t for t, _, _ in items)
         text = f"{prefix}\n{body}".strip() if prefix else body
         yield Passage(text, items[0][1], items[-1][1], kind, heading=path(), language=language(body),
@@ -78,7 +90,7 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
                     rows = rows[1:]
                 if len(rows) == 1:              # do not strand a single row
                     take, rows = take + rows, []
-                lead = [caption] if caption else []
+                lead = [caption if first else _opening(caption)] if caption else []
                 if not first:
                     lead += header
                 yield from emit(take, "table", "\n".join(lead))
@@ -87,22 +99,20 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
 
     for page in pages:
         for b in page.blocks:
-            if b.kind == "heading":
+            if b.kind == "heading" and len(b.text) <= HEADING:
                 yield from close_table()
                 if sum(len(t) for t, _, _ in buf) >= MIN_ALONE:
                     yield from close_text()
-                elif buf:                       # too small to stand alone: keep it with what follows
-                    pass
+                # what is too small to stand alone stays with what follows
                 lvl = _level(b.text)
-                while trail and trail[-1][0] >= lvl:
-                    trail.pop()
-                trail.append((lvl, b.text[:140]))
+                leave(lvl)
+                trail.append([lvl, b.text, page.number, page.label, False])
                 last_para = b.text
                 continue
             if b.kind == "row":
                 if not table:
                     # the line above a table is its caption ("Amount in ₹ lakhs") and changes what it means
-                    caption = last_para if len(last_para) < 200 else ""
+                    caption = last_para if len(last_para) < 200 or len(last_para) < 700 and _ANNOUNCES.search(last_para) else ""
                     if buf and buf[-1][0] == caption:
                         buf.pop()               # it travels with the table instead
                     if buf and sum(len(t) for t, _, _ in buf) < MIN_ALONE:      # and so does the line that announces it
@@ -132,6 +142,7 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
                         buf = [tail]
                 buf.append((piece, page.number, page.label))
     yield from close_table()
+    leave(0)
     yield from close_text()
 
 

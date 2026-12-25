@@ -336,6 +336,13 @@ def _is_heading(t: str, bold: bool, size: float, body: float) -> bool:
     return caps and len(t) > 6 and not t.endswith(".") and len(t) < 110
 
 
+def _titled(t: str) -> bool:
+    """A line that stands alone in a plain text and is written like a title: "The Patents Act, 1970"."""
+    words = re.findall(r"[^\W\d_][\w’'-]*", t)
+    return 2 <= len(words) <= 14 and len(t) <= 100 and t[-1] not in ".:;,?!।" and not re.search(r"[|:@₹]|\d{5}", t) \
+        and words[0][0].isupper() and all(w[0].isupper() for w in words if len(w) > 3)
+
+
 # ------------------------------------------------------------------ Word
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -711,7 +718,10 @@ class TextReader(Reader):
 
     def _prose(self, lines: list[str]) -> Iterator[Block]:
         buf: list[str] = []
-        for t in filter(None, map(clean, lines)):
+        texts = [t for t in map(clean, lines) if t]
+        if texts and not texts[0].startswith(("#", "|")) and (_is_heading(texts[0], False, 0, 1) or len(texts) == 1 and _titled(texts[0])):
+            yield Block("heading", texts.pop(0), True)
+        for t in texts:
             head = re.match(r"^#{1,6}\s+(.*)$", t)
             if buf and (head or t.startswith(("|", "- ", "* ")) or _ITEM.match(t) or sum(map(len, buf)) > 2400):
                 yield Block("para", " ".join(buf))

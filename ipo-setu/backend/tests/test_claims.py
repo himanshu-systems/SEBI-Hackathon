@@ -99,6 +99,7 @@ def test_a_sentence_that_says_something_else_is_dropped(key, sentence, reason):
 
 
 LANGUAGES = [k for k in glossary()[0] if k not in ("en", "hi-Latn")]
+NOT = {"hi": "नहीं", "mr": "नाही", "gu": "નથી", "bn": "নয়", "ta": "இல்லை", "te": "లేదు", "kn": "ಇಲ್ಲ", "ml": "ഇല്ല", "pa": "ਨਹੀਂ", "or": "ନାହିଁ"}
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
@@ -116,9 +117,8 @@ def test_the_same_in_every_language(lang):
         assert why_not(f"3 {word}", lock, lock) == "", word
     for word in term["months"] + term["days"]:
         assert "three years" in why_not(f"3 {word}", lock, lock), word
-    no = claims._NO[lang].split("|")[0]
     for word in term["compulsory required"]:
-        assert "not required" in why_not(f"{word} {no}", lock, lock), word
+        assert "not required" in why_not(f"{word} {NOT[lang]}", lock, lock), word
 
 
 ONE_YEAR = ["The lock-in is one year.", "The lock-in is a year.", "The lock-in is 1 year.", "लॉक-इन एक वर्ष का है।", "लॉक-इन 1 वर्ष का है।", "લોક-ઇન એક વર્ષ છે.", "লক-ইন এক বছর।",

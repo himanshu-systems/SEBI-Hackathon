@@ -17,7 +17,7 @@ from ..knowledge.textnorm import ascii_digits
 from . import periods
 from .facts import VERSION, Fact, from_dict, settle
 from .particulars import CIN, _is_person, address
-from .tables import IN_MILLION, amount, unit_in
+from .tables import ELSEWHERE, IN_MILLION, amount, unit_in
 
 MOST = 60_000               # characters of the document sent in one request
 
@@ -169,15 +169,16 @@ def _checked(kind: str, row: dict, page: Page | None) -> Fact | str:
 def _printed(row: dict, quote: str, part: str = "printed") -> Decimal | None:
     """The number, if exactly these digits stand in the quotation."""
     raw = ascii_digits(row.get(part) or "").strip()
-    v = amount(re.sub(r"^(?:₹|rs\.?|inr)\s*|\s*(?:/-|only)$", "", raw, flags=re.I))
+    v = amount(re.sub(rf"^(?:₹|rs\.?|inr|{ELSEWHERE['rupee']}\.?)\s*|\s*(?:/-|only)$", "", raw, flags=re.I))
     digits = re.search(r"\d[\d,]*(?:\.\d+)?", raw)
     if v is None or not digits or not re.search(rf"(?<![\d,.]){re.escape(digits.group(0))}(?![\d,]*\d|\.\d)", ascii_digits(quote)):
         return None
     return v
 
 
-_NAMES = {"lakh": r"\blakhs?\b|\blacs?\b|लाख|લાખ", "crore": r"\bcrores?\b|\bcr\b|करोड़|કરોડ", "million": r"\bmillions?\b|\bmn\b", "thousand": r"\bthousands?\b|'000",
-          "hundred": r"\bhundreds?\b|'00\b", "rupee": r"₹|\brs\b|\binr\b|\brupees?\b|रुप|/-"}
+_NAMES = {"lakh": r"\blakhs?\b|\blacs?\b", "crore": r"\bcrores?\b|\bcr\b", "million": r"\bmillions?\b|\bmn\b", "thousand": r"\bthousands?\b|'000",
+          "hundred": r"\bhundreds?\b|'00\b", "rupee": r"₹|\brs\b|\binr\b|\brupees?\b|/-"}
+_NAMES = {unit: f"{names}|{ELSEWHERE[unit]}" if unit in ELSEWHERE else names for unit, names in _NAMES.items()}
 
 
 def _in_million(v: Decimal, row: dict, quote: str, text: str) -> tuple[Decimal, str] | str:

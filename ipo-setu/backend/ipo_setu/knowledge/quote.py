@@ -10,16 +10,18 @@ from __future__ import annotations
 import re
 
 from .. import figures
-from . import claims
+from . import cells, claims
 from . import query as Q
 from .chunker import _SENTENCE, letters
-from .rank import is_column_word
-from .textnorm import fold
+from .rank import is_column_word, label_cells
+from .refs import PROVISIONS, QUANTITY
+from .textnorm import BEGINS, INDIAN, fold
 
 SHORT = 1000                    # a provision up to this long is quoted whole
 _LIMITS = re.compile(r"^\W*(?:Provided\b|Explanation\b|Note\b)")
 _OPENS = re.compile(r"(?:[:–—-]|\bthat|\bhereunder)\s*$")
 _STEP = re.compile(r"^\(?([a-z]{1,2}|[ivxl]{1,5}|\d{1,2})\)")
+_NON = re.compile(r"\bnon[- ](?=\w)")
 Spans = list[list[int]]
 
 
@@ -45,7 +47,7 @@ def from_provision(text: str, ref: str, q: Q.Query) -> Spans:
     if not keep:
         if len(text) <= SHORT:
             return [[0, len(text)]]
-        keep = set(_best([text[a:b] for a, b in rows], q))
+        keep = set(best([text[a:b] for a, b in rows], q))
     said = [text[a:b] for a, b in rows]
     first = min(keep)
     for i in range(first - 1, -1, -1):                  # "(1) An issuer … shall ensure that:", not the clause before
@@ -91,16 +93,15 @@ def from_document(text: str, kind: str, q: Q.Query) -> Spans:
         if len(text) <= 350:
             return [[0, len(text)]]
         parts = [s for r in rows for s in _split(text, r)]
-        return _merge([parts[i] for i in _best([text[a:b] for a, b in parts], q)[:4]], text)
+        return _merge([parts[i] for i in best([text[a:b] for a, b in parts], q)[:4]], text)
     data = next((i for i, r in enumerate(rows) if _is_data(text[slice(*r)])), 0)
     head = rows[:min(data, 6)]
     body = rows[len(head):] or rows
-    best = _best([text[a:b] for a, b in body], q, by_label=True)[:3]
-    return _merge(sorted({*head, *(body[i] for i in best)}), text)
+    return _merge(sorted({*head, *(body[i] for i in best([text[a:b] for a, b in body], q, by_label=True)[:3])}), text)
 
 
 def _is_data(line: str) -> bool:
-    cells = line.split(" | ")
+    cells = label_cells(line)
     return len(cells) > 1 and re.search(r"[^\W\d_]{3}", cells[0]) is not None and any(
         re.match(r"^\W*\d[\d,]*(?:\.\d+)?\s*%?\W*$", c) and not re.fullmatch(r"\W*20\d\d\W*", c) for c in cells[1:])
 
@@ -109,7 +110,7 @@ def _sentences(text: str, row, q: Q.Query) -> Spans:
     if len(text) <= 700:
         return [[0, len(text)]]
     parts = _split(text, row)
-    return _merge([parts[i] for i in _best([text[a:b] for a, b in parts], q)], text)
+    return _merge([parts[i] for i in best([text[a:b] for a, b in parts], q)], text)
 
 
 def _split(text: str, row) -> list[tuple[int, int]]:
@@ -122,19 +123,19 @@ def _split(text: str, row) -> list[tuple[int, int]]:
     return out + [(a, end)]
 
 
-def _best(items: list[str], q: Q.Query, by_label: bool = False) -> list[int]:
+def best(items: list[str], q: Q.Query, by_label: bool = False) -> list[int]:
     """Which lines say most about what was asked. A word found on every line tells them apart least."""
-    folded = [fold(x) for x in items]
+    folded = [_NON.sub("non", fold(x)) for x in items]          # a non-independent director is no independent one
     units = [u for u in q.units if not is_column_word(u)] or q.units
-    has = [[Q.present(u, f) for u in units] for f in folded]
+    has = [[q.present(u, f) for u in units] for f in folded]
     rarity = [1 / (1 + sum(h[j] for h in has)) for j in range(len(units))]
     wants = {"duration": Q.HAS_DURATION, "amount": Q.HAS_AMOUNT}.get(q.expects)
     scores = []
     for f, item, h in zip(folded, items, has):
         s = sum(r for r, x in zip(rarity, h) if x)
         if by_label and s:
-            label = item.split(" | ")[0]                    # the row named after the thing, not one that mentions it
-            s += 0.5 * sum(r for r, u in zip(rarity, units) if Q.present(u, fold(label))) / (1 + 0.1 * len(label.split()))
+            label = _NON.sub("non", fold(label_cells(item)[0]))         # the row named after the thing, not one that mentions it
+            s += 0.5 * sum(r for r, u in zip(rarity, units) if q.present(u, label)) / (1 + 0.1 * len(label.split()))
         if wants and s and wants.search(f):
             s += 0.5 * max(rarity, default=0)
         scores.append(s)
@@ -193,8 +194,9 @@ def find(quotation: str, source: str) -> Spans:
     return _merge(out, source)
 
 
-_REFERENCE = re.compile(r"\b(?:reg(?:ulation)?s?|rules?|schedules?|sections?|clauses?|forms?|parts?|items?|chapters?|pages?|"
-                        r"विनियम|नियम|अनुसूची|धारा|નિયમ|વિનિયમ)\.?\s*(?:\d+[A-Z]{0,2}|[IVXL]+)(?:\s*\(\s*\w{1,4}\s*\))*", re.I)
+# "नियम 20%" names no provision: the figure in it still has to be proved
+_REFERENCE = re.compile(rf"(?:\b(?:reg(?:ulation)?s?|rules?|schedules?|sections?|clauses?|forms?|parts?|items?|chapters?|pages?)\.?|{BEGINS}(?:{PROVISIONS})[{INDIAN}]{{0,3}})"
+                        rf"\s*(?:\d+(?![\d,.]*\d)[A-Z]{{0,2}}|[IVXL]+)(?!{QUANTITY})(?:\s*\(\s*\w{{1,4}}\s*\))*", re.I)
 
 
 _BOTH = re.compile(r"\b(?:the|these|those)\s+two\b(?=\s+(?:dates?|amounts?|limits?|figures?|values?|numbers?|events?|conditions?|options?)\b)", re.I)
@@ -205,7 +207,11 @@ def why_not(text: str, quotation: str, source: str, asked: str = "") -> str:
     if not is_verbatim(quotation, source):
         return "the quotation is not in the source"
     said = _BOTH.sub(" ", _REFERENCE.sub(" ", text))
-    extra = figures.unsupported(said, quotation)
+    at = find(quotation, source)
+    wrong, over = cells.check(said, quotation, at, source)          # the year and the unit of a table stand over its rows
+    if wrong:
+        return wrong
+    extra = figures.unsupported(said, f"{quotation}\n{over}" if over else quotation)
     if extra:
         # "Your issue of ₹60 crore is above ₹50 crore": the first figure is the reader's own. But a figure that
         # only the question states proves nothing by itself ("yes, the limit is 20%").
@@ -213,8 +219,9 @@ def why_not(text: str, quotation: str, source: str, asked: str = "") -> str:
         extra = [f for f in extra if not backed or not figures.Source(asked).has(f)]
     if extra:
         return f"it states {extra[0].text.strip()}, which its quotation does not"
+    if lost := figures.without_unit(said, quotation, source):
+        return f"it says ₹{lost[0][0].text.strip()}, and its source gives that in {figures.NAMES.get(lost[0][1], 'a larger unit')}"
     refs, known = ({n.ref.split("(")[0] for n in Q.named(t)} for t in (text, source))
     if refs - known:
         return f"it cites {sorted(refs - known)[0]}, which is not the source it names"
-    at = find(quotation, source)
     return claims.differs(said, quotation, " ".join(source[a:b] for a, b in lines(source) if any(a < y and x < b for x, y in at)))

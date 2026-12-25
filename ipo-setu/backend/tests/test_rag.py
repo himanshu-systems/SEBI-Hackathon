@@ -20,7 +20,7 @@ from ipo_setu.knowledge.law import FOLDER, Law, library as law
 from ipo_setu.knowledge.readers import Block, Page
 from ipo_setu.knowledge.refs import named, without
 from ipo_setu.knowledge.store import NotFound, Store
-from ipo_setu.knowledge.textnorm import fold
+from ipo_setu.knowledge.textnorm import fold, fold_lines
 from ipo_setu.model import Issuer
 from ipo_setu.validation.engine import registered
 
@@ -393,10 +393,20 @@ SAMPLE = [Page(1, "page 1", [Block("heading", "SECTION I: GENERAL", True), Block
                              Block("para", "We depend on a few customers. " * 60), Block("para", "Short note.")])]
 
 
+# The same sentence in ten languages, with the letters that can be written in two ways. The index holds every word in one
+# spelling, so a change of the spelling rules makes the stored words unfindable, just as a change in cutting does.
+SPELLED = """कम्पनी का फ़ंड ₹१० करोड़ है और ऑफ़िस किराये पर है। | कंपनीचे शेअर्स आठवड़ा व वर्ष पूर्वी | કમ્પનીનો ઇશ્યૂ ₹૧૦ કરોડનો છે
+কোম্পানীর ব্যাঙ্ক ঋণ ৫ কোটি টাকা, ঝুঁকি আছে | நிறுவனத்தின் பங்குகள் ௫ ஆண்டுகள் | కంపెనీ షేర్‌హోల్డర్లు 20% వాటా
+ಕಂಪನಿಯ ಇಶ್ಯೂ ಗಾತ್ರ ೧೦ ಕೋಟಿ | കമ്പനിയുടെ ഷെയര്‍ പ്രൊമോട്ടര്‍ പതിനഞ്ചു് | ਕੰਪਨੀ ਦੇ ਸ਼ੇਅਰ ਲੱਖ | କମ୍ପାନୀର ଅଂଶଧନ ୧୦ କୋଟି
+The Company\u2019s  \u201cOffice\u201d \ufb01ling \u2013 Caf\u00e9, ﬂoor 2"""
+
+
 def test_a_change_in_how_files_are_cut_comes_with_a_new_version():
-    got = digest(f"{p.kind}|{p.heading}|{p.page_from}-{p.page_to}|{p.text}" for p in chunker.passages(SAMPLE))
-    assert (chunker.VERSION, got) == (1, "954a542551648a12"), (
-        "Files are cut differently than before. Raise chunker.VERSION, so that files already stored are cut again, and write the new pair here.")
+    cut = digest(f"{p.kind}|{p.heading}|{p.page_from}-{p.page_to}|{p.text}" for p in chunker.passages(SAMPLE))
+    spelt = digest([fold_lines(SPELLED)])
+    assert (chunker.VERSION, cut, spelt) == (2, "d1589596b66552b8", "de53a733d65affa8"), (
+        "Files are cut or spelt differently in the index than before. Raise chunker.VERSION, so that files already stored are "
+        "cut again, and write the new line here.")
 
 
 def test_files_cut_by_an_earlier_version_are_cut_again(library):

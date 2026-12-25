@@ -16,14 +16,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .refs import Named, named, references, without  # noqa: F401  (also used from here)
-from .textnorm import fold, language
+from .textnorm import BEGINS, ENDS, INDIAN, any_spelling, fold, language, one_spelling
 
 _DATA = Path(__file__).resolve().parents[2] / "data"
-_WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0DFF]+[^\W_]*)*", re.U)
+_WORD = re.compile(rf"[^\W_]+(?:[{INDIAN}]+[^\W_]*)*", re.U)
 
 # ------------------------------------------------------------------ English
 
-# What people write -> what the regulations say. Keys are matched as whole words.
+# What people write -> what the regulations and the documents say. Keys are matched as whole words; a stroke parts
+# names of which one is enough.
 SYNONYMS = {
     "drhp": "draft offer document", "rhp": "red herring prospectus", "roc": "registrar of companies",
     "sebi": "board", "ofs": "offer for sale selling shareholders", "gcp": "general corporate purposes",
@@ -55,6 +56,11 @@ SYNONYMS = {
     "nav": "net asset value", "roce": "return on capital employed", "ronw": "return on net worth",
     "mainboard": "main board", "buyback": "buy-back", "ipo": "initial public offer",
     "underwriter": "underwriting", "allottee": "allottees", "website": "websites",
+    "loans": "borrowings", "borrowed": "borrowings", "salary": "remuneration", "salaries": "remuneration", "rent": "lease", "rented": "lease",
+    "clients": "customers", "vendors": "suppliers", "competitors": "peers", "pieces": "pcs", "quantity": "qty", "payroll": "employees", "headcount": "employees", "cfo": "chief financial officer",
+    "ceo": "chief executive officer", "pan": "permanent account number", "tan": "tax deduction account number",
+    "factory": "manufacturing facility / manufacturing unit / plant", "factories": "manufacturing facilities / manufacturing units / plants",
+    "shop": "outlet / store", "shops": "outlets / stores", "store": "outlet / shop", "stores": "outlets / shops",
 }
 
 _STOP = set("""a an and any are as at be been being before after by can could do does did for from get give go had has
@@ -67,32 +73,18 @@ problem happens happen make making made still able explain show find list
 
 # ------------------------------------------------------------------ other languages
 
-# Question words and grammar. Not evidence of anything, so never counted as "unknown".
-_STOP_INDIC = {fold(w) for w in """
-क्या कितना कितने कितनी कब कैसे कैसा कहाँ कहां कौन कौनसा कौनसी किस किसे किन क्यों है हैं था थी थे हो होना होनी होने होता होती होते
-होगा होगी चाहिए का के की को से में पर और या तक लिए ने भी ही तो यह वह ये वे इस उस एक सकता सकती सकते जाता जाती जाते किया करना
-करनी करने कर करें किये जा रहा रहे रहता रहते रहती पड़ता पड़ती पड़ते पड़ेगा लगता मेरा मेरी मेरे हम हमें हमारा हमारी हमारे आप अपने अपना
-बनाना बनाने रखा रखना रखे रखी जाना गिने गिना बिना साथ बाद पहले नहीं मुझे लगेगा मिल मिलेगा दिया देना देनी
-संख्या संख्येने સંખ્યા সংখ্যা எண்ணிக்கை సంఖ్య ಸಂಖ್ಯೆ എണ്ണം ਗਿਣਤੀ ସଂଖ୍ୟା
-आहे आहेत होते किती कधी कसे कसा कुठे कोण कोणते काय का च्या चे ची चा ला ने मध्ये साठी आणि किंवा असणे असावा असावी असावे असतात असते
-येते येतो करता करावे लागते लागतो पाहिजे तर हे ही हा ते ती तो मी आम्ही आमच्या आपल्या ठेवावा ठेवावे
-છે છો હતું કેટલા કેટલી કેટલો કેટલું ક્યારે કેવી કેમ ક્યાં કયા કયું કઈ કોણ શું શા ના ની નું નો ને થી માં માટે અને કે પણ તો આ તે એક હોય
-હોવું હોવો હોવી જોઈએ શકે શકાય શકીએ કરી કરવું કરવી કરવો રહે રહેવો પડે આપવી આપવું લાવી મારી મારું અમારી અમારા આવશે થાય થશે
-কি কী কত কতটা কতজন কবে কখন কীভাবে কোথায় কে কোন হতে হবে হয় থাকে থাকতে জন্য এর এবং বা থেকে তে র কে যায় যাবে করতে করা
-করে পারে পারি আমার আমাদের এই সেই একটি কতজনকে
-எவ்வளவு எத்தனை எப்போது எப்படி எங்கே யார் என்ன எந்த ஆகும் வேண்டும் முடியுமா உள்ளது இருக்க இருக்கும் செய்ய செய்யப்படும் மற்றும் அல்லது
-ஒரு இந்த அந்த என் எங்கள் பேருக்கு க்கு இல் மூலம்
-ఎంత ఎన్ని ఎప్పుడు ఎలా ఎక్కడ ఎవరు ఏమిటి ఏ ఉండాలి ఉంది ఉంటుంది చేయాలి చేయవచ్చా వాడవచ్చా మరియు లేదా కోసం ఒక ఈ ఆ నా మా కు లో తో
-ಎಷ್ಟು ಯಾವಾಗ ಹೇಗೆ ಎಲ್ಲಿ ಯಾರು ಏನು ಯಾವ ಬೇಕು ಇರಬೇಕು ಆಗಿರುತ್ತವೆ ಇದೆ ಮಾಡಬಹುದೇ ಮತ್ತು ಅಥವಾ ಒಂದು ಈ ಆ ನಮ್ಮ
-എത്ര എപ്പോൾ എങ്ങനെ എവിടെ ആര് എന്ത് ഏത് വേണം ആണ് മാണ് ഉണ്ട് കഴിയുമോ ഒരു ഈ ആ എന്റെ ഞങ്ങളുടെ അല്ലെങ്കിൽ
-ਕੀ ਕਿੰਨਾ ਕਿੰਨੇ ਕਿੰਨੀ ਕਦੋਂ ਕਿਵੇਂ ਕਿੱਥੇ ਕੌਣ ਕਿਹੜਾ ਹੈ ਹਨ ਦਾ ਦੇ ਦੀ ਨੂੰ ਤੋਂ ਵਿੱਚ ਨਾਲ ਅਤੇ ਜਾਂ ਲਈ ਜਾ ਸਕਦਾ ਸਕਦੀ ਸਕਦੇ ਚਾਹੀਦਾ ਇੱਕ ਮੇਰੀ ਸਾਡੀ
-କଣ କେତେ କେବେ କିପରି କେଉଁଠି କିଏ କେଉଁ ଅଛି ଦରକାର ଓ କିମ୍ବା ପାଇଁ ଗୋଟିଏ
-""".split()}
-_STOP_LATN = set("""hai hain kya kaise kaisa kitna kitne kitni chahiye nahi nahin karna karne karni ke ki ka ko se mein me
-hum hamari hamara humari humara kaun kab kahan kyun kyu liye aur agar lagta lagega milega hona hoga hogi wala wale
-matlab batao sakte sakta sakti dena lena kaunsa kaunse karein kare raha rahe rahi rahenge abhi padta padti padega hota
-hoti hote honge la turant pehle baad tak ya bhi hi to tha thi ek yeh ye wo mera meri mere aaj kal kar rakh rakhna rakhne
-bina sath log logo logon ban sakta kis kisko sab""".split())
+def _small_words() -> tuple[set[str], set[str]]:
+    """Question words and grammar in Indian scripts, and in Hindi written with English letters. Not evidence of anything,
+    so never counted as "unknown"."""
+    indic, latin = set(), set()
+    for line in (_DATA / "small_words.txt").read_text(encoding="utf-8").splitlines():
+        lang, colon, words = line.partition(":")
+        if colon and not line.startswith("#"):
+            (latin if lang == "hi-Latn" else indic).update(fold(w) for w in words.split())
+    return indic, latin
+
+
+_STOP_INDIC, _STOP_LATN = _small_words()
 
 # Concepts too general to show, on their own, that a question is about a public issue.
 _GENERIC = {"days", "months", "years", "period", "minimum", "maximum limit shall not exceed", "amount", "change",
@@ -100,12 +92,17 @@ _GENERIC = {"days", "months", "years", "period", "minimum", "maximum limit shall
             "lakh", "interest", "filing", "project", "bank", "sell", "loss", "land property", "tax", "customers",
             "suppliers", "proceeds of the issue", "announcement advertisement", "daily newspaper", "control",
             "discount", "licence approval", "agreement", "signature", "quarterly",
-            "plant and machinery", "converted", "application", "manufacturing facility factory"}
+            "plant and machinery", "converted", "application", "manufacturing facility factory", "fees", "value"}
 
 _CHANGE = re.compile(
     r"\b(propos\w*|approved?|new|revised?|upcoming|coming|chang\w+|will|consult\w*|board (?:meeting|decision|decid\w*)|"
     r"decid\w*|decision|transition|existing (?:and|or|versus)|replac\w*|remov\w*|being|future|not yet|notified|"
     r"december 2026|dec 2026|october 2026|amend\w*)\b", re.I)
+
+
+# Of these, the ones that say how much, how long or whether, and never what about.
+_MEASURE = {"days", "months", "years", "period", "minimum", "maximum limit shall not exceed", "amount", "change", "compulsory required",
+            "condition", "regulation", "per cent", "crore", "lakh", "quarterly"}
 
 
 # What kind of thing would answer this: a length of time, or an amount, share or number.
@@ -114,12 +111,16 @@ _DURATION = re.compile(r"\b(how long|how (?:early|soon|old|often|late)|how many 
 _AMOUNT = re.compile(r"\b(how (?:much|many|big|large|small)|what (?:percentage|share|amount|number)|percentage|limit|"
                      r"minimum|maximum|cap|fewest|largest|smallest|lowest|highest|ratio|size)\b", re.I)
 _NAME = re.compile(r"\b(who|whom|whose|names?|which (?:bank|person|company|firm|auditor)\w*)\b", re.I)
-_NAME_INDIC = re.compile(r"(?<!\w)(?:कौन|किसने|नाम|नाव|कोण|કોણ|નામ|কে|নাম|யார்|பெயர்|ఎవరు|పేరు|ಯಾರು|ಹೆಸರು|ആര്|പേര്|ਕੌਣ|ਨਾਮ|କିଏ|ନାମ|kaun|naam)(?!\w)", re.I)
+_WHO = re.compile(r"\W*(?:(?:and|so|tell me|please)\W+)*who(?:se|m|'s)?\b", re.I)     # "who is the largest customer" asks for no amount
+_NAME_INDIC = re.compile(BEGINS + "(?:" + any_spelling("कौन|किसने|नाम|नाव|कोण|કોણ|નામ|কে|নাম|யார்|பெயர்|ఎవరు|పేరు|ಯಾರು|ಹೆಸರು|ആര്|പേര്|ਕੌਣ|ਨਾਮ|କିଏ|ନାମ|kaun|naam") + ")" + ENDS, re.I)
 _DATE = re.compile(r"\bwhen (?:was|were|did)\b|\b(?:what|which) date\b|\bdate of (?!filing|the issue|issue|opening|closing)\w+", re.I)
-_DATE_INDIC = re.compile(r"कब (?:हुई|हुआ|हुए|बनी|बना)|तारीख|कधी (?:झाली|झाला|झाले)|तारखे?|ક્યારે (?:થઈ|થયો|થયું|થયા)|તારીખ|কবে|তারিখ|எப்போது|தேதி|ఎప్పుడు|తేదీ|ಯಾವಾಗ|ದಿನಾಂಕ|"
-                         r"എപ്പോൾ|തീയതി|ਕਦੋਂ|ਤਾਰੀਖ|କେବେ|ତାରିଖ|\bkab (?:hui|hua|bani|bana)\b|\btareekh\b", re.I)
+_DATE_INDIC = re.compile(any_spelling(r"कब (?:हुई|हुआ|हुए|बनी|बना)|तारीख|कधी (?:झाली|झाला|झाले)|तारखे|तारख|ક્યારે (?:થઈ|થયો|થયું|થયા)|તારીખ|কবে|তারিখ|எப்போது|தேதி|ఎప్పుడు|తేదీ|ಯಾವಾಗ|ದಿನಾಂಕ|"
+                         r"എപ്പോൾ|തീയതി|ਕਦੋਂ|ਤਾਰੀਖ|କେବେ|ତାରିଖ|\bkab (?:hui|hua|bani|bana)\b|\btareekh\b"), re.I)
+_PLACE = re.compile(r"\bwhere\b|\baddress(?:es)?\b|\b(?:what|which) (?:is the |are the )?(?:city|cities|town|state|states|district|place|places|locations?)\b", re.I)
+_PLACE_INDIC = re.compile(rf"{BEGINS}(?:{any_spelling('पत्ता')}|{any_spelling('पता')}{ENDS})|" + any_spelling(r"कहाँ|कुठे|ક્યાં|સરનામું|কোথায়|ঠিকানা|எங்கே|எங்கு|முகவரி|ఎక్కడ|చిరునామా|ಎಲ್ಲಿ|ವಿಳಾಸ|എവിടെ|വിലാസം|ਕਿੱਥੇ|ਪਤਾ|କେଉଁଠି|ଠିକଣା|\bkahan?\b|\bpata\b"), re.I)
 _COUNTED = re.compile(r"\b(?:how many|number of|no\. of)\s+(\w+)(?:\s+(\w+))?", re.I)
-_HOW_MUCH_INDIC = re.compile(r"कितन|किती|કેટલ|কত|எவ்வள|எத்தனை|ఎంత|ఎన్ని|ಎಷ್ಟ|എത്ര|ਕਿੰਨ|କେତେ|\bkitn", re.I)
+_STAFF = {"people", "persons", "staff", "workers"}
+_HOW_MUCH_INDIC = re.compile(any_spelling(r"कितन|किती|કેટલ|কত|எவ்வள|எத்தனை|ఎంత|ఎన్ని|ಎಷ್ಟ|എത്ര|ਕਿੰਨ|କେତେ|\bkitn"), re.I)
 HAS_DURATION = re.compile(r"\b(?:days?|months?|years?|hours?|weeks?|quarter\w*|half.?year\w*)\b", re.I)
 HAS_AMOUNT = re.compile(r"per cent|%|crore|lakh|₹|\brupees\b|\bhundred\b|\blots?\b|\btimes\b|\bone.(?:third|fourth|half)\b|"
                         r"\b(?:at least|not (?:less|more) than) \w+", re.I)
@@ -133,10 +134,10 @@ _WHAT_IS = re.compile(
     r"(?:the\s+term\s+)?(?:an?\s+|the\s+)?(?P<term>[^?.!,;:]{2,70}?)(?:\s+(?:means?|stands?\s+for|called))?(?:\s+(?:in|for|under)\s+(?:an?\s+|the\s+)?"
     r"(?:sme\s+)?(?:ipo|public\s+issue|icdr|sebi)(?:\s+regulations?)?)?\W*$", re.I)
 _MEANING_LAST = re.compile(r"^\W*(?P<term>[^?.!,;:]{2,60}?)\s+(?:full\s+form|meaning|definition|means(?:\s+what)?|(?:stands?|short)\s+for(?:\s+what)?)\W*$", re.I)
-_WHAT_IS_INDIC = re.compile(
-    r"(?<!\w)(?:क्या|मतलब|अर्थ|परिभाषा|किसे|कौन|यानी|काय|म्हणजे|व्याख्या|कोण|શું|એટલે|અર્થ|વ્યાખ્યા|કોણ|কী|কি|মানে|অর্থ|সংজ্ঞা|কাকে|কে|কারা|என்ன|என்றால்|அர்த்தம்|பொருள்|வரையறை|யார்|"
+_WHAT_IS_INDIC = re.compile(BEGINS + "(?:" + any_spelling(
+    r"क्या|मतलब|अर्थ|परिभाषा|किसे|कौन|यानी|काय|म्हणजे|व्याख्या|कोण|શું|એટલે|અર્થ|વ્યાખ્યા|કોણ|কী|কি|মানে|অর্থ|সংজ্ঞা|কাকে|কে|কারা|என்ன|என்றால்|அர்த்தம்|பொருள்|வரையறை|யார்|"
     r"ఏమిటి|అంటే|అర్థం|నిర్వచనం|ఎవరు|ಏನು|ಎಂದರೆ|ಎಂದರೇನು|ಅರ್ಥ|ವ್ಯಾಖ್ಯಾನ|ಯಾರು|എന്താണ്|എന്ത്|എന്നാൽ|അർത്ഥം|നിർവചനം|ആരാണ്|ആര്|ਕੀ|ਮਤਲਬ|ਅਰਥ|ਪਰਿਭਾਸ਼ਾ|ਕੌਣ|ਕਿਸਨੂੰ|"
-    r"କଣ|କ'ଣ|ମାନେ|ଅର୍ଥ|ସଂଜ୍ଞା|କିଏ|kya|matlab|arth|meaning|kaun|kise)(?!\w)", re.I)
+    r"କଣ|କ'ଣ|ମାନେ|ଅର୍ଥ|ସଂଜ୍ଞା|କିଏ|kya|matlab|arth|meaning|kaun|kise") + ")" + ENDS, re.I)
 
 
 _DEFINITE = re.compile(r"^\W*(?:who|what)(?:'s|\s+is|\s+are)\s+the\s+(?!meaning|definition|full)", re.I)
@@ -251,18 +252,22 @@ class Query:
     refs: list[tuple[str, str]] = field(default_factory=list)   # (source, if the question says, and "Reg 230(1)(d)")
     foreign: list[Named] = field(default_factory=list)  # provisions named that are in a law not held here
     asks_change: bool = False                           # about proposals or decisions, not today's law
-    expects: str = ""                                   # "duration", "amount", "name", "date", or nothing in particular
+    expects: str = ""                                   # "duration", "amount", "name", "date", "place", or nothing in particular
     counted: tuple[str, ...] = ()                       # "how many directors" -> ("directors",)
     asked: str = ""                                     # as it was typed, when ``text`` has its slips mended
     means: tuple[str, ...] = ()                         # "what is a DRHP?" -> ways of writing the term whose meaning is asked
     defines: bool = False                               # it asks for the meaning; "promoter group" or "who is the promoter?" may not
+    also: dict[tuple[str, ...], list[tuple[str, ...]]] = field(default_factory=dict)    # what these documents write for one of the ``units``
 
     @property
     def own_words(self) -> list[str]:
         """The content words the person actually used, without the synonyms added for searching."""
         if self.language != "en":
             return self.words
-        return [w for w in dict.fromkeys(tokens(self.text)) if w not in _STOP and len(w) > 1]
+        words = tokens(self.text)
+        if "employees" in self.counted:                 # "how many people work for you" asks for employees, not for work
+            words = ["employees" if w in _STAFF else w for w in words if w not in ("work", "works", "working", "employ", "employed", "payroll")]
+        return [w for w in dict.fromkeys(words) if w not in _STOP and len(w) > 1]
 
     @property
     def units(self) -> list[tuple[str, ...]]:
@@ -273,9 +278,41 @@ class Query:
         out = [tuple(w for w in tokens(g) if w not in _STOP) for g in self.gloss]
         return [u for u in dict.fromkeys(out) if u] + [(w,) for w in self.unknown]
 
+    def present(self, unit: tuple[str, ...], body: str) -> bool:
+        """Does folded text speak of this thing, in the question's words or in those of the document?"""
+        return present(unit, body) or any(present(other, body) for other in self.also.get(unit, ()))
+
+    def learn(self, pairs) -> tuple[list[str], list[str]]:
+        """Take in the abbreviations that the documents explain: ("ebo", "exclusive brand outlets"). Returns the short
+        forms of what the question spells out, and the full words of what it abbreviates, to search for as well."""
+        asked = [w for w in tokens(self.text) if w not in _STOP]
+        shorts, longs = [], []
+        for short, long in pairs:
+            full = tuple(w for w in tokens(long) if w not in _STOP)
+            if short in _STOP or len(full) < 2:
+                continue
+            if short in asked or short + "s" in asked:
+                longs += full
+                meant = [(u, full) for u in self.units if u[0] in (short, short + "s")]
+            elif any(all(_kin(a, b) for a, b in zip(full, asked[i:])) for i in range(len(asked) - len(full) + 1)):
+                shorts.append(short)
+                meant = [(u, (short,)) for u in self.units if any(_kin(u[0], w) for w in full)]
+            else:
+                continue
+            for unit, other in meant:
+                if other not in self.also.setdefault(unit, []):
+                    self.also[unit].append(other)
+        return list(dict.fromkeys(shorts)), list(dict.fromkeys(longs))
+
     @property
     def specific(self) -> bool:
         return any(c not in _GENERIC for c in self.concepts)
+
+    @property
+    def subjects(self) -> list[tuple[str, ...]]:
+        """``units`` without those that only measure: of "is a newspaper advertisement compulsory", the first two."""
+        measures = {tuple(w for w in tokens(m) if w not in _STOP) for m in _MEASURE}
+        return [u for u in self.units if u not in measures]
 
 
 # ------------------------------------------------------------------ glossary
@@ -283,6 +320,13 @@ class Query:
 @functools.lru_cache(maxsize=1)
 def glossary() -> list[dict]:
     return json.loads((_DATA / "glossary.json").read_text("utf-8"))["terms"]
+
+
+@functools.lru_cache(maxsize=1)
+def _either() -> dict[tuple[str, ...], list[list[str]]]:
+    """Terms that have two names, as ``units`` has them: a paper that speaks of a lease need not speak of rent too."""
+    return {tuple(w for w in tokens(t["en"]) if w not in _STOP): [[w for w in tokens(x) if w not in _STOP] for x in t["either"]]
+            for t in glossary() if "either" in t}
 
 
 @functools.lru_cache(maxsize=32)
@@ -306,8 +350,9 @@ def tokens(text: str) -> list[str]:
 
 
 def _match(words: list[str], i: int, table) -> tuple[int, str] | None:
+    small = words[i] in _STOP_INDIC                     # ছাড়া, "without", is no discount (ছাড়), nor फिर, "again", a fee (फी)
     for stems, en in table.get(words[i][:2], []):
-        if i + len(stems) <= len(words) and all(_stem(words[i + k], s, k == len(stems) - 1)
+        if i + len(stems) <= len(words) and not (small and len(stems) == 1) and all(_stem(words[i + k], s, k == len(stems) - 1)
                                                 for k, s in enumerate(stems)):
             return len(stems), en
     return None
@@ -325,44 +370,179 @@ def _stem(word: str, stem: str, last: bool) -> bool:
 # ------------------------------------------------------------------ recognising borrowed words by sound
 
 _BASE = {0x0980, 0x0A00, 0x0A80, 0x0B00, 0x0B80, 0x0C00, 0x0C80, 0x0D00, 0x0900}
-# Offsets within every Brahmic Unicode block line up, so one table reads nine scripts.
-_CONS = {0x15: "k", 0x16: "k", 0x17: "g", 0x18: "g", 0x19: "n", 0x1A: "c", 0x1B: "c", 0x1C: "j", 0x1D: "j",
-         0x1E: "n", 0x1F: "t", 0x20: "t", 0x21: "d", 0x22: "d", 0x23: "n", 0x24: "t", 0x25: "t", 0x26: "d",
-         0x27: "d", 0x28: "n", 0x29: "n", 0x2A: "p", 0x2B: "f", 0x2C: "b", 0x2D: "b", 0x2E: "n", 0x2F: "",
-         0x30: "r", 0x31: "r", 0x32: "l", 0x33: "l", 0x34: "l", 0x35: "v", 0x36: "s", 0x37: "s", 0x38: "s",
-         0x39: "", 0x02: "n", 0x58: "k", 0x59: "k", 0x5A: "g", 0x5B: "j", 0x5C: "r", 0x5D: "r", 0x5E: "f",
-         0x5F: ""}
-_LATIN = [("tion", "sn"), ("sion", "sn"), ("ph", "f"), ("sh", "s"), ("ch", "c"), ("ck", "k"), ("kh", "k"),
-          ("gh", "g"), ("th", "t"), ("dh", "d"), ("bh", "b"), ("jh", "j"), ("qu", "kv"), ("x", "ks"), ("z", "j"),
-          ("w", "v"), ("q", "k")]
+# Offsets within every Brahmic Unicode block line up, so one table reads nine scripts. Words arrive in ``one_spelling``:
+# no long I or U, no dots under letters, a nasal before a consonant as 0x02.
+_CONS = {0x15: "k", 0x16: "k", 0x17: "g", 0x18: "g", 0x1A: "c", 0x1B: "c", 0x1C: "j", 0x1D: "j", 0x1E: "n", 0x1F: "t", 0x20: "t", 0x21: "d",
+         0x22: "d", 0x23: "n", 0x24: "t", 0x25: "t", 0x26: "d", 0x27: "d", 0x28: "n", 0x29: "n", 0x2A: "p", 0x2B: "f", 0x2C: "b", 0x2D: "b",
+         0x2E: "n", 0x30: "r", 0x31: "r", 0x32: "l", 0x33: "l", 0x34: "l", 0x35: "v", 0x36: "s", 0x37: "s", 0x38: "s"}
+_SIGNS = {0x3E: "a", 0x3F: "i", 0x41: "u", 0x43: "ri", 0x46: "e", 0x47: "e", 0x48: "ai", 0x4A: "o", 0x4B: "o", 0x4C: "au", 0x57: "au"}
+_VOWELS = {0x05: "a", 0x06: "a", 0x07: "i", 0x09: "u", 0x0E: "e", 0x0F: "e", 0x10: "ai", 0x12: "o", 0x13: "o", 0x14: "au"}
+_LATIN = [(re.compile(a), b) for a, b in (
+    ("[ts]ion", "s*n"), ("ti(?=al)", "si"), ("ture", "C*r"), ("ight", "it"), ("^gu(?=[aei])", "g"), ("machin", "masin"),
+    ("^(anchor|chem|mechan|scheme|techn)", lambda m: m[0].replace("ch", "k")),
+    ("o[wu](?![aeiou])", "ou"), ("aw(?!a)", "au"), ("ew(?!a[rlt])", "eu"), ("wr", "r"), ("ph", "f"), ("sch", "sk"), ("sh", "s"), ("ch", "C"), ("ck", "k"),
+    ("([kgtdbj])h", r"\1"), ("qu", "kv"), ("x", "ks"), ("z", "j"), ("w", "v"), ("q", "k"), ("c(?=[eiy])", "s"), ("g(?=[eiy])", "j"), ("c", "k"), ("C", "c"))]
+_HARD = str.maketrans("gdbjcs", "ktpsss")               # Tamil writes K and G, T and D, P and B, S, CH and J alike
 
 
-def sound(word: str) -> str:
-    """Consonant skeleton. प्रॉफिट and "profit" both give "prft"."""
-    if any(ord(c) >= 0x0900 for c in word):
-        out = []
-        for ch in word:
+def _everywhere(*places: int) -> str:
+    """The same letters in each of the nine scripts, as alternatives of a pattern."""
+    return "|".join("".join(chr(b + x) for x in places) for b in sorted(_BASE))
+
+
+_YAA = re.compile(f"(?:{_everywhere(0x4D, 0x2F)})(?={_everywhere(0x3E)})")                   # ব্যাংক is "bank"
+_GZ = re.compile(_everywhere(0x17, 0x4D, 0x1C) + "|" + _everywhere(0x17, 0x4D, 0x1D))       # एग्जीक्यूटिव is "executive"
+_Z = re.compile(_everywhere(0x1C) + "|" + _everywhere(0x1D))                                  # बिज़नेस, રિઝર્વ
+# Letters that stand for another sound together: Tamil F and AU, Malayalam T, NT and ND, W in Bengali.
+_JOINED = [("ஃப", "\u092b"), ("ஃ", ""), ("வுண", "ௌண"), ("ര്ര", "ട"), ("ന്ര", "ന്ട"), ("ംട", "ംഡ"), ("ওযা", "\u09b5া")]
+
+
+def _syllables(word: str, hard: bool = False) -> list[list[str]]:
+    """A word as consonants, each with the vowels that follow it; the first has the vowels it begins with. "~" is the vowel
+    an Indian letter has when none is written: बोर्ड is [["", ""], ["b", "o"], ["r", ""], ["d", ""]]. A consonant that comes
+    twice counts once, "|" between its vowels. The third is which of M and N it was, if that can be told. ``hard`` is for
+    comparing with Tamil."""
+    out = [["", "", ""]]
+
+    def add(c: str, vowel: str, nasal: str = "") -> None:
+        c = c.translate(_HARD) if hard else c
+        if c == out[-1][0]:
+            out[-1][1] += ("|" if out[-1][1].strip("|") and out[-1][1][-1] != "|" else "") + vowel
+        else:
+            out.append([c, vowel, nasal])
+    if not word.isascii():
+        for old, new in _JOINED:
+            word = word.replace(old, new)
+        word = _YAA.sub("", word)
+        for i, ch in enumerate(word):
             base = ord(ch) & ~0x7F
-            if base in _BASE:
-                out.append(_CONS.get(ord(ch) - base, ""))
-        s = "".join(out)
-    else:
-        s = word.lower()
-        for a, b in _LATIN:
-            s = s.replace(a, b)
-        s = re.sub(r"g(?=[eiy])", "j", re.sub(r"c(?=[eiy])", "s", s))
-        s = s.replace("c", "k") if "ch" not in word.lower() else s
-        s = re.sub(r"[aeiouyh]", "", s).replace("m", "n")
-    return re.sub(r"(.)\1+", r"\1", s)
+            at = ord(ch) - base
+            if base not in _BASE:
+                continue
+            if at in (0x02, 0x19):                      # a nasal; at the end of a word NG, as in লিস্টিং
+                add("n", "", "?")
+                if i == len(word) - 1 and (at == 0x19 or base in (0x0980, 0x0B00)):
+                    add("g", "")
+            elif c := _CONS.get(at, ""):
+                add(c, "~", "m" if at == 0x2E else c)
+            elif at in (0x2F, 0x5F):                    # Y and H are no consonants here, nor in an English word
+                out[-1][1] += "i~"
+            elif at == 0x39:
+                out[-1][1] += "~"
+            elif at in _SIGNS:
+                out[-1][1] = out[-1][1].removesuffix("~") + _SIGNS[at]
+            elif at in _VOWELS:
+                out[-1][1] = out[-1][1].removesuffix("~") + _VOWELS[at]
+            elif at == 0x4D:
+                out[-1][1] = out[-1][1].removesuffix("~")
+        out[-1][1] = out[-1][1].removesuffix("~")
+        return out
+    s = word.lower()
+    for a, b in _LATIN:
+        s = a.sub(b, s)
+    for ch in s:
+        if ch in "aeiouy*":
+            out[-1][1] += ch
+        elif ch.isalpha() and ch != "h":
+            add(ch.replace("m", "n"), "", ch)
+    if len(out) > 2 and out[-1][1] == "e" and len(out[-2][1]) == 1:      # "scale", "price": the silent E makes the vowel long
+        out[-2][1] = out[-2][1].upper()
+    return out
+
+
+def sound(word: str, hard: bool = False) -> str:
+    """Consonant skeleton. प्रॉफिट and "profit" both give "prft"."""
+    return "".join(c for c, *_ in _syllables(word, hard))
+
+
+# How the vowels of an English word are written in India: what is said, not what is spelt. Capitals are long.
+_WRITTEN = {"a": "a e ai o", "e": "e i ai", "i": "i ai e", "o": "o a u au", "u": "u a iu i o", "y": "i ai", "*": "a o",
+            "A": "e ai", "E": "i e", "I": "ai i", "O": "o", "U": "u iu", "Y": "ai",
+            "ai": "e ai i", "ay": "e ai", "ei": "i e ai", "ey": "i e", "ea": "i e a ia ie", "ee": "i", "ie": "i e ai ia ie", "ia": "ia i ie ai aia",
+            "io": "io ia i ai ie", "iu": "iu ia ie i", "oa": "o", "oo": "u o", "ou": "au a u o", "oi": "oi ai", "oy": "oi ai", "au": "o a au",
+            "eu": "iu u", "ue": "u iu", "ui": "i u ai", "ua": "ua a iue ue", "uo": "o ua", "ye": "i ie", "ya": "ia", "yea": "i ia ie", "iou": "ia i",
+            "eou": "ia i"}
+
+
+def _unlike(indian: str, english: str, place: int, southern: bool, r: bool = False) -> float:
+    """How badly the vowels after a consonant disagree, 0 to 1. ``place`` is 0 before the first consonant, 1 after it and
+    -1 at the end of the word; ``r`` says that an R follows."""
+    if "|" in indian or "|" in english:
+        a, b = ([x for x in v.split("|") if x.strip("~")] if indian.count("|") != english.count("|") else v.split("|") for v in (indian, english))
+        return max((_unlike(x, y, 2, southern) for x, y in zip(a, b)), default=0.0) if len(a) == len(b) else 1.0
+    said = re.sub("i+", "i", indian.replace("i~", "i").replace("~i", "i"))
+    ways = _WRITTEN.get(english, english).split()
+    if place == -1 and english in ("", "e"):            # a silent E; బోర్డు, "board", ends in a vowel in the south
+        return 0.0 if said in ("", "~") or said == "u" and southern or said == "e" and english else 0.7
+    if said in ways or not said and not english or r and english == "e" and said == "a":            # সার্ভিস, ম্যানেজার
+        return 0.0
+    if said == "~":                                     # nothing written: a short vowel, or none where the letter is not the first
+        return 0.1 if len(english) == 1 else 0.5 if english or southern or place == 1 else 0.05
+    if not said or not english:
+        return 0.3 if southern and said in ("i", "u") else 0.7              # புரோக்கர், "broker"
+    first = re.match("ai|au|.", plain := said.replace("~", ""))
+    return 0.0 if plain in ways else 0.3 if place and first and any(first[0] == re.match("ai|au|.", w)[0] for w in ways) else 1.0
+
+
+# What nouns end in when they are declined, to find बोर्ड in बोर्डात and ব্যাংক in ব্যাংকের; also the English plural (डायरेक्टर्स).
+_CASES = {base: sorted((one_spelling(w) for w in f"{words} {chr(base + 0x4D)}{chr(base + 0x38)}".split()), key=len, reverse=True) for base, words in {
+    0x0900: "ों ें ो ियों ियाँ ा ाच ाचा ाची ाचे ाच्या चा ची चे च्या ला ाला ने ाने ना ांना नी ांनी त ात वर ावर मध्ये ामध्ये साठी ासाठी कडून ाकडून तील ातील ांचा ांची ांचे ांच्या",
+    0x0980: "ের র ে কে তে য় ায় রা েরা দের েদের টি টা টির টার গুলি গুলো গুলির গুলোর",
+    0x0A00: "ਾਂ ੀਆਂ ਾ ੇ ੋਂ", 0x0A80: "ના ની નું નો ને માં માંથી થી એ ે ો ોના ોની ોનું ોનો ોને ોમાં પર માટે",
+    0x0B00: "ର ରେ ରୁ କୁ ଙ୍କ ଙ୍କର ଙ୍କୁ ଗୁଡ଼ିକ ଗୁଡ଼ିକର ମାନେ ମାନଙ୍କ ମାନଙ୍କର ଟି ଟିର ଏ େ",
+    0x0B80: "கள் களை களின் களுக்கு களில் ை ின் ில் ுக்கு க்கு ால் ுடன் ுக்கான ுடைய ிடம் ாக",
+    0x0C00: "లు ల లకు లను లో లోని లలో కు కి ను ని తో గా కోసం ుల ులు ులకు ులను ులో",
+    0x0C80: "ಗಳು ಗಳ ಗಳನ್ನು ಗಳಿಗೆ ಗಳಲ್ಲಿ ನ ನಲ್ಲಿ ಗೆ ಯ ಅನ್ನು ನ್ನು ದ ಿನ ಿಗೆ ಿನಲ್ಲಿ ರು ರ ರಿಗೆ",
+    0x0D00: "ുകൾ ുകളുടെ ുകളിൽ കൾ കളുടെ ുടെ യുടെ ിന്റെ ിൽ യിൽ ിന് യ്ക്ക് ക്ക് മാർ മാരുടെ മാർക്ക് ും ിനെ യെ ോട്"}.items()}
+
+
+def _declined(word: str) -> list[str]:
+    """The word, and what is left of it without the endings it can have."""
+    ends = _CASES.get(ord(word[0]) & ~0x7F, ()) if word else ()
+    return list(dict.fromkeys([word, *(word[:-len(e)] for e in ends if word.endswith(e) and len(word) - len(e) >= 3)]))
+
+
+def _spelt(word: str) -> list[str]:
+    """The word, and with letters taken for what else they can stand for: a Z that English writes S, X as GZ, V in Bengali
+    and Odia, which have no letter for it, and D and T after N in Malayalam."""
+    out = [word]
+    out += [x for w in out for x in (w.replace("ভ", "\u09b5"), w.replace("ଭ", "\u0b35"), w.replace("ବ", "\u0b35"),
+                                     w.replace("ന്ര", "ംഡ"), w.replace("ംട", "ന്ട")) if x != w]
+    out += [re.sub(_Z, lambda m: chr((ord(m[0]) & ~0x7F) + 0x38), _GZ.sub(lambda m: "".join(chr((ord(m[0][0]) & ~0x7F) + x) for x in (0x15, 0x4D, 0x1C)), w))
+            for w in out if _Z.search(w)]
+    return out
 
 
 def by_sound(word: str, vocabulary: dict[str, list[str]]) -> list[str]:
-    s = sound(word).replace("m", "n")
-    for cut in range(3):                    # બોર્ડમાં is "board" with a case ending
-        stem = s[:len(s) - cut]
-        if len(stem) >= 3 and stem in vocabulary:
-            return vocabulary[stem][:2]
+    """The English words that an Indian script spells out: बोर्ड is "board". The consonants must be the same and the vowels
+    alike: मौसम, the weather, is no "omission", and पुलिस no "place"."""
+    southern = any(0x0B80 <= ord(c) < 0x0D80 for c in word)
+    tamil = any(0x0B80 <= ord(c) < 0x0C00 for c in word)
+    for n_end, stem in enumerate(_declined(word)):
+        found = []
+        for n_spelt, spelt in enumerate(_spelt(stem)):
+            said = _syllables(spelt, tamil)
+            if len(said) - 1 + bool(said[0][1]) < 3:    # too short to tell: रात, the night, sounds like "route"
+                continue
+            key = "".join(c for c, *_ in said)
+            for n, w in enumerate(vocabulary.get("ta:" + key if tamil else key, ())):
+                other = _syllables(w, tamil)
+                if len(other) != len(said):             # it is there for its singular
+                    other = _syllables(w.removesuffix("s"), tamil)
+                if len(other) != len(said) or bool(other[0][1]) != bool(said[0][1]) or any({a[2], b[2]} == {"m", "n"} for a, b in zip(said, other)):
+                    continue
+                off = [_unlike(a[1], b[1], -1 if i == len(said) - 1 else i, southern, key[i:i + 1] == "r") for i, (a, b) in enumerate(zip(said, other))]
+                if n_end:
+                    off.pop()
+                score = sum(off) / (len(off) - (not said[0][1]) or 1) + 0.05 * bool(n_spelt)
+                if score <= _ALIKE:
+                    found.append((score, n, w))
+        if found:
+            return [w for _, _, w in sorted(found)[:2]]
     return []
+
+
+_ALIKE = 0.18
 
 
 # English letters by name: डीआरएचपी is D-R-H-P. The other scripts are moved onto Devanagari, whose blocks line up;
@@ -419,10 +599,12 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
     words = tokens(text)
     gloss: list[str] = []
     if lang == "en":
-        q.expects = "duration" if _DURATION.search(text) else "amount" if _AMOUNT.search(text) else \
-            "name" if _NAME.search(text) else "date" if _DATE.search(text) else ""
+        q.expects = "duration" if _DURATION.search(text) else "name" if _WHO.match(text) else "amount" if _AMOUNT.search(text) else \
+            "name" if _NAME.search(text) else "date" if _DATE.search(text) else "place" if _PLACE.search(text) else ""
         if m := _COUNTED.search(text):
             q.counted = tuple(w.lower() for w in m.groups() if w and len(w) > 3 and w.lower() not in _STOP)
+            if _STAFF & set(q.counted) and ({"staff", "workers"} & set(q.counted) or re.search(r"\b(?:work|employ|payroll)", text, re.I)):
+                q.counted = ("employees",)
         content = [w for w in words if w not in _STOP and len(w) > 1]
         i = 0
         while i < len(words):
@@ -451,7 +633,7 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
         got = _match(words, i, table)
         if got:
             n, en = got
-            if how_many and not q.counted:
+            if how_many and not q.counted and en not in _GENERIC:       # "how many per cent" counts nothing
                 q.counted = tuple(x for x in tokens(en) if len(x) > 3)[:2]
             q.concepts.append(en)
             gloss.append(en)
@@ -492,6 +674,8 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
         q.expects = "name"
     elif _DATE_INDIC.search(text):
         q.expects = "date"
+    elif _PLACE_INDIC.search(text):
+        q.expects = "place"
     q.words = [w for w in dict.fromkeys(tokens(q.english)) if w not in _STOP]
     q.native = list(dict.fromkeys(q.native))
     if gloss and not q.unknown and not q.counted:
@@ -499,9 +683,37 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
     return q
 
 
+# What a word can end in and still be the same word. The shorter the stem, the fewer the endings: a "part" is not a
+# "party", a "debt" not a "debtor" and a "sector" not a "section", though they begin alike.
+_AFTER_THREE = frozenset(["", *"e s es d ed ing ings er ers al als able ation ment ments".split()])
+_AFTER_FOUR = _AFTER_THREE | set("y ies ied ible ability ibility ication ications icant icants".split())
+_ENDINGS = _AFTER_FOUR | set("""r rs or ors en ion ions tion tions ations ial ance ances ence ences ancy ency ant ants ent ents ity ities ive ives ly
+ness ship ships ure ures ise ize ised ized ising izing isation ization ered ering ration rations ry""".split())
+
+
+@functools.lru_cache(maxsize=200_000)
+def _kin(a: str, b: str) -> bool:
+    """The same word with another ending: "renewal" and "renew", but not "France" and "franchise" or "plan" and "plant"."""
+    if a == b:
+        return True
+    shared = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    for n in range(shared, max(2, shared - 4), -1):
+        ends = _ENDINGS if n > 4 else _AFTER_FOUR if n == 4 and len(a) > 4 < len(b) else _AFTER_THREE
+        if all(w[n:] in ends or (w[n:n + 1] == w[n - 1] and w[n + 1:] in ends) for w in (a, b)):     # planned, allotted
+            return True
+    return False
+
+
+@functools.lru_cache(maxsize=4096)
+def _begins(word: str) -> re.Pattern:
+    if word.isascii():                  # its first four letters, or a word of the first three: payment, pay
+        return re.compile(rf"(?<!\w){word[:3]}(?:{word[3:4]}\w*)?(?!\w)" if len(word) > 3 else rf"(?<!\w){word}\w*")
+    return re.compile(rf"(?<!\w){re.escape(word if len(word) <= 4 else word[:max(4, len(word) - 2)])}")
+
+
 def _has(word: str, body: str) -> bool:
-    stem = word if len(word) <= 4 else word[:max(4, len(word) - 2)]     # shares/share, renewal/renew
-    return re.search(rf"(?<!\w){re.escape(stem)}", body) is not None
+    found = _begins(word).finditer(body)
+    return any(_kin(word, m.group()) for m in found) if word.isascii() else next(found, None) is not None
 
 
 def _most(words: list[str] | tuple[str, ...], body: str) -> bool:
@@ -514,10 +726,12 @@ def present(word: str | tuple[str, ...], body: str) -> bool:
     Most of a phrase must be there. Finding "tax" is not finding "earnings before interest,
     depreciation and tax"."""
     if isinstance(word, tuple):
+        if word in _either():
+            return any(_most(x, body) for x in _either()[word])
         if len(word) > 1:
             return _most(word, body)
         word = word[0]
-    return _has(word, body) or _most([w for w in tokens(SYNONYMS.get(word, "")) if w not in _STOP], body)
+    return _has(word, body) or any(_most([w for w in tokens(x) if w not in _STOP], body) for x in SYNONYMS.get(word, "").split(" / "))
 
 
 def expand_to(words: list[str], lang: str) -> list[str]:

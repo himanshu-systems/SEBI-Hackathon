@@ -318,6 +318,8 @@ def cs_capital_fv(iss):
         cap, sh = p.get("equityShareCapitalMn"), p.get("sharesOutstandingEnd")
         if cap is None or sh is None:
             continue
+        if not fv:
+            return make(meta, "NEEDS_INPUT", "The face value of a share is not given, so the share capital cannot be checked.", ["offer.faceValue"])
         expected = sh * fv / 1e6
         if abs(expected - cap) <= TOL:
             out.append(make(meta, "GREEN", f"{p['periodId']}: {fmt_shares(sh)} × ₹{fv:g} = {money(cap)}."))

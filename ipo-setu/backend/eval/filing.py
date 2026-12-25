@@ -6,6 +6,9 @@
 
 Every question carries a pattern taken from the filing by hand. It passes when a passage in the
 first few results contains that text — the figure or name itself, not merely the right chapter.
+A question with no pattern is one the filing does not answer: about something else ("everyday"), or about a
+company but not in this filing, which was looked up in its text ("absent"). It passes when it is declined.
+No line of the filing may be missing from the passages: what is in none of them can never be found.
 The filing is read once into data/library/eval and reused.
 """
 import argparse
@@ -47,11 +50,31 @@ def library(where: Path) -> tuple[Store, str]:
     return store, wid
 
 
+def lost(store: Store, wid: str) -> list[str]:
+    """Lines of the filing with a word that no passage of the same or the next page holds."""
+    doc = store.documents(wid)[0]
+    held: dict[int, str] = defaultdict(str)
+    for a, b, heading, text in store.db.execute("SELECT first, last, heading, body FROM passage WHERE doc=?", (doc["id"],)):
+        for n in range(a, b + 1):
+            held[n] += "\n" + _flat(f"{heading} {text}")
+    out = []
+    for page in store.pages(doc["id"], 1, doc["pages"]):
+        near = held[page.number - 1] + held[page.number] + held[page.number + 1]
+        out += [f"page {page.number}: {b.text[:100]}" for b in page.blocks
+                if (t := _flat(b.text)) and t not in near and (b.kind == "heading" or not all(_flat(w) in near for w in b.text.split()))]
+    return out
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"\W+", "", text).lower()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--held", action="store_true")
     ap.add_argument("--misses", action="store_true")
     ap.add_argument("--min-top3", type=float, help="exit 1 when top-3 accuracy falls below this")
+    ap.add_argument("--min-declined", type=float, help="exit 1 when fewer than this share of the unanswerable questions are declined")
     ap.add_argument("--where", type=Path, default=ROOT / "data" / "library" / "eval")
     a = ap.parse_args()
     embedder.get(wait=True)
@@ -59,12 +82,17 @@ def main() -> int:
     with open(ROOT / "eval" / "filing.jsonl", encoding="utf-8") as f:
         items = [i for i in map(json.loads, f) if i["held"] == a.held]
     store.search(wid, "warm up")
-    ranks, took = defaultdict(list), []
+    ranks, took, declined = defaultdict(list), [], defaultdict(list)
     for item in items:
         t = time.perf_counter()
         got = store.search(wid, item["q"], k=10)
         took.append(1000 * (time.perf_counter() - t))
-        rank = next((i for i, h in enumerate(got["hits"]) if re.search(item["must"], h["text"])), None)
+        if item["must"] is None:
+            declined[item["kind"]].append(not got["answerable"])
+            if a.misses and got["answerable"]:
+                print(f"  not declined, conf={got['confidence']} [{item['lang']}] {item['q']}\n       p{got['hits'][0]['page'][0]} {got['hits'][0]['text'][:110]!r}")
+            continue
+        rank = next((i for i, h in enumerate(got["hits"]) if re.search(item["must"], h["heading"].rsplit(" > ", 1)[-1] + "\n" + h["text"])), None)
         ranks["English" if item["lang"] == "en" else "other languages"].append((rank, got["answerable"]))
         if a.misses and (rank is None or rank > 2 or not got["answerable"]):
             print(f"  rank {rank} answerable={got['answerable']} conf={got['confidence']} [{item['lang']}] {item['q']}"
@@ -77,13 +105,22 @@ def main() -> int:
         print(f"  {name:16} n={n:<3} first {sum(r == 0 for r, _ in v) / n:4.0%}  top 3 "
               f"{sum(r is not None and r < 3 for r, _ in v) / n:4.0%}  top 5 "
               f"{sum(r is not None and r < 5 for r, _ in v) / n:4.0%}  answered {sum(x for _, x in v) / n:4.0%}")
+    for kind, said in (("everyday", "about something else"), ("absent", "not in this filing")):
+        print(f"  {said + ', declined':32} {sum(declined[kind])} of {len(declined[kind])}")
     print(f"  time per question: median {statistics.median(took):.0f} ms")
-    every = [x for r in ranks.values() for x in r]
+    gone = lost(store, wid)
+    print(f"  lines of the filing with a word in no passage: {len(gone)}")
+    every, none = [x for r in ranks.values() for x in r], [x for d in declined.values() for x in d]
     top3 = sum(r is not None and r < 3 for r, _ in every) / len(every)
-    if a.min_top3 is not None and top3 < a.min_top3:
-        print(f"\nFAILED: top-3 accuracy {top3:.0%} is below {a.min_top3:.0%}")
-        return 1
-    return 0
+    refused = sum(none) / len(none)
+    failed = bool(gone)
+    if gone:
+        print("\nFAILED: this text can never be found:\n  " + "\n  ".join(gone[:10]))
+    for name, got, floor in (("top-3 accuracy", top3, a.min_top3), ("questions rightly declined", refused, a.min_declined)):
+        if floor is not None and got < floor:
+            print(f"\nFAILED: {name} {got:.0%} is below {floor:.0%}")
+            failed = True
+    return int(failed)
 
 
 if __name__ == "__main__":

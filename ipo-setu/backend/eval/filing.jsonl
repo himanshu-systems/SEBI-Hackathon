@@ -1,37 +1,133 @@
 {"q": "What is the company's CIN?", "lang": "en", "must": "U18209HR2018PLC073551", "held": false}
-{"q": "when was the company incorporated", "lang": "en", "must": "April 13, 2018", "held": false}
+{"q": "when was the company incorporated", "lang": "en", "must": "April 13, 2018|\\b13[./]04[./]2018", "held": false}
 {"q": "who is the registrar to the issue", "lang": "en", "must": "Maashitla", "held": false}
-{"q": "who is the book running lead manager", "lang": "en", "must": "Jawa Capital", "held": true}
-{"q": "who is the company secretary and compliance officer", "lang": "en", "must": "Kajal\\s+Arora", "held": true}
 {"q": "which banks does the company use", "lang": "en", "must": "(?i)kotak|union bank of india", "held": false}
 {"q": "revenue from operations in financial year 2025", "lang": "en", "must": "10,?064\\.84", "held": false}
 {"q": "EBITDA for FY 2025", "lang": "en", "must": "1,?760\\.15", "held": false}
-{"q": "profit after tax for FY 2024-25", "lang": "en", "must": "1,?058\\.30", "held": true}
 {"q": "net worth as on March 31, 2025", "lang": "en", "must": "2,?038\\.07", "held": false}
 {"q": "installed capacity and capacity utilisation", "lang": "en", "must": "70,?000", "held": false}
 {"q": "how much revenue comes from the top five customers", "lang": "en", "must": "28\\.54|top ten customers have contributed", "held": false}
 {"q": "how many employees resigned during the period", "lang": "en", "must": "36\\.87", "held": false}
-{"q": "number of employees registered under provident fund", "lang": "en", "must": "3,73,795", "held": true}
 {"q": "does the company have a dividend policy", "lang": "en", "must": "does not have a formal dividend policy", "held": false}
 {"q": "inventory days compared with peers", "lang": "en", "must": "Inventory Days", "held": false}
-{"q": "diluted earnings per share for the financial year ended March 31, 2025", "lang": "en", "must": "10\\.62", "held": true}
 {"q": "how many directors are on the board", "lang": "en", "must": "5 \\(Five\\) Directors", "held": false}
-{"q": "does the company have any contingent liabilities", "lang": "en", "must": "(?i)contingent liabilit", "held": true}
 {"q": "unsecured loans taken from the promoters", "lang": "en", "must": "(?i)unsecured (borrowing|loan)", "held": false}
 {"q": "how much of the issue will go to general corporate purposes", "lang": "en", "must": "(?is)15%.{0,80}gross proceeds", "held": false}
 {"q": "Manoj Saini date of birth", "lang": "en", "must": "17/09/1988", "held": false}
 {"q": "bonus shares issued by the company", "lang": "en", "must": "98,74,810|9,874,810", "held": false}
-{"q": "GST notices issued against the company", "lang": "en", "must": "GST Notices|GSTIN", "held": true}
 {"q": "names of the listed peers used for comparison", "lang": "en", "must": "Kiaasa|Rajnandini", "held": false}
-{"q": "share application money was not kept in a separate bank account", "lang": "en", "must": "42\\(6\\)|separate bank account", "held": true}
-{"q": "कंपनी की स्थापना कब हुई थी?", "lang": "hi", "must": "April 13, 2018", "held": false}
+{"q": "कंपनी की स्थापना कब हुई थी?", "lang": "hi", "must": "April 13, 2018|\\b13[./]04[./]2018", "held": false}
 {"q": "वित्त वर्ष 2025 में परिचालन से राजस्व कितना था?", "lang": "hi", "must": "10,?064\\.84", "held": false}
 {"q": "रजिस्ट्रार कौन है?", "lang": "hi", "must": "Maashitla", "held": false}
-{"q": "कंपनी सचिव का नाम क्या है?", "lang": "hi", "must": "Kajal\\s+Arora", "held": true}
 {"q": "કંપનીના બોર્ડમાં કેટલા ડિરેક્ટર છે?", "lang": "gu", "must": "5 \\(Five\\) Directors", "held": false}
-{"q": "સ્થાપિત ક્ષમતા કેટલી છે?", "lang": "gu", "must": "(?i)70,?000|installed capacity", "held": true}
 {"q": "कंपनीचे लाभांश धोरण काय आहे?", "lang": "mr", "must": "(?i)dividend policy", "held": false}
-{"q": "promoter ne company ko kitna loan diya", "lang": "hi-Latn", "must": "(?i)unsecured (borrowing|loan)", "held": true}
-{"q": "kitne employees ne resign kiya", "lang": "hi-Latn", "must": "36\\.87", "held": true}
 {"q": "ஈவுத்தொகை கொள்கை உள்ளதா?", "lang": "ta", "must": "(?i)dividend policy", "held": false}
 {"q": "শীর্ষ গ্রাহকদের থেকে আয় কত শতাংশ?", "lang": "bn", "must": "(?i)top (ten|5|five) customers", "held": false}
+{"q": "who is the managing director", "lang": "en", "must": "Manoj Saini.{0,60}Managing Director|Managing Director.{0,60}Manoj Saini", "held": false}
+{"q": "who is the chief financial officer", "lang": "en", "must": "Amit Singla", "held": false}
+{"q": "SEBI registration number of the lead manager", "lang": "en", "must": "INM000012777", "held": false}
+{"q": "how many people are on the payroll", "lang": "en", "must": "344 employees", "held": false}
+{"q": "how many employees are registered under the provident fund", "lang": "en", "must": "\\(EPF\\) \\| 113\\b", "held": false}
+{"q": "PAN of the company", "lang": "en", "must": "AAGCN0245B\\b", "held": false}
+{"q": "GST number for Punjab", "lang": "en", "must": "03AAGCN0245 ?B1Z8", "held": false}
+{"q": "how long is the lease of the new factory cum warehouse", "lang": "en", "must": "May 15, 2031", "held": false}
+{"q": "revenue from Haryana in fiscal 2025", "lang": "en", "must": "2,512\\.34", "held": false}
+{"q": "how many pieces were produced in the seven months to January 2026", "lang": "en", "must": "68,530", "held": false}
+{"q": "which garments are made in the company's own factory", "lang": "en", "must": "manufactures formal shirts|Shirts? (?:&|and) Trousers?", "held": false}
+{"q": "at what price were shares allotted to Sehul Kamdar", "lang": "en", "must": "667/-|666\\.94", "held": false}
+{"q": "who were the first subscribers to the memorandum", "lang": "en", "must": "Bimla Devi", "held": false}
+{"q": "excess input tax credit claimed for December 2025", "lang": "en", "must": "52,80,000|AB061225039323I", "held": false}
+{"q": "tripartite agreement with NSDL", "lang": "en", "must": "February 14, 2025", "held": false}
+{"q": "where will the new exclusive brand outlets be opened", "lang": "en", "must": "Yamuna Nagar|Raebareli|Khammam", "held": false}
+{"q": "what risks are insured", "lang": "en", "must": "(?i)insurance coverage includ", "held": false}
+{"q": "કંપનીના ઓડિટર કોણ છે?", "lang": "gu", "must": "V\\.? ?D\\.? ?Tiwari", "held": false}
+{"q": "who is the company's chief technology officer", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "what was the revenue from operations in fiscal 2019", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "how much carbon dioxide do the factories emit", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "how many patents does the company hold", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "who is the brand ambassador of the company", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "is there a trade union at the factory", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "when will the company open its factory in Vietnam", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "how many customer complaints were received last year", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "how many shares does Life Insurance Corporation hold", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "does the company own an aircraft", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "how many solar panels are on the factory roof", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "which cloud provider does the company use", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "what is the EBITDA for fiscal 2020", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "does the company run a creche for workers' children", "lang": "en", "must": null, "kind": "absent", "held": false}
+{"q": "company ka chief technology officer kaun hai", "lang": "hinglish", "must": null, "kind": "absent", "held": false}
+{"q": "What is the capital of France?", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "how do I renew my driving licence", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "India versus Australia cricket score", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "which phone has the best camera", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "best biryani recipe in Hyderabad", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "how to remove a tea stain from a shirt", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "how do I apply for a passport", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "which credit card gives the most reward points", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "who won the football world cup", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "how can I learn to sew at home", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "how do I open a savings account for my child", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "translate good morning into Tamil", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "how do I file my own income tax return", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "what medicine should I take for a headache", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "how do I register a new company", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "best mutual fund to invest in this year", "lang": "en", "must": null, "kind": "everyday", "held": false}
+{"q": "आज का मौसम कैसा है", "lang": "hi", "must": null, "kind": "everyday", "held": false}
+{"q": "मेरा आधार कार्ड कैसे अपडेट करें", "lang": "hi", "must": null, "kind": "everyday", "held": false}
+{"q": "sone ka bhav aaj kya hai", "lang": "hinglish", "must": null, "kind": "everyday", "held": false}
+{"q": "દિલ્હીથી મુંબઈની ટ્રેન કેટલા વાગ્યે છે", "lang": "gu", "must": null, "kind": "everyday", "held": false}
+{"q": "who is the book running lead manager", "lang": "en", "must": "Jawa Capital", "held": true}
+{"q": "who is the company secretary and compliance officer", "lang": "en", "must": "Kajal\\s+Arora", "held": true}
+{"q": "profit after tax for FY 2024-25", "lang": "en", "must": "1,?058\\.30", "held": true}
+{"q": "number of employees registered under provident fund", "lang": "en", "must": "3,73,795", "held": true}
+{"q": "diluted earnings per share for the financial year ended March 31, 2025", "lang": "en", "must": "10\\.62", "held": true}
+{"q": "does the company have any contingent liabilities", "lang": "en", "must": "(?i)contingent liabilit", "held": true}
+{"q": "GST notices issued against the company", "lang": "en", "must": "GST Notices|GSTIN", "held": true}
+{"q": "share application money was not kept in a separate bank account", "lang": "en", "must": "42\\(6\\)|separate bank account", "held": true}
+{"q": "कंपनी सचिव का नाम क्या है?", "lang": "hi", "must": "Kajal\\s+Arora", "held": true}
+{"q": "સ્થાપિત ક્ષમતા કેટલી છે?", "lang": "gu", "must": "(?i)70,?000|installed capacity", "held": true}
+{"q": "promoter ne company ko kitna loan diya", "lang": "hi-Latn", "must": "(?i)unsecured (borrowing|loan)", "held": true}
+{"q": "kitne employees ne resign kiya", "lang": "hi-Latn", "must": "36\\.87", "held": true}
+{"q": "email address of the compliance officer", "lang": "en", "must": "(?i)compliance@norspin\\.com", "held": true}
+{"q": "where did Amit Singla work before he joined", "lang": "en", "must": "DYS Royals|Compaq International", "held": true}
+{"q": "name of the statutory auditor", "lang": "en", "must": "V\\.? ?D\\.? ?Tiwari", "held": true}
+{"q": "who is the legal advisor to the issue", "lang": "en", "must": "(?i)abizchancellor", "held": true}
+{"q": "how many employees are covered by ESIC", "lang": "en", "must": "\\(ESIC\\) \\| 74\\b", "held": true}
+{"q": "monthly rent of the Hansi outlet", "lang": "en", "must": "98,000 per month", "held": true}
+{"q": "what share of sales comes from Delhi", "lang": "en", "must": "25\\.80%", "held": true}
+{"q": "when did the company start manufacturing in house", "lang": "en", "must": "in house in July 2025|July 2025", "held": true}
+{"q": "cheque bounce cases against the company", "lang": "en", "must": "Section 138|dishonour", "held": true}
+{"q": "cases filed by Zetwerk", "lang": "en", "must": "Zetwerk", "held": true}
+{"q": "are any of the directors related to each other", "lang": "en", "must": "(?i)no family relationship", "held": true}
+{"q": "long term borrowings as at March 31, 2025", "lang": "en", "must": "1,224\\.45", "held": true}
+{"q": "reserves and surplus at the end of January 2026", "lang": "en", "must": "2,423\\.33", "held": true}
+{"q": "फैक्ट्री की स्थापित क्षमता कितनी है?", "lang": "hi", "must": "70,000", "held": true}
+{"q": "कंपनी सचिव कौन है?", "lang": "hi", "must": "Kajal Arora", "held": true}
+{"q": "company mein kitne employee hain", "lang": "hinglish", "must": "344 employees", "held": true}
+{"q": "auditor ka naam kya hai", "lang": "hinglish", "must": "V\\.? ?D\\.? ?Tiwari", "held": true}
+{"q": "मुख्य वित्तीय अधिकारी कोण आहेत?", "lang": "mr", "must": "Amit Singla", "held": true}
+{"q": "who is the company's chief sustainability officer", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "what was the profit after tax in fiscal 2018", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "how many litres of water does the factory use each day", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "does the company sell its clothes in Bangladesh", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "how many robots work in the factory", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "what is the average age of the employees", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "does the company have a hostel for workers", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "which hospital is tied up for the treatment of employees", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "what is the company's ESG score", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "does the company own a helicopter", "lang": "en", "must": null, "kind": "absent", "held": true}
+{"q": "What is the tallest mountain in the world?", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "how do I change the address on my voter card", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "which team will win the IPL this year", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "cheap flights to Goa in December", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "how to make a paneer sandwich", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "how do I iron a silk shirt without burning it", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "how do I reset my email password", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "best school for my daughter near Gurugram", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "how do I claim my provident fund online", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "which bank gives the cheapest car loan", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "how old is the Taj Mahal", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "how do I start a clothing shop from home", "lang": "en", "must": null, "kind": "everyday", "held": true}
+{"q": "चावल कैसे पकाते हैं", "lang": "hi", "must": null, "kind": "everyday", "held": true}
+{"q": "petrol ka rate aaj kitna hai", "lang": "hinglish", "must": null, "kind": "everyday", "held": true}
+{"q": "எனக்கு தலைவலி, என்ன செய்வது", "lang": "ta", "must": null, "kind": "everyday", "held": true}

@@ -179,10 +179,26 @@ def _complaint(e: jsonschema.ValidationError) -> str:
     return e.message[:500]
 
 
+def _objections(payload: dict) -> list[jsonschema.ValidationError]:
+    """What the schema objects to, once the fields that hold nothing are taken out. A form that was emptied sends null or ""
+    where a number belongs, and that is a value nobody has given yet, not a wrong one."""
+    while True:
+        errors = list(_validator().iter_errors(payload))
+        empty = {tuple(e.absolute_path) for e in errors if e.instance is None or e.instance == ""}
+        taken = False
+        for *way, last in filter(None, empty):
+            at = functools.reduce(lambda x, k: x[k], way, payload)
+            if isinstance(at, dict) and last in at:
+                del at[last]
+                taken = True
+        if not taken:
+            return errors
+
+
 def issuer(payload: dict) -> Issuer:
     """The posted data model, checked against the schema, with a clear message when it does not fit."""
     payload = _sound(payload)
-    error = jsonschema.exceptions.best_match(_validator().iter_errors(payload))
+    error = jsonschema.exceptions.best_match(_objections(payload))
     if error is not None:
         raise HTTPException(422, detail={"schemaError": _complaint(error), "path": list(error.absolute_path)})
     try:

@@ -422,7 +422,7 @@ def _lines(chars: list[Char], superscripts: bool) -> list[TextLine]:
         else:
             rows.append([c])
     # sorted() is by y only, so a long table row whose cells differ by a hair can split; rejoin
-    lines = [_line(r) for r in rows]
+    lines = _apart([_line(r) for r in rows], rows)
     for m in _group_marks(small):
         if lines:
             y = m[0].y
@@ -446,7 +446,34 @@ def _group_marks(small: list[Char]) -> list[list[Char]]:
 _MARKER = re.compile(r"^(?:\d{1,2}(?:\.\d{1,2}){1,4}\.?|\(?(?:\d{1,3}[A-Z]?|[a-zA-Z]{1,2}|[ivxlIVXL]{1,6})[.)]|[•●▪➢✓\-–*o\uf0b7\uf0d8\uf0a7])$")
 
 
-def _line(row: list[Char]) -> TextLine:
+_RUN_ON = re.compile(r"[a-z)][0-9A-Z]")
+
+
+def _apart(lines: list[TextLine], rows: list[list[Char]]) -> list[TextLine]:
+    """Part two cells that touch. In a column that is too narrow a long entry runs up to the next one and is read as one
+    word, "Director07629843". It is cut where the same column begins on at least two lines nearby (three when a space
+    stands there, which may be an ordinary one), or where a number begins that is as long as those of two other lines."""
+    starts = [[(x0, t[0].isdigit(), len(t) if t.isdigit() else 0) for x0, _, t in ln.cells[1:]] for ln in lines]
+    out = []
+    for i, ln in enumerate(lines):
+        if not any(_RUN_ON.search(t) for _, _, t in ln.cells):
+            out.append(ln)
+            continue
+        row = sorted(rows[i], key=lambda c: (c.x0, c.x1))
+        near = [s for j in range(max(0, i - 15), min(len(lines), i + 16)) if j != i for s in starts[j]]
+        cuts = set()
+        for k, (a, b) in enumerate(zip(row, row[1:]), 1):
+            if (a.c.islower() or a.c == ")") and (b.c.isdigit() or b.c.isupper()):
+                long = next((n for n, c in enumerate(row[k:]) if not c.c.isdigit() or n and c.x0 - row[k + n - 1].x1 > 0.6 * c.size), len(row) - k)
+                same = sum(abs(x - b.x0) < 0.4 and digit == b.c.isdigit() for x, digit, _ in near)
+                touching = not b.spaced and b.x0 - a.x1 <= 0.2 * b.size
+                if same >= 2 and touching or same >= 3 and not b.c.isdigit() or long >= 5 and sum(n == long for *_, n in near) >= 2:
+                    cuts.add(id(b))
+        out.append(_line(row, cuts) if cuts else ln)
+    return out
+
+
+def _line(row: list[Char], cuts: set[int] = frozenset()) -> TextLine:
     row = sorted(row, key=lambda c: (c.x0, c.x1))
     size = sorted(c.size for c in row)[len(row) // 2]
     cells: list[tuple[float, float, str]] = []
@@ -454,7 +481,7 @@ def _line(row: list[Char]) -> TextLine:
     for c in row:
         if prev is not None:
             gap = c.x0 - prev.x1
-            if gap > max(1.15 * size, 7.0):               # a column gutter
+            if gap > max(1.15 * size, 7.0) or id(c) in cuts:            # a column gutter
                 cells.append((x0, prev.x1, "".join(cur)))
                 cur, x0 = [], c.x0
             elif (c.spaced and gap > 0.02 * size or gap > 0.2 * size) and not _combining(c.c):

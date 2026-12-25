@@ -18,16 +18,23 @@ from ..ai.llm import LLM, LLMError
 from ..model import Issuer
 from ..policy.registry import coming, numbers, touches
 from . import facts, quote
-from . import query as Q
 from .law import library
-from .textnorm import LANGUAGE_NAMES, fold, language, printable
+from .rank import fiscal_years
+from .textnorm import LANGUAGE_NAMES, any_spelling, fold, language, printable
 
 LONGEST = 600           # characters of a question
-_OWN = re.compile(r"\b(?:our|ours|my|we|us|the company|hamari|hamara|humari|humara|meri|mera)\b|हमार|मेर[ाी]|आमच|आपल्या|અમાર|માર[ાીુ]|"
-                  r"আমাদ|আমার|எங்கள|மా |ನಮ್ಮ|ഞങ്ങള|ਸਾਡ|ଆମ", re.I)
+_OWN = re.compile(r"\b(?:our|ours|my|we|us|the company|hamari|hamara|humari|humara|meri|mera)\b|" + any_spelling(
+    "हमार|मेरा|मेरी|मेरे|आमच|आपल्या|અમાર|મારા|મારી|મારુ|আমাদ|আমার|எங்கள|எங்க |என் |மது |మన |మా |నా |ನಮ್ಮ|ನನ್ನ|ഞങ്ങള|ഞങ്ങൾ|എന്റെ|ਸਾਡ|ਮੇਰ|ଆମ|ମୋର|"
+    "कंपनी|કંપની|কোম্পানি|கம்பெனி|நிறுவன|కంపెనీ|ಕಂಪನಿ|കമ്പനി|ਕੰਪਨੀ|କମ୍ପାନୀ"), re.I)
 # "Do we need…", "how much can we…" ask about the rule even when they say "we"
-_RULE = re.compile(r"\b(?:need|required?|requirement|must|should|can|may|allowed|permitted|eligib\w+|compulsory|mandatory|limit|maximum|"
-                   r"minimum|rules?|regulations?|law|sebi|exchange|lock\w*|deadline|condition|not transferable)\b", re.I)
+_RULE = re.compile(r"\b(?:need(?:s|ed)?|necessary|required?|requirements?|must|should|can|may|ha(?:ve|s) to|allowed|permitted|eligib\w+|compulsory|mandatory|limits?|"
+                   r"maximum|minimum|fewest|least|cap(?:ped)?|rules?|regulations?|law|sebi(?! regis)|exchange|lock\w*|deadline|conditions?|not transferable|payable if|penalt\w+|liable|"
+                   r"happens? (?:if|when)|appl(?:y|ies|icable)|exempt\w*|chahi?ye|zaroori|zaruri|jaruri|niyam|seema|kanoon)\b|" + any_spelling(
+                   r"चाहिए|पाहिजे|ज़रूरी|जरूरी|आवश्यक|अनिवार्य|बंधनकारक|नियम|सीमा|मर्यादा|कानून|જોઈએ|જરૂરી|ફરજિયાત|નિયમ|મર્યાદા|প্রয়োজন|দরকার|বাধ্যতামূলক|নিয়ম|সীমা|"
+                   r"வேண்டும்|தேவை|கட்டாய|விதி|வரம்பு|కావాలి|అవసర|తప్పనిసరి|నియమ|పరిమితి|ಬೇಕು|ಅಗತ್ಯ|ಕಡ್ಡಾಯ|ನಿಯಮ|ಮಿತಿ|വേണം|ആവശ്യ|നിർബന്ധ|നിയമ|പരിധി|"
+                   r"ਚਾਹੀਦ|ਜ਼ਰੂਰੀ|ਲਾਜ਼ਮੀ|ਨਿਯਮ|ਸੀਮਾ|ଦରକାର|ଆବଶ୍ୟକ|ନିୟମ|ସୀମା"), re.I)
+
+_IS_IT = re.compile(r"\W*(?:is|are|was|were|has|have|did|does|do)\b", re.I)
 
 _SYSTEM = """You help people at small Indian companies who are preparing an SME public issue. Many of them are not lawyers.
 
@@ -46,6 +53,8 @@ _REPLY = {"type": "object", "required": ["sentences", "missing"], "properties": 
     "missing": {"type": "string", "description": "What the sources do not cover, or an empty string"}}}
 
 _ENGLISH = {"type": "object", "required": ["english"], "properties": {"english": {"type": "string"}}}
+
+_SURE = 0.6              # how sure the law library must be of a question that does not ask for a rule
 
 _STATUS = {"in_force": "in force", "approved": "NOT YET LAW: decided by SEBI's Board, not notified",
            "proposed": "NOT YET LAW: only a proposal", "notes": "this project's research notes, not the text of the law"}
@@ -70,7 +79,7 @@ def answer(question: str, *, store=None, workspace: str = "", docs: list[str] | 
                 found = {**again, "language": found["language"], "understoodAs": translated}
     q = found["query"]
     told = facts.search(issuer, q) if issuer and where != "law" else []
-    sources = found["sources"]
+    sources = found["sources"] if found["ok"] or not told else []       # what does not answer is no source of an answer
     refs = found["refs"]
     out = {
         "question": question, "language": found["language"], "understoodAs": found["understoodAs"],
@@ -106,15 +115,22 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     q = base["query"]
     legal, refs = _legal(law, q) if law else ([], [])
     files = [_file(h, own["query"], store) for h in own["hits"][:3]] if own else []
-    law_ok, own_ok = bool(law and law["answerable"]), bool(own and own["answerable"])
     rule = _is_rule(q) or bool(law and (law["defines"] or law["leads"] == "coming"))
+    # A regulation holds no names, days, places, counts or years of a company, nor whether something is so
+    ours = bool(_OWN.search(question) or _IS_IT.match(q.text) or q.expects in ("name", "date", "place") or q.counted or fiscal_years(fold(q.text), loose=True))
+    # "How many patents does the company hold?" is not answered by a rule that patents must be disclosed.
+    law_ok = bool(law and law["answerable"] and (rule or law["confidence"] >= _SURE and not (q.counted and _OWN.search(question))))
+    own_ok = bool(own and own["answerable"])
     if law_ok and own_ok:
-        mine = own["confidence"] + (0.3 if _OWN.search(question) or q.expects == "name" else 0.0)
+        mine = 2.0 if q.expects in ("place", "date") else own["confidence"] + (0.35 if ours else -0.05)
         first = "documents" if mine > law["confidence"] and not rule else "law"
     else:
         first = "documents" if own_ok or not law else "law"
-    groups = {"law": legal if law_ok or not own_ok else [], "documents": files if own_ok or not law_ok else []}
-    if not law_ok and not own_ok:               # nothing answers: the nearest few, so the reader can judge
+    groups = {"law": legal, "documents": files}
+    if law_ok or own_ok:                        # beside the answer only what adds to it
+        groups["law"] = legal if law_ok and (first == "law" or rule) else legal[:1] if law_ok and law["confidence"] >= 0.85 and not ours else []
+        groups["documents"] = files if own_ok and (first == "documents" or ours) else files[:2] if own_ok and not rule else files[:1] if own_ok and own["confidence"] >= 0.8 else []
+    else:                                       # nothing answers: the nearest few, so the reader can judge
         groups = {"law": legal[:2], "documents": files[:2]}
         refs = []
     order = [first, "documents" if first == "law" else "law"]
@@ -122,14 +138,15 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     for n, s in enumerate(sources, 1):
         s["n"] = n
     lead = law["leads"] if first == "law" else "documents"
-    why = " ".join(dict.fromkeys(r["why"] for r in (law, own) if r and r["why"]))
+    why = " ".join(dict.fromkeys(r["why"] or r is law and "The regulations here do not seem to cover this." for r in (law, own) if r and (r["why"] or r is law and not law_ok)))
     return {"ok": law_ok or own_ok, "leads": lead, "sources": sources, "refs": refs if law_ok and first == "law" else [], "why": why,
             "confidence": max(r["confidence"] for r in (law, own) if r), "language": q.language,
             "understoodAs": base["understoodAs"], "query": q, "rule": rule, "note": law["note"] if law and first == "law" else ""}
 
 
 def _is_rule(q) -> bool:
-    return bool(q.refs or q.foreign or q.asks_change or _RULE.search(f"{q.text} {q.english}"))
+    # In English the question's own words tell: "largest" stands for "maximum" in a rule, not in "our largest customer"
+    return bool(q.refs or q.foreign or q.asks_change or _RULE.search(q.text if q.language == "en" else f"{q.text} {q.english}"))
 
 
 def _legal(law: dict, q) -> tuple[list[dict], list[str]]:
@@ -168,16 +185,16 @@ def _on_page(store, doc: str, pages: list[int], words: str, q) -> tuple[int, str
     pages this takes the one whose part of the quotation says most about the question, and that part."""
     first, last = pages[0], pages[-1]
     lines = [l for l in words.split("\n") if l.strip()]
-    best = ((0, 0), first, lines)
+    there = [(first, lines)]
     if last > first:
+        found = []
         for p in store.pages(doc, first, last - first + 1):
             body = quote.flat(" ".join(b.text for b in p.blocks))
-            here = [l for l in lines if quote.flat(l)[:80] in body]
-            said = fold(" ".join(here))
-            score = (sum(Q.present(w, said) for w in q.words), len(here))
-            if score > best[0]:
-                best = (score, p.number, here)
-    return best[1], "\n".join(best[2])[:900]
+            if here := [l for l in lines if quote.flat(l)[:80] in body]:
+                found.append((p.number, here))
+        there = sorted(found, key=lambda f: -len(f[1])) or there
+    page, here = there[quote.best([" ".join(said) for _, said in there], q)[0]] if len(there) > 1 else there[0]
+    return page, "\n".join(here)[:900]
 
 
 def _number(p: dict) -> dict:
@@ -206,7 +223,8 @@ def _write(llm: LLM, question: str, found: dict, reply_in: str) -> dict:
     texts, listed, open_ = {}, [], {s["n"] for s in found["sources"] if s["status"] in ("approved", "proposed")}
     for s in found["sources"]:
         texts[s["n"]] = s["text"]
-        listed.append((s["n"], f"{s['title']}, {s['ref']}" + (f", {_STATUS[s['status']]}" if s["status"] in _STATUS else ""), s["text"]))
+        under = s["heading"].rsplit(" > ", 1)[-1] if s["kind"] == "document" else ""
+        listed.append((s["n"], f"{s['title']}, {s['ref']}" + (f", {_STATUS[s['status']]}" if s["status"] in _STATUS else "") + (f", under the heading “{under}”" if under else ""), s["text"]))
     n = len(listed)
     for c in found["checks"]:
         n += 1

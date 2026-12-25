@@ -15,8 +15,9 @@ from decimal import Decimal
 from statistics import median, pstdev
 from typing import Iterable, Iterator
 
+from ..figures import indian_unit
 from ..knowledge.readers import Page
-from ..knowledge.textnorm import ascii_digits
+from ..knowledge.textnorm import INDIAN, any_spelling, ascii_digits
 from . import periods
 
 _MONEY = r"(?:₹|rs\.?|inr|`)?"
@@ -34,11 +35,18 @@ _OPEN = re.compile(r"(?:[&/,(\-–]|\b(?:and|or|of|the|in|for|to|by|from|on|with
 _MARK = re.compile(r"^\(?\d{1,2}\)?[*#^]?$|^[*#^]+$")
 
 _UNITS = {"lakh": "lakh", "lac": "lakh", "crore": "crore", "cr": "crore", "million": "million", "mn": "million",
-          "thousand": "thousand", "000": "thousand", "hundred": "hundred", "लाख": "lakh", "करोड़": "crore", "લાખ": "lakh", "કરોડ": "crore"}
+          "thousand": "thousand", "000": "thousand", "hundred": "hundred"}
+_POWERS = {"1e3": "thousand", "1e5": "lakh", "1e6": "million", "1e7": "crore"}
+#: the units and the rupee as Indian languages write them, with their endings
+ELSEWHERE = {name: indian_unit(power) for power, name in _POWERS.items()} | {"rupee": rf"(?:{any_spelling('रुपये|रुपए|रुपय|रु|રૂપિય|રૂ|রুপি|টাকা|ரூபாய்|ரூ|రూపాయ|రూ|ರೂಪಾಯಿ|ರೂ|രൂപ|രൂ|ਰੁਪਏ|ਰੁਪਈ|ਰੁ|ଟଙ୍କା')})[{INDIAN}]{{0,5}}"}
+_AMOUNT = rf"(?:{any_spelling('राशि|रक्कम|રકમ|পরিমাণ|தொகை|మొత్తం|ಮೊತ್ತ|തുക|ਰਕਮ|ପରିମାଣ')})[{INDIAN}]{{0,6}}"
 IN_MILLION = {"lakh": Decimal("0.1"), "crore": Decimal(10), "million": Decimal(1), "thousand": Decimal("0.001"),
               "hundred": Decimal("0.0001"), "rupee": Decimal("0.000001")}
 _UNIT = re.compile(r"(?:\bin\b|₹|\brs\b\.?|\binr\b|\bamounts?\b|\brupees\b|रु\.?)[\s().,:–-]*(?:in\s+)?(?:₹|rs\.?|inr|rupees|indian rupees)?"
-                   r"[\s().,:–-]*(?:in\s+)?['’]?(lakh|lac|crore|cr|million|mn|thousand|000|hundred|लाख|करोड़|લાખ|કરોડ)s?\b", re.I)
+                   r"[\s().,:–-]*(?:in\s+)?['’]?(lakh|lac|crore|cr|million|mn|thousand|000|hundred)s?\b", re.I)
+_UNIT_ELSEWHERE = re.compile(rf"(?:₹|\brs\b\.?|\binr\b|\bin\b|{ELSEWHERE['rupee']}\.?|{_AMOUNT})(?:[\s().,:–-]|₹|{ELSEWHERE['rupee']})*(?P<said>{'|'.join(ELSEWHERE[u] for u in _POWERS.values())})|"
+                             rf"\(\s*(?P<first>{'|'.join(ELSEWHERE[u] for u in _POWERS.values())})\s+{ELSEWHERE['rupee']}", re.I)      # (लाख रुपये में)
+_RUPEES_ELSEWHERE = re.compile(rf"\(\s*(?:{_AMOUNT}\s*)?(?:₹\s*(?=[{INDIAN}])|{ELSEWHERE['rupee']})\.?\s*[{INDIAN}]{{0,6}}\s*\)")       # (रुपये में)
 _STATED = re.compile(r"\b(lakh|lac|crore|million|thousand|hundred)s?\)?\s*,?\s*(?:unless|except|if not)\b.{0,20}\b(?:otherwise|stated|specified)", re.I)     # on a scan "Rs. in" may be unreadable
 _RUPEES = re.compile(r"\b(?:amounts?|figures?|values?)\b[^a-z]{0,4}(?:are\s+)?(?:in\s+)?\(?\s*(?:₹|rs\.?|inr|rupees)(?!\w)|\bin\s+(?:₹|rs\.?|inr|rupees)\s*[).]", re.I)
 
@@ -142,7 +150,10 @@ def unit_in(text: str) -> str | None:
     m = _UNIT.search(text) or _STATED.search(text)
     if m:
         return _UNITS[m.group(1).lower()]
-    return "rupee" if _RUPEES.search(text) else None
+    if m := None if text.isascii() else _UNIT_ELSEWHERE.search(text):
+        said = m["said"] or m["first"]
+        return next(unit for unit in _POWERS.values() if re.match(ELSEWHERE[unit], said))
+    return "rupee" if _RUPEES.search(text) or not text.isascii() and _RUPEES_ELSEWHERE.search(text) else None
 
 
 # ------------------------------------------------------------------ one page
@@ -304,7 +315,7 @@ def _known(page: int, g: dict, above: list[_Line], before: Table | None) -> list
     for r in body:
         parts = ["" if joined[r][c] and c != names[0] else at[r][c] for c in names]
         cells = [None if joined[r][c] and c != values[0] else at[r][c] or None for c in values]
-        named = [c for c in cells if c and periods.parse(c)]
+        named = [c for c in cells if c and periods.is_heading(c)]
         if t.rows and len(named) >= 2 and len(named) == sum(bool(c) for c in cells):        # new headings half-way down
             out.append(t)
             t = Table(page, t.title, t.lead, [c or "" for c in cells], t.unit, [], t.leads, [], t.caption)
@@ -322,10 +333,10 @@ def _known(page: int, g: dict, above: list[_Line], before: Table | None) -> list
 
 def _entry(cells: list[str]) -> bool:
     """A row that is an entry, not a heading: it holds a registration number, or a date beside a sentence or a "Nil"."""
-    if any(re.fullmatch(r"(?=(?:.*\d){5})(?=.*[A-Z/])[A-Z0-9/ .-]{7,30}", c) and not periods.parse(c) for c in cells):
+    if any(re.fullmatch(r"(?=(?:.*\d){5})(?=.*[A-Z/])[A-Z0-9/ .-]{7,30}", c) and not periods.is_heading(c) for c in cells):
         return True
     dated = any(re.fullmatch(r"[\d./-]{8,10}|(?:\d{1,2}(?:st|nd|rd|th)? )?[A-Z][a-z]{2,8}\.? \d{1,2},? \d{4}|\d{1,2} [A-Z][a-z]{2,8},? \d{4}", c) for c in cells)
-    return dated and any(c.lower() in ("nil", "na", "n.a.", "-") or len(c) > 30 and not periods.parse(c) for c in cells[1:])
+    return dated and any(c.lower() in ("nil", "na", "n.a.", "-") or len(c) > 30 and not periods.is_heading(c) for c in cells[1:])
 
 
 def _agreed(heads: list[str]) -> str | None:
@@ -413,7 +424,7 @@ def _tail_of(l: _Line, above: _Line) -> bool:
 
 def _new_heading(l: _Line) -> bool:
     """A row of column headings: it names periods and holds no amounts."""
-    named = sum(bool(periods.parse(c[2])) for c in l.cells if not _is_num(c[2]))
+    named = sum(periods.is_heading(c[2]) for c in l.cells if not _is_num(c[2]))
     return named >= 2 and not any("," in l.cells[i][2] or "." in l.cells[i][2] for i in l.nums)
 
 
@@ -541,7 +552,7 @@ def _headings(head, zones, lefts, rows) -> tuple[str, str, list[str], list[str],
     unit = None
     for l in head[-22:]:
         unit = unit_in(l.text) or unit
-        cells = [c for c in l.cells if not (_UNIT.search(c[2]) and len(c[2]) < 32 and not periods.parse(c[2]))]
+        cells = [c for c in l.cells if not (unit_in(c[2]) not in (None, "rupee") and len(c[2]) < 32 and not periods.is_heading(c[2]))]
         if len(l.cells) == 1 and (l.cells[0][0] < min(start, label_left + 60) and l.cells[0][1] > lefts[0] or len(l.cells[0][2]) > 60):
             title.append(l.cells[0][2])
             continue

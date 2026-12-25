@@ -160,14 +160,125 @@ def clean(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
+# ------------------------------------------------------------------ one spelling for words that are written in several ways
+
+# कम्पनी is कंपनी, फण्ड is फंड, कर्ज़ is कर्ज, ऑफिस is ओफिस, সরকারী is সরকারি and ഷെയര് is ഷെയർ: both are right, and people and
+# papers write both. The blocks of nine scripts line up, so most of this is said once, as places within a block.
+_DEVA, _BENG, _GURU, _GUJR, _ORIYA, _TAMIL, _TELU, _KNDA, _MLYM = range(0x0900, 0x0D80, 0x80)
+_ALL = (_DEVA, _BENG, _GURU, _GUJR, _ORIYA, _TAMIL, _TELU, _KNDA, _MLYM)
+_STOP_SIGN = 0x4D                                       # virama: the consonant before it has no vowel
+INDIAN = "\u0900-\u0963\u0966-\u0dff"                 # all but the full stops of Hindi and Bengali, । and ॥
+
+
+def _table() -> dict[int, str]:
+    out = {0x200C: "", 0x200D: ""}
+    for b in _ALL:
+        for long, short in ((0x40, 0x3F), (0x42, 0x41), (0x08, 0x07), (0x0A, 0x09)):
+            out[b + long] = chr(b + short)
+        out[b + 0x3C] = ""                              # the dot under a letter
+        out[b + 0x01] = "" if b in (_BENG, _ORIYA) else chr(b + 0x02)
+    for b in (_DEVA, _GUJR):                            # the vowels of "bank" and "office"
+        out |= {b + 0x45: chr(b + 0x47), b + 0x49: chr(b + 0x4B), b + 0x0D: chr(b + 0x0F), b + 0x11: chr(b + 0x13)}
+    out |= {0x0972: "ए", 0x0929: "न", 0x0931: "र", 0x0934: "ळ", 0x0A70: "ਂ", 0x0A71: "", 0x0A5C: "ਡ", 0x09CE: "ত্", 0x09F0: "র", 0x0B71: "ବ", 0x0B35: "ବ", 0x0B5F: "ଯ",
+            0x0D31: "ര", 0x0D7A: "ണ്", 0x0D7B: "ന്", 0x0D7C: "ര്", 0x0D7D: "ല്", 0x0D7E: "ള്", 0x0D7F: "ക്"}
+    return out
+
+
+_SPELT = _table()
+# A nasal before a consonant of its own row of the alphabet is written as a letter or as a dot; in borrowed words N also
+# before others (पेमेन्ट, लाइसेन्स). Tamil has no dot, and in Bengali only NG changes.
+_ROWS = [(b, nasal, first) for b in _ALL if b != _TAMIL for nasal, first in ((0x19, 0x15), (0x1E, 0x1A), (0x23, 0x1F), (0x2E, 0x2A),
+                                                                             (0x28, 0x15), (0x28, 0x1A), (0x28, 0x1F), (0x28, 0x24), (0x28, 0x35))
+         if b != _BENG or nasal == 0x19]
+_NASAL = re.compile("|".join(f"{chr(b + n)}{chr(b + _STOP_SIGN)}(?=[{chr(b + a + (a == 0x35))}-{chr(b + a + 3)}])" for b, n, a in _ROWS))
+_AT_END = re.compile(f"[{''.join(chr(b + _STOP_SIGN) for b in _ALL)}](?![{INDIAN}])")
+_YE = re.compile("(?<=[\u0904-\u094c])य([ेि])(?=ं?(?![\u0900-\u097f]))")            # गये is गए, नयी is नई
+
+
+# What \\b is for English. A vowel sign is no letter to a pattern, so \\b finds no end in "करोड़ में" and finds one inside नामांकन.
+BEGINS = rf"(?<![\w{INDIAN}])"
+ENDS = rf"(?![\w{INDIAN}])"
+
+
+def _letters(text: str) -> str:
+    return _NASAL.sub(lambda m: chr((ord(m[0][0]) & ~0x7F) + 0x02), text.translate(_SPELT).replace("अे", "ए"))
+
+
+def one_spelling(text: str) -> str:
+    """The text with every Indian word in one spelling. For matching only, never for display."""
+    if text.isascii() or not any("\u0900" <= c <= "\u0dff" for c in text):
+        return text
+    return _AT_END.sub("", _YE.sub(lambda m: "ए" if m[1] == "े" else "इ", _letters(text)))
+
+
+def _ways() -> dict[str, str]:
+    """For a letter as ``one_spelling`` writes it, a pattern for all it is written with."""
+    out: dict[str, list[str]] = {}
+    for code, to in _SPELT.items():
+        if len(to) == 1 and (code & 0x7F) not in (0x01, 0x3C):
+            out.setdefault(to, [to]).append(chr(code))
+    made = {to: f"[{''.join(dict.fromkeys(ways))}]" for to, ways in out.items()}
+    for b in _ALL:
+        for at in range(0x15, 0x3A):                    # a letter may carry a dot, and some with a dot have a code of their own
+            c = chr(b + at)
+            own = "".join(chr(x) for x in range(b + 0x58, b + 0x60) if len(d := unicodedata.normalize("NFD", chr(x))) > 1 and d[0] == c)
+            made[c] = f"(?:{made.get(c, c)}{chr(b + 0x3C)}?{f'|[{own}]' if own else ''})"
+        if b != _TAMIL:
+            nasals = "".join(chr(b + n) for n in (0x19, 0x1E, 0x23, 0x28, 0x2E))
+            made[chr(b + 0x02)] = f"(?:[{chr(b + 0x01)}{chr(b + 0x02)}{'ੰ' if b == _GURU else 'ൺൻ' if b == _MLYM else ''}]|[{nasals}]{chr(b + _STOP_SIGN)}{_JOINER})"
+        made[chr(b + _STOP_SIGN)] = chr(b + _STOP_SIGN) + _JOINER
+    for own, two in ((x, _SPELT[ord(x)]) for x in "ৎൺൻർൽൾൿ"):                # letters without a vowel that have a code of their own
+        made[two] = f"(?:{made[two[0]]}{two[1]}{_JOINER}|{own})"
+    return made
+
+
+_JOINER = "[\u200c\u200d]?"
+_WAYS = _ways()
+_A_WORD = re.compile("[\u0900-\u0dff][\u0900-\u0dff\u200c\u200d]*")
+_NOT_WORDS = re.compile(r"\[[^\]]*[\u0900-\u0963\u0966-\u0dff]|[\u0900-\u0dff][?*+{]")
+
+
+def any_spelling(pattern: str) -> str:
+    """The pattern, with every Indian word in it matching all its spellings. For text as it was written, whose places
+    matter; where they do not, ``one_spelling`` on both sides is simpler."""
+    assert not _NOT_WORDS.search(pattern), f"write whole words as alternatives, no sets of letters and no repeated letter: {pattern}"
+
+    def word(m: re.Match) -> str:
+        s = _letters(unicodedata.normalize("NFKC", m[0]))
+        base = ord(s[0]) & ~0x7F
+        end = f"(?:{chr(base + _STOP_SIGN)}{_JOINER})?"
+        s, out = s.removesuffix(chr(base + _STOP_SIGN)), []
+        last = _YE_END.search(s) if base == _DEVA else None
+        for i, c in enumerate(s if not last else s[:last.start()]):
+            at, after = ord(c) - base, s[i + 1:i + 2]
+            if after and c + after in _WAYS:
+                out.append(_WAYS[c + after])
+            elif s[i - 1:i + 1] in _WAYS and i:
+                continue
+            else:
+                way = _WAYS.get(c, c)
+                if base == _MLYM and i == len(s) - 1 and c + "\u0d4d" in _WAYS:
+                    way = f"(?:{way}|{_WAYS[c + chr(0x0D4D)]})"
+                if base in (_BENG, _ORIYA) and at < 0x4D and after not in _SIGNS:
+                    way += chr(base + 0x01) + "?"       # পাঁচ, also without its moon
+                if base == _GURU and i and 0x15 <= at < 0x3A:
+                    way = "\u0a71?" + way               # ਲੱਖ, also without the sign that doubles
+                out.append(way)
+        return "".join(out) + (f"(?:ए|य{_WAYS['े']})" if last and last[1] in ("ए", "ये") else "(?:[इई]|य[िी])" if last else "") + \
+            (_WAYS["\u0902"] if last and last[2] else "") + end
+    return _A_WORD.sub(word, pattern)
+
+
+_SIGNS = {chr(b + at) for b in _ALL for at in (*range(0x3E, 0x4E), 0x57)}
+_YE_END = re.compile("(?<=[\u0904-\u094c])(ए|ये|इ|यि)(ं?)$")
 _IZE = re.compile(r"\b\w{3,}(?:i|ly)z(?=e[drs]?\b|ers\b|ing\b|ations?\b|able\b)", re.I)     # Authorized = authorised
 
 
 def fold(text: str) -> str:
     """Canonical form for *matching*: search tokens, quote checks, duplicate checks.
 
-    Not for display. Case, width, joiners, quote styles, digit script, digit grouping and
-    currency spelling are all removed, so the same fact written two ways compares equal.
+    Not for display. Case, width, joiners, quote styles, digit script, digit grouping and the
+    spelling of currencies and of Indian words are all made one, so the same fact written two ways compares equal.
     """
     text = unicodedata.normalize("NFKC", text).translate(_INVISIBLE).translate(_PUNCT_T)
     text = ascii_digits(text)
@@ -175,7 +286,7 @@ def fold(text: str) -> str:
     text = _GROUPED.sub(lambda m: m.group().replace(",", ""), text)
     text = re.sub(r"(?<=\d)\s*(?:per\s*cent\.?|percent|%|प्रतिशत|ટકા|टक्के)", " %", text, flags=re.I)
     text = _IZE.sub(lambda m: m.group().replace("z", "s").replace("Z", "S"), text)
-    return re.sub(r"\s+", " ", text).strip().casefold()
+    return re.sub(r"\s+", " ", one_spelling(text)).strip().casefold()
 
 
 def fold_lines(text: str) -> str:

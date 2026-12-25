@@ -31,21 +31,18 @@ SCHEMA_PATH = (
 # ---------------------------------------------------------------- formatting
 
 def fmt_mn(v, dp: int = 2) -> str:
-    """₹ million with thousand-grouping; negatives parenthesised: -78.41 -> '(78.41)'."""
+    """₹ million with grouped digits; negatives parenthesised: -78.41 -> '(78.41)'."""
     if v is None:
         return PLACEHOLDER
     if isinstance(v, str):
         return v  # 'Nil', 'Negligible', 'NA', '[●]'
-    if v < 0:
-        return f"({abs(v):,.{dp}f})"
-    return f"{v:,.{dp}f}"
+    return grouped(v, dp)
 
 
-def _indian_group(n: float, dp: int = 0) -> str:
-    """Indian digit grouping: 12,34,567 rather than 1,234,567.
+def grouped(n: float, dp: int = 0) -> str:
+    """Indian digit grouping, as in every Indian filing: 1,00,72,581 shares, not 10,072,581.
 
-    The last three digits group together, everything above them in pairs. Used for
-    plain-rupee amounts, which are the only ones large enough for it to matter.
+    The last three digits group together, everything above them in pairs. Negatives are parenthesised.
     """
     neg = n < 0
     whole, _, frac = f"{abs(n):.{dp}f}".partition(".")
@@ -83,7 +80,7 @@ def money(mn, *, dp: int = 2, unit: str | None = None) -> str:
         v = mn * 10
         return f"({abs(v):,.{dp}f} lakh)" if v < 0 else f"₹{v:,.{dp}f} lakh"
     v = mn * 1_000_000
-    return f"₹{_indian_group(v, 0)}"
+    return f"₹{grouped(v, 0)}"
 
 
 def is_independent_director(designation: str) -> bool:
@@ -98,12 +95,12 @@ def is_independent_director(designation: str) -> bool:
 
 
 def fmt_shares(v) -> str:
-    """Share counts: 121365000 -> '121,365,000'."""
+    """Share counts: 121365000 -> '12,13,65,000'."""
     if v is None:
         return PLACEHOLDER
     if isinstance(v, str):
         return v
-    return f"{int(v):,}"
+    return grouped(int(v))
 
 
 def fmt_pct(v, dp: int = 2) -> str:
@@ -119,11 +116,7 @@ def fmt_num(v, dp: int = 2) -> str:
         return PLACEHOLDER
     if isinstance(v, str):
         return v
-    if isinstance(v, int):
-        return f"({-v:,})" if v < 0 else f"{v:,}"
-    if v < 0:
-        return f"({abs(v):,.{dp}f})"
-    return f"{v:,.{dp}f}"
+    return grouped(v, 0 if isinstance(v, int) else dp)
 
 
 def fmt_date_long(iso: str | None) -> str:

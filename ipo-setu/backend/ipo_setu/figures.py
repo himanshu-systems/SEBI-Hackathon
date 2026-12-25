@@ -15,20 +15,39 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
-from .knowledge.textnorm import ascii_digits
+from .knowledge.textnorm import BEGINS, ENDS, INDIAN, any_spelling, ascii_digits, one_spelling
 
 _DIGITS = r"\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?|\d+(?:\.\d+)?"
 _UNITS = {
-    "%": "%", "per cent": "%", "percent": "%", "percentage points": "%", "प्रतिशत": "%", "फीसदी": "%", "ટકા": "%",
-    "टक्के": "%", "শতাংশ": "%", "சதவீதம்": "%", "శాతం": "%", "ಶೇಕಡಾ": "%", "ശതമാനം": "%", "ਪ੍ਰਤੀਸ਼ਤ": "%", "ପ୍ରତିଶତ": "%",
-    "thousand": "1e3", "lakh": "1e5", "lakhs": "1e5", "lac": "1e5", "lacs": "1e5", "लाख": "1e5", "લાખ": "1e5",
-    "লাখ": "1e5", "লক্ষ": "1e5", "லட்சம்": "1e5", "లక్షల": "1e5", "ಲಕ್ಷ": "1e5", "ലക്ഷം": "1e5", "ਲੱਖ": "1e5", "ଲକ୍ଷ": "1e5",
-    "million": "1e6", "mn": "1e6", "crore": "1e7", "crores": "1e7", "cr": "1e7", "करोड़": "1e7", "कोटी": "1e7",
-    "કરોડ": "1e7", "কোটি": "1e7", "கோடி": "1e7", "కోట్ల": "1e7", "ಕೋಟಿ": "1e7", "കോടി": "1e7", "ਕਰੋੜ": "1e7", "କୋଟି": "1e7",
-    "billion": "1e9", "bn": "1e9",
+    "%": "%", "per cent": "%", "percent": "%", "percentage points": "%",
+    "thousand": "1e3", "lakh": "1e5", "lakhs": "1e5", "lac": "1e5", "lacs": "1e5", "million": "1e6", "mn": "1e6",
+    "crore": "1e7", "crores": "1e7", "cr": "1e7", "billion": "1e9", "bn": "1e9", "lakh crore": "1e12", "lakh crores": "1e12",
+    # Hindi in Latin letters
+    "karod": "1e7", "karor": "1e7", "laakh": "1e5", "hazaar": "1e3", "hazar": "1e3", "hajar": "1e3", "pratishat": "%", "feesadi": "%", "takka": "%", "takke": "%",
 }
-_UNIT = "|".join(sorted((re.escape(u).replace(r"\ ", r"\s+") for u in _UNITS), key=len, reverse=True))
+# In Indian languages, each as it begins: case endings follow (કરોડની, லட்சத்தில்). लक्ष्य is a goal, not a lakh.
+_INDIAN_UNITS = {
+    "%": "प्रतिशत फीसद टक्क ટકા શતાંશ শতাংশ পার্সেন্ট சதவீத சதவிகித விழுக்காட శాత ಪ್ರತಿಶತ ശതമാന ਪ੍ਰਤੀਸ਼ਤ ਫੀਸਦ ପ୍ରତିଶତ",
+    "1e3": "हजार હજાર হাজার ஆயிர వేల వెయ్యి ಸಾವಿರ ആയിര ਹਜ਼ਾਰ ହଜାର",
+    "1e5": "लाख લાખ লাখ লক্ষ லட்ச லக்ஷ இலட்ச లక్ష ಲಕ್ಷ ലക്ഷ ਲੱਖ ଲକ୍ଷ",
+    "1e6": "मिलियन મિલિયન মিলিয়ন மில்லியன் మిలియన్ ಮಿಲಿಯನ್ മില്യ ਮਿਲੀਅਨ ମିଲିୟନ",
+    "1e7": "करोड़ कोटी કરોડ কোটি கோடி కోటి కోట్ల ಕೋಟಿ കോടി ਕਰੋੜ କୋଟି",
+}
+_CONJUNCT = "[" + "".join(chr(b + 0x4D) for b in range(0x0900, 0x0D80, 0x80)) + "]"
+
+
+def indian_unit(*units: str) -> str:
+    """A pattern for these units ("%", "1e5", "1e7" …) as Indian languages write them, with their endings."""
+    words = "|".join(any_spelling(w) for u in units or _INDIAN_UNITS for w in _INDIAN_UNITS[u].split())
+    more = f"|{any_spelling('टक्क्य')}" if not units or "%" in units else ""
+    return rf"(?:(?:{words})(?<!{_CONJUNCT})(?!{_CONJUNCT}){more})[{INDIAN}]{{0,10}}"
+
+
+INDIAN_UNIT = indian_unit()
+_THOUSANDS_OF = rf"(?:{indian_unit('1e3')}|{indian_unit('1e5')})\s+{indian_unit('1e7')}"     # दस हज़ार करोड़, one lakh crore
+_UNIT = "|".join([*sorted((re.escape(u).replace(r"\ ", r"\s+") for u in _UNITS), key=len, reverse=True), _THOUSANDS_OF, INDIAN_UNIT])
 _FIGURE = re.compile(rf"(?<![^\W_])(?<!\d[.,])({_DIGITS})(?:[\s-]*({_UNIT})(?![^\W\d_]))?", re.I)
+_BEFORE = re.compile(rf"(?:{any_spelling('ಶೇಕಡಾ|ಶೇಕಡ|ಶೇ|শতকরা|शेकडा|ଶତକଡ଼ା')})[.\s]*$")       # ಶೇಕಡಾ 20 is 20%
 # Figures glued to letters are names or codes (IATF16949, U17299GJ2015, 3XL), not quantities.
 
 _ONES = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
@@ -43,7 +62,7 @@ _WORD = "|".join(sorted([*_ONES, *_TENS, *_SCALE], key=len, reverse=True))
 _WORDS = re.compile(rf"\b((?:{_WORD})(?:(?:\s+and\s+|[\s-]+)(?:{_WORD}))*)(?:[\s-]+(half|halves|thirds?|fourths?|quarters?|"
                     rf"fifths?))?\b(?:\s*({_UNIT})(?![^\W\d_]))?", re.I)
 ONE = "one|एक|એક|এক|একটি|ஒரு|ஒன்று|ఒక|ఒకటి|ಒಂದು|ഒരു|ഒന്ന്|ਇੱਕ|ਇਕ|ଏକ|ଗୋଟିଏ|ek"      # left out of what follows: mostly it is no figure
-_ONE = re.compile(rf"(?<![\w\u0900-\u0DFF])(?:{ONE}|a\s+single|sole)(?![\w\u0900-\u0DFF])", re.I)
+_ONE = re.compile(rf"{BEGINS}(?:{ONE}|a\s+single|sole){ENDS}", re.I)
 _FRACTION = re.compile(r"\b(half|a\s+quarter|a\s+third)\s+(?:of|the)\b", re.I)
 
 
@@ -83,7 +102,8 @@ def _figures(text: str) -> list[Figure]:
         end = m.end()
         if end < len(plain) and plain[end].isalpha() and not m.group(2):
             continue
-        out.append(Figure(m.start(), end, text[m.start():end], Decimal(m.group(1).replace(",", "")), _unit(m.group(2))))
+        unit = _unit(m.group(2)) or ("%" if not text.isascii() and _BEFORE.search(text, max(0, m.start() - 12), m.start()) else "")
+        out.append(Figure(m.start(), end, text[m.start():end], Decimal(m.group(1).replace(",", "")), unit))
     spelled = []
     for m in _WORDS.finditer(plain):
         if not _free(out, m.start(), m.end()):
@@ -109,10 +129,10 @@ def _figures(text: str) -> list[Figure]:
 def _native_words() -> tuple[dict[str, tuple[int, bool]], re.Pattern]:
     """word -> (value, multiplies what came before), and a pattern for a run of them."""
     table = json.loads((Path(__file__).resolve().parents[1] / "data" / "number_words.json").read_text("utf-8"))["words"]
-    words = {w: (int(n.lstrip("x")), n.startswith("x")) for lang in table.values() for n, ws in lang.items() for w in ws}
-    one = "|".join(sorted(map(re.escape, words), key=len, reverse=True))
-    inside = "\u0900-\u0DFF\u200c\u200d\\w"            # vowel signs are not \\w, so \\b would cut words in half
-    return words, re.compile(rf"(?<![{inside}])((?:{one})(?:\s+(?:{one}))*)(?:টি|টা|জন)?(?![{inside}])(?:\s*({_UNIT})(?![{inside}]))?")
+    spelt = {w: (int(n.lstrip("x")), n.startswith("x")) for lang in table.values() for n, ws in lang.items() for w in ws}
+    one = "|".join(any_spelling(w) for w in sorted(spelt, key=len, reverse=True))
+    return {one_spelling(w): v for w, v in spelt.items()}, \
+        re.compile(rf"{BEGINS}((?:{one}){ENDS}(?:\s+(?:{one}){ENDS})*|(?:{one})(?=টি|টা|জন))(?:টি|টা|জন)?{ENDS}(?:\s*({_UNIT}){ENDS})?")
 
 
 def _native(text: str, taken: list[Figure]) -> list[Figure]:
@@ -123,7 +143,7 @@ def _native(text: str, taken: list[Figure]) -> list[Figure]:
             continue
         total = current = 0
         for w in m.group(1).split():
-            n, multiplies = words[w]
+            n, multiplies = words[one_spelling(w)]
             if multiplies:
                 current = (current or 1) * n
                 if n >= 1000:
@@ -134,8 +154,12 @@ def _native(text: str, taken: list[Figure]) -> list[Figure]:
     return out
 
 
+@functools.lru_cache(maxsize=512)
 def _unit(u: str | None) -> str:
-    return _UNITS[re.sub(r"\s+", " ", u.lower())] if u else ""
+    if not u or u.isascii():
+        return _UNITS[re.sub(r"\s+", " ", u.lower())] if u else ""
+    said = [next(unit for unit in _INDIAN_UNITS if re.match(indian_unit(unit), word)) for word in u.split()]
+    return said[0] if len(said) == 1 else f"1e{sum(int(x[2:]) for x in said)}"
 
 
 def _spoken(parts: list[str]) -> Decimal:
@@ -153,7 +177,10 @@ def _spoken(parts: list[str]) -> Decimal:
     return Decimal(total + current)
 
 
-_NAMED = re.compile(rf"(?<!\w)(?:{_UNIT})(?!\w)", re.I)
+_NAMED = re.compile(rf"{BEGINS}(?:{_UNIT}){ENDS}", re.I)
+_CURRENCY = rf"(?:₹|\brs\b\.?|\binr\b|\brupees\b|{BEGINS}(?:{any_spelling('रु|रुपये|रुपए|રૂ|રૂપિયા|টাকা|ரூ|ரூபாய்|రూ|రూపాయలు|ರೂ|ರೂಪಾಯಿ|രൂ|രൂപ|ਰੁ|ਰੁਪਏ|ଟଙ୍କା')})\.?)"
+_MONEY = re.compile(rf"{_CURRENCY}\s*$", re.I)
+_HEADING = re.compile(rf"(?:{_CURRENCY}|\bin\b)\s*(?:in\s+)?(?:{_CURRENCY}\s*)?({_UNIT}){ENDS}", re.I)           # "(₹ in lakh)" over a table
 _NEAR = Decimal("0.004")
 
 
@@ -202,3 +229,38 @@ def unsupported(text: str, source_text: str) -> list[Figure]:
     """Figures stated in ``text`` that ``source_text`` does not contain."""
     source = Source(source_text)
     return [f for f in figures(text) if not source.has(f)]
+
+
+# what a table "in lakh" still prints in rupees
+_EACH = re.compile(r"\bper\s+(?:equity\s+)?share|\beach\b|\beps\b|\bearnings?\s+per|\bface\s+value|\bprice|\bnav\b|\bnet\s+asset\s+value|" + any_spelling("प्रति|दर|દીઠ|প্রতি|ஒரு பங்கு"), re.I)
+
+
+def units_over(line: str) -> set[str]:
+    """What a heading says the amounts under it are in: "1e5" for "(₹ in lakhs)" or "( Amount in Lakhs, except % )"."""
+    return {_unit(m[1]) for m in _HEADING.finditer(line)} - {"%"}
+
+
+def without_unit(text: str, quotation: str, source_text: str = "") -> list[tuple[Figure, str]]:
+    """Amounts of money that lost the lakh or crore their source has: "₹10" on "₹10 crore", with that unit.
+
+    ``Source.has`` lets the bare number pass, because a table prints it apart from its unit. ``source_text`` is what the
+    quotation was taken from: there the unit of a table stands."""
+    said = figures(text)
+    if {f.unit for f in said if f.unit.startswith("1e")} or not said or {_unit(m[0]) for m in _NAMED.finditer(text)} - {"%"}:
+        return []                                       # "between ₹10 and ₹20 crore" names it once
+    there = figures(quotation)
+    heading = set() if _EACH.search(quotation) else units_over(source_text or quotation)
+    out = []
+    for f in said:
+        if f.unit or not _MONEY.search(text, max(0, f.start - 14), f.start):
+            continue
+        units = {g.unit for g in there if g.value == f.value}
+        attached = {u for u in units if u.startswith("1e")}
+        if attached and attached == units:
+            out.append((f, min(attached)))
+        elif units == {""} and len(heading) == 1 and not any(g.value == f.value and _MONEY.search(quotation, max(0, g.start - 14), g.start) for g in there):
+            out.append((f, min(heading)))
+    return out
+
+
+NAMES = {"1e3": "thousand", "1e5": "lakh", "1e6": "million", "1e7": "crore", "1e9": "billion", "1e12": "lakh crore"}

@@ -26,8 +26,9 @@ import numpy as np
 
 from ..machine import library_folder
 from . import embedder, query as Q
-from .rank import TOKENIZER, fiscal_years, fuse, idf, is_column_word, match_any, rerank, row_labels, says
+from .rank import ENOUGH, TOKENIZER, fuse, idf, is_column_word, match_any, rerank, row_labels, trust
 from .readers import Block, Page
+from .shortforms import short_forms
 from .textnorm import fold, fold_lines
 
 _SCHEMA = f"""
@@ -46,6 +47,8 @@ CREATE TABLE IF NOT EXISTS passage (
     id INTEGER PRIMARY KEY, doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE,
     first INTEGER, last INTEGER, label TEXT, kind TEXT, heading TEXT, language TEXT, body TEXT, vector BLOB);
 CREATE INDEX IF NOT EXISTS passage_doc ON passage(doc);
+CREATE TABLE IF NOT EXISTS short (
+    doc TEXT NOT NULL REFERENCES document(id) ON DELETE CASCADE, short TEXT, long TEXT, PRIMARY KEY (doc, short, long)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS record (
     workspace TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE, kind TEXT NOT NULL, id TEXT NOT NULL,
     body TEXT NOT NULL, changed REAL, PRIMARY KEY (workspace, kind, id));
@@ -304,6 +307,7 @@ class Store:
     def _clear(db: sqlite3.Connection, doc: str) -> None:
         db.execute("DELETE FROM words WHERE rowid IN (SELECT id FROM passage WHERE doc=?)", (doc,))
         db.execute("DELETE FROM passage WHERE doc=?", (doc,))
+        db.execute("DELETE FROM short WHERE doc=?", (doc,))
 
     def replace_passages(self, doc: str, passages: list, version: int) -> None:
         """New passages for old ones in one step, so that nobody who searches meanwhile finds neither."""
@@ -326,6 +330,7 @@ class Store:
             body = fold_lines(p.text)
             db.execute("INSERT INTO words(rowid,heading,labels,body) VALUES (?,?,?,?)",
                        (cur.lastrowid, fold(p.heading), " ; ".join(row_labels(body)), body))
+            db.executemany("INSERT OR IGNORE INTO short VALUES (?,?,?)", [(doc, *pair) for pair in short_forms(p.text)])
         db.execute("UPDATE document SET passages=(SELECT count(*) FROM passage WHERE doc=?) WHERE id=?", (doc, doc))
 
     def missing_vectors(self, doc: str, limit: int) -> list[tuple[int, str]]:
@@ -357,8 +362,9 @@ class Store:
         marks = ",".join("?" * len(scope))
         native = {r["language"] for r in self.db.execute(
             f"SELECT DISTINCT language FROM passage WHERE doc IN ({marks})", scope)} - {"en", None}
-        own = q.own_words                   # what was asked, before synonyms widen it
-        wider = [w for w in q.words if w not in own]
+        shorts, longs = q.learn(self.db.execute(f"SELECT DISTINCT short, long FROM short WHERE doc IN ({marks}) ORDER BY short, long", scope))
+        own = [*q.own_words, *shorts]       # what was asked, before synonyms widen it
+        wider = [w for w in dict.fromkeys((*q.words, *longs)) if w not in own]
         other = list(q.native)
         for lang in native:                 # an English question, a Gujarati land record
             for stem in Q.expand_to(q.words, lang):
@@ -373,7 +379,7 @@ class Store:
         line = [match_any(u) for u in q.units if not is_column_word(u)]
         named = look("labels : (" + " AND ".join(f"({x})" for x in line) + ")") if 0 < len(line) <= 6 and q.expects != "name" else []
 
-        dense, top = self._dense(wid, q, set(scope))
+        dense, near = self._dense(wid, q, set(scope))
         fused = fuse([(look(match_any(own)), 1.0), (look(match_any(wider)), 0.35),
                       (look(match_any(other, prefix=True)), 1.0), (dense, 1.0), (self._phrase(q, scope), 1.2), (named, 1.5)])
         pool = sorted(fused, key=fused.get, reverse=True)[:90]
@@ -388,12 +394,19 @@ class Store:
 
         rows = {r[0]: {"heading": r[1], "body": r[2]} for r in self.db.execute(
             f"SELECT rowid, heading, body FROM words WHERE rowid IN ({','.join('?' * len(pool))})", pool)} if pool else {}
-        scores = rerank({i: fused[i] for i in pool}, rows, q.units, weight=weight, present=Q.present,
+        if q.expects in ("name", "place") and pool:
+            for r in self.db.execute(f"SELECT id, body FROM passage WHERE id IN ({','.join('?' * len(pool))})", pool):
+                rows[r[0]]["text"] = r[1]
+        scores = rerank({i: fused[i] for i in pool}, rows, q.units, weight=weight, present=q.present,
                         tokens=Q.tokens, question=fold(q.text if q.language == "en" else q.english + " " + q.text),
-                        expects=q.expects, counted=q.counted)
+                        expects=q.expects, counted=q.counted, also=q.also)
         best = sorted(scores, key=scores.get, reverse=True)[:k]
         hits = self._load(best, scores)
-        return self._answer(q, hits, started, "", top, weight)
+        score, lost = trust(q, [(fold(h["heading"]), fold_lines(h["text"])) for h in hits[:3]], weight=weight, tokens=Q.tokens,
+                            nowhere=lambda w: not known(w), everyday=_law().folded, near=near)
+        why = "" if score >= ENOUGH else "Your documents do not seem to cover this" + (
+            ": nothing found about " + ", ".join(f"“{x}”" for x in lost[:3]) if lost else "") + "."
+        return self._answer(q, hits, started, why, score)
 
     def _phrase(self, q: Q.Query, scope: list[str]) -> list[int]:
         """Passages holding the question's own words next to each other: names, defined terms, line items."""
@@ -406,13 +419,14 @@ class Store:
             f"SELECT words.rowid FROM words JOIN passage ON passage.id = words.rowid WHERE words MATCH ? "
             f"AND passage.doc IN ({marks}) ORDER BY bm25(words, 1.5, 1.5, 1.0) LIMIT 40", (pairs, *scope))]
 
-    def _dense(self, wid: str, q: Q.Query, scope: set[str]) -> tuple[list[int], float]:
+    def _dense(self, wid: str, q: Q.Query, scope: set[str]) -> tuple[list[int], tuple[float, float] | None]:
+        """The passages closest in meaning; and how close the best of them is, and the closest everyday question."""
         model = embedder.get()
         if model is None:
-            return [], 0.0
+            return [], None
         ids, owners, matrix = self._vectors(wid)
         if not len(ids):
-            return [], 0.0
+            return [], None
         v = model.query(q.text if q.language == "en" or not q.english else q.english)
         s = matrix @ v
         if q.language != "en":              # the documents may be in the asker's own language
@@ -422,7 +436,8 @@ class Store:
         take = min(80, len(ids))
         order = np.argpartition(-s, take - 1)[:take]
         order = order[np.argsort(-s[order])]
-        return [int(ids[i]) for i in order if s[i] > 0], float(s[order[0]])
+        usual = _law().usual(q, model)
+        return [int(ids[i]) for i in order if s[i] > 0], None if usual is None else (float(s[order[0]]), usual)
 
     def _vectors(self, wid: str):
         """All vectors of a workspace as one matrix, kept until its documents change."""
@@ -464,24 +479,10 @@ class Store:
         return self.db.execute(f"SELECT count(*) FROM words JOIN passage ON passage.id=words.rowid WHERE words MATCH ? "
                                f"AND passage.doc IN ({marks})", (match_any([word]), *scope)).fetchone()[0]
 
-    def _answer(self, q: Q.Query, hits: list[dict], started: float, why: str = "", top: float = 0.0,
-                weight=None) -> dict:
-        ok = bool(hits)
-        score = 0.0
-        if hits and weight:
-            body = " ".join(fold(h["heading"] + " \n " + h["text"]) for h in hits[:3])
-            weights = {u: weight(u) for u in q.units}
-            years = fiscal_years(fold(q.text), loose=True)
-            lost = [u for u in weights if not says(u, body, years, Q.present)]
-            covered = 1 - sum(weights[u] for u in lost) / (sum(weights.values()) or 1.0) if weights else 0.0
-            meaning = min(1.0, max(0.0, (top - 0.80) / 0.10)) if top else covered
-            score = round(0.6 * covered + 0.4 * meaning, 2)
-            ok = score >= 0.45
-            if not ok:
-                why = "Your documents do not seem to cover this" + (
-                    ": nothing found about " + ", ".join(f"“{' '.join(u)}”" for u in lost[:3]) if lost else "") + "."
+    @staticmethod
+    def _answer(q: Q.Query, hits: list[dict], started: float, why: str, score: float = 0.0) -> dict:
         return {"question": q.asked or q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else q.text if q.asked else "",
-                "hits": hits, "answerable": ok, "confidence": score, "why": why,
+                "hits": hits, "answerable": score >= ENOUGH, "confidence": score, "why": why,
                 "ms": round(1000 * (time.perf_counter() - started), 1), "query": q}
 
     @staticmethod

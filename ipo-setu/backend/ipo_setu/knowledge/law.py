@@ -28,7 +28,7 @@ import numpy as np
 
 from . import embedder, query as Q
 from .rank import TOKENIZER, fuse, idf, match_any
-from .refs import Named
+from .refs import COMPANIES_ACT, Named
 from .textnorm import fold
 
 log = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ _NEEDED = re.compile(r"^(?!\W*(?:which|who|what|how|where)\b).*\b(?:need(?:ed|s)
 #: (oo) “promoter” includes a person: …, with its other names: “wilful defaulter” or “fraudulent borrower”
 _DEFINED = re.compile(r"(?:^\((?P<label>\w{1,4})\)\s*)?[“\"](?P<term>[^”\"\n]{2,90})[”\"](?P<more>(?:\s*(?:,|or|and|/)+\s*[“\"][^”\"\n]{2,90}[”\"])*)\s*,?\s*"
                       r"(?:(?:when used|in relation to|for the purposes? of)[^,;\n]{0,80},\s*)?(?:shall\s+)?(?:mean|means|include|includes|(?:have|has) the (?:same )?meaning)\b", re.M | re.I)
-_ACT = re.compile(r"\bcompanies act\b|\bsections? \d|\bs\. ?\d|कंपनी अधिनियम|कंपनी कायदा|કંપની અધિનિયમ|কোম্পানি আইন|நிறுவனங்கள் சட்ட", re.I)
+_ACT = re.compile(r"\bcompanies act\b|\bsections? \d|\bs\. ?\d|" + COMPANIES_ACT, re.I)
 
 
 class Law:
@@ -87,7 +87,8 @@ class Law:
         self._usual = {w for line in self.everyday for w in Q.tokens(line)}
         self._defined = self._definitions()
         ours = " ".join(fold(" ".join((t["topic"], *t["ask"]))) for t in self.topics) + " ".join((*Q.SYNONYMS, *Q.SYNONYMS.values(), *(g["en"] for g in Q.glossary())))
-        self._folded = [fold(line) for line in self.everyday]
+        self.folded = [fold(line) for line in self.everyday]
+        self._topic_words = [fold(" ".join((t["topic"], *t["ask"]))) for t in self.topics]
         #: words of everyday questions that no topic has and the law hardly ever: "passport", "recipe"
         self._elsewhere = {w for line in self.everyday for w in Q.tokens(line) if len(w) > 2 and w not in Q._STOP and not Q.present(w, ours) and self.count(w) < 4}
         #: neighbours in everyday questions that the law never brings together: "home loan", "driving licence"
@@ -124,10 +125,14 @@ class Law:
             counts[w] += n
         # sound -> words, commonest first, so a borrowed word in any script finds its English form
         full = Counter(w for r in self.rows if r["scope"] == "sme" for w in set(re.findall(r"[a-z]{4,}", fold(r["text"]))))
+        ours = {fold(w) for r in self.rows for w in set(re.findall(r"\b[a-z]{4,}\b", r["text"]))}
         sounds: dict[str, list[str]] = {}
         for w, n in full.most_common():
-            if n >= (3 if len(w) > 4 else 20):          # "cimc" must not answer to संख्या
-                sounds.setdefault(Q.sound(w), []).append(w)
+            if n >= (3 if len(w) > 4 else 20) and w in ours:    # "cimc" must not answer to संख्या, nor a person's name to कटोरी
+                one = w.removesuffix("s")
+                for form in {w, one if len(one) > 3 and one[-1] not in "siu" and full[one] < 3 else w}:
+                    sounds.setdefault(Q.sound(form), []).append(w)
+                    sounds.setdefault("ta:" + Q.sound(form, hard=True), []).append(w)
         self.sounds = sounds
         written = Counter(w for r in self.rows for w in set(re.findall(r"[a-z]{4,}", fold(r["text"]))))
         named = [w for t in self.topics for text in (t["topic"], *t["ask"]) for w in Q.tokens(text)]
@@ -393,6 +398,14 @@ class Law:
 
         return [(kw, 1.0), (dense, 1.0), (spread(kt), 1.3), (spread(dt), 1.6)], topic_hits, best
 
+    def usual(self, q: Q.Query, model) -> float | None:
+        """How close in meaning a question is to the everyday questions that no filing answers. Without their
+        vectors nobody can tell."""
+        if self._everyday_vectors is None or not len(self._everyday_vectors):
+            return None
+        asked = [q.text if q.language == "en" or not q.english else q.english, q.asked, q.text if q.language != "en" else ""]
+        return max(float((self._everyday_vectors @ model.query(t)).max()) for t in dict.fromkeys(asked) if t)
+
     def _prior(self, i: int, q: Q.Query) -> float:
         row = self.rows[i]
         src = self.sources[row["source"]]
@@ -409,7 +422,7 @@ class Law:
             p *= 0.75
         # "Do we need one?" is answered where the requirement is laid down, which is sub-regulation (1).
         # What follows it says how, when and by whom.
-        if _FIRST.fullmatch(row["ref"]) and q.expects in ("", "date") and _NEEDED.search(q.english):
+        if _FIRST.fullmatch(row["ref"]) and q.expects in ("", "date", "place") and _NEEDED.search(q.english):
             p *= 1.25
         if q.expects in ("duration", "amount"):     # "how long…" is answered by a period, "how much…" by a figure
             has = (Q.HAS_DURATION if q.expects == "duration" else Q.HAS_AMOUNT).search(row["text"])
@@ -439,14 +452,19 @@ class Law:
             score = 0.65 * covered + 0.35 * _within(meaning - 0.82, 0.08) - 0.3 * away \
                 - 0.5 * _within(best["elsewhere"] - max(best["topic"], best[lane] - 0.03), 0.03)
         else:
-            score = covered - away - 0.5 * _within(max(map(covers, self._folded), default=0.0) - covered, 0.3)
+            score = covered - away - 0.5 * _within(max(map(covers, self.folded), default=0.0) - covered, 0.3)
         score = round(max(0.0, score), 2)
-        if q.language != "en" and not q.specific:       # only everyday words were recognised
+        if q.language != "en" and not q.specific and not self._one_topic(q):        # only everyday words were recognised
             score = min(score, 0.3)
         lost = [w for w in weights if not Q.present(w, " ".join(bodies))]
         why = "" if score >= _ENOUGH else "The regulations here do not seem to cover this" + (
             ": nothing found about " + ", ".join(f"“{w}”" for w in lost[:3]) if lost else "") + "."
         return {"ok": score >= _ENOUGH, "score": score, "why": why}
+
+    def _one_topic(self, q: Q.Query) -> bool:
+        """Everyday words that belong together in one topic of the law: "newspaper" and "advertisement"."""
+        about = q.subjects
+        return len(about) > 1 and any(all(Q.present(u, text) for u in about) for text in self._topic_words)
 
     def _weight(self, word: str) -> float:
         return idf(self.count(word), len(self.rows))

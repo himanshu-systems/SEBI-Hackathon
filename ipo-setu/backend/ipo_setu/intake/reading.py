@@ -9,7 +9,7 @@ from collections import Counter
 from typing import Iterable
 
 from ..knowledge.readers import Page
-from ..model import is_independent_director
+from ..model import grouped, is_independent_director
 from . import particulars, periods, statements, tables
 from .facts import VERSION, Fact, from_dict, settle
 
@@ -146,14 +146,15 @@ def _check_capital(got: dict, reading: dict) -> list[dict]:
     out = []
     if held and total:
         out.append({"check": "shareholders add up to the shares in issue", "ok": listed == total,
-                    "detail": f"{listed:,} listed, {total:,} in issue" + (f": {total - listed:,} are held by shareholders this document does not name" if listed < total else "")})
+                    "detail": f"{grouped(listed)} listed, {grouped(total)} in issue"
+                              + (f": {grouped(total - listed)} are held by shareholders this document does not name" if listed < total else "")})
     unsaid = [f for f in reading["facts"] if f["field"] == "holders" and not f["value"].get("category")]
     if unsaid:
         out.append({"check": "every shareholder is marked promoter, promoter group or public", "ok": False,
                     "detail": f"{len(unsaid)} are not, and were taken as public"})
     allotted = sum(h.get("shares") or 0 for h in got.get("shareCapitalHistory") or [])
     if allotted and total:
-        out.append({"check": "allotments since incorporation add up to the shares in issue", "ok": allotted == total, "detail": f"{allotted:,} allotted, {total:,} in issue"})
+        out.append({"check": "allotments since incorporation add up to the shares in issue", "ok": allotted == total, "detail": f"{grouped(allotted)} allotted, {grouped(total)} in issue"})
     return out
 
 

@@ -339,18 +339,18 @@ def _adds(a, b) -> list[str]:
 
 def _in_words(field: str, v) -> str:
     """A value as a person would write it."""
-    from ..model import fmt_date_long, money
+    from ..model import fmt_date_long, grouped, money
     if isinstance(v, bool):
         return "Yes" if v else "No"
     if isinstance(v, (int, float)):
         if field.endswith("Mn"):
-            return f"{money(v)} ({v:,.2f} million)"
-        return f"{v:,}{'%' if field.endswith('Pct') else ''}" if isinstance(v, int) else f"{v:,.2f}{'%' if field.endswith('Pct') else ''}"
+            return f"{money(v)} ({grouped(v, 2)} million)"
+        return grouped(v, 0 if isinstance(v, int) else 2) + "%" * field.endswith("Pct")
     if isinstance(v, dict):
         if "rows" in v:
             return f"{len(v['rows'])} lines"
         amount = {k: money(x) for k, x in v.items() if k.endswith("Mn") and isinstance(x, (int, float))}
-        count = {"shares": f"{v['shares']:,} shares"} if isinstance(v.get("shares"), int) else {"count": f"{v['count']} case{'s' * (v['count'] != 1)}"} if isinstance(v.get("count"), int) else {}
+        count = {"shares": f"{grouped(v['shares'])} shares"} if isinstance(v.get("shares"), int) else {"count": f"{v['count']} case{'s' * (v['count'] != 1)}"} if isinstance(v.get("count"), int) else {}
         words = v | amount | count | {k: fmt_date_long(x) for k, x in v.items() if isinstance(x, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", x)}
         keep = ("name", "particulars", "approval", "caseNumber", "designation", "din", "category", "date", "nature", "shares", "count", "amountMn", "registrationNumber", "status",
                 "line1", "line2", "city", "state", "pincode", "civilThresholdDescription")

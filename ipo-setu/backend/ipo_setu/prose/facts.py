@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from ..figures import Source, figures
 from ..knowledge import law
-from ..model import Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pct, fmt_rupees
+from ..model import Issuer, fmt_date_long, fmt_mn, fmt_num, fmt_pct, fmt_rupees, grouped
 
 # What a text calls each figure. The name standing nearest to a figure must be its own.
 CALLED = {
@@ -128,7 +128,7 @@ def _number(v) -> float | None:
 
 
 def _count(v: float) -> str:
-    return f"{int(v):,}" if v == int(v) else fmt_num(v)
+    return grouped(int(v)) if v == int(v) else fmt_num(v)
 
 
 SHOW = {"money": lambda v: f"₹{fmt_mn(v)} million", "pct": fmt_pct, "count": _count, "times": lambda v: f"{fmt_num(v)} times",

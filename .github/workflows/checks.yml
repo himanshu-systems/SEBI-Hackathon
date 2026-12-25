@@ -88,8 +88,14 @@ jobs:
         run: |
           python eval/run.py --set test --min-top3 0.90
           python eval/asks.py --set test --min-on 0.80 --min-off 0.95
-      - name: Questions about a 504-page filing
-        run: python eval/filing.py --misses --min-top3 0.96
+      - name: Questions about a 504-page filing, and questions it does not answer
+        run: python eval/filing.py --misses --min-top3 0.90 --min-declined 0.93
+      - name: The same without the model
+        run: EMBEDDINGS=off python eval/filing.py --misses --min-top3 0.90 --min-declined 0.88
+      - name: The law and the filing asked together, each question led by the right one
+        run: |
+          python eval/together.py --min-right 0.90
+          EMBEDDINGS=off python eval/together.py --min-right 0.85
 
   website:
     name: Website

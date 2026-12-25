@@ -264,6 +264,26 @@ def test_a_bad_issuer_is_refused_with_the_place(client):
     assert got.status_code == 422 and got.json()["detail"]["path"] == ["offer", "platform"]
 
 
+@pytest.mark.parametrize("blank", [None, ""])
+@pytest.mark.parametrize("path", [
+    ["financials", "periods", 0, "patMn"], ["financials", "periods", 0, "sharesOutstandingEnd"], ["offer", "faceValue"],
+    ["capitalStructure", "authorizedCapitalMn"], ["objects", "items", 0, "amountMn"], ["offer", "components", "freshIssue", "amountMn"],
+    ["identity", "incorporationDate"], ["people", "directors", 0, "din"], ["legal", "litigation", 0, "amountMn"]], ids=lambda p: str(p[-1]) if isinstance(p, list) else None)
+def test_an_emptied_field_is_not_given_and_never_blocks_the_company(client, path, blank):
+    """Somebody clears one figure. The checks must go on and ask for it, not refuse everything."""
+    emptied = at = json.loads(json.dumps(NORSPIN))
+    for k in path[:-1]:
+        at = at[k]
+    assert at[path[-1]] not in (None, ""), "this field was empty before"
+    at[path[-1]] = blank
+    for where in ("validate", "worklist", "preview/prospectus", "preview/dap", "narrative/draft", "evidence"):
+        got = client.post(f"/api/{where}", json=emptied)
+        assert got.status_code == 200, (where, got.text[:300])
+        if where == "validate":
+            before = {f["message"] for f in client.post("/api/validate", json=NORSPIN).json()["findings"] if f["severity"] == "RED"}
+            assert not {f["message"] for f in got.json()["findings"] if f["severity"] == "RED"} - before, "an empty field became a breach"
+
+
 @pytest.mark.parametrize("path, value, words", [
     (["identity", "cin"], "U18209", "21 characters, such as U"),
     (["identity", "legalName"], 5, "needs text, not “5”"),

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from .knowledge.textnorm import ascii_digits
+from .knowledge.textnorm import any_spelling, ascii_digits
 
 _D = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5], [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
       [3, 4, 0, 1, 2, 8, 9, 5, 6, 7], [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
@@ -35,8 +35,12 @@ def is_aadhaar(digits: str) -> bool:
 
 _AADHAAR = re.compile(r"(?<![\d,.])[2-9]\d{3}([ -]?)\d{4}\1\d{4}(?![\d,]|\.\d)")
 _PAN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{3}[PpHh][A-Za-z]\d{4}[A-Za-z](?![A-Za-z0-9])")   # P person, H family
-_ACCOUNT = re.compile(r"(?:a/?c|account|खाता|खाते|ખાતા|ખાતું)\b[^\d\n]{0,40}?(?<!\d)(\d[\d -]{7,20}\d)(?!\d)", re.I)
-_PASSPORT = re.compile(r"passport\b[^\n]{0,30}?(?<![A-Za-z0-9])([A-Za-z]\d{7})(?!\d)", re.I)
+# Indian words take endings, so what follows them does not have to end the word: खाता, खाते, खात्यात
+_ACCOUNT = re.compile(r"(?:\ba/?c\b|\baccount\b|" + any_spelling(
+    "खात|अकाउंट|अकाऊंट|एकाउंट|ખાત|એકાઉન્ટ|અકાઉન્ટ|অ্যাকাউন্ট|একাউন্ট|হিসাব|கணக்கு|అకౌంట్|ఖాతా|ಖಾತೆ|ಅಕೌಂಟ್|അക്കൗണ്ട്|ਖਾਤ|ਅਕਾਊਂਟ|ଖାତା|ଆକାଉଣ୍ଟ|ଏକାଉଣ୍ଟ")
+    + r")[^\d\n]{0,40}?(?<!\d)(\d[\d -]{7,20}\d)(?!\d)", re.I)
+_PASSPORT = re.compile(r"(?:\bpassport\b|" + any_spelling("पासपोर्ट|પાસપોર્ટ|পাসপোর্ট|பாஸ்போர்ட்|கடவுச்சீட்டு|పాస్‌పోర్ట్|ಪಾಸ್‌ಪೋರ್ಟ್|പാസ്‌പോർട്ട്|ਪਾਸਪੋਰਟ|ପାସପୋର୍ଟ")
+                       + r")[^\n]{0,30}?(?<![A-Za-z0-9])([A-Za-z]\d{7})(?!\d)", re.I)
 _MOBILE = re.compile(r"(?<![\d,.])(?:\+?91[ -]?|0)?[6-9]\d{4}[ -]?\d{5}(?![\d,]|\.\d)")
 _LABEL = re.compile(r"\[?\b(AADHAAR|PAN|ACCOUNT|PASSPORT|MOBILE)-(\d+)\b\]?")
 
@@ -55,7 +59,8 @@ def mask(text: str) -> tuple[str, dict[str, str]]:
     for m in _PASSPORT.finditer(plain):
         add("PASSPORT", *m.span(1))
     for m in _ACCOUNT.finditer(plain):
-        add("ACCOUNT", *m.span(1))
+        if len(re.sub(r"\D", "", m[1])) >= 9:          # not the years 2024-2025
+            add("ACCOUNT", *m.span(1))
     for m in _AADHAAR.finditer(plain):
         if is_aadhaar(m.group()):
             add("AADHAAR", *m.span())

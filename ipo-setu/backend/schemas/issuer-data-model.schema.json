@@ -30,7 +30,7 @@
 
     "offer": {
       "type": "object",
-      "required": ["platform", "mechanism", "faceValue", "components"],
+      "required": ["platform", "mechanism", "components"],
       "properties": {
         "platform": { "enum": ["BSE_SME", "NSE_EMERGE", "BOTH_SME", "MAINBOARD"], "description": "SME platform choice drives listing legend, eligibility ruleset, designated stock exchange" },
         "mechanism": { "enum": ["FIXED_PRICE", "BOOK_BUILT"], "description": "Drives BRLM-vs-Lead-Manager vocabulary, price-band vs offer-price wording, bid/offer table variant, §5/§9 column variants" },

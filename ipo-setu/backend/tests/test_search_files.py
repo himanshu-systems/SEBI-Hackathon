@@ -1,0 +1,224 @@
+"""Searching a company's own files: the right passage, the right line of it, and "not covered" where nothing answers.
+
+Each test stands for a fault that was found in a real 504-page filing. No model, no key and no network is needed."""
+import re
+
+import pytest
+
+from ipo_setu.knowledge import answer, chunker, quote
+from ipo_setu.knowledge.law import library as law
+from ipo_setu.knowledge.query import _has, parse
+from ipo_setu.knowledge.rank import counts, general_law, label_cells, row_labels
+from ipo_setu.knowledge.readers import Block, Page
+from ipo_setu.knowledge.shortforms import short_forms
+
+# ------------------------------------------------------------------ words
+
+SAME = """renewal renew, renew renewed, renewal renewed, shares share, produced production, allotment allotted, company companies, planned planning,
+operating operations, registered registration, eligible eligibility, underwriting underwriter, insured insurance, borrowings borrowing,
+manufactured manufacturing, pay payment, tax taxation, incorporated incorporation, utilisation utilised, listing listed, subsidiary subsidiaries,
+bank banks, issue issued, price pricing, apply application, applicant application, finance financial, party parties, contribute contribution,
+trade trading, use used, rent rental, liability liabilities, acquire acquired, lease leased, men men"""
+OTHER = """france franchise, cloud cloudflare, company comparable, company comparison, plan plant, part party, pan panel, pan pantry, shares sharma,
+net network, land landlord, pay payroll, register registrar, age agent, cash cashew, rate ratio, fund fundamental, debt debtors, bank bankruptcy,
+premises premium, test testament, real realise, sector section, state station, invest investigation, person personnel, mark market, unit unity,
+port portion, form formula, term terminal, order ordinary, act action, gold goldman, tea team, stain stainless, score scorecard"""
+
+
+def pairs(text: str) -> list[tuple[str, str]]:
+    return [tuple(p.split()) for p in text.replace("\n", " ").split(",")]
+
+
+@pytest.mark.parametrize("a, b", pairs(SAME))
+def test_a_word_is_found_with_another_ending(a, b):
+    assert _has(a, f"the {b} of") and _has(b, f"the {a} of")
+
+
+@pytest.mark.parametrize("a, b", pairs(OTHER))
+def test_a_word_that_only_begins_alike_is_another_word(a, b):
+    assert not _has(a, f"the {b} of") and not _has(b, f"the {a} of")
+
+
+@pytest.mark.parametrize("line, wanted", [
+    ("We sell through 14 Exclusive Brand Outlets (EBOs) in three states.", {("ebo", "exclusive brand outlets")}),
+    ("EBO | Exclusive Brand Outlet", {("ebo", "exclusive brand outlet")}),
+    ("the Reserve Bank of India (hereinafter referred to as the “RBI”)", {("rbi", "reserve bank of india")}),
+    ("Return on Net Worth (RoNW)", {("ronw", "return on net worth")}),
+    ("Stock Keeping Units (“SKUs”) and Multi Brand Outlets (MBOs)", {("sku", "stock keeping units"), ("mbo", "multi brand outlets")}),
+    ("a private company (PVT) of the promoters", set()),
+    ("(NOTE) this is no abbreviation of anything", set()),
+    ("R | Registered", set()),
+])
+def test_abbreviations_are_taken_from_the_words_that_explain_them(line, wanted):
+    assert short_forms(line) == wanted
+
+
+# ------------------------------------------------------------------ cutting: whatever is in no passage can never be found
+
+def flat(text: str) -> str:
+    return re.sub(r"\W+", "", text).lower()
+
+
+LONG = "On April 25, 2025 our Company allotted 17,477 Equity Shares of face value of ₹10 each at a price of ₹1,430 per Equity Share by way of a private placement to the persons named in the list " * 2
+AWKWARD = {
+    "a sentence in bold type that is taken for a heading": [Block("heading", LONG, True), Block("para", "The money was received in full."), Block("heading", "NEXT", True)],
+    "headings with nothing under them": [Block("heading", "SECTION V", True), Block("heading", "OUR MANAGEMENT", True), Block("heading", "Managing Director Asha Rao", True),
+                                         Block("heading", "SECTION VI", True), Block("para", "Something else.")],
+    "a heading at the very end": [Block("para", "Text. " * 20), Block("heading", "Signed by Asha Rao in Pune", True)],
+    "a long sentence that announces a table": [Block("para", "The equity share capital as on the date of this document, held by the promoters named Rao and Iyer, " * 5 + "is set out below:"),
+                                               *[Block("row", f"Holder {n} | {n * 100}") for n in range(1, 90)]],
+    "a table without any announcement": [Block("row", f"Machine {n} | {n} pcs | Tirupur") for n in range(1, 130)],
+    "one very long paragraph": [Block("para", " ".join(f"word{n}" for n in range(3000)))],
+    "very short pieces": [Block("para", w) for w in "alpha beta gamma delta epsilon zeta eta theta".split()],
+    "a wide line": [Block("row", " | ".join(f"cell{n}" for n in range(400)))],
+}
+
+
+@pytest.mark.parametrize("what", AWKWARD)
+def test_no_word_is_lost_when_a_file_is_cut(what):
+    pages = [Page(1, "page 1", AWKWARD[what][:3]), Page(2, "page 2", AWKWARD[what][3:])]
+    got = "\n".join(flat(f"{p.heading} {p.text}") for p in chunker.passages(pages))
+    missing = [w for b in AWKWARD[what] for w in b.text.split() if flat(w) not in got]
+    assert missing == []
+    assert all(p.text.strip() for p in chunker.passages(pages))
+
+
+# ------------------------------------------------------------------ what a line of a table is about
+
+def test_a_serial_number_is_not_what_a_line_is_about():
+    assert label_cells("2. | Permanent Account Number (PAN) | AAFCN1234L")[0] == "Permanent Account Number (PAN)"
+    assert label_cells("Revenue | 12 | 14") == ["Revenue", "12", "14"]
+    assert label_cells("7 | 8 | 9") == ["7", "8", "9"], "three figures have no label to skip to"
+    assert row_labels("(a) | Raw material | consumed | 1,204.10 | 990.20")[:2] == ["Raw material", "Raw material consumed"]
+
+
+@pytest.mark.parametrize("asked, body, there", [
+    ("how many directors are on the board", "Our Board comprises 5 (five) Directors", True),
+    ("how many directors are on the board", "Our Board comprises five Directors", True),
+    ("how many directors are on the board", "The Directors are appointed by the members of the Company", False),
+    ("how many employees do you have", "We had 344 employees on our payroll", True),
+    ("how many employees do you have", "Our employees are covered by insurance", False),
+    ("how many customer complaints were received", "We depend on 10 customers. Complaints are answered within 7 days", False),
+])
+def test_a_question_that_asks_for_a_count_needs_one(asked, body, there):
+    q = parse(asked, law().sounds, lambda w: True)
+    assert bool(counts(q.counted, body.lower())) == there
+
+
+def test_a_description_of_an_act_is_no_statement_about_the_company():
+    assert general_law("key regulations and policies > the patents act, 1970", "how many patents does the company hold")
+    assert general_law("a. the central goods and services tax act, 2017", "how much gst did the company pay")
+    assert not general_law("the patents act, 1970", "what does the patents act say")
+    assert not general_law("our business > intellectual property", "how many patents does the company hold")
+
+
+# ------------------------------------------------------------------ a company's report
+
+REPORT = """OUR BUSINESS
+
+We make knitted garments for men and children at our manufacturing unit in Tirupur, Tamil Nadu. The unit has 212 sewing machines and can make 1.8 million pieces a year. In Fiscal 2025 we used 71 per cent of this capacity.
+
+We sell to 34 customers. Our five largest customers gave 48.20 per cent of our revenue in Fiscal 2025, and the largest of them, Kaveri Retail Limited, 19.10 per cent.
+
+We run 14 Exclusive Brand Outlets (EBOs) in Tamil Nadu, Kerala and Karnataka. The rent of the outlets was ₹1.92 crore in Fiscal 2025.
+
+OUR EXPANSION
+
+We propose to open six EBOs in Hyderabad and Vijayawada out of the money raised in the issue. No agreement for the shops has been signed so far.
+
+OUR PEOPLE
+
+We had 418 employees on our rolls on March 31, 2025, of whom 260 are women. Our employees are not members of any union.
+
+OUR MANAGEMENT
+
+Meenakshi Sundaram is the Managing Director and Harish Pillai the Chief Financial Officer. The Company Secretary is Divya Nair. Our Board has six Directors, of whom Lata Krishnan and Imran Qureshi are independent.
+
+KEY REGULATIONS AND POLICIES
+
+The Patents Act, 1970
+
+The Patents Act governs the grant of patents in India. A patent is granted for twenty years from the date of filing of the application.
+
+The Trade Marks Act, 1999
+
+The Trade Marks Act provides for the registration of trade marks and the remedies for infringement.
+
+OUR BORROWINGS
+
+We owe ₹11.40 crore to Indian Overseas Bank as a cash credit at 9.75 per cent a year. The loan is secured on our stock and on the personal guarantee of the Managing Director. We insure our stock and machines for ₹22 crore.
+
+LEGAL MATTERS
+
+A demand of ₹34.60 lakh for Fiscal 2021 under the goods and services tax law is pending before the Commissioner (Appeals), Coimbatore. There is no criminal case against the Company or its Directors.
+"""
+
+
+@pytest.fixture
+def report(library):
+    _, wid = library.open()
+    library.put(wid, "report.txt", (REPORT + "\n\n".join(f"Annexure {n}. The figures of store {n} were checked by the store manager and found in order." for n in range(1, 60))).encode())
+    return lambda q, **kw: answer.answer(q, store=library.store, workspace=wid, write=False, **kw)
+
+
+@pytest.mark.parametrize("question, holds", [
+    ("who is the CFO", "Harish Pillai"), ("who is the managing director", "Meenakshi Sundaram"), ("who are the independent directors", "Lata Krishnan"),
+    ("how many people work for the company", "418 employees"), ("how many exclusive brand outlets do we have", "14 Exclusive Brand Outlets"),
+    ("where will the new exclusive brand outlets be opened", "Hyderabad"), ("where is the factory", "Tirupur"), ("which bank has given a loan", "Indian Overseas Bank"),
+    ("what is the capacity of the unit", "1.8 million pieces"), ("is there any tax demand pending", "34.60 lakh"), ("are there criminal cases", "no criminal case"),
+    ("who is the largest customer", "Kaveri Retail"), ("rent of the shops", "1.92 crore"), ("is the stock insured", "22 crore"),
+    ("कंपनी में कितने कर्मचारी हैं?", "418 employees"), ("હમારી કંપનીના મેનેજિંગ ડિરેક્ટર કોણ છે?", "Meenakshi Sundaram"),
+])
+def test_a_question_about_the_company_is_answered_from_its_file(report, question, holds):
+    got = report(question)
+    assert got["status"] == "answered", got["why"]
+    assert got["leads"] == "documents"
+    assert holds in got["sources"][0]["text"], got["sources"][0]["text"][:200]
+
+
+@pytest.mark.parametrize("question", [
+    "What is the capital of France?", "who won the cricket match yesterday", "best places to visit in Kerala", "write a poem about the sea", "how do I cook rice",
+    "how many patents does the company hold", "what was the revenue in fiscal 2019", "who is the head of research and development",
+    "how many vehicles does the company own", "how much did the company spend on advertising on television", "is the company listed in Singapore",
+])
+def test_what_the_file_does_not_say_is_declined(report, question):
+    got = report(question)
+    assert got["status"] == "not_covered", [s["text"][:120] for s in got["sources"][:1]]
+    assert got["why"]
+
+
+def test_a_rule_is_answered_from_the_law_with_little_of_the_file(report):
+    got = report("How long are the shares of the promoters locked in?")
+    assert got["leads"] == "law" and got["sources"][0]["kind"] == "law"
+    assert sum(s["kind"] == "document" for s in got["sources"]) <= 1
+
+
+def test_a_question_about_the_company_does_not_bring_the_law_along(report):
+    assert {s["kind"] for s in report("who is the managing director")["sources"]} == {"document"}
+
+
+# ------------------------------------------------------------------ which line is marked
+
+BOARD = """A. BOARD OF DIRECTORS
+Name | Designation | DIN | Date of appointment
+Manoj Saini | Managing Director | 08110165 | 2018-04-13
+Bhagwati Joshi | Non-Executive Non-Independent Director | 10894595 | 2025-01-04
+Keshav Ahuja | Non-Executive Independent Director | 07629843 | 2025-11-06
+Swati Bansal | Non-Executive Independent Director | 11354641 | 2025-11-06"""
+
+
+@pytest.mark.parametrize("question, marked, not_marked", [
+    ("who are our independent directors", ["Keshav Ahuja", "Swati Bansal"], ["Bhagwati Joshi", "Manoj Saini"]),
+    ("who is the managing director", ["Manoj Saini"], ["Keshav Ahuja"]),
+])
+def test_the_line_that_answers_is_marked_and_its_opposite_is_not(question, marked, not_marked):
+    spans = quote.from_document(BOARD, "table", parse(question, law().sounds, lambda w: True))
+    said = "\n".join(BOARD[a:b] for a, b in spans)
+    assert "Name | Designation" in said and all(x in said for x in marked) and not any(x in said for x in not_marked), said
+
+
+# ------------------------------------------------------------------ without the vectors of the everyday questions
+
+def test_missing_law_vectors_do_not_make_everything_sure(monkeypatch):
+    monkeypatch.setattr(law(), "_everyday_vectors", None)
+    assert law().usual(parse("what is our revenue", law().sounds, lambda w: True), model=None) is None

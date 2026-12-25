@@ -11,7 +11,8 @@ import re
 from dataclasses import dataclass
 from string import ascii_lowercase
 
-from .textnorm import fold
+from ..figures import INDIAN_UNIT
+from .textnorm import BEGINS, ENDS, INDIAN, any_spelling, fold
 
 
 @dataclass(frozen=True)
@@ -24,24 +25,26 @@ class Named:
 # ------------------------------------------------------------------ how laws are named
 
 _HERE = (
-    ("icdr-2018", re.compile(r"\bicdr\b|issue of capital and disclosure|आईसीडीआर|આઈસીડીઆર")),
-    ("lodr-2015", re.compile(r"\blodr\b|listing obligations|\blisting regulations|एलओडीआर|એલઓડીઆર")),
+    ("icdr-2018", re.compile(any_spelling(r"\bicdr\b|issue of capital and disclosure|आईसीडीआर|આઈસીડીઆર|আইসিডিআর|ஐசிடிஆர்|ఐసిడిఆర్|ಐಸಿಡಿಆರ್|ഐസിഡിആർ|ਆਈਸੀਡੀਆਰ|ଆଇସିଡିଆର"))),
+    ("lodr-2015", re.compile(any_spelling(r"\blodr\b|listing obligations|\blisting regulations|एलओडीआर|એલઓડીઆર|এলওডিআর|எல்ஓடிஆர்|ఎల్ఓడిఆర్|ಎಲ್ಒಡಿಆರ್|എൽഒഡിആർ|ਐਲਓਡੀਆਰ|ଏଲଓଡିଆର"))),
     ("scrr-1957", re.compile(r"\bscrr\b|securities contracts? ?\(? ?regulations? ?\)? ?rules")),
 )
 # the name shown, what it is made of (an Act has sections, regulations have regulations), and how it is written
 _AWAY = (
     ("the rules under the Companies Act", "rule", r"companies ?\([^()]{3,90}\)[^.?;]{0,40}\brules|\bpas rules|\bcompanies rules"),
-    ("the Companies Act", "sec", r"compan(?:y|ies)'? act|\bca,? ?2013|compan(?:y|ies) law|कंपनी अधिनियम|कम्पनी अधिनियम|कंपनी कायद|"
-                                 r"કંપની અધિનિયમ|કંપની કાયદ|কোম্পানি আইন|கம்பெனி சட்ட|நிறுவனங்கள் சட்ட|కంపెనీల చట్ట|ಕಂಪನಿ ಕಾಯ್ದೆ|ಕಂಪನಿಗಳ ಕಾಯ್ದೆ|"
-                                 r"കമ്പനി നിയമ|ਕੰਪਨੀ ਐਕਟ|କମ୍ପାନୀ ଆଇନ"),
+    ("the Companies Act", "sec", r"compan(?:y|ies)'? act|\bca,? ?2013|compan(?:y|ies) law|कंपनी अधिनियम|कंपनी एक्ट|कंपनी कानून|कंपनी कायद|"
+                                 r"કંપની અધિનિયમ|કંપની કાયદ|કંપની એક્ટ|কোম্পানি আইন|কোম্পানি অ্যাক্ট|கம்பெனி சட்ட|கம்பெனிகள் சட்ட|நிறுவனங்கள் சட்ட|కంపెనీల చట్ట|కంపెనీ చట్ట|"
+                                 r"ಕಂಪನಿ ಕಾಯ್ದೆ|ಕಂಪನಿಗಳ ಕಾಯ್ದೆ|കമ്പനി നിയമ|കമ്പനീസ് ആക്ട്|ਕੰਪਨੀ ਐਕਟ|ਕੰਪਨੀਜ਼ ਐਕਟ|କମ୍ପାନୀ ଆଇନ|କମ୍ପାନୀ ଅଧିନିୟମ"),
     ("the Securities Contracts (Regulation) Act", "sec", r"\bscra\b|securities contracts? ?\(? ?regulations? ?\)? ?act"),
-    ("the SEBI Act", "sec", r"\bsebi act|securities and exchange board of india act|सेबी अधिनियम"),
-    ("the Income-tax Act", "sec", r"income.?tax|\bit act\b|आयकर"),
+    ("the SEBI Act", "sec", r"\bsebi act|securities and exchange board of india act|सेबी अधिनियम|सेबी एक्ट|सेबी कायद|સેબી અધિનિયમ|સેબી એક્ટ|"
+                            r"সেবি আইন|செபி சட்ட|సెబీ చట్ట|ಸೆಬಿ ಕಾಯ್ದೆ|സെബി നിയമ|ਸੇਬੀ ਐਕਟ|ସେବି ଆଇନ"),
+    ("the Income-tax Act", "sec", r"income.?tax|\bit act\b|आयकर|इनकम टैक्स|प्राप्तिकर|આવકવેરા|ઇન્કમ ટેક્સ|আয়কর|வருமான வரி|ఆదాయపు పన్ను|ಆದಾಯ ತೆರಿಗೆ|"
+                                  r"ആദായ നികുതി|ആദായനികുതി|ਆਮਦਨ ਕਰ|ਇਨਕਮ ਟੈਕਸ|ଆୟକର"),
     ("the Depositories Act", "sec", r"depositor(?:y|ies) act"),
     ("the Insolvency and Bankruptcy Code", "sec", r"\bibc\b|insolvency"),
-    ("the foreign exchange law", "sec reg rule", r"\bfema\b|foreign exchange management"),
-    ("the goods and services tax law", "sec rule", r"\b[cis]?gst\b|goods and services tax"),
-    ("the Constitution", "art", r"\bconstitution\b|संविधान|બંધારણ|সংবিধান"),
+    ("the foreign exchange law", "sec reg rule", r"\bfema\b|foreign exchange management|फेमा|ફેમા|ফেমা|ஃபெமா|ఫెమా|ಫೆಮಾ|ഫെമ|ਫੇਮਾ|ଫେମା"),
+    ("the goods and services tax law", "sec rule", r"\b[cis]?gst\b|goods and services tax|जीएसटी|જીએસટી|জিএসটি|ஜிஎஸ்டி|జీఎస్టీ|ಜಿಎಸ್ಟಿ|ജിഎസ്ടി|ਜੀਐਸਟੀ|ଜିଏସଟି"),
+    ("the Constitution", "art", r"\bconstitution\b|संविधान|राज्यघटन|બંધારણ|সংবিধান|அரசியலமைப்பு|రాజ్యాంగ|ಸಂವಿಧಾನ|ഭരണഘടന|ਸੰਵਿਧਾਨ|ସମ୍ବିଧାନ"),
     ("the articles of association", "art", r"articles of association"),
     ("the insider trading regulations", "reg", r"insider.?trading|\bpit\b"),
     ("the takeover regulations", "reg", r"\bsast\b|take.?over|substantial acquisition"),
@@ -50,7 +53,8 @@ _AWAY = (
     ("the buy-back regulations", "reg", r"buy.?back"),
     ("the delisting regulations", "reg", r"\bdelisting"),
 )
-_AWAY = tuple((name, kinds.split(), re.compile(how)) for name, kinds, how in _AWAY)
+_AWAY = tuple((name, kinds.split(), re.compile(any_spelling(how))) for name, kinds, how in _AWAY)
+COMPANIES_ACT = next(how.pattern for name, _, how in _AWAY if name == "the Companies Act")
 _PLAIN = set("sebi the these those said this that same regulations regulation rules rule act code new old current principal its india "
              "indian 2018 2015 1957 2013 amended existing present of".split())
 _ANOTHER = re.compile(r"([^.?;:]{0,90}?)\b(regulations|rules|act|code)\b")
@@ -100,10 +104,14 @@ _KEY = re.compile(r"(?<![\w'-])(?:(?P<reg>regulations?|regs?)|(?P<rule>rules?)|(
 # how the law itself writes it: "clause (d) of sub-regulation (1) of regulation 230"
 _WITHIN = re.compile(rf"((?:(?:sub-?\s?)?(?:clauses?|regulations?|rules?|sections?|paragraphs?)\s*{_BRACKET}(?:\s*(?:,|and|or|&)\s*{_BRACKET})*"
                      r"\s*(?:of|to|in)\s+(?:the\s+)?){1,4})$")
-_NOT_A_NUMBER = re.compile(r"\s*(?:-\s*)?(?:%|per ?cent|days?\b|weeks?\b|months?\b|years?\b|crores?\b|cr\b|lakhs?\b|lacs?\b|mn\b|million|billion|"
-                           r"rupees|rs\b|shares?\b|times\b|allottees|directors|lots?\b|दिन|महीन|साल|वर्ष|करोड|लाख|દિવસ|વર્ષ|કરોડ|લાખ)")
+_TIME = ("दिन|दिवस|दिवशी|हफ्त|सप्ताह|आठवड|महीन|महिन|माह|मास|साल|वर्ष|वर्षे|દિવસ|અઠવાડિય|મહિન|માસ|વર્ષ|দিন|সপ্তাহ|মাস|বছর|বৎসর|நாள்|நாட்க|வார|மாத|ஆண்டு|வருட|రోజు|వార|నెల|సంవత్సర|ఏళ్ల|"
+         "ದಿನ|ವಾರ|ತಿಂಗಳ|ವರ್ಷ|ദിവസ|ആഴ്ച|മാസ|വർഷ|ਦਿਨ|ਹਫ਼ਤ|ਮਹੀਨ|ਸਾਲ|ଦିନ|ସପ୍ତାହ|ମାସ|ବର୍ଷ")
+#: what follows a number that is an amount or a length of time, not the number of a provision: "नियम 3 साल का", "rule 20%"
+QUANTITY = (r"\s*(?:-\s*)?(?:%|per ?cent|days?\b|weeks?\b|months?\b|years?\b|crores?\b|cr\b|lakhs?\b|lacs?\b|mn\b|million|billion|"
+            rf"rupees|rs\b|shares?\b|times\b|allottees|directors|lots?\b|{INDIAN_UNIT}|{any_spelling(_TIME)})")
+_NOT_A_NUMBER = re.compile(QUANTITY)
 _AND = r"और|तथा|एवं|या|व|आणि|किंवा|અને|અથવા|এবং|বা|ও|மற்றும்|அல்லது|మరియు|లేదా|ಮತ್ತು|ಅಥವಾ|കൂടാതെ|അല്ലെങ്കിൽ|ਅਤੇ|ਜਾਂ|ଏବଂ|କିମ୍ବା"
-_JOIN = re.compile(rf"\s*(?:,\s*(?:and\b|or\b|&)?|(?:and|or|to|aur|ya|r/w|read with)\b|&|/|-|(?:{fold(_AND)})(?![\u0900-\u0dff]))\s*")
+_JOIN = re.compile(rf"\s*(?:,\s*(?:and\b|or\b|&)?|(?:and|or|to|aur|ya|r/w|read with)\b|&|/|-|(?:{fold(_AND)}){ENDS})\s*")
 _GOES_ON = re.compile(r"\s*(?:$|[?.,;:)&/-]|(?:and|or|to|of|in|under|for|on|say|says|mean|means|require|requires|apply|applies|cover|covers|deal|"
                       r"deals|state|states|is|are|do|does|read|aur|ya|ke|ki|ka|kya|mein|me)\b|[\u0900-\u0dff])")
 _BARE = re.compile(rf"(?<![\w.(/-])({_NUMBER.split('(?!')[0]})((?:\s?{_BRACKET})+)")
@@ -122,8 +130,8 @@ _FORM_A = re.compile(r"\bF(?:orm|ORM)\s+A\b|\b(?i:form a)\s*(?:$|[?.,;:)]|(?i:ce
 
 # The words for them in other languages, where a number, a numeral or a letter follows
 _WORDS = (
-    ("regulation", r"\d", "विनियमन|विनियम|रेगुलेशन|रेग्युलेशन|વિનિયમ|રેગ્યુલેશન|প্রবিধান|রেগুলেশন|ஒழுங்குமுறை|రెగ్యులేషన్|ರೆಗ್ಯುಲೇಷನ್|"
-                          "റെഗുലേഷൻ|ਵਿਨਿਯਮ|ਰੈਗੂਲੇਸ਼ਨ|ବିନିୟମ|viniyam"),
+    ("regulation", r"\d", "विनियमन|विनियम|रेगुलेशन|रेग्युलेशन|વિનિયમ|રેગ્યુલેશન|প্রবিধান|রেগুলেশন|ஒழுங்குமுறை|ரெகுலேஷன்|రెగ్యులేషన్|ವಿನಿಯಮ|ರೆಗ್ಯುಲೇಷನ್|"
+                          "റെഗുലേഷൻ|ਵਿਨਿਯਮ|ਰੈਗੂਲੇਸ਼ਨ|ବିନିୟମ|ରେଗୁଲେସନ|viniyam"),
     ("rule", r"\d", "नियम|रूल|નિયમ|নিয়ম|விதி|నిబంధన|నియమం|ನಿಯಮ|ചട്ടം|ਨਿਯਮ|ନିୟମ|niyam"),
     ("article", r"\d", "अनुच्छेद|અનુચ્છેદ|আর্টিকেল|অনুচ্ছেদ"),
     ("section", r"\d", "धारा|कलम|सेक्शन|કલમ|સેક્શન|ধারা|সেকশন|பிரிவு|సెక్షన్|ಸೆಕ್ಷನ್|ಕಲಂ|വകുപ്പ്|സെക്ഷൻ|ਧਾਰਾ|ଧାରା|dhara|dhaara|kalam"),
@@ -132,7 +140,9 @@ _WORDS = (
     ("item", r"\d|\(", "मद|आइटम|આઇટમ|দফা|আইটেম|பத்தி|అంశం|ಐಟಂ|ഇനം|ਆਈਟਮ"),
     ("form", r"[a-h]\b", "फॉर्म|फ़ॉर्म|प्ररूप|ફોર્મ|ফর্ম|படிவம்|ఫారం|ಫಾರ್ಮ್|ನಮೂನೆ|ഫോം|ਫਾਰਮ|ଫର୍ମ"),
 )
-_WORDS = tuple((en, re.compile(rf"(?<![\w\u0900-\u0dff])(?:{'|'.join(fold(w) for w in words.split('|'))})[\u0900-\u0dff]{{0,3}}\s*[,:-]?\s*(?={then})"))
+#: the same words, for a pattern on text as it was written
+PROVISIONS = any_spelling("|".join(words for _, _, words in _WORDS))
+_WORDS = tuple((en, re.compile(rf"{BEGINS}(?:{'|'.join(fold(w) for w in words.split('|'))})[{INDIAN}]{{0,3}}\s*[,:-]?\s*(?={then})"))
                for en, then, words in _WORDS)
 _ROMAN = ("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX",
           "XXI", "XXII", "XXIII", "XXIV", "XXV")
