@@ -247,7 +247,7 @@ def main(where: str) -> int:
             except OSError:                             # the server is gone
                 os._exit(1)
 
-    store = Store(Path(where))
+    store = Store(Path(where), patience=600)
     for line in sys.stdin:
         job = json.loads(line)
         read(store, job["doc"], leave={int(n): why for n, why in job["leave"].items()}, careful=job["careful"], say=say)

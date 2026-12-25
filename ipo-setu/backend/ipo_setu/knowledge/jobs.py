@@ -166,9 +166,11 @@ def read(store: Store, doc: str, *, leave: dict[int, str] | None = None, careful
         if not store.has(doc):
             return                                      # erased while it was being read
         log.exception("could not read %s", doc)
+        busy = isinstance(e, sqlite3.OperationalError) and "locked" in str(e)
         ours = isinstance(e, sqlite3.OperationalError) or isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT, errno.EMFILE)
         store.update(doc, state="failed", finished=time.time(), error=(
             "Reading this file takes more memory than one file may use. Split it into smaller files and upload those." if isinstance(e, MemoryError) else
+            "The server was too busy to save what it read. Nothing is wrong with the file: upload it again later." if busy else
             f"The server ran short of storage while reading this file ({type(e).__name__}). Nothing is wrong with the file: upload it again later." if ours else
             f"This file could not be read ({type(e).__name__}). Try saving it as PDF again."))
         return

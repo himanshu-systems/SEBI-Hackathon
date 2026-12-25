@@ -4,6 +4,8 @@ import os
 import random
 import re
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 from collections import Counter
@@ -126,6 +128,86 @@ def test_erasing_does_not_wait_for_a_long_read(library):
     assert took < 10 and gone, f"it took {took:.1f} s"
     assert pages == list(range(1, 301))
     assert [p.number for p in library.store.pages(long, 40, 75)] == list(range(40, 115))
+
+
+_ANOTHER = """
+import sys, time
+from pathlib import Path
+from ipo_setu.knowledge.store import Store
+where, key, turns = sys.argv[1:]
+store = Store(Path(where))
+wid = store.workspace(key)
+def note(letter):
+    with open(where + "/order", "a") as f:
+        f.write(letter)
+def turn(_):
+    note("r")
+    time.sleep(0.05)
+    return {}
+note("w")                                               # from here on it waits
+for _ in range(int(turns)):
+    store.change(wid, "turn", "reader", turn)
+"""
+
+
+def test_the_reader_gets_its_turn_while_the_server_is_busy(library):
+    """Files are read in a process of their own. It has to save what it read, also while the server writes without a pause: left
+    to SQLite it got no turn in a whole minute, and the file was given up as unreadable."""
+    key, wid = library.open()
+    order, go_on = library.store.where / "order", threading.Event()
+
+    def turn(_):
+        with order.open("a") as f:
+            f.write("s")
+        time.sleep(0.05)
+        return {}
+
+    def busy(n: int):
+        while not go_on.is_set():
+            library.store.change(wid, "turn", str(n), turn)
+    crowd = [threading.Thread(target=busy, args=(n,)) for n in range(4)]
+    [t.start() for t in crowd]
+    try:
+        subprocess.run([sys.executable, "-c", _ANOTHER, str(library.store.where), key, "10"], check=True, timeout=60)
+    finally:
+        go_on.set()
+        [t.join() for t in crowd]
+    turns = re.search("w(.*r)", order.read_text())[1]
+    assert turns.count("r") == 10 and len(turns) <= 40, f"10 turns of the reader among {len(turns)}"
+
+
+def test_an_erase_does_not_stop_everybody_who_writes(library):
+    """The log can be emptied once nobody reads from it. Until then the others go on working."""
+    _, wid = library.open()
+    doc = library.put(wid, "a.txt", b"The owner is Zyxwavut.")["id"]
+    kept_file = library.put(wid, "b.txt", b"The registrar is Zenith.")["id"]
+    reading, erased, saved = threading.Event(), threading.Event(), []
+
+    def read():
+        with library.store._moment():
+            library.store.documents(wid)
+            reading.set()
+            end = time.monotonic() + 20
+            while len(saved) < 5 and time.monotonic() < end:
+                time.sleep(0.01)
+
+    def erase():
+        library.store.delete(wid, doc)
+        erased.set()
+
+    def write():
+        while not erased.is_set():
+            library.store.update(kept_file, category="registrar")
+            if not library.store.has(doc):                              # the erase has begun
+                saved.append(time.monotonic())
+            time.sleep(0.01)
+    crowd = [threading.Thread(target=job) for job in (read, erase, write)]
+    crowd[0].start()
+    assert reading.wait(10)
+    [t.start() for t in crowd[1:]]
+    [t.join(60) for t in crowd]
+    assert len(saved) >= 5 and erased.is_set()
+    assert b"zyxwavut" not in raw(library)
 
 
 def test_vectors_that_come_too_late_belong_to_nobody_else(library):

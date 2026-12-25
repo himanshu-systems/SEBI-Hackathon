@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import secrets
 import shutil
@@ -31,6 +32,13 @@ from .rank import ENOUGH, TOKENIZER, fuse, idf, is_column_word, match_any, reran
 from .readers import Block, Page
 from .shortforms import short_forms
 from .textnorm import fold, fold_lines
+
+try:
+    import fcntl
+except ImportError:                     # Windows
+    fcntl = None
+
+log = logging.getLogger(__name__)
 
 _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS workspace (id TEXT PRIMARY KEY, created REAL, used REAL);
@@ -65,13 +73,54 @@ class NotFound(LookupError):
     pass
 
 
+class _Turns:
+    """One line for everybody who writes: the threads of the server and the process that reads uploaded files. SQLite lets a
+    process that has to wait ask again every tenth of a second; a busy server never left it such a gap, and after half a minute
+    a file was given up as unreadable. Here whoever writes makes the next one stand at the door before letting others in line."""
+
+    def __init__(self, folder: Path):
+        self._ours = threading.RLock()
+        self._deep = 0
+        self._line = self._door = None
+        if fcntl:
+            try:
+                self._line, self._door = ((folder / name).open("a") for name in ("next.lock", "write.lock"))
+                fcntl.flock(self._line, fcntl.LOCK_EX)
+                fcntl.flock(self._line, fcntl.LOCK_UN)
+            except OSError:                                 # a disk that knows no such locks: SQLite's own still keep order
+                self._line = None
+
+    def __enter__(self) -> None:
+        self._ours.acquire()
+        try:
+            if not self._deep and self._line:
+                fcntl.flock(self._line, fcntl.LOCK_EX)
+                try:
+                    fcntl.flock(self._door, fcntl.LOCK_EX)
+                finally:
+                    fcntl.flock(self._line, fcntl.LOCK_UN)
+        except BaseException:
+            self._ours.release()
+            raise
+        self._deep += 1
+
+    def __exit__(self, *_) -> None:
+        self._deep -= 1
+        if not self._deep and self._line:
+            fcntl.flock(self._door, fcntl.LOCK_UN)
+        self._ours.release()
+
+
 class Store:
-    def __init__(self, where: Path | None = None):
+    def __init__(self, where: Path | None = None, patience: float = 30):
+        """``patience``: seconds to wait for another program that is writing. Somebody waits for the server's answer; nobody
+        for the process that reads files."""
         self.where = Path(where or library_folder())
         self.files = self.where / "files"
         self.files.mkdir(parents=True, exist_ok=True)
+        self._patience = patience
         self._local = threading.local()
-        self._write = threading.RLock()
+        self._write = _Turns(self.where)
         self._matrix: OrderedDict[str, tuple] = OrderedDict()      # workspace -> (stamp, ids, documents, vectors)
         self._matrices = threading.Lock()
         with self._write, self.db as db:
@@ -95,7 +144,7 @@ class Store:
         """One connection a thread. WAL lets people search while a file is being read in."""
         c = getattr(self._local, "db", None)
         if c is None:
-            c = sqlite3.connect(self.where / "library.db", timeout=30)
+            c = sqlite3.connect(self.where / "library.db", timeout=self._patience)
             c.row_factory = sqlite3.Row
             c.execute("PRAGMA journal_mode=WAL")
             c.execute("PRAGMA synchronous=NORMAL")
@@ -140,14 +189,15 @@ class Store:
         raise NotFound(_GONE)
 
     def erase_workspace(self, wid: str) -> int:
-        gone = 0
-        while True:
+        gone, left = 0, True
+        while left:
             for r in self.db.execute("SELECT id FROM document WHERE workspace=?", (wid,)).fetchall():
                 gone += self._delete(wid, r["id"])
             with self._write, self.db as db:                # not while a file that arrived meanwhile still has to be erased
                 db.execute("DELETE FROM workspace WHERE id=? AND NOT EXISTS (SELECT 1 FROM document WHERE workspace=?)", (wid, wid))
-                if not db.execute("SELECT 1 FROM workspace WHERE id=?", (wid,)).fetchone():
-                    return gone
+                left = db.execute("SELECT 1 FROM workspace WHERE id=?", (wid,)).fetchone() is not None
+        self._scrub()
+        return gone
 
     def expire(self, days: float) -> int:
         """Erase workspaces nobody has opened for this many days."""
@@ -274,6 +324,7 @@ class Store:
     def delete(self, wid: str, doc: str) -> None:
         if not self._delete(wid, doc):
             raise NotFound("No such document in this workspace.")
+        self._scrub()
 
     def _delete(self, wid: str, doc: str) -> bool:
         """Whether it was there. Of two who erase the same file at once, one finds it gone."""
@@ -288,9 +339,23 @@ class Store:
         self.path(doc).unlink(missing_ok=True)
         with self._matrices:
             self._matrix.pop(wid, None)
-        with self._write:                                   # the write-ahead log still holds the old pages
-            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         return True
+
+    def _scrub(self) -> bool:
+        """The write-ahead log still holds the pages just erased. It can be emptied once nobody reads from it, and nobody can
+        write while we wait for that: so wait a moment, let the others in, and wait longer the next time."""
+        db = self.db
+        for ms in (50, 100, 200, 400, 800, 1600, 3200, 6400, 12800):
+            with self._write:
+                db.execute(f"PRAGMA busy_timeout={ms}")
+                try:
+                    if not db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+                        return True
+                finally:
+                    db.execute(f"PRAGMA busy_timeout={int(1000 * self._patience)}")
+            time.sleep(ms / 2000)
+        log.warning("the log of the library could not be emptied yet; the next erase does it")
+        return False
 
     def update(self, doc: str, **fields) -> None:
         names = ", ".join(f"{k}=?" for k in fields)
@@ -364,26 +429,35 @@ class Store:
 
     def replace_passages(self, doc: str, passages: list, version: int) -> None:
         """New passages for old ones in one step, so that nobody who searches meanwhile finds neither."""
+        rows = self._prepared(doc, passages)
         with self._write, self.db as db:
             if not self.has(doc):
                 return                                  # erased meanwhile
             self._clear(db, doc)
-            self._add(db, doc, passages)
+            self._add(db, doc, rows)
             db.execute("UPDATE document SET vectors=0, cut=? WHERE id=?", (version, doc))
 
     def save_passages(self, doc: str, passages: list) -> None:
+        rows = self._prepared(doc, passages)
         with self._write, self.db as db:
-            self._add(db, doc, passages)
+            self._add(db, doc, rows)
 
     @staticmethod
-    def _add(db: sqlite3.Connection, doc: str, passages: list) -> None:
+    def _prepared(doc: str, passages: list) -> list[tuple]:
+        """What takes time, done before anybody has to wait for it."""
+        rows = []
         for p in passages:
-            cur = db.execute("INSERT INTO passage(doc,first,last,label,kind,heading,language,body) VALUES (?,?,?,?,?,?,?,?)",
-                             (doc, p.page_from, p.page_to, p.label, p.kind, p.heading, p.language, p.text))
             body = fold_lines(p.text)
-            db.execute("INSERT INTO words(rowid,heading,labels,body) VALUES (?,?,?,?)",
-                       (cur.lastrowid, fold(p.heading), " ; ".join(row_labels(body)), body))
-            db.executemany("INSERT OR IGNORE INTO short VALUES (?,?,?)", [(doc, *pair) for pair in short_forms(p.text)])
+            rows.append(((doc, p.page_from, p.page_to, p.label, p.kind, p.heading, p.language, p.text),
+                         (fold(p.heading), " ; ".join(row_labels(body)), body), [(doc, *pair) for pair in short_forms(p.text)]))
+        return rows
+
+    @staticmethod
+    def _add(db: sqlite3.Connection, doc: str, rows: list[tuple]) -> None:
+        for passage, words, shorts in rows:
+            cur = db.execute("INSERT INTO passage(doc,first,last,label,kind,heading,language,body) VALUES (?,?,?,?,?,?,?,?)", passage)
+            db.execute("INSERT INTO words(rowid,heading,labels,body) VALUES (?,?,?,?)", (cur.lastrowid, *words))
+            db.executemany("INSERT OR IGNORE INTO short VALUES (?,?,?)", shorts)
         db.execute("UPDATE document SET passages=(SELECT count(*) FROM passage WHERE doc=?) WHERE id=?", (doc, doc))
 
     def missing_vectors(self, doc: str, limit: int) -> list[tuple[int, str]]:
@@ -400,6 +474,7 @@ class Store:
     # -------------------------------------------------------------- searching
 
     def search(self, wid: str, text: str, k: int = 8, *, docs: list[str] | None = None) -> dict:
+        _law()                              # the first time this loads the law library, and an erase waits for whoever is reading
         with self._moment():
             return self._search(wid, text, k, docs)
 
