@@ -82,21 +82,45 @@ _FIELD_MAP: tuple[tuple[str, str, str, str], ...] = (
      "List the operating metrics you already report to your board. They must be certifiable."),
     ("financials.relatedParty", "cfo", "Related-party schedule in the audited accounts",
      "List transactions with promoters, directors and group entities, and confirm they were at arm's length."),
+    ("financials.kpiCertification", "cfo", "Minutes of the Audit Committee",
+     "The date on which the Audit Committee approved the key performance indicators."),
     ("financials", "cfo", "Audited financial statements",
-     "Your accounts team has this in the audited financials."),
+     "Details of the accounts: basis, accounting standards, dividends and the auditors' remarks."),
     ("capitalStructure.shareCapitalHistory", "company_secretary", "Register of members; PAS-3 filings",
      "List every allotment since incorporation — date, number of shares, price and why."),
     ("capitalStructure.holders", "company_secretary", "Register of members",
      "The current shareholding, share counts not percentages."),
+    ("capitalStructure.sharesOutstanding", "company_secretary", "Register of members",
+     "The current shareholding, share counts not percentages."),
+    ("capitalStructure.pledgedShares", "company_secretary", "Depository statements and loan agreements",
+     "Say whether any shares of the promoters are pledged, and which."),
+    ("capitalStructure.allConvertiblesConverted", "company_secretary", "Register of members and depository statements",
+     "Answer the questions about convertible securities, paper certificates and partly paid shares."),
+    ("capitalStructure.requiredHoldingsDematerialised", "company_secretary", "Register of members and depository statements",
+     "Answer the questions about convertible securities, paper certificates and partly paid shares."),
+    ("capitalStructure.partlyPaidShares", "company_secretary", "Register of members and depository statements",
+     "Answer the questions about convertible securities, paper certificates and partly paid shares."),
+    ("capitalStructure.periodWaca", "cfo", "Certificate of a chartered accountant",
+     "The average price at which shares were bought in the last three years."),
     ("capitalStructure", "company_secretary", "Register of members and PAS-3 filings",
-     "Your Company Secretary maintains this."),
+     "Changes to the share capital: bonus issues, splits and similar steps."),
     ("people.directors", "company_secretary", "MGT-7 / DIR-12 and director KYC",
      "Each director's name, DIN, designation, qualifications and a short biography."),
     ("people.committees", "company_secretary", "Board resolutions constituting the committees",
      "Audit, Nomination and Remuneration, and Stakeholders' Relationship committees, with members."),
+    ("people.promoters", "company_secretary", "KYC papers of the promoters",
+     "Who the promoters are, with a short biography of each."),
+    ("people.promoterGroup", "company_secretary", "Declarations of the promoters",
+     "The relatives and companies that belong to the promoter group."),
+    ("people.groupCompanies", "company_secretary", "MGT-7 annual return",
+     "Subsidiaries and group companies, or that there are none."),
+    ("people.subsidiaries", "company_secretary", "MGT-7 annual return",
+     "Subsidiaries and group companies, or that there are none."),
     ("people", "company_secretary", "MGT-7 annual return and board resolutions",
-     "Your Company Secretary maintains this."),
+     "The key managers and senior staff, with their duties and experience."),
     ("legal.litigation", "legal_counsel", "Your litigation file",
+     "Every pending matter involving the company, promoters, directors and group companies."),
+    ("legal.litigationDetails", "legal_counsel", "Your litigation file",
      "Every pending matter involving the company, promoters, directors and group companies."),
     ("legal.governmentApprovals", "plant_head", "Your licence file",
      "Every licence and consent you hold — factory licence, pollution consent, GST, EPF, ESIC."),
@@ -106,7 +130,8 @@ _FIELD_MAP: tuple[tuple[str, str, str, str], ...] = (
      "Which statutes govern your operations, and why each applies to you."),
     ("legal.regulatoryDeclarations", "promoter", "Declarations by the promoters and directors",
      "Yes/no confirmations about debarment, wilful default and economic offences."),
-    ("legal", "legal_counsel", "Legal due-diligence file", "Your legal advisor prepares this."),
+    ("legal", "legal_counsel", "Legal due-diligence file",
+     "Contracts and other legal matters that your legal adviser prepares."),
     ("business.epfEsicDetails", "hr", "EPF and ESIC challans",
      "Month-wise contributions for three years, including any late deposits."),
     ("business.glossary", "plant_head", "Your own technical vocabulary",
@@ -119,18 +144,29 @@ _FIELD_MAP: tuple[tuple[str, str, str, str], ...] = (
      "What you intend to do next, and how the issue proceeds support it."),
     ("business.overview", "promoter", "Written by you",
      "What the company does, in plain language."),
-    ("business", "plant_head", "Operations records", "Your operations team has this."),
+    ("business.sectors", "promoter", "Your own knowledge of the business",
+     "Choose the trades your company is in, so that the right licences are asked for."),
+    ("business", "plant_head", "Sales and operations records",
+     "Facts about the business: products, plants, customers, sales by state, exports and orders."),
     ("objects", "cfo", "Board resolution, project report and supplier quotations",
      "What the money will be spent on, with amounts and a deployment schedule."),
     ("offer", "lead_manager", "Decided with your merchant banker",
      "Issue size, structure and timing are settled with the merchant banker."),
+    ("intermediaries.statutoryAuditor", "cfo", "The auditor's peer-review certificate",
+     "The auditors' names, registration numbers and certificates."),
+    ("intermediaries.certifyingCA", "cfo", "The certificates themselves",
+     "The auditors' names, registration numbers and certificates."),
     ("intermediaries", "lead_manager", "Appointment letters",
      "The merchant banker, registrar, market maker and bankers, once appointed."),
     ("industry", "lead_manager", "Commissioned industry report",
      "An industry research agency must be engaged; this report is bought, not written."),
     ("riskFactors", "promoter", "Written with your merchant banker",
-     "The risk factors for the offer document."),
+     "What could go wrong, stated specifically and sized with your own numbers."),
 )
+
+
+#: What somebody has to put into words. Everything else is entered or answered.
+_WRITTEN = ("business.overview", "business.strengths", "business.strategies", "business.riskFactors", "riskFactors")
 
 
 def _owner_for(field_path: str) -> tuple[str, str, str]:
@@ -189,15 +225,19 @@ def build(iss: Issuer) -> dict:
                     x["id"] == "ev:doc.audited-financials" for x in tasks):
                 continue    # the audited accounts are already on the list as a document to upload
             t = seen.setdefault((owner, how), {
-                "id": f"fld:{root}", "kind": "write" if owner == "promoter" else "provide",
+                "id": f"fld:{root}", "kind": "write" if root.startswith(_WRITTEN) else "provide",
                 "owner": owner, "title": how, "how": f"Source: {source}.", "source": source,
-                "fields": [], "supports": [], "rules": [],
+                "fields": [], "supports": [], "rules": [], "asks": [],
                 "priority": 1 if f.severity == "NEEDS_INPUT" else 3,
             })
             if root not in t["fields"]:
                 t["fields"].append(root)
             if f.rule_id not in t["rules"]:
                 t["rules"].append(f.rule_id)
+            ask = {"rule": f.rule_id, "severity": f.severity, "message": f.message, "fields": []}
+            if ask["message"] not in (a["message"] for a in t["asks"]):
+                t["asks"].append(ask)
+            next(a for a in t["asks"] if a["message"] == ask["message"])["fields"].append(path)
             t["priority"] = min(t["priority"], 1 if f.severity == "NEEDS_INPUT" else 3)
     for v in seen.values():
         if len(v["fields"]) > 1:

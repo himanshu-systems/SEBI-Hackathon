@@ -161,14 +161,18 @@ def validate_html(payload: dict):
     iss = _issuer(payload)
     findings = run_all(iss)
     draft = fmt_date_long((iss.offer.get("documentDates") or {}).get("draftDate"))
-    return report.to_html(findings, iss.identity["legalName"], draft)
+    return report.to_html(findings, _name(iss), draft)
+
+
+def _name(iss) -> str:
+    return " ".join(str(iss.identity.get("legalName") or "").split()) or "Your company"
 
 
 def _docx(build, iss, ai: bool, suffix: str) -> Response:
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "out.docx"
         build(iss, str(out), use_ai_narrative=ai)
-        return download(out.read_bytes(), f"{iss.identity['legalName'].replace(' ', '-')}-{suffix}.docx")
+        return download(out.read_bytes(), f"{_name(iss).replace(' ', '-')}-{suffix}.docx")
 
 
 @app.post("/api/generate/dap")
@@ -296,15 +300,15 @@ def get_blank():
     validator reports it as an answer needed — which is the honest starting state."""
     # Unknown scalars are OMITTED rather than sent as null or "" — an absent field is an honest
     # "not answered yet", whereas a null is a claim about the company. Containers are present but
-    # empty so the wizard has something to write into.
+    # empty so the wizard has something to write into, except where an empty list says "there are none"
+    # (sellers, pledges, disputes, group companies ...): nobody has said that yet.
     return {
-        "identity": {"legalName": "", "registeredOffice": {}, "complianceOfficer": {},
-                     "priorEntityType": "none"},
-        "offer": {"platform": "BSE_SME", "mechanism": "BOOK_BUILT", "faceValue": 10,
-                  "components": {"freshIssue": {}, "offerForSale": []},
+        "identity": {"legalName": "", "registeredOffice": {}, "complianceOfficer": {}},
+        "offer": {"platform": "BSE_SME", "mechanism": "BOOK_BUILT",
+                  "components": {"freshIssue": {}},
                   "documentDates": {}},
         "business": {"overview": "", "verticals": [], "strengths": [], "strategies": []},
-        "financials": {"basis": "standalone", "periods": []},
+        "financials": {"periods": []},
         "capitalStructure": {"holders": []},
         "people": {"directors": [], "kmp": []},
         "objects": {"items": []},

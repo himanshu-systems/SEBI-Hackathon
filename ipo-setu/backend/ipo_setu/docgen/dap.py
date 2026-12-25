@@ -767,8 +767,8 @@ def _periods_phrase(periods: list[dict]) -> str:
 
 
 def _compose_bio(p: dict, iss: Issuer) -> str:
-    pr = p.get("pronoun", "He")
     name = p.get("name", PLACEHOLDER)
+    pr = p.get("pronoun") or name                       # not known: the name, never a guess
     bits = []
     desigs = p.get("designations") or []
     if desigs:
@@ -781,15 +781,15 @@ def _compose_bio(p: dict, iss: Issuer) -> str:
                 f"office is located at {cd.get('registeredOffice', PLACEHOLDER)}. It is primarily engaged in "
                 f"{cd.get('businessDescription', PLACEHOLDER)}.")
     if p.get("qualifications"):
-        bits.append(f"{pr} holds " + join_names(p["qualifications"]).replace(" AND ", " and ") + ".")
+        bits.append(f"{pr} holds " + join_names(p["qualifications"]).replace(" AND ", " and "))
     if p.get("priorAssociations"):
-        bits.append(f"Prior to joining our Company, {pr.lower()} was associated with "
-                    + join_names(p["priorAssociations"]).replace(" AND ", " and ") + ".")
+        bits.append(f"Prior to joining our Company, {pr if pr == name else pr.lower()} was associated with "
+                    + join_names(p["priorAssociations"]).replace(" AND ", " and "))
     if p.get("experienceYears"):
         bits.append(f"{pr} has over {int(p['experienceYears'])} years of experience in "
-                    f"{p.get('experienceDomain', 'the industry')}.")
+                    f"{p.get('experienceDomain') or 'the industry'}")
     if p.get("associatedSince"):
-        bits.append(f"{pr} has been associated with our Company since {p['associatedSince']}.")
+        bits.append(f"{pr} has been associated with our Company since {p['associatedSince']}")
     if p.get("responsibilities"):
-        bits.append(f"{pr} is responsible for {p['responsibilities']}.")
-    return " ".join(bits)
+        bits.append(f"{pr} is responsible for {p['responsibilities']}")
+    return " ".join(b if b.endswith(".") else b + "." for b in bits)

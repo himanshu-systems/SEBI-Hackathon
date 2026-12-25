@@ -290,7 +290,9 @@ def test_an_emptied_field_is_not_given_and_never_blocks_the_company(client, path
     (["offer", "platform"], "NASDAQ", "not one of the choices: BSE_SME"),
     (["financials", "periods", 0, "revenueFromOperationsMn"], "lots", "needs a number, not “lots”"),
     (["objects", "items", 0, "amountMn"], [1], "needs a number, not a list"),
-    (["people", "directors", 0], {"designation": "Director"}, "has no name yet"),
+    (["people", "directors", 0, "din"], 12345678, "needs text, not “12345678”"),
+    (["identity", "incorporationDate"], "13 April 2018", "a date"),
+    (["offer", "documentDates", "draftDate"], "2026-02-30", "a date"),
 ])
 def test_a_bad_value_is_refused_in_words(client, path, value, words):
     """A first-time issuer reads this, not a programmer."""
@@ -301,6 +303,22 @@ def test_a_bad_value_is_refused_in_words(client, path, value, words):
     detail = client.post("/api/validate", json=bad).json()["detail"]
     assert words in detail["schemaError"] and detail["path"] == path
     assert not re.search(r"\^|\$|\bpattern\b|\bNone\b|\bnull\b|is not of type", detail["schemaError"]), detail
+
+
+def test_an_entry_that_is_only_begun_is_kept_and_asked_about(client):
+    """Somebody presses "Add a director", types the designation and goes for lunch: nothing is refused, nothing is lost."""
+    begun = json.loads(json.dumps(NORSPIN))
+    begun["people"]["directors"].insert(1, {"designation": "Independent Director"})
+    begun["capitalStructure"]["holders"].append({})
+    found = client.post("/api/validate", json=begun)
+    assert found.status_code == 200, found.text[:300]
+    asked = [f for f in found.json()["findings"] if f["severity"] == "NEEDS_INPUT"]
+    assert any("people.directors[1].name" in f["fields"] for f in asked), [f["fields"] for f in asked]
+    assert any("capitalStructure.holders" in str(f["fields"]) for f in asked), [f["fields"] for f in asked]
+    assert not [f for f in found.json()["findings"] if f["severity"] == "RED"]
+    for where in ("worklist", "preview/prospectus", "preview/dap", "narrative/draft", "evidence", "generate/prospectus", "generate/dap"):
+        got = client.post(f"/api/{where}", json=begun)
+        assert got.status_code == 200, (where, got.text[:300])
 
 
 def test_two_attempts_at_once_do_not_mix_their_bytes(server):

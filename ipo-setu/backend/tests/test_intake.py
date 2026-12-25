@@ -414,3 +414,13 @@ def test_a_stored_reading_survives_the_round_trip(filed):
 
 def test_tables_never_put_a_figure_under_a_heading_that_names_no_period():
     assert tables.amount("[●]") is None and tables.amount("(1,23,456.78)") == -tables.amount("1,23,456.78") and tables.amount("Nil") == 0
+
+
+def test_the_source_of_an_allotment_stays_with_it_when_an_earlier_one_is_added():
+    noted = {"capitalStructure.shareCapitalHistory[0]": "first", "capitalStructure.shareCapitalHistory[1].issuePrice": "last", "capitalStructure.holders[1]": "holder"}
+    issuer = {"capitalStructure": {"shareCapitalHistory": [{"date": "2018-04-13", "shares": 10}, {"date": "2024-01-01", "shares": 30}]}, "meta": {"fieldProvenance": dict(noted)}}
+    path = draft._put(issuer, {"kind": "capital", "field": "shareCapitalHistory", "period": "", "of": "x"}, {"date": "2020-05-05", "shares": 20})
+    assert path == "capitalStructure.shareCapitalHistory[1]"
+    assert [h["shares"] for h in issuer["capitalStructure"]["shareCapitalHistory"]] == [10, 20, 30]
+    assert issuer["meta"]["fieldProvenance"] == {"capitalStructure.shareCapitalHistory[0]": "first", "capitalStructure.shareCapitalHistory[2].issuePrice": "last",
+                                                 "capitalStructure.holders[1]": "holder"}

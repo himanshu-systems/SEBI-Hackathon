@@ -1079,7 +1079,7 @@ def _ch_promoters(doc, iss: Issuer):
             desigs = p.get("designations") or []
             bio = (f"{p.get('name', PLACEHOLDER)} is one of our Promoters"
                    + (f" and the {join_names(desigs)} of our Company." if desigs else ".")
-                   + (f" {p.get('pronoun', 'He')} has over {int(p['experienceYears'])} years of experience in "
+                   + (f" {p.get('pronoun') or p.get('name', PLACEHOLDER)} has over {int(p['experienceYears'])} years of experience in "
                       f"{p.get('experienceDomain', 'the industry')}." if p.get("experienceYears") else ""))
         para(doc, bio)
     _sub(doc, "Interests of Promoters")

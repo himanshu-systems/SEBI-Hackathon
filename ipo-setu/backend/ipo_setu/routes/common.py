@@ -140,7 +140,7 @@ def incoming():
 @functools.lru_cache(maxsize=1)
 def _validator():
     schema = json.loads(SCHEMA_PATH.read_text("utf-8"))
-    return jsonschema.validators.validator_for(schema)(schema)
+    return jsonschema.validators.validator_for(schema)(schema, format_checker=jsonschema.FormatChecker(["date"]))
 
 
 # A whole prospectus of 500 pages has about 1.2 million characters.
@@ -178,6 +178,8 @@ def _complaint(e: jsonschema.ValidationError) -> str:
     named = e.message.split("'")[1] if "'" in e.message else ""
     if e.validator == "pattern":
         return f"{got} does not have the right form. {_FORMS.get(str(e.absolute_path[-1]) if e.absolute_path else '', '')}".strip()
+    if e.validator == "format":
+        return f"{got} is not a date such as 2025-03-31."
     if e.validator == "type":
         return f"This needs {' or '.join(_TYPES.get(t, t) for t in ([want] if isinstance(want, str) else want) if t != 'null')}, not {got}."
     if e.validator in ("enum", "const"):

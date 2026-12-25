@@ -254,15 +254,15 @@ def test_every_provision_the_documents_cite_exists(company):
 def test_the_eligibility_regulation_follows_the_capital_and_not_the_pricing():
     from ipo_setu.docgen import preview
     base = json.loads((DATA / "demo-norspin.json").read_text("utf-8"))
-    for shares_mn, mechanism, reg in ((60, "BOOK_BUILT", "Regulation 229(1)"), (60, "FIXED_PRICE", "Regulation 229(1)"),
-                                      (101, "BOOK_BUILT", "Regulation 229(2)"), (101, "FIXED_PRICE", "Regulation 229(2)")):
+    for capital_mn, mechanism, reg in ((60, "BOOK_BUILT", "Regulation 229(1)"), (60, "FIXED_PRICE", "Regulation 229(1)"),
+                                       (101, "BOOK_BUILT", "Regulation 229(2)"), (101, "FIXED_PRICE", "Regulation 229(2)")):
         d = json.loads(json.dumps(base))
         d["offer"]["mechanism"] = mechanism
         d["offer"]["components"]["freshIssue"] = {"amountMn": 100.0, "shares": 1_000_000}
-        d["financials"]["periods"][0]["equityShareCapitalMn"] = shares_mn
+        d["capitalStructure"]["sharesOutstanding"] = capital_mn * 100_000      # of ₹10 each
         text = json.dumps(preview.render(Issuer(d)), ensure_ascii=False)
         other = {"Regulation 229(1)": "Regulation 229(2)", "Regulation 229(2)": "Regulation 229(1)"}[reg]
-        assert reg in text and other not in text, (shares_mn, mechanism)
+        assert reg in text and other not in text, (capital_mn, mechanism)
 
 
 # ------------------------------------------------------------------ the library itself

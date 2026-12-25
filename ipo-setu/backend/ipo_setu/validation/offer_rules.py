@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
+import re
 
-from .. import policy
+from .. import entries, policy
+from ..clock import today
+from ..entries import listed, says
 from ..languages import regional_language
-from ..model import fmt_shares, money
+from ..model import fmt_date_long, fmt_shares, money
 from .engine import make, rule
 
 ICDR = "icdr-2018#"
@@ -24,9 +27,8 @@ def crore(v: float) -> str:
 
 def _offer(iss) -> tuple[float | None, list[dict], float]:
     """Fresh issue in ₹ mn (None if not stated), the sellers, and their total in ₹ mn."""
-    comp = iss.offer.get("components") or {}
-    sellers = comp.get("offerForSale") or []
-    return (comp.get("freshIssue") or {}).get("amountMn"), sellers, sum(s.get("amountMn") or 0 for s in sellers)
+    sellers = [s for s in iss.sellers or [] if says(s)]
+    return iss.amount_of(iss.fresh), sellers, sum(iss.amount_of(s) or 0 for s in sellers)
 
 
 def _draft(iss) -> dt.date | None:
@@ -43,8 +45,8 @@ def _add_months(d: dt.date, n: int) -> dt.date:
     return dt.date(year, month, last if at_end else min(d.day, last))
 
 
-def _fiscals(iss) -> list[dict]:
-    return [p for p in iss.periods() if p.get("kind") == "fiscal"][:3]
+def _objects(iss) -> list[dict]:
+    return [o for o in iss.objects.get("items") or [] if says(o)]
 
 
 # ================================================================ ELIGIBILITY
@@ -59,20 +61,21 @@ def el_paidup(iss):
     if policy.value("paid_up_cap") is None:
         return _market_value(iss, meta)
     cap = policy.mn("paid_up_cap")
-    pre = iss.latest_period().get("equityShareCapitalMn")
+    pre = iss.capital_now_mn()
     if pre is None:
-        return make(meta, "NEEDS_INPUT", f"Equity share capital as at the latest period is needed to test the {money(cap)} "
-                    "limit on post-issue capital. Take it from the audited balance sheet.",
-                    ["financials.periods[0].equityShareCapitalMn"])
+        return make(meta, "NEEDS_INPUT", f"The number of shares there are today is needed to test the {money(cap)} limit on the paid-up "
+                    "capital after the issue.", ["capitalStructure.sharesOutstanding", "offer.faceValue"])
     if pre > cap:
         return make(meta, "RED", f"Paid-up capital before the issue is already {money(pre)}, above the {money(cap)} limit "
-                                 "for the SME platform.", ["financials.periods[0].equityShareCapitalMn"])
+                                 "for the SME platform.", ["capitalStructure.sharesOutstanding"])
     post, how = iss.capital_after_mn(), iss.new_shares()[1]
     if post is not None:
         return make(meta, "GREEN" if post <= cap else "RED",
-                    f"Paid-up capital after the issue would be {money(post)}{' ' if how else ''}{how} (limit {money(cap)}).")
+                    f"Paid-up capital after the issue would be {money(post)}{' ' if how else ''}{how} (limit {money(cap)}).",
+                    ["offer.components.freshIssue"])
     return make(meta, "AMBER", f"Paid-up capital before the issue is {money(pre)}. Capital after the issue depends on the "
-                               f"number of new shares, which is not fixed yet. It must stay within {money(cap)}.")
+                               f"number of new shares, which is not fixed yet. It must stay within {money(cap)}.",
+                ["offer.components.freshIssue.shares"])
 
 
 def _market_value(iss, meta):
@@ -83,7 +86,7 @@ def _market_value(iss, meta):
     _, high = iss.price_range()
     if not high and fresh and new:
         high = fresh * 1e6 / new
-    if not (pre and new and high):
+    if not (pre and new is not None and high):
         return make(meta, "NEEDS_INPUT", "Shares outstanding, new shares and a price are needed to work out the market value "
                     "after the issue.", ["capitalStructure.sharesOutstanding", "offer.components.freshIssue.shares"])
     value = (pre + new) * high / 1e6
@@ -98,7 +101,7 @@ def _market_value(iss, meta):
 @rule("EL-02", "ELIGIBILITY", "Reg 229(6) ICDR", "Operating profit record", ref=ICDR + "Reg 229(6)")
 def el_operating_profit(iss):
     meta = el_operating_profit._meta
-    fiscals = _fiscals(iss)
+    fiscals = iss.fiscals()
     if len(fiscals) < 3:
         return make(meta, "NEEDS_INPUT", f"Only {len(fiscals)} full financial year(s) are on record; the test looks at "
                     f"the 3 preceding financial years. Provide the remaining year(s) with operating profit, or with profit "
@@ -135,7 +138,8 @@ def el_operating_profit(iss):
     if unknown:
         return ask
     return make(meta, "RED", f"Operating profit (EBITDA) of at least {money(need)} was reached in only {len(passing)} of the "
-                             f"3 preceding financial years ({detail}); {years} are needed. The issuer is not currently eligible.")
+                             f"3 preceding financial years ({detail}); {years} are needed. The issuer is not currently eligible.",
+                ["financials.periods[*].operatingProfitMn"])
 
 
 @rule("EL-04", "ELIGIBILITY", "Reg 230(1)(f) and (g) ICDR", "Limits on the offer for sale",
@@ -144,47 +148,67 @@ def el_ofs_caps(iss):
     meta = el_ofs_caps._meta
     fresh, sellers, ofs = _offer(iss)
     if not sellers:
-        return make(meta, "GREEN", "No Offer for Sale component — caps not applicable.")
+        listed = (iss.offer.get("components") or {}).get("offerForSale")
+        if listed is None:
+            return make(meta, "NEEDS_INPUT", "Say whether anybody sells existing shares in this issue, and who, or that nobody does.",
+                        ["offer.components.offerForSale"])
+        return None if listed else make(meta, "GREEN", "Nobody sells existing shares in this issue, so the limits on an offer for sale do not matter.")
+        # an entry that was only begun is asked for by CP-09
     if policy.current().upcoming and any(c["id"] == "ofs" and not c["notified"] for c in policy.changes()):
         return make(meta, "AMBER", "Offers for sale move to a framework of their own, with a one-year holding requirement for "
                                    "sellers. SEBI's release does not state the limits, so they cannot be tested yet.")
     per_seller, per_issue = policy.share("ofs_seller_share"), policy.share("ofs_share")
     out = []
     holders = {h.get("name"): h for h in (iss.capital.get("holders") or [])}
-    for s in sellers:
-        h = holders.get(s["sellerName"])
+    for i, s in enumerate((iss.offer.get("components") or {})["offerForSale"]):
+        name = s.get("sellerName")
+        if not name:
+            continue                        # CP-09 asks who it is
+        h, at = holders.get(name), [f"offer.components.offerForSale[{i}].shares"]
         if not h or not h.get("shares"):
-            out.append(make(meta, "NEEDS_INPUT", f"{s['sellerName']} is selling but the shares they hold are not in the "
+            out.append(make(meta, "NEEDS_INPUT", f"{name} is selling but the shares they hold are not in the "
                             f"shareholder register, so the {per_seller:.0%}-of-holding limit could not be tested.",
                             ["capitalStructure.holders"]))
-            continue
-        if s.get("shares"):
+        elif s.get("shares") is None:
+            out.append(make(meta, "NEEDS_INPUT", f"Enter how many shares {name} sells. At most {per_seller:.0%} of the {fmt_shares(h['shares'])} "
+                                                 f"shares held may be sold, {fmt_shares(int(per_seller * h['shares']))}.", at))
+        else:
             pct = s["shares"] / h["shares"]
             out.append(make(meta, "GREEN" if pct <= per_seller else "RED",
-                            f"{s['sellerName']} offers {fmt_shares(s['shares'])} of {fmt_shares(h['shares'])} shares held "
-                            f"({pct:.2%}; limit {per_seller:.0%})."))
-    if ofs and fresh:
-        pct = ofs / (fresh + ofs)
-        out.append(make(meta, "GREEN" if pct <= per_issue else "RED",
-                        f"The offer for sale is {pct:.2%} of the total issue (limit {per_issue:.0%})."))
+                            f"{name} offers {fmt_shares(s['shares'])} of {fmt_shares(h['shares'])} shares held "
+                            f"({pct:.2%}; limit {per_seller:.0%}).", at))
+    # All shares are sold at one price, so the share of the issue is the same in rupees and in numbers of shares.
+    amounts, counts, new = [iss.amount_of(s) for s in sellers], [iss.shares_of(s) for s in sellers], iss.new_shares()[0]
+    if fresh is not None and None not in amounts:
+        part, whole, known = ofs, fresh + ofs, True
+    elif new is not None and None not in counts:
+        part, whole, known = sum(counts), new + sum(counts), True
+    else:                                   # what is still missing can only make the sellers' part larger
+        part, whole, known = ofs, (fresh or 0) + ofs, False
+    if whole and (known or fresh is not None and part / whole > per_issue):
+        out.append(make(meta, "GREEN" if part / whole <= per_issue else "RED",
+                        f"The offer for sale is {'' if known else 'at least '}{part / whole:.2%} of the total issue (limit {per_issue:.0%}).", ["offer.components"]))
     else:
         out.append(make(meta, "AMBER", "The offer for sale's share of the issue cannot be computed until pricing. It must stay "
-                                       f"within {per_issue:.0%} of the total issue."))
+                                       f"within {per_issue:.0%} of the total issue.", ["offer.components"]))
     return out
 
 
 @rule("EL-06", "ELIGIBILITY", "Reg 229(5) ICDR", "Promoters unchanged in the last year", ref=ICDR + "Reg 229(5)")
 def el_promoter_change(iss):
     meta = el_promoter_change._meta
-    changed = (iss.legal.get("regulatoryDeclarations") or {}).get("promoterChangeLastYear")
+    decl = iss.legal.get("regulatoryDeclarations") or {}
+    changed, when, at = decl.get("promoterChangeLastYear"), decl.get("promoterChangeDate"), ["legal.regulatoryDeclarations.promoterChangeLastYear"]
     if changed is None:
-        return make(meta, "AMBER", "It is not yet confirmed that the promoters are the same as a year ago.",
-                    ["legal.regulatoryDeclarations.promoterChangeLastYear"])
+        return make(meta, "NEEDS_INPUT", "Say whether, in the last year, all promoters changed or a new promoter came to hold more than half the shares.", at)
+    if when and _draft(iss) and changed != ((_draft(iss) - dt.date.fromisoformat(when)).days < 365):
+        return make(meta, "NEEDS_INPUT", f"It is on record that the promoters {'changed' if changed else 'did not change'} within the last year, and also that they "
+                                         f"changed on {fmt_date_long(when)}. One of the two must be wrong.", [*at, "legal.regulatoryDeclarations.promoterChangeDate"])
     if changed:
         return make(meta, "RED", "The promoters changed within the last year. After a complete change of promoters, or once a new "
                                  "promoter has acquired more than half the shares, the draft may be filed only when one year "
-                                 "has passed.", ["legal.regulatoryDeclarations.promoterChangeDate"])
-    return make(meta, "GREEN", "No change in promoters in the preceding one year.")
+                                 "has passed.", [*at, "legal.regulatoryDeclarations.promoterChangeDate"])
+    return make(meta, "GREEN", "No complete change of promoters, and no new promoter with more than half the shares, in the preceding one year.")
 
 
 @rule("EL-07", "ELIGIBILITY", "Exchange listing criteria; Reg 247(1) ICDR (the draft is hosted there)", "Functional website",
@@ -202,10 +226,11 @@ def el_website(iss):
       ref=ICDR + "Reg 229(4)")
 def el_conversion_cooloff(iss):
     meta = el_conversion_cooloff._meta
-    if "priorEntityType" not in iss.identity:
+    prior = iss.identity.get("priorEntityType")
+    if not prior:
         return make(meta, "NEEDS_INPUT", "Say whether the company was converted from a proprietorship, partnership or LLP. "
                     "If it was, a waiting period applies before it can file.", ["identity.priorEntityType"])
-    prior = iss.identity.get("priorEntityType") or "none"
+    prior = {"partnership": "partnership firm", "llp": "limited liability partnership"}.get(prior, prior)
     if prior == "none":
         return make(meta, "GREEN", "Issuer was not converted from a proprietorship, partnership or LLP.")
     when = iss.identity.get("conversionFromPriorEntityDate")
@@ -234,7 +259,7 @@ def el_conversion_cooloff(iss):
         return make(meta, "GREEN", f"Converted from a {prior} on {when}; {need} as a company was completed on "
                                    f"{ready:%d %B %Y}, before the draft filing date.")
     return make(meta, "RED", f"Converted from a {prior} on {when}. The company completes {need} only on {ready:%d %B %Y}, after "
-                             f"the draft filing date of {draft:%d %B %Y}.")
+                             f"the draft filing date of {draft:%d %B %Y}.", ["identity.conversionFromPriorEntityDate", "offer.documentDates.draftDate"])
 
 
 @rule("EL-11", "ELIGIBILITY", "Reg 229(5) ICDR", "One year since a complete change of promoters", ref=ICDR + "Reg 229(5)")
@@ -257,7 +282,8 @@ def el_promoter_change_cooloff(iss):
         return make(meta, "GREEN", f"Promoters changed on {when}; {years:.1f} years have passed by the draft filing date "
                                    f"({need:g} needed).")
     return make(meta, "RED", f"Promoters changed on {when}; only {years:.1f} years have passed by the draft filing date. A complete "
-                             f"change, or a new promoter acquiring more than half the shares, needs {need:g} year.")
+                             f"change, or a new promoter acquiring more than half the shares, needs {need:g} year.",
+                ["legal.regulatoryDeclarations.promoterChangeDate", "offer.documentDates.draftDate"])
 
 
 @rule("EL-12", "ELIGIBILITY", "Reg 228(e) ICDR", "No outstanding convertible securities", ref=ICDR + "Reg 228")
@@ -273,7 +299,7 @@ def el_convertibles(iss):
         return make(meta, "GREEN", "All convertible securities confirmed converted.")
     return make(meta, "RED", "Convertible securities are outstanding. The company cannot file while anyone holds a right to receive "
                              "its shares. Two exceptions: employee stock options, and fully paid securities that must convert "
-                             "before the red herring prospectus (or prospectus) is filed.")
+                             "before the red herring prospectus (or prospectus) is filed.", ["capitalStructure.allConvertiblesConverted"])
 
 
 #: The holders whose shares must be in demat form, in the order the regulation lists them.
@@ -324,39 +350,53 @@ def el_partly_paid(iss):
 @rule("OS-01", "OFFER_STRUCTURE", "Reg 230(2) ICDR", "Limit on general corporate purposes", ref=ICDR + "Reg 230(2)")
 def os_gcp(iss):
     meta = os_gcp._meta
-    items = [o for o in (iss.objects.get("items") or []) if o.get("kind") == "general_corporate"]
-    if not items:
-        return make(meta, "INFO", "No general corporate purposes object included.")
+    items = [o for o in _objects(iss) if o.get("kind") == "general_corporate"]
+    if not items:                           # without any object CP-01 asks for them
+        return make(meta, "INFO", "No general corporate purposes object included.") if _objects(iss) else None
     fresh, _, ofs = _offer(iss)
     part, ceiling = policy.share("gcp_share"), policy.mn("gcp_ceiling")
     rule_text = f"{part:.0%} of the amount the company raises" + (f" or {money(ceiling)}, whichever is less" if ceiling else "")
-    if not fresh:
+    if fresh is None:
         return make(meta, "NEEDS_INPUT", f"The size of the fresh issue is needed to work out the limit ({rule_text}).",
                     ["offer.components.freshIssue.amountMn"])
     # "the amount being raised by the issuer": money from an offer for sale goes to the sellers
     cap = min(part * fresh, ceiling) if ceiling else part * fresh
     apart = " Money from the offer for sale goes to the sellers and does not count." if ofs else ""
     amounts = [o.get("amountMn") for o in items]
-    if any(a is None for a in amounts):
+    total = sum(a or 0 for a in amounts)
+    if None in amounts and total <= cap:
         return make(meta, "AMBER", f"The amount for general corporate purposes is still [●]. On a fresh issue of {money(fresh)} it "
-                                   f"must not exceed {money(cap)} ({rule_text}).{apart}")
-    total = sum(amounts)
+                                   f"must not exceed {money(cap)} ({rule_text}).{apart}", ["objects.items[*].amountMn"])
     return make(meta, "GREEN" if total <= cap + 1e-9 else "RED",
-                f"General corporate purposes {money(total)} against a limit of {money(cap)} ({rule_text}).{apart}")
+                f"General corporate purposes {money(total)} against a limit of {money(cap)} ({rule_text}).{apart}", ["objects.items[*].amountMn"])
+
+
+_CLOSE = re.compile(r"\b(?:promoters?|promoter group|related part(?:y|ies)|directors?)\b")
+#: "loans from our promoters", "borrowings availed from directors", "unsecured loan given by the promoter", "promoter loans"
+_OWED = re.compile(r"\b(?:loans?|borrowings?|advances?|deposits?|debts?|dues)\b[^.;]{0,60}?\b(?:from|of|by|to)\s+(?:\w+\s+){0,3}?(?:promoters?|related part(?:y|ies)|directors?)\b"
+                   r"|\b(?:promoters?|related[- ]party|directors?)(?:'s?|’s?)?\s+(?:unsecured\s+|secured\s+)?(?:loans?|borrowings?|advances?|deposits?)\b")
+#: "none of these loans is from a promoter", "guaranteed by our promoters": no loan from them
+_DENIED = re.compile(r"\b(?:no|not|none|nor|neither|never|without|other than|except|guarante\w*|unrelated)\b")
 
 
 @rule("OS-02", "OFFER_STRUCTURE", "Reg 230(1)(h) ICDR", "No repayment of loans from promoters or related parties",
       ref=ICDR + "Reg 230(1)(h)")
 def os_promoter_loans(iss):
     meta = os_promoter_loans._meta
-    debt = [o for o in (iss.objects.get("items") or []) if o.get("kind") in ("debt_repayment", "subsidiary_investment")]
-    if not debt:
-        return make(meta, "GREEN", "Objects contain no borrowing-repayment component.")
-    if any(w in _obj_text(o) for o in debt for w in ("promoter", "related part", "director")):
-        return make(meta, "RED", "A repayment object mentions promoters or related parties. Issue money cannot repay, directly or "
-                                 "indirectly, a loan taken from a promoter, the promoter group or a related party.")
+    items = _objects(iss)
+    debt = [o for o in items if o.get("kind") in ("debt_repayment", "subsidiary_investment")]
+    if not debt:                            # without objects, or without the kind of one of them, CP-01 and CP-09 ask
+        return make(meta, "GREEN", "Objects contain no borrowing-repayment component.") if items and all(o.get("kind") for o in items) else None
+    at, barred = ["objects.items"], ("Issue money cannot repay, directly or indirectly, a loan taken from a promoter, the promoter group or a "
+                                     "related party.")
+    close = [str(p["name"]).strip() for k in ("promoters", "promoterGroup", "directors", "groupCompanies") for p in iss.people.get(k) or [] if says(p.get("name"))]
+    if lenders := [n for n in close if any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", str((o.get("detail") or {}).get("lenders") or ""), re.I) for o in debt)]:
+        return make(meta, "RED", f"{listed(list(dict.fromkeys(lenders)))} is named as a lender to be repaid. {barred}", at)
+    said = [x.strip() for o in debt for x in re.split(r"(?<=[.;])\s+", _obj_text(o)) if _CLOSE.search(x)]
+    if owed := [x for x in said if _OWED.search(x) and not _DENIED.search(x)]:
+        return make(meta, "RED", f"An object repays a loan from a promoter or a related party: “{owed[0][:200]}”. {barred}", at)
     return make(meta, "AMBER", "Objects include repayment of borrowings. Confirm with lender certificates that none of these loans "
-                               "came from a promoter, the promoter group or a related party, directly or indirectly.")
+                               "came from a promoter, the promoter group or a related party, directly or indirectly.", at)
 
 
 @rule("OS-03", "OFFER_STRUCTURE", "Reg 236(1) and 238 ICDR", "Promoters' holding after the issue, and its lock-in",
@@ -364,7 +404,8 @@ def os_promoter_loans(iss):
 def os_mpc(iss):
     meta = os_mpc._meta
     need = policy.share("promoter_contribution")
-    promoters = [h for h in (iss.capital.get("holders") or []) if h.get("category") == "promoter"]
+    holders, at = [h for h in iss.capital.get("holders") or [] if says(h)], ["capitalStructure.holders"]
+    promoters = [h for h in holders if h.get("category") == "promoter"]
     total = iss.capital.get("sharesOutstanding")
     if not promoters:
         return make(meta, "NEEDS_INPUT", f"No holder in the shareholder register is marked as a promoter, so the {need:.0%} minimum "
@@ -372,20 +413,31 @@ def os_mpc(iss):
     if not total:
         return make(meta, "NEEDS_INPUT", "The number of shares outstanding is not on record, so the promoters' percentage could not "
                     "be computed.", ["capitalStructure.sharesOutstanding"])
-    held = sum(h.get("shares") or 0 for h in promoters) - sum(
-        s.get("shares") or 0 for s in _offer(iss)[1] if s.get("sellerType") == "Promoter Selling Shareholder")
+    names = {h.get("name") for h in promoters if h.get("name")}
+    selling = [s for s in _offer(iss)[1] if s.get("sellerType") == "Promoter Selling Shareholder" or s.get("sellerName") in names]
+    held = sum(h.get("shares") or 0 for h in promoters) - sum(s.get("shares") or 0 for s in selling)
     years = policy.value("promoter_lock_in_years")
     new, how = iss.new_shares()
-    if new:
+    if new is not None:
         pct = held / (total + new)
+        # What the register leaves open may only add to the promoters' holding, a promoter's sale only take from it.
+        less = [s.get("sellerName") or "a selling promoter" for s in selling if s.get("shares") is None]
+        open_ = max(0, total - sum(h.get("shares") or 0 for h in holders)) + sum(h.get("shares") or 0 for h in holders if h.get("category") is None)
+        if pct < need <= (held + open_) / (total + new):
+            return make(meta, "NEEDS_INPUT", f"Promoters would hold {pct:.2%} after the issue, below the {need:.0%} needed, but the register does not say who holds "
+                        f"{fmt_shares(open_)} of the shares, or whether they are a promoter. Enter that, or “Other public shareholders” if no promoter holds them.", at)
+        if pct >= need and less:
+            return make(meta, "NEEDS_INPUT", f"Enter how many shares {listed(less)} sells, so that it can be tested whether the promoters keep {need:.0%}.",
+                        ["offer.components.offerForSale"])
         excess = max(0.0, pct - need)
         longest = policy.value("excess_lock_in_years")
         split = (f"half for {longest:g} years and half for 1 year" if longest and longest > 1 else "all of it for 1 year")
         return make(meta, "GREEN" if pct >= need else "RED",
                     f"Promoters would hold {pct:.2%} after the issue {how} (at least {need:.0%} needed). That {need:.0%} is locked in "
-                    f"for {years:g} years" + (f" and the remaining {excess:.2%} is locked in too, {split}." if excess else "."))
+                    f"for {years:g} years" + (f" and the remaining {excess:.2%} is locked in too, {split}." if excess else "."), at)
     return make(meta, "AMBER", f"Promoters hold {fmt_shares(held)} shares net of any sale ({held / total:.2%} of the capital before "
-                               f"the issue). They must still hold {need:.0%} after it, which depends on the number of new shares.")
+                               f"the issue). They must still hold {need:.0%} after it, which depends on the number of new shares.",
+                ["offer.components.freshIssue.shares"])
 
 
 @rule("OS-04", "OFFER_STRUCTURE", "Reg 260(1) and (2) ICDR", "Underwriting", ref=[ICDR + "Reg 260(1)", ICDR + "Reg 260(2)"])
@@ -397,9 +449,9 @@ def os_underwriting(iss):
     if whole is None:
         return make(meta, "INFO", "Underwriting stops being compulsory. Instead at least "
                                   f"{policy.value('minimum_subscription'):g}% of the issue must be subscribed.")
-    if iss.intermediaries.get("underwriters"):
+    if entries.named(iss.d, "intermediaries.underwriters"):
         return make(meta, "AMBER", f"Underwriters appointed. Check that the agreement covers {whole:g}% of the issue and that the "
-                                   f"lead manager underwrites at least {lead:g}% on its own account.")
+                                   f"lead manager underwrites at least {lead:g}% on its own account.", ["intermediaries.underwriters"])
     return make(meta, "NEEDS_INPUT", f"No underwriter is on record yet. An SME issue must be {whole:g}% underwritten, at least "
                 f"{lead:g}% by the lead manager on its own account.", ["intermediaries.underwriters"])
 
@@ -412,9 +464,9 @@ def os_market_maker(iss):
     years = policy.value("market_making_years")
     if years is None:
         return make(meta, "INFO", "Compulsory market making ends, from a date SEBI will set in a separate circular.")
-    maker = iss.intermediaries.get("marketMaker")
-    if maker:
-        return make(meta, "GREEN", f"Market maker appointed: {maker.get('name', '[●]')} (compulsory for at least {years:g} years).")
+    maker = (iss.intermediaries.get("marketMaker") or {}).get("name")
+    if says(maker):
+        return make(meta, "GREEN", f"Market maker appointed: {maker} (compulsory for at least {years:g} years).")
     return make(meta, "NEEDS_INPUT", f"No market maker is on record yet. One is compulsory for an SME issue, for at least {years:g} "
                 "years after listing.", ["intermediaries.marketMaker"])
 
@@ -429,10 +481,11 @@ def os_public_offer(iss):
     total = iss.capital.get("sharesOutstanding")
     fresh, sellers, _ = _offer(iss)
     new, _ = iss.new_shares()
-    if fresh and not new or not total or any(not s.get("shares") for s in sellers):
+    if new is None or not total or any(s.get("shares") is None for s in sellers):
         return make(meta, "NEEDS_INPUT", f"At least {need:.0%} of the shares that will exist after the issue must be offered to the "
                     "public. Shares outstanding and the number of shares on offer are needed to test this.",
-                    ["capitalStructure.sharesOutstanding", "offer.components.freshIssue.shares"])
+                    [at for at, open_ in (("capitalStructure.sharesOutstanding", not total), ("offer.components.freshIssue.shares", new is None),
+                                          ("offer.components.offerForSale", any(s.get("shares") is None for s in sellers))) if open_])
     offered = (new or 0) + sum(s["shares"] for s in sellers)
     if not offered:
         return make(meta, "NEEDS_INPUT", "No shares are on offer yet.", ["offer.components"])
@@ -446,7 +499,7 @@ def os_public_offer(iss):
                                  "needed.", ["offer.components"])
     if net < need:
         return make(meta, "AMBER", f"{said}, but {net:.2%} once the market maker's portion is set aside. Exchanges look at the net "
-                                   f"offer, which should also reach {need:.0%}.")
+                                   f"offer, which should also reach {need:.0%}.", ["offer.components", "offer.reservations.marketMakerPortionShares"])
     return make(meta, "GREEN", f"{said}" + (f", {net:.2%} without the market maker's portion" if kept else "")
                 + f" (at least {need:.0%} needed).")
 
@@ -457,8 +510,7 @@ def os_min_allottees(iss):
     meta = os_min_allottees._meta
     if not iss.is_sme:
         return make(meta, "INFO", "The SME minimum number of allottees does not apply; Regulation 49 sets the Main Board's own.")
-    fresh, _, ofs = _offer(iss)
-    size = (fresh or 0) + ofs
+    size, missing = iss.issue_size()
     need, smallest = int(policy.value("min_allottees")), policy.mn("min_application")
     if not size:
         return make(meta, "NEEDS_INPUT", f"Issue size is not on record, so it could not be tested whether the offer can reach {need} "
@@ -467,12 +519,14 @@ def os_min_allottees(iss):
     # is testable now, and cannot be fixed after filing.
     room = size / smallest
     each = f"at ₹{smallest * 10:g} lakh each"
+    if missing and room < need * 2:
+        return make(meta, "NEEDS_INPUT", f"Enter {listed(missing.values())}, so that it can be tested whether the issue has room for {need} allottees.", list(missing))
     if room < need:
         return make(meta, "RED", f"An issue of {money(size)} has room for at most {room:.0f} applicants {each}, so the minimum of "
-                                 f"{need} allottees cannot be met. Increase the issue size.")
+                                 f"{need} allottees cannot be met. Increase the issue size.", ["offer.components"])
     if room < need * 2:
         return make(meta, "AMBER", f"An issue of {money(size)} has room for at most {room:.0f} applicants {each}, against a minimum of "
-                                   f"{need}. The margin is thin: a few larger bids could leave too few allottees.")
+                                   f"{need}. The margin is thin: a few larger bids could leave too few allottees.", ["offer.components"])
     return make(meta, "GREEN", f"An issue of {money(size)} has room for up to {room:.0f} applicants {each}, comfortably above the "
                                f"minimum of {need} allottees.")
 
@@ -489,32 +543,35 @@ def is_unidentified_acquisition(obj: dict) -> bool:
 @rule("OS-17", "OFFER_STRUCTURE", "Reg 230(3) ICDR", "Limit on acquisitions not yet identified", ref=ICDR + "Reg 230(3)")
 def os_gcp_plus_unidentified(iss):
     meta = os_gcp_plus_unidentified._meta
-    items = iss.objects.get("items") or []
+    items = _objects(iss)
     vague = [o for o in items if is_unidentified_acquisition(o)]
     alone, both = policy.share("unidentified_share"), policy.share("gcp_and_unidentified_share")
+    if not items:
+        return None                         # CP-01 asks for them
     if not vague:
         return make(meta, "INFO", "Every acquisition or investment object names its target, so only the limit on general corporate "
                                   f"purposes applies. If a target is left open, a {alone:.0%} limit on that object and a {both:.0%} "
                                   "limit on the two together come into play.")
     fresh, _, _ = _offer(iss)
-    if not fresh:
+    if fresh is None:
         return make(meta, "NEEDS_INPUT", "The size of the fresh issue is not on record, so the limits on unidentified acquisitions "
                     "could not be tested.", ["offer.components.freshIssue.amountMn"])
-    named = ", ".join(o.get("particulars") or "unnamed object" for o in vague)
+    open_ = ", ".join(o.get("particulars") or "one object" for o in vague)
     general = [o for o in items if o.get("kind") == "general_corporate"]
     a, b = [o.get("amountMn") for o in vague], [o.get("amountMn") for o in general]
     limits = (f"{money(alone * fresh)} for the acquisition ({alone:.0%} of the amount raised) and {money(both * fresh)} together with "
               f"general corporate purposes ({both:.0%})")
-    if None in a or None in b:
-        return make(meta, "AMBER", f"The target is not identified for {named}, and not every amount is fixed. The limits are {limits}.")
-    over = []
+    unknown, a, b = None in a or None in b, [x or 0 for x in a], [x or 0 for x in b]
+    over, at = [], ["objects.items[*].amountMn"]
     if sum(a) > alone * fresh + 1e-9:
         over.append(f"the acquisition alone is {money(sum(a))}")
     if sum(a) + sum(b) > both * fresh + 1e-9:
         over.append(f"with general corporate purposes it is {money(sum(a) + sum(b))}")
     if over:
-        return make(meta, "RED", f"The target is not identified for {named}, and {' and '.join(over)}. The limits are {limits}. Naming "
-                                 "the target, with details, removes them.")
+        return make(meta, "RED", f"The target is not identified for {open_}, and {' and '.join(over)}. The limits are {limits}. Naming "
+                                 "the target, with details, removes them.", at)
+    if unknown:
+        return make(meta, "AMBER", f"The target is not identified for {open_}, and not every amount is fixed. The limits are {limits}.", at)
     return make(meta, "GREEN", f"Unidentified acquisitions of {money(sum(a))}, or {money(sum(a) + sum(b))} with general corporate "
                                f"purposes, are within the limits: {limits}.")
 
@@ -531,6 +588,9 @@ def os_monitoring_agency(iss):
     limit = policy.mn("monitoring_threshold")
     if fresh > limit:
         why = f"A fresh issue of {money(fresh)} is above {money(limit)}" if limit else "Every issue needs one whatever its size"
+        if appointed is None:
+            return make(meta, "NEEDS_INPUT", f"{why}, so a credit rating agency must monitor how the money is used. Say whether one is being appointed.",
+                        ["objects.monitoringAgencyRequired"])
         if not appointed:
             return make(meta, "RED", f"{why}, so a credit rating agency must monitor how the money is used, and none is on record.",
                         ["objects.monitoringAgencyRequired"])
@@ -575,7 +635,7 @@ def os_firm_finance(iss):
                     f"least {money(need * other)} ({need:.0%}) must be.", ["objects.firmlyArrangedMn"])
     return make(meta, "GREEN" if firm >= need * other else "RED",
                 f"{money(firm)} of the {money(other)} needed from other sources is firmly arranged ({firm / other:.0%}; at least "
-                f"{need:.0%} needed).")
+                f"{need:.0%} needed).", ["objects.firmlyArrangedMn", "objects.otherFinanceMn"])
 
 
 @rule("OS-21", "OFFER_STRUCTURE", "Reg 250(2) and (3) ICDR", "Price band", ref=[ICDR + "Reg 250(2)", ICDR + "Reg 250(3)"])
@@ -606,12 +666,13 @@ def cp_mm_portion(iss):
     if not kept:
         return make(meta, "AMBER", f"The market maker's portion is not set yet. By practice it is at least {need:.0%} of the issue.",
                     ["offer.reservations.marketMakerPortionShares"])
-    new, _ = iss.new_shares()
-    offered = (new or 0) + sum(s.get("shares") or 0 for s in _offer(iss)[1])
-    if not offered:
-        return make(meta, "GREEN", "Market maker reservation portion specified.")
+    new, sold, at = iss.new_shares()[0], [s.get("shares") for s in _offer(iss)[1]], ["offer.reservations.marketMakerPortionShares"]
+    offered = (new or 0) + sum(s or 0 for s in sold)
+    if new is None or None in sold or not offered:
+        return make(meta, "AMBER", f"The market maker's portion is {fmt_shares(kept)} shares. Once the number of shares on offer is fixed, check that this is at "
+                                   f"least {need:.0%} of them, as is the practice.", at)
     return make(meta, "GREEN" if kept >= need * offered - 1 else "AMBER",
-                f"The market maker's portion is {fmt_shares(kept)} shares, {kept / offered:.2%} of the issue (at least {need:.0%} by practice).")
+                f"The market maker's portion is {fmt_shares(kept)} shares, {kept / offered:.2%} of the issue (at least {need:.0%} by practice).", at)
 
 
 @rule("CP-06", "COMPLETENESS", "Reg 245(5) ICDR", "Accounts recent enough when the issue opens", ref=ICDR + "Reg 245(5)")
@@ -623,9 +684,9 @@ def cp_accounts_age(iss):
     last = dt.date.fromisoformat(end)
     limit, draft = _add_months(last, int(policy.value("financials_age_months"))), _draft(iss)
     said = f"The latest accounts are to {last:%d %B %Y}, so the issue must open by {limit:%d %B %Y}"
-    if draft and draft > limit:
-        return make(meta, "AMBER", f"{said}, which is before the draft date of {draft:%d %B %Y}. Audited accounts to a later date are "
-                                   "needed before the final offer document.", ["financials.periods"])
+    if (draft or today()) > limit:
+        return make(meta, "AMBER", f"{said}, which {f'is before the draft date of {draft:%d %B %Y}' if draft else 'has passed'}. Audited accounts to a later "
+                                   "date are needed before the final offer document.", ["financials.periods"])
     comments = policy.value("comment_days")
     if draft and (limit - draft).days < comments + 45:
         return make(meta, "AMBER", f"{said}. That is {(limit - draft).days} days after the draft date, and public comments alone take "

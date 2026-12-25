@@ -28,6 +28,7 @@ the legal due diligence the merchant banker's counsel performs.
 """
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass
 
@@ -92,7 +93,7 @@ class Approval:
 class Sector:
     id: str
     label: str
-    aliases: tuple[str, ...]        # matched against the issuer's own description
+    aliases: tuple[str, ...]        # whole words of the company's own description; "manufactur*" stands for all that begin so
     approvals: tuple[Approval, ...]
     risk_themes: tuple[str, ...] = ()   # risk factors a filing in this sector must address
     metrics: tuple[str, ...] = ()       # operating metrics the chapter is expected to carry
@@ -191,8 +192,10 @@ _FACTORY: tuple[Approval, ...] = (
 
 CATALOGUE: tuple[Sector, ...] = (
     Sector("manufacturing", "Manufacturing and engineering",
-           ("manufact", "engineer", "machin", "fabric", "assembl", "foundry", "casting",
-            "component", "auto", "textile", "plastic", "packaging"),
+           ("manufactur*", "fabrication", "fabricator*", "machining", "machined", "foundry", "foundries", "casting*", "forging*",
+            "moulding*", "molding*", "assembling", "assembly of", "weaving", "knitting", "dyeing", "spinning mill*", "textile mill*",
+            "precision engineering", "engineering goods", "engineering product*", "engineering component*",
+            "packaging material*", "processing unit*", "production unit*"),
            _FACTORY + (
                Approval("bis", "certification", "BIS / ISI certification",
                         "Bureau of Indian Standards", "BIS Act 2016",
@@ -206,8 +209,10 @@ CATALOGUE: tuple[Sector, ...] = (
                     "raw material cost as % of revenue")),
 
     Sector("food", "Food processing and FMCG",
-           ("food", "beverage", "dairy", "snack", "agro-process", "fmcg", "spice",
-            "bakery", "confection"),
+           ("food*", "beverage*", "dairy", "milk", "snack*", "agro-process*", "agro process*", "fmcg", "spice*", "bakery",
+            "bakeries", "confectioner*", "edible oil*", "rice mill*", "rice", "basmati", "flour", "sugar", "tea", "coffee",
+            "pulses", "rock salt", "edible salt", "ghee", "pickles", "namkeen", "biscuits", "noodles", "ice cream", "frozen vegetables",
+            "dry fruits", "seafood", "meat", "restaurant*", "cloud kitchen*", "catering service*", "packaged drinking water"),
            _FACTORY + (
                Approval("fssai", "licence", "FSSAI licence (Central or State)",
                         "Food Safety and Standards Authority of India",
@@ -231,8 +236,8 @@ CATALOGUE: tuple[Sector, ...] = (
                     "distributor network")),
 
     Sector("pharma", "Pharmaceuticals and life sciences",
-           ("pharma", "drug", "formulation", "api", "bulk drug", "nutraceutical",
-            "medical device"),
+           ("pharma*", "drug*", "active pharmaceutical*", "nutraceutical*", "medical device*", "medicine*", "ayurved*",
+            "vaccine*"),
            _FACTORY + (
                Approval("drug.mfg", "licence", "Drug manufacturing licence (Form 25 / 28)",
                         "State Food and Drug Administration",
@@ -264,8 +269,9 @@ CATALOGUE: tuple[Sector, ...] = (
                     "regulated vs unregulated market split", "R&D spend as % of revenue")),
 
     Sector("healthcare", "Hospitals and healthcare services",
-           ("hospital", "healthcare", "clinic", "diagnostic", "pathology", "imaging",
-            "nursing home", "medical centre"),
+           ("hospital", "hospitals", "healthcare", "health care", "clinic", "clinics", "clinical service*", "diagnostic centre*",
+            "diagnostic center*", "diagnostic lab*", "medical diagnostic*", "pathology", "medical imaging", "nursing home*",
+            "medical centre*", "medical center*"),
            (
                Approval("clinical.est", "registration", "Clinical Establishments registration",
                         "State Health Department",
@@ -309,8 +315,8 @@ CATALOGUE: tuple[Sector, ...] = (
                     "average length of stay", "doctor and nurse headcount")),
 
     Sector("nbfc", "NBFC and lending",
-           ("nbfc", "non-banking financial", "lending", "microfinance", "housing finance",
-            "gold loan", "vehicle finance"),
+           ("nbfc*", "non-banking financ*", "non banking financ*", "lending", "microfinance", "micro finance", "housing finance",
+            "gold loan*", "vehicle finance", "vehicle loan*"),
            (
                Approval("rbi.cor", "registration", "Certificate of Registration as an NBFC",
                         "Reserve Bank of India", "RBI Act 1934 s.45-IA",
@@ -344,8 +350,8 @@ CATALOGUE: tuple[Sector, ...] = (
                 "the leverage test — the 3:1 exchange criterion is applied ex-financials."),
 
     Sector("realestate", "Real estate and construction",
-           ("real estate", "construction", "infrastructure", "builder", "developer",
-            "civil contract", "epc"),
+           ("real estate", "real-estate", "realty", "property develop*", "land develop*", "township*", "housing project*",
+            "residential project*", "residential complex*", "commercial project*", "builders and developers", "builder"),
            (
                Approval("rera.project", "registration", "RERA project registration",
                         "State Real Estate Regulatory Authority", "RERA Act 2016 s.3",
@@ -381,7 +387,7 @@ CATALOGUE: tuple[Sector, ...] = (
                     "sold vs unsold inventory", "collection against bookings")),
 
     Sector("mining", "Mining and minerals",
-           ("mining", "mineral", "quarry", "granite", "aggregate", "coal", "ore"),
+           ("mining", "minerals", "quarr*", "stone crush*", "stone aggregate*", "coal mine*", "iron ore", "ore"),
            _FACTORY + (
                Approval("mining.lease", "licence", "Mining lease / Letter of Intent",
                         "State Department of Mines and Geology", "MMDR Act 1957",
@@ -411,8 +417,8 @@ CATALOGUE: tuple[Sector, ...] = (
                     "royalty per tonne", "stripping ratio")),
 
     Sector("chemical", "Chemicals and petrochemicals",
-           ("chemical", "petrochemical", "dye", "pigment", "resin", "solvent",
-            "fertiliser", "pesticide"),
+           ("chemical", "petrochemical*", "agrochemical*", "dyes", "dyestuff*", "pigment*", "resin*", "solvent*", "fertiliser*",
+            "fertilizer*", "pesticide*", "insecticide*", "paints", "adhesive*"),
            _FACTORY + (
                Approval("peso", "licence", "PESO licence for storage of hazardous substances",
                         "Petroleum and Explosives Safety Organisation",
@@ -438,8 +444,9 @@ CATALOGUE: tuple[Sector, ...] = (
            metrics=("installed capacity", "capacity utilisation %", "product mix")),
 
     Sector("saas", "Software, SaaS and IT services",
-           ("software", "saas", "technology platform", "it services", "information technology",
-            "app", "cloud", "analytics"),
+           ("software*", "saas", "technology platform*", "it service*", "it solution*", "it consult*", "it-enabled",
+            "information technology", "mobile app*", "app-based", "app develop*", "web develop*", "website develop*", "cloud computing",
+            "cloud service*", "cloud solution*", "cloud-based", "data analytics", "analytics", "cyber security", "cybersecurity"),
            (
                Approval("stpi", "registration", "STPI / SEZ unit registration",
                         "Software Technology Parks of India / SEZ Development Commissioner",
@@ -471,7 +478,9 @@ CATALOGUE: tuple[Sector, ...] = (
                     "gross margin %", "CAC payback", "attrition %")),
 
     Sector("renewable", "Renewable energy",
-           ("solar", "wind", "renewable", "power generat", "biomass", "hydro"),
+           ("solar power", "solar energy", "solar plant*", "solar project*", "solar park*", "wind power", "wind energy",
+            "wind farm*", "windmill*", "renewable energy", "power generat*", "power plant*", "biomass", "biogas", "hydropower",
+            "hydro power", "hydroelectric*", "generation of power", "generation of electricity"),
            _FACTORY + (
                Approval("ppa", "approval", "Power Purchase Agreement",
                         "DISCOM / SECI / NTPC", "Electricity Act 2003",
@@ -496,8 +505,9 @@ CATALOGUE: tuple[Sector, ...] = (
                     "receivable days from DISCOMs")),
 
     Sector("logistics", "Logistics and transport",
-           ("logistic", "transport", "freight", "warehous", "courier", "supply chain",
-            "3pl", "fleet"),
+           ("logistics", "transportation", "transport service*", "transport business", "transporter*", "freight*", "warehousing",
+            "courier*", "3pl", "third-party logistics", "fleet of", "supply chain management", "supply chain solution*",
+            "supply chain service*", "cold chain"),
            (
                Approval("permit.national", "licence", "National and State transport permits",
                         "State Transport Authority", "Motor Vehicles Act 1988",
@@ -528,7 +538,7 @@ CATALOGUE: tuple[Sector, ...] = (
                     "tonne-kilometres", "cost per km")),
 
     Sector("exportimport", "Export and import",
-           ("export", "import", "merchant trade", "overseas customer"),
+           ("export*", "import", "imports", "importer*", "importing", "merchant trad*", "overseas customer*"),
            (
                Approval("iec", "registration", "Importer Exporter Code",
                         "Directorate General of Foreign Trade", "Foreign Trade Act 1992",
@@ -559,8 +569,9 @@ CATALOGUE: tuple[Sector, ...] = (
                     "export obligation outstanding")),
 
     Sector("education", "Education and training",
-           ("education", "school", "college", "training", "edtech", "institute",
-            "university", "coaching"),
+           ("education*", "schools", "k-12", "preschool*", "pre-school*", "play school*", "playschool*", "college*", "edtech",
+            "university", "universities", "coaching", "training institute*", "training centre*", "training center*",
+            "vocational training", "skill training", "training service*"),
            (
                Approval("affiliation", "approval", "Board or university affiliation",
                         "CBSE / ICSE / State Board / affiliating University",
@@ -587,7 +598,9 @@ CATALOGUE: tuple[Sector, ...] = (
                     "faculty-student ratio")),
 
     Sector("telecom", "Telecom, media and broadcasting",
-           ("telecom", "broadcast", "media", "isp", "cable", "dth", "radio", "content"),
+           ("telecom*", "broadcast*", "internet service provider*", "isp", "cable tv", "cable television", "dth",
+            "radio station*", "fm radio", "media company", "media production", "media and entertainment", "digital media",
+            "outdoor media", "content production", "content creation", "film production", "television production"),
            (
                Approval("dot", "licence", "DoT Unified Licence / ISP registration",
                         "Department of Telecommunications", "Indian Telegraph Act 1885",
@@ -611,7 +624,7 @@ CATALOGUE: tuple[Sector, ...] = (
            metrics=("subscriber count", "ARPU", "churn %", "network coverage")),
 
     Sector("defence", "Defence and aerospace",
-           ("defence", "defense", "aerospace", "ordnance", "military"),
+           ("defence", "defense", "aerospace", "ordnance", "military", "ammunition"),
            _FACTORY + (
                Approval("dpiit.il", "licence", "Industrial Licence for defence items",
                         "DPIIT, Ministry of Commerce and Industry",
@@ -637,8 +650,8 @@ CATALOGUE: tuple[Sector, ...] = (
                     "indigenous content %", "qualification status by platform")),
 
     Sector("brokerage", "Capital markets intermediaries",
-           ("broker", "stock broking", "depository participant", "wealth management",
-            "portfolio management", "investment advis"),
+           ("stock brok*", "share brok*", "securities brok*", "commodity brok*", "broking", "depository participant*",
+            "wealth management", "portfolio management", "investment advis*", "merchant bank*"),
            (
                Approval("sebi.broker", "registration", "SEBI registration as a stock broker",
                         "Securities and Exchange Board of India",
@@ -662,7 +675,8 @@ CATALOGUE: tuple[Sector, ...] = (
                     "revenue per client")),
 
     Sector("insurance", "Insurance intermediation",
-           ("insurance brok", "insurance agen", "third party administrator", "irdai"),
+           ("insurance brok*", "insurance agen*", "insurance distribution", "third party administrator*",
+            "third-party administrator*", "irdai"),
            (
                Approval("irdai", "licence", "IRDAI broker / corporate agent licence",
                         "Insurance Regulatory and Development Authority of India",
@@ -679,7 +693,8 @@ CATALOGUE: tuple[Sector, ...] = (
            metrics=("premium placed", "commission rate", "insurer mix", "client retention %")),
 
     Sector("agriculture", "Agriculture and allied",
-           ("agricultur", "seed", "farming", "horticulture", "aqua", "poultry", "cattle"),
+           ("agriculture", "agricultural produce", "agri commodit*", "agro commodit*", "agri-commodit*", "seeds", "hybrid seed*",
+            "farming", "horticultur*", "aquacultur*", "aqua farming", "poultry", "cattle", "plantation*"),
            (
                Approval("seed", "licence", "Seed licence",
                         "State Agriculture Department", "Seeds Act 1966",
@@ -714,50 +729,78 @@ _SECTOR_FACILITY_KINDS = {
 #: "catering primarily to the automotive, agricultural equipment and industrial
 #: machinery industries" must not make the issuer an agricultural business.
 _CUSTOMER_CLAUSE = re.compile(
-    r"\b(?:cater(?:s|ing)?|serv(?:es|ing)|suppl(?:ies|ying)|sell(?:s|ing)|"
-    r"provid(?:es|ing))\b[^.;]*?\b(?:to|for)\b[^.;]*|"
+    r"(\b(?:cater|serv|suppl|sell|sold|provid|offer|manufactur|mak|develop|design|deliver)\w*\b[^.;]*?)\b(?:to|for)\b[^.;]*|"
     r"\bfor\s+the\s+[^.;]*?\bindustr(?:y|ies)\b|"
-    r"\bcustomers?\s+(?:in|across|include)\b[^.;]*",
+    r"\b(?:customers?|clients?|services?|solutions?)\s+(?:in|across|include|to|for|from)\b[^.;]*",
     re.I,
 )
+#: "We do not manufacture any products", "without a warehouse of our own"
+_DENIED = re.compile(r"\b(?:not(?!\s+only)|no|without|neither|nor|never|except|other than)\b[^.,;]*", re.I)
+#: Whoever builds hospitals, schools and factories is in none of these trades
+_BUILDS = re.compile(r"\b(?:builds?|constructs?|construction\s+of|building\s+of|contractors?\s+for)\b[^.;]*", re.I)
+_HOMES = re.compile(r"\b(?:real estate|housing|township|residential|commercial)\s+(?:projects?|complex(?:es)?)", re.I)
+#: Words of a trade that say something else here
+_NOT_A_TRADE = re.compile(r"\bdata mining\b|\b(?:chemical|sugar|dairy|drug)[- ]free\b|\bfood[- ]grade\b|\bunder construction\b", re.I)
+#: A sentence that says what the company does. "Finished goods are delivered to our warehouse", "We have installed an ERP software"
+#: say something about the company too, and nothing about its trade.
+_SAYS_WHAT = re.compile(
+    r"\bengaged\b|\bbusiness(?:es)?\s+of\b|\b(?:principal|main|core)\s+(?:business|activit)|\bspeciali[sz]|\bdeals?\s+in\b|"
+    r"\b(?:we|company|firm|group|which|and|also)\s+(?:(?:also|primarily|mainly|currently|now)\s+)?(?:are|is|manufactures?|makes?|produces?|process(?:es)?|provides?|offers?|operates?|runs?|"
+    r"designs?|develops?|builds?|constructs?|trades?|distributes?|sells?|exports?|imports?|suppl(?:y|ies)|undertakes?|executes?|lends?|cultivates?|grows?|owns?)\b", re.I)
+#: "food processing machinery", "agricultural equipment", "school uniforms": things made for a trade, by somebody of another one
+_MADE_FOR_IT = r"(?!(?:[\s-]+\w+){0,2}?[\s-]+(?:machin\w*|equipments?|furniture|uniforms?|bags?|packaging)\b)"
+_ITS_OWN_KIT = {"manufacturing", "defence", "exportimport"}
 
 
 def _own_activity(text: str) -> str:
-    """Drop the parts of a description that name customers rather than activities."""
-    return _CUSTOMER_CLAUSE.sub(" ", text or "")
+    """Only what a description says about the company's own trade, not its customers and not what it does not do."""
+    text = _NOT_A_TRADE.sub(" ", text or "")
+    text = _BUILDS.sub(lambda m: " " + ", ".join(home[0] for home in _HOMES.finditer(m[0])), text)
+    return _DENIED.sub(" ", _CUSTOMER_CLAUSE.sub(lambda m: m[1] or " ", text))
+
+
+@functools.lru_cache(maxsize=None)
+def _spoken(sid: str) -> re.Pattern:
+    sector = BY_ID[sid]
+    words = "|".join(re.escape(a[:-1]) + r"\w*" if a.endswith("*") else re.escape(a) + r"(?!\w)" for a in sector.aliases)
+    return re.compile(rf"(?<![\w-])(?:{words})" + ("" if sid in _ITS_OWN_KIT else _MADE_FOR_IT), re.I)
 
 
 def detect(iss: Issuer) -> list[Sector]:
-    """Which sectors an issuer plausibly falls in, from its own description.
+    """Which sectors an issuer plausibly falls in, from its own description, unless somebody has said which.
 
     Returns every match, not a single best guess: an exporter that manufactures
     pharmaceuticals is subject to all three regimes at once, and picking one would
     silently drop two sets of licences from the approvals chapter.
     """
     biz = iss.d.get("business") or {}
+    if (chosen := biz.get("sectors")) is not None:
+        return [s for s in CATALOGUE if s.id in chosen]
     # `industriesServed` is deliberately excluded: who a company sells to is not what
     # it is. A precision-machining shop supplying "agricultural equipment manufacturers"
     # is not an agricultural business and does not need a seed licence.
-    hay = " ".join(str(x) for x in (
-        _own_activity(biz.get("overview") or ""),
-        " ".join(_own_activity(str(v.get("name", "")) + " " + str(v.get("description", "")))
-                 for v in (biz.get("verticals") or []) if isinstance(v, dict)),
+    said = re.split(r"(?<=[.;!?])\s+|\n+", str(biz.get("overview") or "").strip())
+    hay = ". ".join(str(x) for x in (
+        " ".join(_own_activity(x) for i, x in enumerate(said) if not i or _SAYS_WHAT.search(x)),
+        ". ".join(_own_activity(f"{v.get('name') or ''}. {v.get('description') or ''}")
+                  for v in (biz.get("verticals") or []) if isinstance(v, dict)),
         # Only facility kinds that are themselves a regulated activity. A warehouse
         # attached to a factory does not make the issuer a logistics company.
         " ".join(str(f.get("kind", "")) for f in (biz.get("facilities") or [])
                  if isinstance(f, dict)
                  and str(f.get("kind", "")).lower() in _SECTOR_FACILITY_KINDS),
         (iss.identity or {}).get("legalName") or "",
-    )).lower()
-    hits = [s for s in CATALOGUE if any(a in hay for a in s.aliases)]
+    ))
+    hits = [s for s in CATALOGUE if _spoken(s.id).search(hay)]
 
     # Exporting is a regime layered on top of whatever the company does, and it is a
-    # fact rather than a description — read it from the numbers, not the prose.
-    exports = (biz.get("exports") or {}).get("byPeriod") or {}
-    if any((p or {}).get("exportMn") for p in exports.values() if isinstance(p, dict)):
-        ei = BY_ID["exportimport"]
-        if ei not in hits:
-            hits.append(ei)
+    # fact rather than a description — read it from the numbers where there are any.
+    abroad = [p.get("exportMn") for p in ((biz.get("exports") or {}).get("byPeriod") or {}).values() if isinstance(p, dict) and p.get("exportMn") is not None]
+    ei = BY_ID["exportimport"]
+    if any(abroad) and ei not in hits:
+        hits.append(ei)
+    elif abroad and not any(abroad) and ei in hits and not re.search(r"\bimport", hay, re.I):
+        hits.remove(ei)
     return hits
 
 
@@ -838,6 +881,8 @@ def to_dict(iss: Issuer) -> dict:
                       "riskThemes": list(s.risk_themes), "metrics": list(s.metrics)}
                      for s in detected],
         "unmatched": not detected,
+        "chosen": (iss.d.get("business") or {}).get("sectors") is not None,
+        "choices": [{"id": s.id, "label": s.label} for s in CATALOGUE],
         "kinds": KINDS,
         "fields": {k: [{"key": f[0], "label": f[1], "required": f[2]} for f in v]
                    for k, v in FIELDS_BY_KIND.items()},

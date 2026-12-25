@@ -58,11 +58,12 @@ def to_html(findings: list[Finding], issuer_name: str, draft_date: str) -> str:
         return html.escape(str(x))
 
     rows_html = []
-    for cat in ("ELIGIBILITY", "OFFER_STRUCTURE", "CONSISTENCY", "COMPLETENESS", "ADVISORY"):
+    order = ["ELIGIBILITY", "OFFER_STRUCTURE", "EXCHANGE_REVIEW", "EVIDENCE", "CONSISTENCY", "COMPLETENESS", "ADVISORY"]
+    for cat in order + [c for c in cats if c not in order]:
         fs = cats.get(cat)
         if not fs:
             continue
-        rows_html.append(f'<tr class="cat"><td colspan="4">{esc(CATEGORY_LABEL[cat])}</td></tr>')
+        rows_html.append(f'<tr class="cat"><td colspan="4">{esc(CATEGORY_LABEL.get(cat, cat))}</td></tr>')
         for f in fs:
             c = COLOR[f.severity]
             rows_html.append(

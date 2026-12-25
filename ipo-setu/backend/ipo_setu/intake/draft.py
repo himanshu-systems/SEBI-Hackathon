@@ -422,8 +422,19 @@ def _put(issuer: dict, g: dict, value) -> str:
     if at is None:
         entries.append(new)
         if field == "shareCapitalHistory":
+            before = list(entries)
             entries.sort(key=lambda h: h.get("date") or "")
-        at = entries.index(new)
+            _moved(issuer, f"{KINDS[kind]}.{field}", {i: next(j for j, x in enumerate(entries) if x is e) for i, e in enumerate(before)})
+        at = next(j for j, x in enumerate(entries) if x is new)
     else:
         entries[at] = entries[at] | {k: v for k, v in new.items() if v not in _EMPTY}
     return f"{KINDS[kind]}.{field}[{at}]"
+
+
+def _moved(issuer: dict, path: str, now: dict[int, int]) -> None:
+    """The entries of a list have new places: what is noted about where each came from goes along."""
+    noted = (issuer.get("meta") or {}).get("fieldProvenance") or {}
+    entry = re.compile(re.escape(path) + r"\[(\d+)\]")
+    goes = {k: entry.sub(lambda m: f"{path}[{now[int(m[1])]}]", k) for k in noted if (m := entry.match(k)) and int(m[1]) in now}
+    was = {k: noted.pop(k) for k in goes}
+    noted.update({goes[k]: v for k, v in was.items()})
