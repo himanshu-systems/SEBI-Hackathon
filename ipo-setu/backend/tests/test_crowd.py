@@ -2,9 +2,11 @@
 import json
 import os
 import random
+import re
 import sqlite3
 import threading
 import time
+from collections import Counter
 
 import numpy as np
 import pytest
@@ -200,15 +202,22 @@ def test_nothing_breaks_and_nothing_leaks_while_files_come_and_go(server):
     import httpx
 
     from ipo_setu.routes import common
-    end, wrong, seen = time.monotonic() + 9, [], []
+    start, wrong, seen, good = time.monotonic(), [], Counter(), []
     names = ["Aurorix", "Borealon", "Cindrella", "Dravitan"]
     people = {n: {"X-Workspace": server.post("/api/workspace").json()["key"]} for n in names}
     papers: dict[str, list[str]] = {n: [] for n in names}
     blank = server.get("/api/blank").json()
 
+    def enough() -> bool:                                               # so the test says as much on a slow machine
+        return len(seen) == 11 and min(seen.values()) >= 3 and len(good) > 100
+
+    def going() -> bool:
+        return time.monotonic() < start + (9 if enough() else 150)
+
     def check(who: str, got: httpx.Response, *fine: int) -> httpx.Response:
         said = got.content if got.headers["content-type"] == "application/octet-stream" else got.text.encode()
-        seen.append(got.status_code)
+        seen[got.request.method, re.sub("[0-9a-f]{16}", "*", got.request.url.path)] += 1
+        good.extend([1] * got.is_success)
         if got.status_code not in fine:
             wrong.append(f"{got.request.method} {got.request.url.path}: {got.status_code} {got.text[:200]}")
         wrong.extend(f"{who} was shown {n} by {got.request.url.path}" for n in names if n != who and n.encode() in said)
@@ -217,7 +226,7 @@ def test_nothing_breaks_and_nothing_leaks_while_files_come_and_go(server):
     def owner(who: str, dice: random.Random):
         with httpx.Client(base_url=server.base_url, headers=people[who], trust_env=False, timeout=60) as c:
             n = 0
-            while time.monotonic() < end:
+            while going():
                 n += 1
                 text = make_pdf([f"The registrar of {who} Limited is {who} Registry number {n}."], [f"The rent of {who} is Rs. {n},500 a month."])
                 papers[who].append(check(who, c.post("/api/documents", params={"name": f"{who}-{n}.pdf"}, content=text), 201).json()["document"]["id"])
@@ -227,7 +236,7 @@ def test_nothing_breaks_and_nothing_leaks_while_files_come_and_go(server):
 
     def reader(who: str, dice: random.Random):
         with httpx.Client(base_url=server.base_url, headers=people[who], trust_env=False, timeout=60) as c:
-            while time.monotonic() < end:
+            while going():
                 doc = dice.choice(papers[who] or ["0" * 16])
                 what = dice.randrange(9)
                 if what == 0:
@@ -251,7 +260,7 @@ def test_nothing_breaks_and_nothing_leaks_while_files_come_and_go(server):
     crowd = [threading.Thread(target=job, args=(n, random.Random(f"{n}{i}"))) for n in names for i, job in enumerate((owner, reader, reader))]
     [t.start() for t in crowd]
     [t.join() for t in crowd]
-    assert wrong == [] and seen.count(200) > 100
+    assert wrong == [] and enough()
     assert common.worker().wait(60)
     for n in names:                                                     # and what stayed is all there
         found = server.post("/api/search", json={"question": "who is the registrar", "k": 40}, headers=people[n]).json()["hits"]
