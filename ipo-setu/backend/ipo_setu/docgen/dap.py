@@ -354,11 +354,11 @@ def _s7_kpis(doc, iss: Issuer):
     for nt in notes:
         footnote(doc, nt)
     kc = iss.financials.get("kpiCertification") or {}
+    approved = kc.get("auditCommitteeResolutionDate")
     footnote(doc, bp.cert_footnote(iss, "KPI") + (
-        f" The Audit Committee, pursuant to its resolution dated {fmt_date_long(kc.get('auditCommitteeResolutionDate'))}, "
-        f"has confirmed that the Company has not disclosed any KPIs to any investors at any point of time during "
-        f"the three years preceding the date of the {iss.doc_name}, other than as disclosed in this section."),
-        italic=True)
+        f" The Audit Committee, pursuant to its resolution dated {fmt_date_long(approved)}, has confirmed that the Company has not disclosed any KPIs to any investors "
+        f"at any point of time during the three years preceding the date of the {iss.doc_name}, other than as disclosed in this section." if approved else
+        f" Approval of the KPIs by the Audit Committee, and its confirmation that no others were disclosed to investors in the last three years: {PLACEHOLDER}."), italic=True)
     _xref(doc, "Definitions and Abbreviations – Key Performance Indicators", iss)
 
 

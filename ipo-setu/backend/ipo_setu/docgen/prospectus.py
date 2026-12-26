@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 
 from .. import boilerplate as dap_bp, policy
-from ..entries import listed
+from ..entries import listed, says
 from ..model import (PLACEHOLDER, Issuer, accountants, fmt_date_long, fmt_mn, fmt_num, fmt_pct,
                      fmt_rupees, fmt_shares, join_names, say)
 from . import parts, prospectus_bp as pbp
@@ -790,18 +790,19 @@ def _ch_basis_for_price(doc, iss: Issuer):
           align_cells=["left", "center", "center", "center"])
 
     def multiple(eps) -> str:
-        return fmt_num(price / eps if price and eps and eps > 0 else None)
+        return "NA" if eps is not None and not (isinstance(eps, (int, float)) and eps > 0) else fmt_num(price / eps if price and eps else None)
     para(doc, f"2. Price/Earnings (“P/E”) ratio in relation to the {w} Price of ₹ {fmt_rupees(price)} per Equity Share:", bold=True,
          align="left", space_before=4)
     table(doc, ["Particulars", "P/E ratio (number of times)"],
           [[f"Based on Basic EPS for {parts.short(year)}", multiple(d0.get("basicEps"))], [f"Based on Diluted EPS for {parts.short(year)}", multiple(d0.get("dilutedEps"))],
            ["Based on the weighted average Basic EPS", multiple(basic)]], widths_in=[4.6, 2.8], size=BODY_PT - 0.5, align_cells=["left", "center"])
     peers = iss.industry.get("peerCompanies")
-    ratios = [p.get("peRatio") for p in peers or []]
+    ratios = [_pe_ratio(p) for p in peers or []]
     if peers != []:
-        known = [r for r in ratios if isinstance(r, (int, float))] if ratios and None not in ratios else []
+        known = [r for r in ratios if isinstance(r, (int, float))] if None not in ratios else []
+        none = "NA" if ratios and None not in ratios else None
         para(doc, "Industry P/E ratio (of the listed peers named below):", bold=True, align="left", space_before=4)
-        table(doc, ["Highest", "Lowest", "Average"], [[fmt_num(f(known) if known else None) for f in (max, min, lambda r: sum(r) / len(r))]],
+        table(doc, ["Highest", "Lowest", "Average"], [[fmt_num(f(known) if known else none) for f in (max, min, lambda r: sum(r) / len(r))]],
               size=BODY_PT - 0.5, align_cells=["center"] * 3)
 
     para(doc, "3. Return on Net Worth (“RoNW”):", bold=True, align="left", space_before=4)
@@ -813,7 +814,7 @@ def _ch_basis_for_price(doc, iss: Issuer):
     para(doc, "4. Net Asset Value (“NAV”) per Equity Share:", bold=True, align="left", space_before=4)
     latest = iss.latest_period()              # what a share is worth on a day, so the last balance sheet counts
     para(doc, f"NAV per Equity Share as at {fmt_date_long(latest.get('endDate'))}: ₹ {fmt_num(iss.derived(latest).get('navPerShare'))}. "
-              f"NAV per Equity Share after the {w}: ₹ {PLACEHOLDER}. {w} Price: ₹ {fmt_rupees(price)}.")
+              f"NAV per Equity Share after the {w}: ₹ {fmt_num(iss.nav_after())}. {w} Price: ₹ {fmt_rupees(price)}.")
 
     _sub(doc, "5. Comparison with Listed Industry Peers")
     if peers == []:
@@ -822,7 +823,7 @@ def _ch_basis_for_price(doc, iss: Issuer):
         def line(name, who: dict, face, pe) -> list:
             return [name, face, pe, *(fmt_num(who.get(k)) for k in ("basicEps", "dilutedEps")), fmt_pct(who.get("ronwPct")), fmt_num(who.get("navPerShare")), fmt_mn(who.get("revenue"))]
         rows = [line((f"{iss.legal_name} (our Company)", {"bold": True}), d0 | {"revenue": year.get("revenueFromOperationsMn")}, iss.face_value, multiple(d0.get("basicEps")))]
-        rows += [line(say(p, "name"), p | {"revenue": p.get("revenueMn")}, fmt_rupees(p.get("faceValue")), fmt_num(p.get("peRatio"))) for p in peers or [{}]]
+        rows += [line(say(p, "name"), p | {"revenue": p.get("revenueMn")}, fmt_rupees(p.get("faceValue")), fmt_num(_pe_ratio(p))) for p in peers or [{}]]
         table(doc, ["Name of the Company", "Face Value (₹)", "P/E", "Basic EPS (₹)", "Diluted EPS (₹)", "RoNW (%)", "NAV (₹)", "Revenue (₹ mn)"], rows,
               widths_in=[1.9, 0.7, 0.7, 0.8, 0.8, 0.8, 0.7, 1.0], size=BODY_PT - 0.5, align_cells=["left"] + ["center"] * 7)
         footnote(doc, f"The figures of our Company are those for {parts.short(year)}." + ("" if price else f" Its P/E ratio follows from the {w} Price."), italic=True)
@@ -838,12 +839,20 @@ def _ch_basis_for_price(doc, iss: Issuer):
     para(doc, f"For the key performance indicators considered in determining the {w} Price, see “Other Financial Information – Key Performance Indicators”.")
 
 
-def _weighted_avg(iss: Issuer, metric: str) -> float | None:
+def _pe_ratio(peer: dict):
+    """A company that makes a loss has no price/earnings ratio."""
+    ratio, eps = peer.get("peRatio"), peer.get("basicEps")
+    return "NA" if ratio is None and eps is not None and eps <= 0 else ratio
+
+
+def _weighted_avg(iss: Issuer, metric: str) -> float | str | None:
     """Of the last three years, the latest counting most. Open as long as one of them is."""
     values = [iss.derived(p).get(metric) for p in iss.fiscals()]
     n = len(values)
     if not values or None in values:
         return None
+    if any(isinstance(v, str) for v in values):
+        return "NA"
     return round(sum(v * (n - i) for i, v in enumerate(values)) / (n * (n + 1) / 2), 2)
 
 
@@ -977,6 +986,8 @@ def _ch_key_regulations(doc, iss: Issuer):
     para(doc, intro)
     for name, desc in regs:
         para(doc, f"{name}: {desc}", space_after=2)
+    if iss.legal.get("keyRegulations") is None:         # an empty list says that there are none besides
+        para(doc, f"This list is general. The laws that apply especially to the business of our Company are {PLACEHOLDER}.")
 
 
 def _ch_history(doc, iss: Issuer):
@@ -1134,7 +1145,7 @@ def _schedule(doc, sched: dict, iss: Issuer):
     """
     periods = iss.periods()
     note = sched.get("note")
-    _sub(doc, f"Annexure {note} — {sched['title']}" if note else sched["title"])
+    _sub(doc, (f"Annexure {note} — " if note else "") + say(sched, "title"))
     para(doc, f"({sched.get('unit') or '₹ in million'}, unless otherwise stated)", italic=True, align="right", size=SMALL_PT + 0.5,
          space_after=1)
     rows = []
@@ -1209,14 +1220,12 @@ def _ch_mdna(doc, iss: Issuer):
               "statements that involve risks and uncertainties, and reflects our current view with respect to "
               "future events and financial performance.")
     _sub(doc, "Significant Factors Affecting our Results of Operations")
-    makes = any(f.get("kind") == "manufacturing" for f in iss.business.get("facilities") or [])
-    for f in (iss.financials.get("mdnaFactors") or
-              ["general economic conditions in India and the sectors we serve"]
-              + (["the prices of our principal raw materials and our ability to pass on price increases"] if makes else [])
-              + ["our ability to retain existing customers and add new customers"]
-              + (["capacity utilisation and operating efficiencies at our facilities"] if makes else [])
-              + ["changes in the regulatory and taxation regime applicable to us"]):
-        _bullet(doc, f or PLACEHOLDER)
+    own = [f for f in iss.financials.get("mdnaFactors") or [] if says(f)]
+    for f in own or ["general economic conditions in India and in the sectors we serve", "our ability to retain existing customers and to add new customers",
+                     "changes in the regulatory and taxation regime applicable to us"]:
+        _bullet(doc, f)
+    if not own:
+        para(doc, f"This list is general. Besides it, our results depend most on {PLACEHOLDER}.", space_after=3)
     _sub(doc, "Results of Operations")
     fisc = iss.fiscals()
     for cur, prev in zip(fisc, fisc[1:]):
@@ -1248,9 +1257,10 @@ def _mdna_compare(iss: Issuer, cur: dict, prev: dict) -> str:
             return None
         change = "remained unchanged at" if a == b else ("increased" if a > b else "decreased") + (f" by {fmt_pct(abs(a - b) / abs(b) * 100)}" if b else "") + " to"
         return f"{what} {change} ₹ {fmt_mn(a)} million in {now} from ₹ {fmt_mn(b)} million in {then}" if a != b else f"{what} {change} ₹ {fmt_mn(a)} million"
-    if revenue := move("Revenue from operations", cur.get("revenueFromOperationsMn"), prev.get("revenueFromOperationsMn")):
+    a, b = cur.get("revenueFromOperationsMn"), prev.get("revenueFromOperationsMn")
+    if revenue := move("Revenue from operations", a, b):
         said.append(revenue + ".")
-        if not _mdna_line_items(iss):                    # else the reason stands with the line itself, below
+        if a != b and not iss.result_lines():            # else the reason stands with the line itself, below
             said.append((iss.financials.get("mdnaNotes") or {}).get("Revenue from operations") or f"The reason for this movement is {PLACEHOLDER}.")
     if profit := move("Profit for the year", cur.get("patMn"), prev.get("patMn")):
         said.append(profit + ".")
@@ -1280,10 +1290,10 @@ def _ch_capitalisation(doc, iss: Issuer):
         ["  Equity Share capital", fmt_mn(esc), PLACEHOLDER],
         ["  Other equity", fmt_mn(other), PLACEHOLDER],
         ["Total Equity (B)", fmt_mn(nw), PLACEHOLDER],
-        ["Total Borrowings / Total Equity (A/B)", (fmt_num(de) + " times") if de is not None else PLACEHOLDER, PLACEHOLDER],
+        ["Total Borrowings / Total Equity (A/B)", fmt_num(de) + (" times" if isinstance(de, (int, float)) else ""), PLACEHOLDER],
     ]
     from .docx_helpers import _fill_cell
-    t = table(doc, ["Particulars (₹ in million)", f"Pre-{iss.offer_word} (as at {parts.short(latest)})",
+    t = table(doc, ["Particulars (₹ in million)", f"Pre-{iss.offer_word} (as at {fmt_date_long(latest.get('endDate'))})",
                     f"As adjusted for the {iss.offer_word}*"], [],
               widths_in=[3.4, 2.0, 2.0], size=BODY_PT - 0.5)
     for a, b, c in rows:
@@ -1479,7 +1489,7 @@ def _ch_material_contracts(doc, iss: Issuer):
               "document) which are or may be deemed material have been entered into, or will be entered into, "
               "by our Company. Copies of these contracts and the documents for inspection referred to below "
               "may be inspected at the Registered Office between 10:00 a.m. and 5:00 p.m. on all Working Days "
-              f"from the date of the offer document until the Bid/{iss.offer_word} Closing Date.")
+              f"from the date of the offer document until the {'Bid/' if iss.is_book_built else ''}{iss.offer_word} Closing Date.")
     # Composed from the evidence register, so this chapter lists what the issuer actually holds and
     # marks what is still to be executed — rather than asserting a standard list regardless.
     from .. import evidence as ev
@@ -1585,10 +1595,10 @@ def _ch_foreign_ownership(doc, iss: Issuer):
               f"registration requirements of the U.S. Securities Act. Accordingly, the Equity Shares "
               f"in this {w} are being offered and sold only outside the United States in offshore "
               f"transactions in reliance on Regulation S under the U.S. Securities Act.")
-    para(doc, f"Bidders are advised to ensure that any Bid is within the investment limits "
+    para(doc, pbp._worded(iss, f"Bidders are advised to ensure that any Bid is within the investment limits "
               f"prescribed for them under applicable law. Our Company and the {iss.lm_title.lower()} do not "
               f"accept any responsibility for compliance by a Bidder with the laws applicable to "
-              f"that Bidder.")
+              f"that Bidder."))
 
 
 def _find_annexure(iss: Issuer, keyword: str):
@@ -1708,58 +1718,27 @@ def _litigation_detail(doc, iss: Issuer):
 # financials.mdnaNotes. Where no reason is on record the movement is still stated and the
 # explanation renders as a placeholder — never invented.
 
-#: Rows that are subtotals or headings rather than discussable line items.
-_MDNA_SKIP = ("expenses", "tax expense", "total expenses (before finance costs and depreciation)")
-
-
-def _mdna_line_items(iss: Issuer) -> list[dict]:
-    pl = ((iss.financials.get("statements") or {}).get("profitAndLoss") or {}).get("rows") or []
-    out = []
-    for r in pl:
-        name = str(r.get("particulars", "")).strip()
-        if not name or not (r.get("values") or {}):
-            continue
-        if name.lower() in _MDNA_SKIP:
-            continue
-        out.append(r)
-    return out
-
-
-def _pct_move(cur, prev):
-    if prev in (None, 0) or cur is None:
-        return None
-    return (cur - prev) / abs(prev)
-
 
 def _mdna_discussion(doc, iss: Issuer):
-    items = _mdna_line_items(iss)
-    fisc = [p for p in iss.periods() if p.get("kind") == "fiscal"]
-    if not items or len(fisc) < 2:
+    """The restated profit and loss line by line. The movement is arithmetic; its reason is the company's to give."""
+    lines, fisc = iss.result_lines(), iss.fiscals()
+    if not lines or len(fisc) < 2:
         return
     notes = iss.financials.get("mdnaNotes") or {}
     for cur, prev in zip(fisc, fisc[1:]):
-        a, b = cur["periodId"], prev["periodId"]
-        _sub(doc, f"{parts.short(cur)} compared with {parts.short(prev)}")
-        for r in items:
-            name = str(r["particulars"]).strip()
-            vals = r.get("values") or {}
-            x, y = vals.get(a), vals.get(b)
+        now, then = parts.short(cur), parts.short(prev)
+        _sub(doc, f"{now} compared with {then}")
+        for name, values, own in lines:
+            x, y = values.get(cur["periodId"]), values.get(prev["periodId"])
             if x is None or y is None:
                 continue
-            pct = _pct_move(x, y)
-            direction = ("increased" if x > y else "decreased" if x < y else "remained unchanged")
-            delta = abs(x - y)
-            sentence = (f"{name} {direction} from ₹ {fmt_mn(y)} million in {parts.short(prev)} to "
-                        f"₹ {fmt_mn(x)} million in {parts.short(cur)}")
-            if pct is not None and x != y:
-                sentence += f", a change of ₹ {fmt_mn(delta)} million or {abs(pct):.2%}"
-            sentence += "."
-            note = notes.get(name)
-            if note:
-                sentence += " " + note
-            else:
-                sentence += f" The reason for this movement is {PLACEHOLDER}."
-            para(doc, sentence, space_after=2)
+            if x == y:
+                para(doc, f"{name} remained unchanged at ₹ {fmt_mn(x)} million.", space_after=2)
+                continue
+            share = f" or {abs(x - y) / abs(y):.2%}" if y else ""
+            reason = notes.get(name) or (f"The reason for this movement is {PLACEHOLDER}." if own else "")
+            para(doc, f"{name} {'increased' if x > y else 'decreased'} from ₹ {fmt_mn(y)} million in {then} to ₹ {fmt_mn(x)} million in {now}, "
+                      f"a change of ₹ {fmt_mn(abs(x - y))} million{share}. {reason}".rstrip(), space_after=2)
 
 
 # ------------------------------------------------------------- Objects detail

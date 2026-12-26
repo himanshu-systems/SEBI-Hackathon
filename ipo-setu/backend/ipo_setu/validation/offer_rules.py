@@ -10,8 +10,7 @@ import calendar
 import datetime as dt
 import re
 
-from .. import entries, policy
-from ..clock import today
+from .. import clock, entries, policy
 from ..entries import listed, says
 from ..languages import regional_language
 from ..model import fmt_date_long, fmt_shares, money
@@ -52,12 +51,13 @@ def _objects(iss) -> list[dict]:
 # ================================================================ ELIGIBILITY
 
 @rule("EL-01", "ELIGIBILITY", "Reg 229(1) and (2), SEBI ICDR Regulations", "Size limit for the SME platform",
-      ref=[ICDR + "Reg 229(2)", ICDR + "Reg 229(1)"])
+      ref=[ICDR + "Reg 229(2)", ICDR + "Reg 229(1)"], main=("Reg 6(1) ICDR", ICDR + "Reg 6(1)"))
 def el_paidup(iss):
     meta = el_paidup._meta
     if not iss.is_sme:
-        return make(meta, "INFO", "This is a Main Board offer under Regulation 6(1), so the SME platform's size limit "
-                                  "does not apply.")
+        return make(meta, "INFO", "This is a Main Board offer, so the checks that only an SME issue needs are left out. Two things are not tested here, so have your merchant "
+                                  "banker confirm them: what Regulation 6(1) asks of the last three years (net tangible assets, operating profit, net worth), and the least "
+                                  "that must be offered to the public under Rule 19(2)(b) of the Securities Contracts (Regulation) Rules.")
     if policy.value("paid_up_cap") is None:
         return _market_value(iss, meta)
     cap = policy.mn("paid_up_cap")
@@ -98,7 +98,7 @@ def _market_value(iss, meta):
     return make(meta, "RED", f"{said} Above {crore(either / 10)} the issue must go to the Main Board.")
 
 
-@rule("EL-02", "ELIGIBILITY", "Reg 229(6) ICDR", "Operating profit record", ref=ICDR + "Reg 229(6)")
+@rule("EL-02", "ELIGIBILITY", "Reg 229(6) ICDR", "Operating profit record", ref=ICDR + "Reg 229(6)", main=False)
 def el_operating_profit(iss):
     meta = el_operating_profit._meta
     fiscals = iss.fiscals()
@@ -143,7 +143,7 @@ def el_operating_profit(iss):
 
 
 @rule("EL-04", "ELIGIBILITY", "Reg 230(1)(f) and (g) ICDR", "Limits on the offer for sale",
-      ref=[ICDR + "Reg 230(1)(f)", ICDR + "Reg 230(1)(g)"])
+      ref=[ICDR + "Reg 230(1)(f)", ICDR + "Reg 230(1)(g)"], main=False)
 def el_ofs_caps(iss):
     meta = el_ofs_caps._meta
     fresh, sellers, ofs = _offer(iss)
@@ -194,7 +194,7 @@ def el_ofs_caps(iss):
     return out
 
 
-@rule("EL-06", "ELIGIBILITY", "Reg 229(5) ICDR", "Promoters unchanged in the last year", ref=ICDR + "Reg 229(5)")
+@rule("EL-06", "ELIGIBILITY", "Reg 229(5) ICDR", "Promoters unchanged in the last year", ref=ICDR + "Reg 229(5)", main=False)
 def el_promoter_change(iss):
     meta = el_promoter_change._meta
     decl = iss.legal.get("regulatoryDeclarations") or {}
@@ -212,7 +212,7 @@ def el_promoter_change(iss):
 
 
 @rule("EL-07", "ELIGIBILITY", "Exchange listing criteria; Reg 247(1) ICDR (the draft is hosted there)", "Functional website",
-      ref=ICDR + "Reg 247(1)")
+      ref=ICDR + "Reg 247(1)", main=("Reg 26(1) ICDR (the draft is hosted there)", ICDR + "Reg 26(1)"))
 def el_website(iss):
     meta = el_website._meta
     site = iss.identity.get("website")
@@ -223,7 +223,7 @@ def el_website(iss):
 
 
 @rule("EL-10", "ELIGIBILITY", "Reg 229(4) ICDR", "Time as a company after converting from a firm or LLP",
-      ref=ICDR + "Reg 229(4)")
+      ref=ICDR + "Reg 229(4)", main=False)
 def el_conversion_cooloff(iss):
     meta = el_conversion_cooloff._meta
     prior = iss.identity.get("priorEntityType")
@@ -262,7 +262,8 @@ def el_conversion_cooloff(iss):
                              f"the draft filing date of {draft:%d %B %Y}.", ["identity.conversionFromPriorEntityDate", "offer.documentDates.draftDate"])
 
 
-@rule("EL-11", "ELIGIBILITY", "Reg 229(5) ICDR", "One year since a complete change of promoters", ref=ICDR + "Reg 229(5)")
+@rule("EL-11", "ELIGIBILITY", "Reg 229(5) ICDR", "One year since a complete change of promoters", ref=ICDR + "Reg 229(5)",
+      main=False)
 def el_promoter_change_cooloff(iss):
     meta = el_promoter_change_cooloff._meta
     decl = iss.legal.get("regulatoryDeclarations") or {}
@@ -286,11 +287,10 @@ def el_promoter_change_cooloff(iss):
                 ["legal.regulatoryDeclarations.promoterChangeDate", "offer.documentDates.draftDate"])
 
 
-@rule("EL-12", "ELIGIBILITY", "Reg 228(e) ICDR", "No outstanding convertible securities", ref=ICDR + "Reg 228")
+@rule("EL-12", "ELIGIBILITY", "Reg 228(e) ICDR", "No outstanding convertible securities", ref=ICDR + "Reg 228",
+      main=("Reg 5(2) ICDR", ICDR + "Reg 5(2)"))
 def el_convertibles(iss):
     meta = el_convertibles._meta
-    if not iss.is_sme:
-        return make(meta, "INFO", "On the Main Board the same condition is in Reg 5(2).")
     status = iss.capital.get("allConvertiblesConverted")
     if status is None:
         return make(meta, "NEEDS_INPUT", "Confirm whether any convertible securities, warrants or other rights to receive shares "
@@ -308,11 +308,10 @@ DEMAT_HOLDERS = ("promoters", "promoter group", "selling shareholders", "directo
                  "regulated financial entities")
 
 
-@rule("EL-14", "ELIGIBILITY", "Reg 230(1)(d) ICDR", "Shares held in demat form", ref=ICDR + "Reg 230(1)(d)")
+@rule("EL-14", "ELIGIBILITY", "Reg 230(1)(d) ICDR", "Shares held in demat form", ref=ICDR + "Reg 230(1)(d)",
+      main=("Reg 7(1)(c) ICDR", ICDR + "Reg 7(1)(c)"))
 def el_demat(iss):
     meta = el_demat._meta
-    if not iss.is_sme:
-        return None
     named = {str(p.get("name", "")).strip().lower() for k in ("directors", "kmp", "seniorManagement", "promoters", "promoterGroup")
              for p in (iss.people.get(k) or [])}
     covered = [h for h in (iss.capital.get("holders") or []) if h.get("category") in ("promoter", "promoter_group")
@@ -331,11 +330,10 @@ def el_demat(iss):
                 "miss the others.", ["capitalStructure.requiredHoldingsDematerialised"])
 
 
-@rule("EL-15", "ELIGIBILITY", "Reg 230(1)(c) ICDR", "No partly paid shares", ref=ICDR + "Reg 230(1)(c)")
+@rule("EL-15", "ELIGIBILITY", "Reg 230(1)(c) ICDR", "No partly paid shares", ref=ICDR + "Reg 230(1)(c)",
+      main=("Reg 7(1)(d) ICDR", ICDR + "Reg 7(1)(d)"))
 def el_partly_paid(iss):
     meta = el_partly_paid._meta
-    if not iss.is_sme:
-        return None
     partly = iss.capital.get("partlyPaidShares")
     if partly is None:
         return make(meta, "NEEDS_INPUT", "Confirm that every existing share is fully paid up.", ["capitalStructure.partlyPaidShares"])
@@ -347,14 +345,15 @@ def el_partly_paid(iss):
 
 # ============================================================ OFFER STRUCTURE
 
-@rule("OS-01", "OFFER_STRUCTURE", "Reg 230(2) ICDR", "Limit on general corporate purposes", ref=ICDR + "Reg 230(2)")
+@rule("OS-01", "OFFER_STRUCTURE", "Reg 230(2) ICDR", "Limit on general corporate purposes", ref=ICDR + "Reg 230(2)",
+      main=("Reg 7(2) ICDR", ICDR + "Reg 7(2)"))
 def os_gcp(iss):
     meta = os_gcp._meta
     items = [o for o in _objects(iss) if o.get("kind") == "general_corporate"]
     if not items:                           # without any object CP-01 asks for them
         return make(meta, "INFO", "No general corporate purposes object included.") if _objects(iss) else None
     fresh, _, ofs = _offer(iss)
-    part, ceiling = policy.share("gcp_share"), policy.mn("gcp_ceiling")
+    part, ceiling = (policy.share("gcp_share"), policy.mn("gcp_ceiling")) if iss.is_sme else (policy.share("main_gcp_share"), None)
     rule_text = f"{part:.0%} of the amount the company raises" + (f" or {money(ceiling)}, whichever is less" if ceiling else "")
     if fresh is None:
         return make(meta, "NEEDS_INPUT", f"The size of the fresh issue is needed to work out the limit ({rule_text}).",
@@ -365,7 +364,12 @@ def os_gcp(iss):
     amounts = [o.get("amountMn") for o in items]
     total = sum(a or 0 for a in amounts)
     if None in amounts and total <= cap:
-        return make(meta, "AMBER", f"The amount for general corporate purposes is still [●]. On a fresh issue of {money(fresh)} it "
+        others = [o.get("amountMn") for o in iss.uses_of_proceeds() if o.get("kind") != "general_corporate"]
+        left = None if None in others else fresh - sum(others) - (iss.issue_expenses()[1]["amountMn"] or 0)
+        if left is not None and left > cap + 1e-9:
+            return make(meta, "AMBER", f"{money(left)} of the fresh issue is not needed for the other uses you name, and general corporate purposes may take at most "
+                                       f"{money(cap)} of it ({rule_text}). Say what the rest is for, or raise less.{apart}", ["objects.items[*].amountMn"])
+        return make(meta, "AMBER", f"The amount for general corporate purposes is not fixed yet. On a fresh issue of {money(fresh)} it "
                                    f"must not exceed {money(cap)} ({rule_text}).{apart}", ["objects.items[*].amountMn"])
     return make(meta, "GREEN" if total <= cap + 1e-9 else "RED",
                 f"General corporate purposes {money(total)} against a limit of {money(cap)} ({rule_text}).{apart}", ["objects.items[*].amountMn"])
@@ -380,7 +384,7 @@ _DENIED = re.compile(r"\b(?:no|not|none|nor|neither|never|without|other than|exc
 
 
 @rule("OS-02", "OFFER_STRUCTURE", "Reg 230(1)(h) ICDR", "No repayment of loans from promoters or related parties",
-      ref=ICDR + "Reg 230(1)(h)")
+      ref=ICDR + "Reg 230(1)(h)", main=False)
 def os_promoter_loans(iss):
     meta = os_promoter_loans._meta
     items = _objects(iss)
@@ -390,8 +394,13 @@ def os_promoter_loans(iss):
     at, barred = ["objects.items"], ("Issue money cannot repay, directly or indirectly, a loan taken from a promoter, the promoter group or a "
                                      "related party.")
     close = [str(p["name"]).strip() for k in ("promoters", "promoterGroup", "directors", "groupCompanies") for p in iss.people.get(k) or [] if says(p.get("name"))]
-    if lenders := [n for n in close if any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", str((o.get("detail") or {}).get("lenders") or ""), re.I) for o in debt)]:
-        return make(meta, "RED", f"{listed(list(dict.fromkeys(lenders)))} is named as a lender to be repaid. {barred}", at)
+    owed_to, lenders = "; ".join(str((o.get("detail") or {}).get("lenders") or "") for o in debt), []
+    for n in sorted(set(close), key=len, reverse=True):      # "Manoj" is not named by "Manoj Saini"
+        if re.search(name := rf"(?<!\w){re.escape(n)}(?!\w)", owed_to, re.I):
+            lenders.append(n)
+            owed_to = re.sub(name, "", owed_to, flags=re.I)
+    if lenders:
+        return make(meta, "RED", f"{listed(lenders)} {'is' if len(lenders) == 1 else 'are'} named among the lenders to be repaid. {barred}", at)
     said = [x.strip() for o in debt for x in re.split(r"(?<=[.;])\s+", _obj_text(o)) if _CLOSE.search(x)]
     if owed := [x for x in said if _OWED.search(x) and not _DENIED.search(x)]:
         return make(meta, "RED", f"An object repays a loan from a promoter or a related party: “{owed[0][:200]}”. {barred}", at)
@@ -400,7 +409,7 @@ def os_promoter_loans(iss):
 
 
 @rule("OS-03", "OFFER_STRUCTURE", "Reg 236(1) and 238 ICDR", "Promoters' holding after the issue, and its lock-in",
-      ref=[ICDR + "Reg 236(1)", ICDR + "Reg 238"])
+      ref=[ICDR + "Reg 236(1)", ICDR + "Reg 238"], main=("Reg 14(1) and 16(1) ICDR", [ICDR + "Reg 14(1)", ICDR + "Reg 16(1)"]))
 def os_mpc(iss):
     meta = os_mpc._meta
     need = policy.share("promoter_contribution")
@@ -433,17 +442,15 @@ def os_mpc(iss):
         longest = policy.value("excess_lock_in_years")
         split = (f"half for {longest:g} years and half for 1 year" if longest and longest > 1 else "all of it for 1 year")
         return make(meta, "GREEN" if pct >= need else "RED",
-                    f"Promoters would hold {pct:.2%} after the issue {how} (at least {need:.0%} needed). That {need:.0%} is locked in "
-                    f"for {years:g} years" + (f" and the remaining {excess:.2%} is locked in too, {split}." if excess else "."), at)
+                    f"Promoters would hold {pct:.2%} after the issue {how} (at least {need:.0%} needed)." + (
+                        f" That {need:.0%} is locked in for {years:g} years" + (f" and the remaining {excess:.2%} is locked in too, {split}." if excess else ".") if iss.is_sme else ""), at)
     return make(meta, "AMBER", f"Promoters hold {fmt_shares(held)} shares net of any sale ({held / total:.2%} of the capital before "
                                f"the issue). They must still hold {need:.0%} after it, which depends on the number of new shares.",
                 ["offer.components.freshIssue.shares"])
 
 
-@rule("OS-04", "OFFER_STRUCTURE", "Reg 260(1) and (2) ICDR", "Underwriting", ref=[ICDR + "Reg 260(1)", ICDR + "Reg 260(2)"])
+@rule("OS-04", "OFFER_STRUCTURE", "Reg 260(1) and (2) ICDR", "Underwriting", ref=[ICDR + "Reg 260(1)", ICDR + "Reg 260(2)"], main=False)
 def os_underwriting(iss):
-    if not iss.is_sme:
-        return None
     meta = os_underwriting._meta
     whole, lead = policy.value("underwriting_share"), policy.value("lead_manager_underwriting_share")
     if whole is None:
@@ -456,10 +463,8 @@ def os_underwriting(iss):
                 f"{lead:g}% by the lead manager on its own account.", ["intermediaries.underwriters"])
 
 
-@rule("OS-05", "OFFER_STRUCTURE", "Reg 261(1) ICDR", "Market maker", ref=ICDR + "Reg 261(1)")
+@rule("OS-05", "OFFER_STRUCTURE", "Reg 261(1) ICDR", "Market maker", ref=ICDR + "Reg 261(1)", main=False)
 def os_market_maker(iss):
-    if not iss.is_sme:
-        return None
     meta = os_market_maker._meta
     years = policy.value("market_making_years")
     if years is None:
@@ -472,11 +477,9 @@ def os_market_maker(iss):
 
 
 @rule("OS-06", "OFFER_STRUCTURE", "Rule 19(2)(b), Securities Contracts (Regulation) Rules", "Least that must be offered to the public",
-      ref=SCRR + "Rule 19(2)(b)")
+      ref=SCRR + "Rule 19(2)(b)", main=False)
 def os_public_offer(iss):
     meta = os_public_offer._meta
-    if not iss.is_sme:
-        return None
     need = policy.share("public_offer_share")
     total = iss.capital.get("sharesOutstanding")
     fresh, sellers, _ = _offer(iss)
@@ -505,11 +508,9 @@ def os_public_offer(iss):
 
 
 @rule("OS-07", "OFFER_STRUCTURE", "Reg 268(1) and 267(2) ICDR", "Enough room for the minimum number of allottees",
-      ref=[ICDR + "Reg 268(1)", ICDR + "Reg 267(2)"])
+      ref=[ICDR + "Reg 268(1)", ICDR + "Reg 267(2)"], main=False)
 def os_min_allottees(iss):
     meta = os_min_allottees._meta
-    if not iss.is_sme:
-        return make(meta, "INFO", "The SME minimum number of allottees does not apply; Regulation 49 sets the Main Board's own.")
     size, missing = iss.issue_size()
     need, smallest = int(policy.value("min_allottees")), policy.mn("min_application")
     if not size:
@@ -540,7 +541,8 @@ def is_unidentified_acquisition(obj: dict) -> bool:
         phrase in _obj_text(obj) for phrase in ("unidentified", "to be identified", "not identified"))
 
 
-@rule("OS-17", "OFFER_STRUCTURE", "Reg 230(3) ICDR", "Limit on acquisitions not yet identified", ref=ICDR + "Reg 230(3)")
+@rule("OS-17", "OFFER_STRUCTURE", "Reg 230(3) ICDR", "Limit on acquisitions not yet identified", ref=ICDR + "Reg 230(3)",
+      main=("Reg 7(3) ICDR", ICDR + "Reg 7(3)"))
 def os_gcp_plus_unidentified(iss):
     meta = os_gcp_plus_unidentified._meta
     items = _objects(iss)
@@ -577,7 +579,7 @@ def os_gcp_plus_unidentified(iss):
 
 
 @rule("OS-18", "OFFER_STRUCTURE", "Reg 262(1) and (5) ICDR", "Monitoring agency",
-      ref=[ICDR + "Reg 262(1)", ICDR + "Reg 262(5)"])
+      ref=[ICDR + "Reg 262(1)", ICDR + "Reg 262(5)"], main=("Reg 41(1) ICDR", ICDR + "Reg 41(1)"))
 def os_monitoring_agency(iss):
     meta = os_monitoring_agency._meta
     fresh, _, _ = _offer(iss)
@@ -585,7 +587,7 @@ def os_monitoring_agency(iss):
     if fresh is None:
         return make(meta, "NEEDS_INPUT", "The size of the fresh issue is not on record, so it could not be tested whether a "
                     "monitoring agency is needed.", ["offer.components.freshIssue.amountMn"])
-    limit = policy.mn("monitoring_threshold")
+    limit = policy.mn("monitoring_threshold" if iss.is_sme else "main_monitoring_threshold")
     if fresh > limit:
         why = f"A fresh issue of {money(fresh)} is above {money(limit)}" if limit else "Every issue needs one whatever its size"
         if appointed is None:
@@ -598,15 +600,13 @@ def os_monitoring_agency(iss):
     if appointed:
         return make(meta, "GREEN", f"A fresh issue of {money(fresh)} is within {money(limit)}, so a monitoring agency is optional. One is "
                                    "being appointed.")
-    return make(meta, "INFO", f"A fresh issue of {money(fresh)} is within {money(limit)}, so no monitoring agency is needed. Instead the "
-                              "statutory auditor certifies the use of the money with every quarterly result until it is all spent.")
+    return make(meta, "INFO", f"A fresh issue of {money(fresh)} is within {money(limit)}, so no monitoring agency is needed." + (
+        " Instead the statutory auditor certifies the use of the money with every quarterly result until it is all spent." if iss.is_sme else ""))
 
 
-@rule("OS-19", "OFFER_STRUCTURE", "Reg 262(6) ICDR", "Auditor's certificate on working capital", ref=ICDR + "Reg 262(6)")
+@rule("OS-19", "OFFER_STRUCTURE", "Reg 262(6) ICDR", "Auditor's certificate on working capital", ref=ICDR + "Reg 262(6)", main=False)
 def os_working_capital_certificate(iss):
     meta = os_working_capital_certificate._meta
-    if not iss.is_sme:
-        return None
     amounts = [o.get("amountMn") for o in (iss.objects.get("items") or []) if o.get("kind") == "working_capital"]
     limit = policy.mn("working_capital_certificate")
     if not amounts or None in amounts or sum(amounts) <= limit:
@@ -616,29 +616,31 @@ def os_working_capital_certificate(iss):
                               "with the auditor now.")
 
 
-@rule("OS-20", "OFFER_STRUCTURE", "Reg 230(1)(e) ICDR", "Money for the project beyond the issue", ref=ICDR + "Reg 230(1)(e)")
+@rule("OS-20", "OFFER_STRUCTURE", "Reg 230(1)(e) ICDR", "Money for the project beyond the issue", ref=ICDR + "Reg 230(1)(e)",
+      main=("Reg 7(1)(e) ICDR", ICDR + "Reg 7(1)(e)"))
 def os_firm_finance(iss):
     meta = os_firm_finance._meta
-    if not iss.is_sme or not any(o.get("kind") == "capex" for o in (iss.objects.get("items") or [])):
+    # "project" is every object money is raised for (Explanation to Reg 230 and to Reg 7); general purposes are no project
+    if iss.no_new_shares or not any(says(o) and o.get("kind") != "general_corporate" for o in iss.uses_of_proceeds()):
         return None
     need = policy.share("firm_finance_share")
     other, firm = iss.objects.get("otherFinanceMn"), iss.objects.get("firmlyArrangedMn")
     if other is None:
-        return make(meta, "NEEDS_INPUT", "Say how much the project needs from anywhere other than this issue and the company's own "
-                    f"accruals, such as a bank loan. If it needs any, {need:.0%} of that must be firmly arranged before filing.",
+        return make(meta, "NEEDS_INPUT", "Say how much money your plans need from anywhere other than this issue and the company's own accruals, such as "
+                    f"a bank loan, or 0 if none. If they need any, {need:.0%} of it must be firmly arranged before filing.",
                     ["objects.otherFinanceMn"])
     if not other:
-        return make(meta, "GREEN", "The project is paid for entirely from the issue and internal accruals, so no outside finance has to "
-                                   "be arranged first.")
+        return make(meta, "GREEN", "Your plans are paid for entirely from the issue and internal accruals, so no outside finance has to be arranged first.")
     if firm is None:
-        return make(meta, "NEEDS_INPUT", f"The project needs {money(other)} from other sources. State how much is firmly arranged; at "
+        return make(meta, "NEEDS_INPUT", f"Your plans need {money(other)} from other sources. State how much is firmly arranged; at "
                     f"least {money(need * other)} ({need:.0%}) must be.", ["objects.firmlyArrangedMn"])
     return make(meta, "GREEN" if firm >= need * other else "RED",
                 f"{money(firm)} of the {money(other)} needed from other sources is firmly arranged ({firm / other:.0%}; at least "
                 f"{need:.0%} needed).", ["objects.firmlyArrangedMn", "objects.otherFinanceMn"])
 
 
-@rule("OS-21", "OFFER_STRUCTURE", "Reg 250(2) and (3) ICDR", "Price band", ref=[ICDR + "Reg 250(2)", ICDR + "Reg 250(3)"])
+@rule("OS-21", "OFFER_STRUCTURE", "Reg 250(2) and (3) ICDR", "Price band", ref=[ICDR + "Reg 250(2)", ICDR + "Reg 250(3)"],
+      main=("Reg 29(2) and (3) ICDR", [ICDR + "Reg 29(2)", ICDR + "Reg 29(3)"]))
 def os_price_band(iss):
     meta = os_price_band._meta
     low, high = iss.price_range()
@@ -656,9 +658,9 @@ def os_price_band(iss):
 
 # =============================================================== COMPLETENESS
 
-@rule("CP-04", "COMPLETENESS", "Reg 261(4) ICDR", "Market maker's portion", ref=ICDR + "Reg 261(4)")
+@rule("CP-04", "COMPLETENESS", "Reg 261(4) ICDR", "Market maker's portion", ref=ICDR + "Reg 261(4)", main=False)
 def cp_mm_portion(iss):
-    if not iss.is_sme or policy.value("market_making_years") is None:
+    if policy.value("market_making_years") is None:
         return None
     meta = cp_mm_portion._meta
     need = policy.share("market_maker_inventory_share")
@@ -675,7 +677,8 @@ def cp_mm_portion(iss):
                 f"The market maker's portion is {fmt_shares(kept)} shares, {kept / offered:.2%} of the issue (at least {need:.0%} by practice).", at)
 
 
-@rule("CP-06", "COMPLETENESS", "Reg 245(5) ICDR", "Accounts recent enough when the issue opens", ref=ICDR + "Reg 245(5)")
+@rule("CP-06", "COMPLETENESS", "Reg 245(5) ICDR", "Accounts recent enough when the issue opens", ref=ICDR + "Reg 245(5)",
+      main=("Reg 24(5) ICDR", ICDR + "Reg 24(5)"))
 def cp_accounts_age(iss):
     meta = cp_accounts_age._meta
     end = iss.latest_period().get("endDate")
@@ -684,7 +687,7 @@ def cp_accounts_age(iss):
     last = dt.date.fromisoformat(end)
     limit, draft = _add_months(last, int(policy.value("financials_age_months"))), _draft(iss)
     said = f"The latest accounts are to {last:%d %B %Y}, so the issue must open by {limit:%d %B %Y}"
-    if (draft or today()) > limit:
+    if (draft or clock.today()) > limit:
         return make(meta, "AMBER", f"{said}, which {f'is before the draft date of {draft:%d %B %Y}' if draft else 'has passed'}. Audited accounts to a later "
                                    "date are needed before the final offer document.", ["financials.periods"])
     comments = policy.value("comment_days")
@@ -694,11 +697,10 @@ def cp_accounts_age(iss):
     return make(meta, "GREEN", f"{said}.")
 
 
-@rule("CP-07", "COMPLETENESS", "Reg 247(2) ICDR", "Newspaper announcement in three languages", ref=ICDR + "Reg 247(2)")
+@rule("CP-07", "COMPLETENESS", "Reg 247(2) ICDR", "Newspaper announcement in three languages", ref=ICDR + "Reg 247(2)",
+      main=("Reg 26(2) ICDR", ICDR + "Reg 26(2)"))
 def cp_announcement(iss):
     meta = cp_announcement._meta
-    if not iss.is_sme:
-        return None
     office = iss.identity.get("registeredOffice") or {}
     state = office.get("state")
     days = policy.value("announcement_days")
@@ -714,15 +716,14 @@ def cp_announcement(iss):
                               f"daily and {third}. Drafts of all three can be generated with the documents.")
 
 
-@rule("CP-08", "COMPLETENESS", "Reg 244(8) ICDR", "Compliance officer qualified as a company secretary", ref=ICDR + "Reg 244(8)")
+@rule("CP-08", "COMPLETENESS", "Reg 244(8) ICDR", "Compliance officer qualified as a company secretary", ref=ICDR + "Reg 244(8)",
+      main=("Reg 23(8) ICDR", ICDR + "Reg 23(8)"))
 def cp_compliance_officer(iss):
     meta = cp_compliance_officer._meta
-    if not iss.is_sme:
-        return None
     officer = iss.identity.get("complianceOfficer") or {}
     if not officer.get("name"):
         return None                         # asked for with the other company particulars (CP-05)
     if officer.get("membershipNumber"):
         return make(meta, "GREEN", f"{officer['name']} holds ICSI membership {officer['membershipNumber']}.")
-    return make(meta, "NEEDS_INPUT", f"Record {officer['name']}'s ICSI membership number. The compliance officer of an SME issuer must be "
-                "qualified as a company secretary.", ["identity.complianceOfficer.membershipNumber"])
+    return make(meta, "NEEDS_INPUT", f"Record {officer['name']}'s ICSI membership number. The compliance officer must be qualified as a "
+                "company secretary.", ["identity.complianceOfficer.membershipNumber"])

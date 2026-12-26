@@ -76,13 +76,14 @@ def money(mn, *, dp: int = 2, unit: str | None = None) -> str:
         return f"₹{fmt_mn(mn, dp)} mn"
     if mn == 0:
         return "Nil"
+
+    def said(n: float, word: str) -> str:
+        return f"({grouped(-n, dp)} {word})" if n < 0 else f"₹{grouped(n, dp)} {word}"
     a = abs(mn)
     if a >= 10:                        # 1 crore = 10 million
-        v = mn / 10
-        return f"({abs(v):,.{dp}f} crore)" if v < 0 else f"₹{v:,.{dp}f} crore"
+        return said(mn / 10, "crore")
     if a >= 0.1:                       # 1 lakh = 0.1 million
-        v = mn * 10
-        return f"({abs(v):,.{dp}f} lakh)" if v < 0 else f"₹{v:,.{dp}f} lakh"
+        return said(mn * 10, "lakh")
     v = mn * 1_000_000
     return f"₹{grouped(v, 0)}"
 
@@ -192,6 +193,12 @@ def _date(iso) -> datetime.date | None:
 
 def _name(who) -> str:
     return " ".join(str(who or "").split()).casefold()
+
+
+#: Rows of the statement of profit and loss that follow from the rows above them, and headings.
+_FOLLOWS = re.compile(r"^(?:restated |net |sub-?)*(?:totals?\b|(?:profits?|loss(?:es)?|surplus|deficit|earnings)(?:\s*(?:/|and|or)?\s*\(?(?:loss(?:es)?|profits?)\)?)?\s*"
+                      r"(?:$|\(?(?:before|after|for|attributable|per)\b|from (?:dis)?continu))|\bper (?:equity )?share\b|comprehensive income|\beps\b", re.I)
+_NO_LINES = ("expenses", "tax expense", "total expenses (before finance costs and depreciation)")
 
 
 class Issuer:
@@ -423,6 +430,16 @@ class Issuer:
         new = self.new_shares()[0]
         return None if new is None else now + new * face / 1e6
 
+    def nav_after(self) -> float | None:
+        """Net worth per share after an issue at a fixed price: that of the last balance sheet and what the new shares bring in. None as long as
+        the price is open, or where the number of shares has changed since the balance sheet, because then the net worth has too."""
+        last, face, now = self.latest_period(), self.offer.get("faceValue"), self.capital.get("sharesOutstanding")
+        then = last.get("sharesOutstandingEnd") or (round(last["equityShareCapitalMn"] * 1e6 / face) if last.get("equityShareCapitalMn") and face else None)
+        after, raised = self.shares_after(), self.amount_of(self.fresh)
+        if None in (self.issue_price, last.get("netWorthMn"), raised) or not now or not after or then is None or abs(then - now) > 1e-4 * now:
+            return None
+        return (last["netWorthMn"] + raised) * 1e6 / after
+
     @property
     def eligibility_regulation(self) -> str:
         """The provision the offer is made under. On the SME platform the capital after the issue decides: up to
@@ -447,29 +464,49 @@ class Issuer:
         return ps[0] if ps else {}
 
     def derived(self, p: dict) -> dict:
-        """Compute derived metrics for a period from base data. Never trust hand-entered
-        derivations — recompute; validation engine (P1) flags mismatches vs any provided values."""
-        out = {}
-        pat, rev = p.get("patMn"), p.get("revenueFromOperationsMn")
-        nw = p.get("netWorthMn")
-        was = p.get("weightedAvgShares")
-        shares_end = p.get("sharesOutstandingEnd")
-        ebitda = p.get("ebitdaMn")
+        """The ratios of a period, worked out from its base figures. A profit of 0 is a figure too. Against a net worth of
+        zero or less a ratio says nothing, so it is "NA"."""
+        pat, rev, worth = p.get("patMn"), p.get("revenueFromOperationsMn"), p.get("netWorthMn")
+
+        def given(key: str, else_=None):
+            return p[key] if p.get(key) is not None else else_
+
+        def per(a, b, times: float = 1):
+            return round(a / b * times, 2) if a is not None and b else None
+
+        def of_worth(a, times: float = 1):
+            return "NA" if a is not None and worth is not None and worth <= 0 else per(a, worth, times)
+
+        ebitda = given("ebitdaMn")
         if ebitda is None and all(p.get(k) is not None for k in ("pbtMn", "financeCostsMn", "depreciationAmortisationMn", "otherIncomeMn")):
             ebitda = p["pbtMn"] + p["financeCostsMn"] + p["depreciationAmortisationMn"] - p["otherIncomeMn"]
-        out["ebitdaMn"] = ebitda
-        out["totalIncomeMn"] = p.get("totalIncomeMn") or (
-            (rev + p["otherIncomeMn"]) if (rev is not None and p.get("otherIncomeMn") is not None) else None)
-        out["basicEps"] = p.get("basicEps") or (round(pat / was * 1e6, 2) if (pat and was) else None)
-        out["dilutedEps"] = p.get("dilutedEps") or out["basicEps"]
-        out["navPerShare"] = p.get("navPerShare") or (
-            round(nw / shares_end * 1e6, 2) if (nw and shares_end) else None)
-        out["ronwPct"] = round(pat / nw * 100, 2) if (pat and nw) else None
-        out["ebitdaMarginPct"] = round(ebitda / rev * 100, 2) if (ebitda and rev) else None
-        out["patMarginPct"] = round(pat / rev * 100, 2) if (pat and rev) else None
-        out["debtEquity"] = (round(p["totalBorrowingsMn"] / nw, 2)
-                             if (p.get("totalBorrowingsMn") is not None and nw) else None)
-        return out
+        basic = given("basicEps", per(pat, p.get("weightedAvgShares"), 1e6))
+        return {
+            "ebitdaMn": ebitda,
+            "totalIncomeMn": given("totalIncomeMn", rev + p["otherIncomeMn"] if rev is not None and p.get("otherIncomeMn") is not None else None),
+            "basicEps": basic,
+            "dilutedEps": given("dilutedEps", None if self.may_dilute else basic),
+            "navPerShare": given("navPerShare", per(worth, p.get("sharesOutstandingEnd"), 1e6)),
+            "ronwPct": of_worth(pat, 100),
+            "ebitdaMarginPct": per(ebitda, rev, 100),
+            "patMarginPct": per(pat, rev, 100),
+            "debtEquity": of_worth(p.get("totalBorrowingsMn")),
+        }
+
+    @property
+    def may_dilute(self) -> bool:
+        """Whether the company has said that shares may still come out of options or convertible securities."""
+        return self.capital.get("allConvertiblesConverted") is False or bool((self.capital.get("esops") or {}).get("outstandingOptions"))
+
+    def result_lines(self) -> list[tuple[str, dict, bool]]:
+        """The lines of the restated profit and loss that management discusses: the name, the amounts by period, and whether
+        a change needs a reason of its own. That of a sum, of the profit or of a figure per share follows from the lines above it.
+        Headings are left out. "Nil" and a dash are zero."""
+        def amount(v):
+            return 0 if isinstance(v, str) and v.strip().lower() in ("nil", "-", "–", "—", "0") else v if isinstance(v, (int, float)) else None
+        rows = ((self.financials.get("statements") or {}).get("profitAndLoss") or {}).get("rows") or []
+        lines = [(str(r.get("particulars") or "").strip(), {k: amount(v) for k, v in (r.get("values") or {}).items()}) for r in rows]
+        return [(name, values, not _FOLLOWS.search(name)) for name, values in lines if name and values and name.lower() not in _NO_LINES]
 
     # -- what follows from other answers --------------------------------------
     def concentration(self, p: dict) -> dict:
@@ -487,7 +524,11 @@ class Issuer:
         """What the issue costs, item by item and in total, with the share of the whole cost and of the issue."""
         rows = self.objects.get("issueExpenses") or []
         amounts, (_, size) = [r.get("amountMn") for r in rows], self.whole_offer()
-        total = {"amountMn": None if None in amounts or not amounts else sum(amounts)}
+        stated = self.objects.get("issueExpensesMn")
+        if stated is None:                              # some list the cost of the issue among the uses of the money
+            among = [o.get("amountMn") for o in self.objects.get("items") or [] if o.get("kind") == "issue_expenses"]
+            stated = None if None in among or not among else sum(among)
+        total = {"amountMn": stated if None in amounts or not amounts else sum(amounts)}
 
         def shares(r: dict) -> dict:
             mn = r.get("amountMn")

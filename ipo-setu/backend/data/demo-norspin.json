@@ -119,8 +119,7 @@
    ]
   },
   "legalCounsel": {
-   "name": "Sharma & Associates, Advocates",
-   "role": "Legal counsel to the Company"
+   "name": "Sharma & Associates, Advocates"
   }
  },
  "business": {
@@ -624,7 +623,8 @@
      }
     }
    ]
-  }
+  },
+  "specialTaxBenefits": null
  },
  "capitalStructure": {
   "authorizedCapitalMn": 150.0,
@@ -639,22 +639,7 @@
     "waca": 5.1,
     "sharesAcquiredLast1Yr": 0,
     "wacaLast1Yr": "Nil",
-    "wacaLast3Yr": 5.1,
-    "age": 37,
-    "nationality": "Indian",
-    "address": "H. No. 610/1, Tarsem Nagar, Hisar, Haryana 125001, India",
-    "qualification": "Diploma in Textiles, Government Polytechnic College, Hisar",
-    "experience": "Over 18 years of experience in the textile and readymade apparel industry.",
-    "dateOfAppointment": "2018-04-13",
-    "otherDirectorships": [
-     "Kamdar International LLP"
-    ],
-    "shareholding": 5900000,
-    "remunerationByPeriod": {
-     "FY2025": 4.8,
-     "FY2024": 3.6,
-     "FY2023": 2.4
-    }
+    "wacaLast3Yr": 5.1
    },
    {
     "name": "Manoj",
@@ -663,20 +648,7 @@
     "waca": 9.2,
     "sharesAcquiredLast1Yr": 0,
     "wacaLast1Yr": "Nil",
-    "wacaLast3Yr": 9.2,
-    "age": 34,
-    "nationality": "Indian",
-    "address": "1003, Shiv Nagar, Ward No. 12, Hisar, Haryana 125001, India",
-    "qualification": "B.Com., Manav Bharti University; LL.B., Chaudhary Devi Lal University",
-    "experience": "Over 14 years of experience in corporate taxation, legal advisory and strategic business planning.",
-    "dateOfAppointment": "2019-05-28",
-    "otherDirectorships": [],
-    "shareholding": 2100000,
-    "remunerationByPeriod": {
-     "FY2025": 3.6,
-     "FY2024": 2.7,
-     "FY2023": 1.8
-    }
+    "wacaLast3Yr": 9.2
    },
    {
     "name": "Sunita Saini",
@@ -854,14 +826,40 @@
     "designation": "Managing Director",
     "din": "08110165",
     "isKmp": true,
-    "dateOfAppointment": "2018-04-13"
+    "dateOfAppointment": "2018-04-13",
+    "age": 37,
+    "nationality": "Indian",
+    "address": "H. No. 610/1, Tarsem Nagar, Hisar, Haryana 125001, India",
+    "qualification": "Diploma in Textiles, Government Polytechnic College, Hisar",
+    "experience": "Over 18 years of experience in the textile and readymade apparel industry.",
+    "otherDirectorships": [
+     "Kamdar International LLP"
+    ],
+    "shareholding": 5900000,
+    "remunerationByPeriod": {
+     "FY2025": 4.8,
+     "FY2024": 3.6,
+     "FY2023": 2.4
+    }
    },
    {
     "name": "Manoj",
     "designation": "Executive Director",
     "din": "07267810",
     "isKmp": true,
-    "dateOfAppointment": "2019-05-28"
+    "dateOfAppointment": "2019-05-28",
+    "age": 34,
+    "nationality": "Indian",
+    "address": "1003, Shiv Nagar, Ward No. 12, Hisar, Haryana 125001, India",
+    "qualification": "B.Com., Manav Bharti University; LL.B., Chaudhary Devi Lal University",
+    "experience": "Over 14 years of experience in corporate taxation, legal advisory and strategic business planning.",
+    "otherDirectorships": [],
+    "shareholding": 2100000,
+    "remunerationByPeriod": {
+     "FY2025": 3.6,
+     "FY2024": 2.7,
+     "FY2023": 1.8
+    }
    },
    {
     "name": "Bhagwati Joshi",
@@ -1764,7 +1762,8 @@
     "heading": "Dividends",
     "text": "The Company in general meeting may declare dividends, but no dividend shall exceed the amount recommended by the Board."
    }
-  ]
+  ],
+  "materialDevelopments": null
  },
  "industry": {
   "reportSource": "IBEF Industry Report",
@@ -1823,7 +1822,8 @@
     "listed": true,
     "peRatio": null
    }
-  ]
+  ],
+  "commissioned": false
  },
  "riskFactors": {
   "top10": [

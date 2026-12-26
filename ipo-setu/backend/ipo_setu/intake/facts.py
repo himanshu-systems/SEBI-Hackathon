@@ -80,7 +80,7 @@ def settle(facts: list[Fact]) -> list[Fact]:
 _EMPTY = (None, "", [], {})
 #: Wording, which no two pages share: "Repayment of loans" and "Repayment/pre-payment of certain borrowings"
 _WORDING = {"particulars", "briefDescription", "brief", "description", "nature", "authority", "parties", "forum", "status", "approval", "address",
-            "civilThresholdDescription", "line1", "city", "qualification", "experience", "otherDirectorships", "validUntil", "considerationKind"}
+            "civilThresholdDescription", "line1", "city", "qualification", "experience", "occupation", "otherDirectorships", "validUntil", "considerationKind"}
 
 
 def alike(a, b, shown_a: str = "", shown_b: str = "") -> bool:

@@ -424,3 +424,22 @@ def test_the_source_of_an_allotment_stays_with_it_when_an_earlier_one_is_added()
     assert [h["shares"] for h in issuer["capitalStructure"]["shareCapitalHistory"]] == [10, 20, 30]
     assert issuer["meta"]["fieldProvenance"] == {"capitalStructure.shareCapitalHistory[0]": "first", "capitalStructure.shareCapitalHistory[2].issuePrice": "last",
                                                  "capitalStructure.holders[1]": "holder"}
+
+
+def test_the_card_of_a_director_is_read_with_date_of_birth_and_occupation(tmp_path):
+    card = """Our Management
+
+Asha Verma
+DIN: 08112233
+Designation: Independent Director
+Date of Birth: March 4, 1979
+Age: 46 years
+Occupation: Chartered Accountant
+Nationality: Indian
+Address: 12 Lake Road, Pune, Maharashtra 411001
+Date of appointment: April 1, 2024
+"""
+    [got] = [f["value"] for f in read(tmp_path, "board.txt", card)["facts"] if f["field"] == "directors"]
+    want = {"name": "Asha Verma", "din": "08112233", "designation": "Independent Director", "dateOfBirth": "1979-03-04", "age": 46, "occupation": "Chartered Accountant", "nationality": "Indian",
+            "dateOfAppointment": "2024-04-01"}
+    assert {k: got.get(k) for k in want} == want and "Lake Road" in got["address"]

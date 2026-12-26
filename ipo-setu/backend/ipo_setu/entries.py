@@ -18,12 +18,15 @@ KEYS: dict[str, tuple[str, dict[str, str]]] = {
     "business.glossary": ("term", {"term": "the term itself", "meaning": "an explanation"}),
     "business.riskFactors": ("risk factor", {"title": "a heading", "body": "a text"}),
     "riskFactors.top10": ("top risk factor", {"text": "a text"}),
-    "business.facilities": ("place of business", {"location": "a location"}),
+    "business.facilities": ("place of business", {"location": "a location", "kind": "what it is used for"}),
     "business.geographies.topStatesByRevenue": ("state you sell in", {"state": "a name", "revenueSharePct": "its share of the revenue"}),
     "industry.marketFacts": ("fact on the market", {"fact": "the fact itself"}),
     "industry.peerCompanies": ("company to compare with", {"name": "a name"}),
     "financials.periods": ("period of the accounts", {"endDate": "its last day"}),
     "financials.kpis": ("performance indicator", {"name": "a name"}),
+    "financials.contingentLiabilities": ("contingent liability", {"particulars": "a description"}),
+    "financials.annexures": ("table of the notes on the accounts", {"title": "a title"}),
+    "financials.mdnaFactors": ("factor that affects your results", {}),
     "financials.relatedParty.transactions": ("transaction with a related party", {"party": "the name of the party", "nature": "what it was for"}),
     "capitalStructure.holders": ("shareholder", {"name": "a name", "category": "whether this is a promoter, the promoter group or the public", "shares": "the number of shares"}),
     "capitalStructure.shareCapitalHistory": ("allotment", {"date": "a date", "shares": "the number of shares"}),
@@ -56,7 +59,7 @@ KEYS: dict[str, tuple[str, dict[str, str]]] = {
 PARTIES = {"registrar": ("registrar", "name"), "marketMaker": ("market maker", "name"), "legalCounsel": ("legal counsel", "name"),
            "statutoryAuditor": ("statutory auditor", "firmName"), "certifyingCA": ("certifying chartered accountant", "firmName")}
 
-_NAMES = {"name", "sellerName", "holderName", "approval", "term", "party", "title", "location", "state"}
+_NAMES = {"name", "sellerName", "holderName", "approval", "term", "party", "title", "location", "state", "particulars"}
 _WHOLE_YEAR = re.compile(r"FY\d{4}")          # ends on 31 March
 
 
@@ -87,7 +90,8 @@ def named(data: dict, path: str) -> list:
     return [e for e in at(data, path) or [] if says(e.get(first) if isinstance(e, dict) else e)]
 
 
-def _lists(data: dict, path: str) -> Iterator[tuple[str, list]]:
+def lists(data: dict, path: str) -> Iterator[tuple[str, list]]:
+    """The list itself, or one for every entry around it: people.committees[0].members, people.committees[1].members …"""
     outer, _, inner = path.partition("[].")
     if not inner:
         yield path, at(data, path) or []
@@ -96,22 +100,31 @@ def _lists(data: dict, path: str) -> Iterator[tuple[str, list]]:
         yield f"{outer}[{i}].{inner}", at(entry, inner) or []
 
 
+def _name(path: str, entry: dict) -> str:
+    return next((str(entry[k]).strip()[:80] for k in KEYS[path][1] if k in _NAMES and says(entry.get(k))), "")
+
+
+def called(path: str, entry: dict, i: int) -> str:
+    """An entry by its name, or "Director 4" as long as it has none."""
+    what = KEYS[path][0]
+    return _name(path, entry) or f"{what[0].upper()}{what[1:]} {i + 1}"
+
+
 def unfinished(data: dict) -> Iterator[Unfinished]:
-    for path, (called, needs) in KEYS.items():
-        for where, entries in _lists(data, path):
+    for path, (what, needs) in KEYS.items():
+        for where, entries in lists(data, path):
             for i, entry in enumerate(entries):
                 got = entry if isinstance(entry, dict) else {"": entry}
                 lacks = {k: how for k, how in (needs or {"": "a text"}).items() if not says(got.get(k))}
                 if path == "financials.periods" and _WHOLE_YEAR.fullmatch(str(got.get("periodId"))):
                     lacks = {}
                 if lacks:
-                    name = next((str(got[k]).strip()[:80] for k in needs if k in _NAMES and k not in lacks), "")
-                    yield Unfinished(f"{where}[{i}]", f"{name} ({called})" if name else f"{called[0].upper()}{called[1:]} {i + 1}",
+                    yield Unfinished(f"{where}[{i}]", called(path, got, i) + (f" ({what})" if _name(path, got) else ""),
                                      lacks if says({k: v for k, v in got.items() if k != "periodId"}) or path == "financials.periods" else {})
-    for key, (called, name) in PARTIES.items():
+    for key, (what, name) in PARTIES.items():
         party = at(data, f"intermediaries.{key}")
         if says(party) and not says(party.get(name)):
-            yield Unfinished(f"intermediaries.{key}", f"The {called}", {name: "a name"})
+            yield Unfinished(f"intermediaries.{key}", f"The {what}", {name: "a name"})
 
 
 def listed(words) -> str:

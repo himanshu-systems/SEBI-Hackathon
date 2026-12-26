@@ -306,11 +306,12 @@ def individual_category(iss: Issuer) -> tuple[str, str]:
 _BIDS = [(re.compile(a), b) for a, b in (
     (r"\b([Aa]) Bid cum Application Form", r"\1n Application Form"), (r"Bid cum Application Form", "Application Form"), (r"\b([Aa]) (individual )?Bidder", r"\1n \2Applicant"),
     (r"Bidder", "Applicant"), (r"\b([Aa]) Bid\b", r"\1n Application"), (r"\bBid(s?)\b", r"Application\1"), (r"\bbid for\b", "applied for"), (r"\bbidding\b", "application"),
-    (r"\b(price) bid\b", r"\1"))]
+    (r"\bBidding Process\b", "Application Process"), (r"\bMethod of Bidding\b", "Method of Application"))]
 
 
 def _worded(iss: Issuer, text: str) -> str:
     if not iss.is_book_built:
+        text = text.replace("Who Can Bid", "Who Can Apply").replace("the price bid,", f"the {iss.offer_word} Price,")
         for pattern, word in _BIDS:
             text = pattern.sub(word, text)
     return text
@@ -336,7 +337,8 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         f"Bidders, by the Sponsor Bank under the UPI Mechanism. The Bid Amount is blocked in the Bidder's "
         f"own account and is debited only upon Allotment; it is not transferred to our Company at the time "
         f"of bidding."
-        + (" Anchor Investors are not permitted to participate through the ASBA process." if (iss.offer.get("reservations") or {}).get("anchorIntended") else ""),
+        + (" Anchor Investors are not permitted to participate through the ASBA process."
+           if iss.is_book_built and (iss.offer.get("reservations") or {}).get("anchorIntended") else ""),
         f"The {w} Procedure is subject to change in accordance with the SEBI ICDR Regulations, the SEBI "
         f"Master Circular for Issue of Capital and Disclosure Requirements and the operating instructions "
         f"issued by the Stock Exchange. Bidders are advised to read the General Information Document for "
@@ -344,18 +346,19 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         f"the Stock Exchange, and to make their own judgement before submitting a Bid.",
     ]))
 
-    if sme:
+    if sme:                                             # a fixed price has no cut-off
+        terms = ["the Retail Individual Investor category has been replaced by the Individual Investor category, and a Bid by an Individual Investor must be for a minimum of two "
+                 f"Lots, above ₹ {fmt_shares(policy.value('min_application') * 100_000)};",
+                 *(["Bids at the Cut-off Price are not available to any category of Bidder;"] if iss.is_book_built else []),
+                 "once submitted, a Bid may not be modified or cancelled by any category of Bidder;",
+                 f"on the {w} Closing Date the bidding window closes at 4:00 p.m. for all categories; and",
+                 "a UPI mandate must be accepted by the Bidder by 5:00 p.m. on that date, failing which the Bid will not be considered."]
         blocks.append(("Revised Bidding Process for SME Issues", [
             f"With effect from July 1, 2025 the Stock Exchanges revised the bidding process for issues on their SME platforms. As specified by them, the following apply to this {w}, and "
             f"Bidders should note them before submitting a Bid:",
-            f"(a) the Retail Individual Investor category has been replaced by the Individual Investor "
-            f"category, and a Bid by an Individual Investor must be for a minimum of two Lots, above ₹ {fmt_shares(policy.value('min_application') * 100_000)};",
-            f"(b) Bids at the Cut-off Price are not available to any category of Bidder;",
-            f"(c) once submitted, a Bid may not be modified or cancelled by any category of Bidder;",
-            f"(d) on the {w} Closing Date the bidding window closes at 4:00 p.m. for all categories; and",
-            f"(e) a UPI mandate must be accepted by the Bidder by 5:00 p.m. on that date, failing which the Bid will not be considered.",
-            f"Because a Bid may not be modified or cancelled and the Cut-off Price is unavailable, a Bidder "
-            f"must decide the price and quantity before submitting the Bid.",
+            *(f"({letter}) {term}" for letter, term in zip("abcde", terms)),
+            f"Because a Bid may not be modified or cancelled{' and the Cut-off Price is unavailable' if iss.is_book_built else ''}, a Bidder must decide the "
+            f"{'price and quantity' if iss.is_book_built else 'quantity'} before submitting the Bid.",
         ]))
 
     blocks.append(("Who Can Bid", [
@@ -370,14 +373,14 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
 
     blocks.append(("Method of Bidding and the UPI Mechanism", [
         f"A Bidder must submit a duly completed Bid cum Application Form to a Designated Intermediary, "
-        f"specifying the price and the number of Equity Shares bid for, together with the details of the "
+        f"specifying the {'price and the ' if iss.is_book_built else ''}number of Equity Shares bid for, together with the details of the "
         f"bank account or UPI ID in which the Bid Amount is to be blocked. The Designated Intermediary "
         f"uploads the Bid on the electronic bidding platform of the Stock Exchange.",
         f"An individual Bidder applying through the UPI Mechanism must use a UPI ID created with a bank "
         f"that appears on the list of Self-Certified Syndicate Banks eligible to act as an issuer bank for "
         f"the UPI Mechanism, published on the website of SEBI. The Sponsor Bank initiates a mandate request "
         f"on the Bidder, who must accept it in the UPI application in order to authorise the blocking of "
-        f"funds. The UPI Mechanism is available for applications up to ₹ 500,000; an application exceeding "
+        f"funds. The UPI Mechanism is available for applications up to ₹ 5,00,000; an application exceeding "
         f"that amount must be made through ASBA otherwise than through the UPI Mechanism.",
         f"It is the Bidder's responsibility to ensure that sufficient funds are available in the account at "
         f"the time of blocking, and that the mandate is accepted within the time specified. A Bid in "
@@ -389,7 +392,7 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
                 if sme else
                 f"Bids must be for a minimum of one Lot and in multiples of one Lot thereafter.")
     blocks.append(("Bid Lot and Bid Amount", [
-        f"The Bid Lot and the {'Price Band' if iss.is_book_built else f'{w} Price'} will "
+        f"The Bid Lot{' and the Price Band' if iss.is_book_built else ''} will "
         f"be decided by our Company in consultation with the {iss.lm_abbrev} and advertised in the "
         f"newspapers in which the pre-{w} advertisement is published"
         + (f", at least {policy.value('price_band_notice_days'):g} Working Days before the {w} Opening Date" if iss.is_book_built else "") + f". {lot_note}",
@@ -407,7 +410,7 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         f"without a valid bank account or UPI ID; the Bid is for less than the minimum Bid Lot; or the Bid "
         f"is made by a person not eligible to invest under applicable law."
         + (" A Bid at the Cut-off Price will be rejected, that facility not being available."
-           if sme else ""),
+           if sme and iss.is_book_built else ""),
         f"Bidders are advised to retain the acknowledgement slip issued by the Designated Intermediary; it "
         f"is the only evidence of submission of the Bid.",
     ]))
@@ -451,7 +454,7 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         "applicable laws of the jurisdiction in which those offers and sales occur.",
     ]))
 
-    return [(title, [_worded(iss, p) for p in paras]) for title, paras in blocks]
+    return [(_worded(iss, title), [_worded(iss, p) for p in paras]) for title, paras in blocks]
 
 
 # ============================================================ regulatory disclosures

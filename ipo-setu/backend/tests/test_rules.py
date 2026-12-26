@@ -1,15 +1,18 @@
 """The rules that turn on a number in the law: right number, right base, right side of the line."""
 import copy
+import datetime as dt
 import json
+import re
 from pathlib import Path
 
 import pytest
 
-from ipo_setu import policy
+from ipo_setu import clock, evidence, policy, sectors
 from ipo_setu.knowledge.law import library as law
-from ipo_setu.languages import regional_language
+from ipo_setu.languages import cin_codes, regional_language
 from ipo_setu.model import Issuer
 from ipo_setu.policy.compare import compare, rules_for
+from ipo_setu.policy.replaced import replaced
 from ipo_setu.validation.engine import registered, run_all
 
 DEMO = json.loads((Path(__file__).resolve().parents[1] / "data" / "demo-norspin.json").read_text("utf-8"))
@@ -148,3 +151,235 @@ def test_no_rule_crashes_on_an_empty_company():
                                             ("Jammu & Kashmir", "Urdu"), ("Atlantis", ""), (None, "")])
 def test_regional_language(state, language):
     assert regional_language(state) == language
+
+
+# ------------------------------------------------------------------ what is missing is asked for, what is known decides
+
+ACCOUNTS, NOBODY = copy.deepcopy(DEMO["financials"]["periods"]), []
+SHARES, FRESH, SELL = "capitalStructure.sharesOutstanding", "offer.components.freshIssue", "offer.components.offerForSale"
+
+
+def seller(shares=None, amount=None, name="Manoj Saini"):
+    return [{"sellerName": name, "sellerType": "Promoter Selling Shareholder", "shares": shares, "amountMn": amount}]
+
+
+def year(period_id, **values):
+    return {"financials.periods": [p | values if p["periodId"] == period_id else p for p in ACCOUNTS]}
+
+
+def uses(*amounts, cost=0, general=...):
+    items = [{"kind": "capex", "particulars": f"Machine {i + 1}", "amountMn": a} for i, a in enumerate(amounts)]
+    return {"objects.items": items + ([] if general is ... else [{**GCP, "amountMn": general}]), "objects.issueExpenses": [{"particulars": "Fees", "amountMn": cost}] if cost else []}
+
+
+def holders(**categories):
+    """The register with other categories or numbers: holders(Manoj={"shares": None})."""
+    return {"capitalStructure.holders": [h | categories.get(h["name"].replace(" ", "_"), {}) for h in DEMO["capitalStructure"]["holders"]]}
+
+
+@pytest.mark.parametrize("rule_id,changes,want,said", [
+    # the size of the company: shares there are today, and the new ones
+    ("EL-01", {SHARES: None, "financials.periods": []}, "NEEDS_INPUT", "number of shares there are today"),
+    ("EL-01", {SHARES: 21_000_000}, "GREEN", "₹25.00 crore"), ("EL-01", {SHARES: 21_000_001}, "RED", "limit ₹25.00 crore"),
+    ("EL-01", {SHARES: 25_000_001}, "RED", "before the issue is already"),
+    ("EL-01", {FRESH: {}}, "AMBER", "not fixed yet"), ("EL-01", {FRESH: {"shares": 0, "amountMn": 0}, SELL: seller(1000)}, "GREEN", "₹10.07 crore"),
+    # an offer for sale: half of what the seller holds, a fifth of the issue
+    ("EL-04", {SELL: None}, "NEEDS_INPUT", "or that nobody does"), ("EL-04", {SELL: NOBODY}, "GREEN", "Nobody sells"),
+    ("EL-04", {FRESH: {"shares": 4_000_000}, SELL: seller(1_000_000)}, "GREEN", "20.00% of the total issue"),
+    ("EL-04", {FRESH: {"shares": 4_000_000}, SELL: seller(1_000_001)}, "RED", "of the total issue (limit 20%)"),
+    ("EL-04", {FRESH: {"shares": 40_000_000}, SELL: seller(2_950_001)}, "RED", "limit 50%"),
+    ("EL-04", {SELL: seller()}, "NEEDS_INPUT", "Enter how many shares Manoj Saini sells"),
+    ("EL-04", {SELL: seller(1000, name="Somebody Else")}, "NEEDS_INPUT", "not in the shareholder register"),
+    ("EL-04", {FRESH: {"shares": 0, "amountMn": 0}, SELL: seller(1000)}, "RED", "100.00% of the total issue"),
+    ("EL-04", {FRESH: {"amountMn": 520}, SELL: seller(1000)}, "AMBER", "cannot be computed until pricing"),
+    # promoters who changed
+    ("EL-06", {"legal.regulatoryDeclarations.promoterChangeLastYear": None}, "NEEDS_INPUT", "all promoters changed or a new promoter"),
+    ("EL-06", {"legal.regulatoryDeclarations.promoterChangeLastYear": True, "legal.regulatoryDeclarations.promoterChangeDate": "2026-01-10"}, "RED", "within the last year"),
+    ("EL-06", {"legal.regulatoryDeclarations.promoterChangeLastYear": False, "legal.regulatoryDeclarations.promoterChangeDate": "2026-01-10"}, "NEEDS_INPUT", "One of the two must be wrong"),
+    ("EL-06", {"legal.regulatoryDeclarations.promoterChangeLastYear": False, "legal.regulatoryDeclarations.promoterChangeDate": "2020-01-10"}, "GREEN", "No complete change"),
+    # the size of the issue
+    ("EL-08", {FRESH: {"amountMn": 99.9}}, "AMBER", "below the ₹10.00 crore"), ("EL-08", {FRESH: {"amountMn": 100}}, "GREEN", "meets"),
+    ("EL-08", {FRESH: {}}, "NEEDS_INPUT", "The size of the issue is not complete"), ("EL-08", {FRESH: {"amountMn": 100}, SELL: seller(1000)}, "GREEN", "meets"),
+    ("EL-08", {FRESH: {"amountMn": 50}, SELL: seller(1000)}, "NEEDS_INPUT", "not complete"),
+    # borrowings up to three times the net worth, except for lenders
+    ("EL-13", year("FY2025", netWorthMn=100, totalBorrowingsMn=300), "GREEN", "3.00:1"), ("EL-13", year("FY2025", netWorthMn=100, totalBorrowingsMn=301), "RED", "3.01:1"),
+    ("EL-13", year("FY2025", netWorthMn=None), "NEEDS_INPUT", "not on record for FY2025"), ("EL-13", year("FY2025", netWorthMn=-1), "RED", "negative or nil net worth"),
+    ("EL-13", year("FY2025", netWorthMn=100, totalBorrowingsMn=900) | {"business.sectors": ["nbfc"]}, "INFO", "which you say yours is"),
+    ("EL-13", year("FY2025", netWorthMn=100, totalBorrowingsMn=900) | {"business.overview": "Our Company is a non-deposit taking NBFC engaged in lending to micro enterprises."}, "AMBER", "say so under the trades"),
+    ("EL-13", year("FY2025", netWorthMn=100, totalBorrowingsMn=900) | {"business.overview": "We manufacture garments. We have a cash credit facility with two banks and pay by net banking."}, "RED", "9.00:1"),
+    # loans of the promoters may not be repaid from the issue
+    ("OS-02", {"objects.items": [{"kind": "debt_repayment", "particulars": "Repayment of unsecured loans from our promoters", "amountMn": 10}]}, "RED", "loans from our promoters"),
+    ("OS-02", {"objects.items": [{"kind": "debt_repayment", "particulars": "Repayment of loans availed from our Directors", "amountMn": 10}]}, "RED", "repays a loan"),
+    ("OS-02", {"objects.items": [{"kind": "debt_repayment", "particulars": "Repayment of a promoter loan", "amountMn": 10}]}, "RED", "repays a loan"),
+    ("OS-02", {"objects.items": [{"kind": "debt_repayment", "particulars": "Repayment of term loans", "amountMn": 10, "detail": {"lenders": "HDFC Bank and Manoj Saini"}}]}, "RED", "Manoj Saini is named among the lenders"),
+    ("OS-02", {"objects.items": [{"kind": "debt_repayment", "particulars": "Repayment of term loans of HDFC Bank. None of these loans is from a promoter.", "amountMn": 10}]}, "AMBER", "Confirm with lender certificates"),
+    ("OS-02", {"objects.items": [{"kind": "debt_repayment", "particulars": "Repayment of a bank loan guaranteed by our promoters", "amountMn": 10}]}, "AMBER", "Confirm with lender certificates"),
+    ("OS-02", {"objects.items": [{"kind": "capex", "particulars": "New machines", "amountMn": 10}]}, "GREEN", "no borrowing-repayment"),
+    # what the promoters keep
+    ("OS-03", holders(Manoj_Saini={"shares": 700_000}), "NEEDS_INPUT", "does not say who holds"),
+    ("OS-03", holders(Manoj_Saini={"shares": 700_000}, Other_public_shareholders={"shares": 572_581 + 5_200_000}), "RED", "19.90%"),
+    ("OS-03", {SELL: seller()}, "NEEDS_INPUT", "Enter how many shares Manoj Saini sells"),
+    ("OS-03", {FRESH: {"amountMn": 520}}, "AMBER", "depends on the number of new shares"), ("OS-03", {}, "GREEN", "locked in for 3 years"),
+    # shares on offer, and room for 200 allottees at ₹2 lakh each
+    ("OS-06", {FRESH: {"shares": 0, "amountMn": 0}, SELL: NOBODY}, "NEEDS_INPUT", "No shares are on offer"), ("OS-06", {SELL: seller()}, "NEEDS_INPUT", "needed to test"),
+    ("OS-07", {FRESH: {"amountMn": 39.9}}, "RED", "minimum of 200 allottees cannot be met"), ("OS-07", {FRESH: {"amountMn": 40}}, "AMBER", "margin is thin"),
+    ("OS-07", {FRESH: {"amountMn": 80}}, "GREEN", "comfortably above"), ("OS-07", {FRESH: {"amountMn": 39.9}, SELL: seller(1000)}, "NEEDS_INPUT", "has room for 200 allottees"),
+    # the uses of the money and the fresh issue of ₹52 crore
+    ("OS-13", uses(521), "RED", "more than the fresh issue"), ("OS-13", uses(200, None), "NEEDS_INPUT", "Enter an amount for Machine 2"), ("OS-13", uses(520), "GREEN", "the whole fresh issue"),
+    ("OS-13", uses(500, cost=20), "GREEN", "the whole fresh issue"), ("OS-13", uses(500, cost=27), "AMBER", "have the company pay the cost from its own funds"),
+    ("OS-13", uses(400, cost=27), "AMBER", "without a use"), ("OS-13", uses(450, cost=27, general=None), "INFO", "leaves ₹4.30 crore"),
+    ("OS-01", uses(450, general=None), "AMBER", "not fixed yet"), ("OS-01", uses(400, cost=27, general=None), "AMBER", "Say what the rest is for, or raise less"),
+    # somebody watches how more than ₹50 crore are used
+    ("OS-18", {FRESH: {"amountMn": 500}, "objects.monitoringAgencyRequired": None}, "INFO", "no monitoring agency is needed"), ("OS-18", {FRESH: {"amountMn": 500.1}, "objects.monitoringAgencyRequired": None}, "NEEDS_INPUT", "whether one is being appointed"),
+    ("OS-18", {FRESH: {"amountMn": 500.1}, "objects.monitoringAgencyRequired": False}, "RED", "none is on record"),
+    ("OS-18", {FRESH: {"amountMn": 500.1}, "objects.monitoringAgencyRequired": True}, "GREEN", "recorded as required"),
+    # transactions with related parties
+    ("CS-11", {"financials.relatedParty": {"byPeriod": {"FY2025": 5}, "transactions": [{"party": "A", "byPeriod": {"FY2025": 3}}, {"party": "B", "byPeriod": {}}]}}, "NEEDS_INPUT", "B in FY2025"),
+    ("CS-11", {"financials.relatedParty": {"byPeriod": {"FY2025": 5}, "transactions": [{"party": "A", "byPeriod": {"FY2025": 6}}, {"party": "B", "byPeriod": {}}]}}, "RED", "itemised ₹60.00 lakh vs stated ₹50.00 lakh"),
+    ("CS-11", {"financials.relatedParty": {"byPeriod": {"FY2025": 5}, "transactions": [{"party": "A", "byPeriod": {"FY2025": 5}}]}}, "GREEN", "tie to the 1 itemised"),
+    # sums where something is missing
+    ("CS-01", holders(Manoj={"shares": None}), "NEEDS_INPUT", "missing for Manoj"), ("CS-01", holders(Manoj={"shares": 9_000_000}), "RED", "exceed"),
+    ("CS-04", year("FY2025", ebitdaMn=0, operatingProfitMn=None), "RED", "stated EBITDA Nil"),
+    ("CS-08", {"business.exports.byPeriod": {"FY2025": {"domesticMn": 1}}}, "NEEDS_INPUT", "sales abroad are missing"),
+    # the number of the company
+    ("CS-09", {"identity.registeredOffice.state": "HARYANA"}, "GREEN", "state"), ("CS-09", {"identity.registeredOffice.state": "Goa"}, "AMBER", "does not match"),
+    # licences
+    ("XD-07", {"legal.governmentApprovals": [{"approval": "Fire clearance", "status": "obtained", "validUntil": "2026-11-30"}]}, "AMBER", "Fire clearance on November 30, 2026"),
+    ("XD-07", {"legal.governmentApprovals": [{"approval": "Fire clearance", "status": "obtained", "validUntil": "2026-12-01"}]}, "GREEN", "obtained"),
+    ("XD-07", {"legal.governmentApprovals": [{"approval": "Fire clearance", "status": "obtained", "validUntil": None}]}, "GREEN", "obtained"),
+    ("XD-07", {"legal.governmentApprovals": [{"approval": "Fire clearance"}]}, "NEEDS_INPUT", "Say whether you have"),
+    ("XD-07", {"legal.governmentApprovals": [{"approval": "Fire clearance", "status": "not_yet_applied"}]}, "RED", "not yet been applied for"),
+])
+def test_verdicts(rule_id, changes, want, said, monkeypatch):
+    monkeypatch.setattr(clock, "today", lambda: dt.date(2026, 12, 1))
+    iss = company(**changes)
+    assert ruling(iss, rule_id) == want, [f.message for f in run_all(iss) if f.rule_id == rule_id]
+    assert any(said in f.message for f in run_all(iss) if f.rule_id == rule_id and f.severity == want), [f.message for f in run_all(iss) if f.rule_id == rule_id]
+
+
+# ------------------------------------------------------------------ court cases
+
+LINE = {"entityClass": "company", "direction": "against", "category": "criminal", "count": 1, "amountMn": 2.0}
+CASE = {"entityClass": "company", "direction": "against", "category": "criminal", "forum": "Court of the Chief Judicial Magistrate", "amountMn": 2.0}
+
+
+@pytest.mark.parametrize("table,cases,want", [
+    ([LINE], [CASE], "GREEN"), ([LINE], [], "NEEDS_INPUT"), ([LINE | {"count": 2}], [CASE], "NEEDS_INPUT"), ([LINE | {"count": "Nil"}], [CASE], "AMBER"), ([], [CASE], "AMBER"), ([], [], None),
+    ([LINE], [CASE | {"amountMn": 3.0}], "AMBER"), ([LINE], [CASE | {"amountMn": "Not Quantifiable"}], "GREEN"), ([LINE | {"count": None}], [], None),
+    ([LINE | {"category": "tax", "count": 5}], [], "GREEN"),                                    # tax claims may be given in numbers alone
+    ([LINE, LINE | {"entityClass": "directors"}], [CASE], "NEEDS_INPUT"), ([LINE, LINE | {"direction": "by"}], [CASE, CASE | {"direction": "by"}], "GREEN")])
+def test_every_case_that_is_counted_is_described(table, cases, want):
+    assert ruling(company(**{"legal.litigation": table, "legal.litigationDetails": cases}), "CS-14") == want
+
+
+# ------------------------------------------------------------------ laws that another has replaced
+
+@pytest.mark.parametrize("name,on,old", [
+    ("The Factories Act, 1948", "2026-12-01", "Factories Act, 1948"), ("Factories Act 1948 and the rules made thereunder", "2026-12-01", "Factories Act, 1948"),
+    ("the factories act", "2026-12-01", "Factories Act, 1948"), ("The Factories Act, 1948", "2025-11-20", None), ("The Factories Act, 1948", "2025-11-21", "Factories Act, 1948"),
+    ("Employees Provident Fund & Miscellaneous Provisions Act, 1952", "2026-12-01", "Employees' Provident Funds and Miscellaneous Provisions Act, 1952"),
+    ("The Income Tax Act, 1961", "2026-04-01", "Income-tax Act, 1961"), ("The Income Tax Act, 1961", "2026-03-31", None), ("The Income-tax Act, 2025", "2026-12-01", None),
+    ("The Income-tax Act", "2026-12-01", None),                                                 # may be the new one
+    ("The Code on Wages, 2019", "2026-12-01", None), ("The Companies Act, 2013", "2026-12-01", None), ("Tamil Nadu Factories Welfare Rules", "2026-12-01", None)])
+def test_replaced_laws(name, on, old):
+    assert next((r.old for r in replaced(name, dt.date.fromisoformat(on))), None) == old
+
+
+def test_two_laws_in_one_name_are_both_found():
+    got = company(**{"legal.keyRegulations": [{"name": "Payment of Wages Act, 1936 and Minimum Wages Act, 1948"}], "offer.documentDates.draftDate": "2026-12-01"})
+    said = next(f.message for f in run_all(got) if f.rule_id == "AD-04")
+    assert "the Payment of Wages Act, 1936 and the Minimum Wages Act, 1948" in said and "the Code on Wages, 2019, in force since November 21, 2025" in said
+
+
+def test_the_program_itself_names_no_replaced_law():
+    """In the documents, the evidence list, the trades and the questions. The outline of the laws may say what the new Codes took the place of."""
+    from ipo_setu import worklist
+    from ipo_setu.docgen import preview
+    from ipo_setu.docgen.prospectus_bp import key_regulations
+    said, on = [], dt.date(2026, 12, 1)
+    for data in ({"offer": {"platform": "BSE_SME", "mechanism": "BOOK_BUILT"}}, {"offer": {"platform": "MAINBOARD", "mechanism": "BOOK_BUILT"}}):
+        iss = Issuer(data)
+        said += [json.dumps(x, ensure_ascii=False) for x in (preview.render(iss)["blocks"], preview.render_dap(iss)["blocks"], worklist.build(iss), evidence.catalogue_for(iss))]
+        said += [f"{f.message} {f.citation}" for f in run_all(iss)]
+    said += [json.dumps([a.__dict__ for a in s.approvals], ensure_ascii=False, default=str) for s in sectors.CATALOGUE]
+    outline = " ".join(text for _, text in key_regulations(Issuer({"offer": {"platform": "BSE_SME"}, "business": {"facilities": [{"kind": "manufacturing"}]}}))[1])
+    assert "in place of the Income-tax Act, 1961" in outline
+    found = {r.old for text in said for r in replaced(re.sub(r"in place of the Income-tax Act, 1961|\(earlier: [^)]*\)", "", text), on)}
+    assert found == set()
+
+
+# ------------------------------------------------------------------ the main board
+
+MAIN = json.loads((Path(__file__).resolve().parents[1] / "data" / "pragyawan.json").read_text("utf-8"))
+
+
+def main_board(**at) -> Issuer:
+    return Issuer({**company(**at).d, "offer": {**company(**at).d["offer"], "platform": "MAINBOARD"}})
+
+
+def of_the_other_board(refs, sme: bool) -> list[str]:
+    """Regulations 227 to 281 are about SME issues, those from 4 to 58 about the main board."""
+    numbers = [(r, int(m.group(1))) for r in refs if (m := re.search(r"Reg(?:ulation)? (\d+)", r))]
+    return [r for r, n in numbers if (4 <= n <= 58 if sme else 227 <= n <= 281)]
+
+
+@pytest.mark.parametrize("iss", [Issuer(MAIN), Issuer({"offer": {"platform": "MAINBOARD", "mechanism": "BOOK_BUILT"}}), company(), Issuer({"offer": {"platform": "NSE_EMERGE", "mechanism": "FIXED_PRICE"}})],
+                         ids=["main board", "main board, empty", "SME", "SME, empty"])
+def test_a_company_is_measured_by_the_regulations_of_its_own_board(iss):
+    found, papers = run_all(iss), [s.spec for s in evidence.assess(iss) if s.status != "not_applicable"]
+    assert len(found) > 25 and len(papers) > 25
+    cited = [r for f in found for r in f.refs] + re.findall(r"ICDR Reg [^;]*|Reg \d+", " ".join(f"{f.citation}; " for f in found)) + [part for s in papers for part in s.citation.split(";")]
+    assert of_the_other_board([c for c in cited if "scrr" not in c and "SCRR" not in c], iss.is_sme) == []
+
+
+@pytest.mark.parametrize("rule_id,changes,want,said", [
+    ("EL-01", {}, "INFO", "Regulation 6(1)"),
+    ("OS-01", money_plan(130.0).d["objects"], "GREEN", "25% of the amount"), ("OS-01", money_plan(130.1).d["objects"], "RED", "25% of the amount"),
+    ("OS-18", {FRESH: {"amountMn": 1000}, "objects.monitoringAgencyRequired": None}, "INFO", "within ₹100.00 crore"),
+    ("OS-18", {FRESH: {"amountMn": 1000.1}, "objects.monitoringAgencyRequired": None}, "NEEDS_INPUT", "above ₹100.00 crore"),
+    ("OS-20", {"objects.otherFinanceMn": 100, "objects.firmlyArrangedMn": 74}, "RED", "75%"), ("OS-20", {"objects.otherFinanceMn": None}, "NEEDS_INPUT", "Say how much money your plans need"),
+    ("OS-03", {}, "GREEN", "(at least 20% needed)."), ("EL-02", {}, None, ""), ("EL-04", {}, None, ""), ("OS-04", {}, None, ""), ("OS-05", {}, None, "")])
+def test_verdicts_on_the_main_board(rule_id, changes, want, said):
+    iss = main_board(**(changes if any("." in k for k in changes) or not changes else {"objects": changes}))
+    assert ruling(iss, rule_id) == want
+    assert want is None or any(said in f.message for f in run_all(iss) if f.rule_id == rule_id), [f.message for f in run_all(iss) if f.rule_id == rule_id]
+
+
+def test_the_evidence_list_knows_both_boards():
+    def papers(iss):
+        return {s.spec.id: s.spec for s in evidence.assess(iss) if s.status != "not_applicable"}
+    sme, main = papers(company(evidence={})), papers(main_board(evidence={}))
+    assert {"doc.site-visit-report", "agr.market-making"} <= sme.keys() and not {"doc.site-visit-report", "agr.market-making"} & main.keys()
+    assert "Chapter IX" in sme["cert.eligibility"].title and "Chapter II " in main["cert.eligibility"].title
+    assert evidence.BY_ID["cert.eligibility"].citation == "ICDR Reg 229 and 230"               # the list itself is never changed
+    for iss, limit in ((company, 500), (main_board, 1000)):
+        for amount, wanted in ((limit, False), (limit + 0.1, True)):
+            assert ("agr.monitoring" in papers(iss(evidence={}, **{FRESH: {"amountMn": amount}, "objects.monitoringAgencyRequired": None}))) is wanted
+
+
+# ------------------------------------------------------------------ which trade a company is in
+
+TRADES = json.loads((Path(__file__).parent / "data" / "trades.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("text,want", TRADES["own"])
+def test_the_trade_is_read_from_what_the_company_does(text, want):
+    assert {s.id for s in sectors.detect(Issuer({"business": {"overview": text}}))} == set(want)
+
+
+def test_real_descriptions_are_read_as_well_as_before():
+    """17 companies that filed in 2026, paraphrased. Four of them are known to be read wrong: the company can choose its trades itself."""
+    right = sum({s.id for s in sectors.detect(Issuer({"business": {"overview": text}}))} == set(want) for text, want in TRADES["real"])
+    assert right >= 13
+
+
+def test_what_the_company_says_about_its_trade_counts_more_than_the_guess():
+    text = {"overview": "We manufacture tablets and capsules."}
+    assert {s.id for s in sectors.detect(Issuer({"business": text}))} == {"manufacturing", "pharma"}
+    assert {s.id for s in sectors.detect(Issuer({"business": text | {"sectors": ["food"]}}))} == {"food"}
+    assert sectors.detect(Issuer({"business": text | {"sectors": []}})) == []                    # none of the trades on the list
+
+
+@pytest.mark.parametrize("state,codes", [("Haryana", ["HR"]), ("TAMIL NADU", ["TN"]), ("Orissa", ["OR", "OD"]), ("New Delhi", ["DL"]), ("Jammu & Kashmir", ["JK"]), ("Atlantis", []), (None, [])])
+def test_state_in_a_company_number(state, codes):
+    assert cin_codes(state) == codes

@@ -319,7 +319,7 @@ def _same_statement(a: dict, b: dict) -> bool:
 
     def lines(s: dict) -> dict:
         per = float(IN_MILLION.get(unit_in(s.get("unit") or "₹ mn") or "million", 1))
-        return {(same_name(label_of(r["particulars"])), p): round(v * per, 2) for r in s.get("rows", []) for p, v in (r.get("values") or {}).items() if isinstance(v, (int, float))}
+        return {(same_name(label_of(str(r.get("particulars") or ""))), p): round(v * per, 2) for r in s.get("rows", []) for p, v in (r.get("values") or {}).items() if isinstance(v, (int, float))}
     x, y = lines(a), lines(b)
     common = x.keys() & y.keys()
     return len(common) >= 0.6 * max(1, min(len(x), len(y))) and all(abs(x[k] - y[k]) <= 0.011 for k in common)
@@ -348,7 +348,7 @@ def _in_words(field: str, v) -> str:
         return grouped(v, 0 if isinstance(v, int) else 2) + "%" * field.endswith("Pct")
     if isinstance(v, dict):
         if "rows" in v:
-            return f"{len(v['rows'])} lines"
+            return f"{len(v.get('rows') or [])} lines"
         amount = {k: money(x) for k, x in v.items() if k.endswith("Mn") and isinstance(x, (int, float))}
         count = {"shares": f"{grouped(v['shares'])} shares"} if isinstance(v.get("shares"), int) else {"count": f"{v['count']} case{'s' * (v['count'] != 1)}"} if isinstance(v.get("count"), int) else {}
         words = v | amount | count | {k: fmt_date_long(x) for k, x in v.items() if isinstance(x, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", x)}

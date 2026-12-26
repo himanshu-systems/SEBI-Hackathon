@@ -1,0 +1,24 @@
+{
+  "about": "Laws that are often still named in offer documents although a newer one has taken their place. Used by the check AD-04. A name is found with or without its year, unless the new law has the same name.",
+  "items": [
+    {"by": "Code on Wages, 2019", "since": "2025-11-21", "source": "https://taxguru.in/corporate-law/indias-labour-codes-explained-29-laws-replaced.html", "old": [
+      "Payment of Wages Act, 1936", "Minimum Wages Act, 1948", "Payment of Bonus Act, 1965", "Equal Remuneration Act, 1976"]},
+    {"by": "Code on Social Security, 2020", "since": "2025-11-21", "source": "https://taxguru.in/corporate-law/indias-labour-codes-explained-29-laws-replaced.html", "old": [
+      "Employee's Compensation Act, 1923", "Employees' State Insurance Act, 1948", "Employees' Provident Funds and Miscellaneous Provisions Act, 1952",
+      "Employment Exchanges (Compulsory Notification of Vacancies) Act, 1959", "Maternity Benefit Act, 1961", "Payment of Gratuity Act, 1972",
+      "Cine-Workers Welfare Fund Act, 1981", "Building and Other Construction Workers' Welfare Cess Act, 1996", "Unorganised Workers' Social Security Act, 2008"]},
+    {"by": "Occupational Safety, Health and Working Conditions Code, 2020", "since": "2025-11-21", "source": "https://taxguru.in/corporate-law/indias-labour-codes-explained-29-laws-replaced.html", "old": [
+      "Factories Act, 1948", "Plantations Labour Act, 1951", "Mines Act, 1952",
+      "Working Journalists and other Newspaper Employees (Conditions of Service) and Miscellaneous Provisions Act, 1955", "Working Journalists (Fixation of Rates of Wages) Act, 1958",
+      "Motor Transport Workers Act, 1961", "Beedi and Cigar Workers (Conditions of Employment) Act, 1966", "Contract Labour (Regulation and Abolition) Act, 1970",
+      "Sales Promotion Employees (Conditions of Service) Act, 1976", "Inter-State Migrant Workmen (Regulation of Employment and Conditions of Service) Act, 1979",
+      "Cine-Workers and Cinema Theatre Workers (Regulation of Employment) Act, 1981", "Dock Workers (Safety, Health and Welfare) Act, 1986",
+      "Building and Other Construction Workers (Regulation of Employment and Conditions of Service) Act, 1996"]},
+    {"by": "Industrial Relations Code, 2020", "since": "2025-11-21", "source": "https://taxguru.in/corporate-law/indias-labour-codes-explained-29-laws-replaced.html", "old": [
+      "Trade Unions Act, 1926", "Industrial Employment (Standing Orders) Act, 1946", "Industrial Disputes Act, 1947"]},
+    {"by": "Income-tax Act, 2025", "since": "2026-04-01", "source": "https://www.incometaxindia.gov.in/w/income-tax-act-2025-comes-into-force-from-1st-april-2026", "old": ["Income-tax Act, 1961"]},
+    {"by": "Bharatiya Nyaya Sanhita, 2023", "since": "2024-07-01", "source": "https://www.jurist.org/news/2024/07/india-post-colonial-criminal-codes-come-into-force/", "old": ["Indian Penal Code, 1860"]},
+    {"by": "Bharatiya Nagarik Suraksha Sanhita, 2023", "since": "2024-07-01", "source": "https://www.jurist.org/news/2024/07/india-post-colonial-criminal-codes-come-into-force/", "old": ["Code of Criminal Procedure, 1973"]},
+    {"by": "Bharatiya Sakshya Adhiniyam, 2023", "since": "2024-07-01", "source": "https://www.jurist.org/news/2024/07/india-post-colonial-criminal-codes-come-into-force/", "old": ["Indian Evidence Act, 1872"]}
+  ]
+}

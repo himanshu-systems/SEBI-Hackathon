@@ -35,15 +35,21 @@ class Finding:
 _REGISTRY: list = []
 
 
-def rule(rule_id: str, category: str, citation: str, title: str, ref: str | list[str] = ()):
+def rule(rule_id: str, category: str, citation: str, title: str, ref: str | list[str] = (), main: tuple[str, str | list[str]] | bool | None = None):
     """Decorator: register a rule. The function receives the Issuer and returns
     a Finding, a list of Findings, or None (rule not applicable).
 
     ``ref`` names the provisions behind it in the law library, so the reader can open the text
-    itself, and so a change to a provision can be traced to the checks that depend on it."""
+    itself, and so a change to a provision can be traced to the checks that depend on it.
+
+    ``main`` is about an issue on the main board: (citation, provisions) where the same is asked for in another
+    regulation there, and False where only an SME issue is asked for it. Left out, the rule holds for both as cited."""
+    def provisions(ref):
+        return [ref] if isinstance(ref, str) else list(ref)
+
     def wrap(fn):
-        fn._meta = dict(rule_id=rule_id, category=category, citation=citation, title=title,
-                        refs=[ref] if isinstance(ref, str) else list(ref))
+        fn._meta = dict(rule_id=rule_id, category=category, citation=citation, title=title, refs=provisions(ref),
+                        main=dict(citation=main[0], refs=provisions(main[1])) if main else main)
         _REGISTRY.append(fn)
         return fn
     return wrap
@@ -56,27 +62,30 @@ def make(fn_meta: dict, severity: str, message: str, fields: list[str] | None = 
 
 
 def registered() -> list[dict]:
-    """Every rule's id, category, citation, title and provisions."""
+    """Every rule's id, category, citation, title and provisions, those for the main board included."""
     from . import offer_rules, rules  # noqa: F401  (populate _REGISTRY on import)
-    return [dict(fn._meta) for fn in _REGISTRY]
+    out = []
+    for fn in _REGISTRY:
+        main = fn._meta["main"]
+        out.append(fn._meta | {"refs": list(dict.fromkeys(fn._meta["refs"] + (main["refs"] if main else []))), "main": main is not False})
+    return out
 
 
 def run_all(iss) -> list[Finding]:
     from . import offer_rules, rules  # noqa: F401  (populate _REGISTRY on import)
     findings: list[Finding] = []
     for fn in _REGISTRY:
+        meta, main = fn._meta, None if iss.is_sme else fn._meta["main"]
+        if main is False:
+            continue
         try:
-            out = fn(iss)
+            out = fn(iss) or []
         except Exception as e:  # a rule crash is itself a finding, never a silent skip
-            findings.append(Finding(rule_id=fn._meta["rule_id"], category=fn._meta["category"],
-                                    severity="AMBER", title=fn._meta["title"],
-                                    message=f"Check could not be evaluated ({e.__class__.__name__}: {e}). "
-                                            f"Provide the underlying data and re-run.",
-                                    citation=fn._meta["citation"], refs=fn._meta["refs"]))
-            continue
-        if out is None:
-            continue
-        findings.extend(out if isinstance(out, list) else [out])
+            out = make(meta, "AMBER", f"Check could not be evaluated ({e.__class__.__name__}: {e}). Provide the underlying data and re-run.")
+        found = out if isinstance(out, list) else [out]
+        for f in found if main else []:
+            f.citation, f.refs = main["citation"], main["refs"]
+        findings.extend(found)
     _doubt(findings)
     findings.sort(key=lambda f: (SEVERITY_ORDER[f.severity], f.category, f.rule_id))
     return findings

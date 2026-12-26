@@ -8,10 +8,11 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from .. import entries, policy, risks
-from ..clock import today
+from .. import blanks, clock, entries, policy, risks
 from ..entries import listed, named, says
+from ..languages import cin_codes
 from ..model import fmt_date_long, fmt_shares, is_independent_director, money
+from ..policy import replaced
 from ..prose.check import boast
 from ..prose.facts import sheet
 from ..prose.section import SECTIONS, stored
@@ -27,7 +28,7 @@ TOL = 0.011                            # ₹ mn tolerance for arithmetic ties (r
 
 @rule("EL-03", "ELIGIBILITY", "Reg 229(3) ICDR, with the exchange's own listing criteria",
       "Track record of at least 3 years",
-      ref="icdr-2018#Reg 229(3)")
+      ref="icdr-2018#Reg 229(3)", main=False)
 def el_track_record(iss):
     meta = el_track_record._meta
     inc = iss.identity.get("incorporationDate")
@@ -35,7 +36,7 @@ def el_track_record(iss):
     if not inc:
         return make(meta, "NEEDS_INPUT", "The date of incorporation is needed to measure the 3-year track record. It is on the "
                     "Certificate of Incorporation.", ["identity.incorporationDate"])
-    years = ((dt.date.fromisoformat(draft) if draft else today())
+    years = ((dt.date.fromisoformat(draft) if draft else clock.today())
              - dt.date.fromisoformat(inc)).days / 365.25
     if years < 0:
         return make(meta, "NEEDS_INPUT", f"The date of incorporation, {fmt_date_long(inc)}, lies after the date of the draft. One of the two must be wrong.",
@@ -49,7 +50,7 @@ def el_track_record(iss):
 
 @rule("EL-05", "ELIGIBILITY", "Reg 228(a) to (d) ICDR",
       "No debarment / wilful defaulter / fugitive economic offender",
-      ref="icdr-2018#Reg 228")
+      ref="icdr-2018#Reg 228", main=("Reg 5(1) ICDR", "icdr-2018#Reg 5(1)"))
 def el_declarations(iss):
     meta = el_declarations._meta
     decl = (iss.legal.get("regulatoryDeclarations") or {})
@@ -80,11 +81,9 @@ def el_declarations(iss):
 
 @rule("EL-08", "ELIGIBILITY",
       citation="BSE SME / NSE Emerge issue-size norm (exchange criterion — confirm with the designated exchange)",
-      title="Minimum issue size of ₹10 crore", ref="icdr-2018#Reg 229(3)")
+      title="Minimum issue size of ₹10 crore", ref="icdr-2018#Reg 229(3)", main=False)
 def el_min_issue_size(iss):
     meta = el_min_issue_size._meta
-    if not iss.is_sme:
-        return make(meta, "INFO", "Not applicable to mainboard issues.")
     total, missing = iss.issue_size()
     norm = policy.mn("min_issue_size")
     if total < norm and (missing or not total):
@@ -207,39 +206,32 @@ def os_pre_ipo(iss):
 
 
 @rule("OS-13", "OFFER_STRUCTURE", "ICDR Schedule VI, Part A, item 9(B) and item 9(C) (requirement of funds and means of finance)",
-      "Stated objects fit within fresh issue proceeds",
+      "The uses of the money add up to the fresh issue",
       ref=["icdr-2018#Schedule VI, Part A, item 9(B)", "icdr-2018#Schedule VI, Part A, item 9(C)"])
 def os_objects_fit(iss):
-    meta = os_objects_fit._meta
-    fi_amt = iss.amount_of(iss.fresh)
-    if not fi_amt:
-        return None
-    items = (iss.objects.get("items") or [])
-    if not items:
-        return None                         # CP-01 asks for them
-    known = sum(o["amountMn"] for o in items if o.get("amountMn") is not None)
-    unquantified = [o for o in items if o.get("amountMn") is None]
-    if known > fi_amt + TOL:
-        return make(meta, "RED", f"Quantified objects total {money(known)} exceeds the fresh issue of "
-                                 f"{money(fi_amt)}.", ["objects.items[*].amountMn", "offer.components.freshIssue.amountMn"])
-    headroom = fi_amt - known
-    # GCP and issue expenses are the balancing figures fixed at the Prospectus stage — being [●] now is
-    # draft-stage indeterminacy. Any other object without an amount is data the issuer has yet to supply.
-    balancing = [o for o in unquantified if o.get("kind") in ("general_corporate", "issue_expenses")]
-    pending = [o for o in unquantified if o not in balancing]
-    if pending:
-        names = ", ".join(o.get("particulars") or o.get("kind") or "unnamed object" for o in pending)
-        return make(meta, "NEEDS_INPUT", f"{len(pending)} object(s) carry no amount yet ({names}), so the "
-                    f"{money(headroom)} apparent headroom against the {money(fi_amt)} fresh issue is not "
-                    f"a real surplus and the fit could not be confirmed.", ["objects.items[*].amountMn"])
-    if balancing:
-        return make(meta, "AMBER", f"Quantified objects total {money(known)} against a fresh issue of "
-                    f"{money(fi_amt)}. The {money(headroom)} balance is not free headroom — it is the "
-                    f"unquantified "
-                    + " and ".join(dict.fromkeys(o.get("kind", "").replace("_", " ") for o in balancing))
-                    + f", which is fixed at the Prospectus stage.")
-    return make(meta, "GREEN", f"Quantified objects {money(known)} leave {money(headroom)} headroom "
-                               f"for GCP and issue expenses within the {money(fi_amt)} fresh issue.")
+    meta, at = os_objects_fit._meta, ["objects.items[*].amountMn"]
+    fresh, uses = iss.amount_of(iss.fresh), [o for o in iss.uses_of_proceeds() if says(o)]
+    if not fresh or not uses:
+        return None                         # CP-01 asks for the uses, the rules on the size of the issue for its amount
+    known, cost = sum(o.get("amountMn") or 0 for o in uses), iss.issue_expenses()[1]["amountMn"] or 0
+    left, slack = fresh - known - cost, TOL * len(uses)
+    if known > fresh + slack:
+        return make(meta, "RED", f"The uses of the money add up to {money(known)}, more than the fresh issue of {money(fresh)}.", [*at, "offer.components.freshIssue.amountMn"])
+    blank = [o for o in uses if o.get("amountMn") is None]
+    if names := [str(o.get("particulars") or "an unnamed use") for o in blank if o.get("kind") != "general_corporate"]:
+        return make(meta, "NEEDS_INPUT", f"Enter an amount for {listed(names[:6] + ([f'{len(names) - 6} more'] if len(names) > 6 else []))}. So far the uses add up to "
+                                         f"{money(known)} of the {money(fresh)} the company raises.", at)
+    said = f"The uses of the money add up to {money(known)}" + (f", and the issue itself costs {money(cost)}" if cost else "")
+    if left < -slack:
+        return make(meta, "AMBER", f"{said}. Together that is more than the fresh issue of {money(fresh)}. Lower an amount, or have "
+                                   f"{'the sellers and the company' if iss.has_ofs else 'the company'} pay the cost from {'their' if iss.has_ofs else 'its'} own funds.",
+                    [*at, "objects.issueExpenses"])
+    if blank:
+        return make(meta, "INFO", f"{said}. That leaves {money(left)} of the fresh issue of {money(fresh)} for general corporate purposes. The amount is fixed with the price.")
+    if left > slack:
+        return make(meta, "AMBER", f"{said}. That leaves {money(left)} of the fresh issue of {money(fresh)} without a use. Name what it is for"
+                                   f"{'' if cost else ', or enter what the issue costs, if that is what it pays'}.", [*at, "objects.issueExpenses"])
+    return make(meta, "GREEN", f"{said}. That is the whole fresh issue of {money(fresh)}.")
 
 
 @rule("CS-01", "CONSISTENCY", "Internal arithmetic tie", "Shareholder register sums to shares outstanding")
@@ -394,7 +386,7 @@ def cs_kpi_ties(iss):
         for p in iss.periods():
             kv = (k.get("byPeriod") or {}).get(p["periodId"])
             dv = fn(p, iss.derived(p))
-            if kv is None or dv is None or isinstance(kv, str):
+            if kv is None or dv is None or isinstance(kv, str) or isinstance(dv, str):
                 continue
             if abs(kv - dv) <= 0.021:
                 out.append(make(meta, "GREEN", f"KPI '{k['name']}' {p['periodId']} = {kv} ties to financials."))
@@ -466,16 +458,13 @@ def cs_cin(iss):
                     "The Corporate Identity Number is needed before it can be cross-checked against the "
                     "registered-office state and the year of incorporation. Enter it exactly as printed on the "
                     "Certificate of Incorporation (21 characters).", ["identity.cin"])
-    state_codes = {"Gujarat": "GJ", "Maharashtra": "MH", "Delhi": "DL", "Tamil Nadu": "TN",
-                   "Karnataka": "KA", "Telangana": "TG", "West Bengal": "WB", "Uttar Pradesh": "UP",
-                   "Rajasthan": "RJ", "Madhya Pradesh": "MP", "Haryana": "HR"}
     st = (iss.identity.get("registeredOffice") or {}).get("state")
     code, year = cin[6:8], cin[8:12]
     inc = iss.identity.get("incorporationDate", "")
     out, checked = [], []
-    if st in state_codes:
+    if codes := cin_codes(st):
         checked.append("registered-office state")
-        if state_codes[st] != code:
+        if code not in codes:
             out.append(make(meta, "AMBER", f"CIN state code '{code}' does not match registered office state {st} — "
                                            f"verify (may be explained by office relocation)."))
     if inc:
@@ -516,7 +505,8 @@ def cs_networth_roll(iss):
 
 @rule("CP-01", "COMPLETENESS", "ICDR Reg 246(3) and Schedule VI, Part E (draft abridged prospectus)",
       "All mandatory DAP content blocks present",
-      ref=["icdr-2018#Reg 246(3)", "icdr-2018#Schedule VI, Part E"])
+      ref=["icdr-2018#Reg 246(3)", "icdr-2018#Schedule VI, Part E"],
+      main=("ICDR Reg 25(2) and Schedule VI, Part E (draft abridged prospectus)", ["icdr-2018#Reg 25(2)", "icdr-2018#Schedule VI, Part E"]))
 def cp_dap_slots(iss):
     meta = cp_dap_slots._meta
     out = []
@@ -527,6 +517,7 @@ def cp_dap_slots(iss):
         (says(iss.business.get("overview")), "Business overview (§1)", "business.overview"),
         (have("business.strengths") >= 3, "At least 3 business strengths (§1g)", "business.strengths"),
         (have("business.strategies") >= 3, "At least 3 strategies (§1g)", "business.strategies"),
+        (have("business.facilities") >= 1, "Plants, offices and other premises", "business.facilities"),
         (says(iss.industry.get("summaryParagraphs")), "Industry summary (§2)", "industry.summaryParagraphs"),
         (says(iss.industry.get("reportSource")), "Named industry report source (§2)", "industry.reportSource"),
         (have("people.promoters") >= 1, "Promoter profiles (§3)", "people.promoters"),
@@ -534,7 +525,8 @@ def cp_dap_slots(iss):
         (len(iss.fiscals()) >= 3, "Three fiscal years of restated financials (§6)", "financials.periods"),
         (have("financials.kpis") >= 1, "KPI disclosures (§7)", "financials.kpis"),
         (have("riskFactors.top10") == 10, "Exactly 10 top risk factors (§8)", "riskFactors.top10"),
-        (says(iss.capital.get("periodWaca")), "Period WACA table (§9)", "capitalStructure.periodWaca"),
+        (have("capitalStructure.shareCapitalHistory") >= 1, "Every allotment of shares since the company was formed", "capitalStructure.shareCapitalHistory"),
+        (says(iss.capital.get("periodWaca")), "Prices paid for shares in the last three years (§9)", "capitalStructure.periodWaca"),
         (have("people.directors") >= 3, "Board of directors (§10)", "people.directors"),
         (says(iss.offer.get("qrCodeUrl")), "QR code target URL (preamble)", "offer.qrCodeUrl"),
         (says((iss.offer.get("documentDates") or {}).get("draftDate")), "Draft document date", "offer.documentDates.draftDate"),
@@ -567,6 +559,14 @@ def cp_unfinished(iss):
     return make(meta, "GREEN", "Every entry in your lists has what it needs.") if any(entries.at(iss.d, path) for path in entries.KEYS) else None
 
 
+@rule("CP-10", "COMPLETENESS", "ICDR Schedule VI, Part A, instruction (b) (all blank spaces of the draft are filled up before it is filed)",
+      "Every blank of the documents is filled in", ref="icdr-2018#Schedule VI, Part A, items (a) to (c)")
+def cp_blanks(iss):
+    meta = cp_blanks._meta
+    return [make(meta, "NEEDS_INPUT", said, fields) for said, fields in blanks.questions(iss)] or make(
+        meta, "GREEN", "Every blank that can be filled in today is filled. What is still open in the documents depends on the price and the dates of the issue.")
+
+
 @rule("CP-02", "COMPLETENESS", "ICDR Schedule VI, Part A, item 9(K)(3) (KPIs approved by the audit committee and certified)",
       "KPI certification and audit-committee approval",
       ref="icdr-2018#Schedule VI, Part A, item 9(K)(3)")
@@ -591,7 +591,8 @@ def cp_kpi_cert(iss):
 
 @rule("CP-03", "COMPLETENESS", "ICDR Reg 244 (lead manager, registrar and other intermediaries)",
       "Mandatory intermediaries appointed",
-      ref=["icdr-2018#Reg 244(1)", "icdr-2018#Reg 244(4)", "icdr-2018#Reg 244(7)"])
+      ref=["icdr-2018#Reg 244(1)", "icdr-2018#Reg 244(4)", "icdr-2018#Reg 244(7)"],
+      main=("ICDR Reg 23 (lead manager, registrar and other intermediaries)", ["icdr-2018#Reg 23(1)", "icdr-2018#Reg 23(4)", "icdr-2018#Reg 23(7)"]))
 def cp_intermediaries(iss):
     meta = cp_intermediaries._meta
     out = []
@@ -612,6 +613,43 @@ def cp_intermediaries(iss):
 
 # ============================================================== ADVISORY
 
+@rule("CS-14", "CONSISTENCY", "ICDR Schedule VI, Part A, item 12(A)(1) (pending litigations; only tax claims may be given in numbers)",
+      "Every court case that is counted is described too", ref="icdr-2018#Schedule VI, Part A, item 12(A)")
+def cs_cases_described(iss):
+    meta, table = cs_cases_described._meta, iss.legal.get("litigation")
+    if table is None:
+        return None                                     # XD-01 asks for the cases
+    def by_kind(rows):
+        out: dict[tuple, list[dict]] = {}
+        for r in rows:
+            if all(kind := (r.get("category"), r.get("direction"), r.get("entityClass"))):
+                out.setdefault(kind, []).append(r)
+        return out
+    lines, told = by_kind(table), by_kind(iss.legal.get("litigationDetails") or [])
+    todo, wrong, unknown = [], [], False
+    for kind in dict.fromkeys([*lines, *told]):
+        counts, name, described = [r.get("count") for r in lines.get(kind, [])], blanks.kind_of_case(*kind), told.get(kind, [])
+        if None in counts:
+            unknown = True                              # CP-09 asks how many there are
+            continue
+        n = sum(c for c in counts if isinstance(c, int))
+        if len(described) > n:
+            wrong.append(f"{name}: you describe {len(described)}, the table counts {n or 'none'}")
+        elif len(described) < n and kind[0] != "tax":
+            todo.append(f"{name} ({n - len(described)} of {n})")
+        elif described:
+            table_mn, sums = [r.get("amountMn") for r in lines[kind]], [c.get("amountMn") for c in described]
+            if len(described) == n and all(isinstance(a, (int, float)) for a in table_mn + sums) and abs(sum(table_mn) - sum(sums)) > TOL * n:
+                wrong.append(f"{name}: the amounts you describe add up to {money(sum(sums))}, the table says {money(sum(table_mn))}")
+    out, at = [], ["legal.litigationDetails", "legal.litigation"]
+    if todo:
+        out.append(make(meta, "NEEDS_INPUT", f"Some cases are counted but not described: {'; '.join(todo)}. Enter for each the court, the parties, what it is about and where it stands. "
+                                             "Only tax claims may be given in numbers alone.", at))
+    if wrong:
+        out.append(make(meta, "AMBER", f"The table of court cases and their descriptions do not agree. {'; '.join(w[0].upper() + w[1:] for w in wrong)}.", at))
+    return out or (make(meta, "GREEN", "The cases you describe are the cases the table counts.") if lines and not unknown else None)
+
+
 @rule("AD-01", "ADVISORY", "ICDR Schedule VI, Part A, item 5(G) (subjects the risk factors shall cover wherever applicable)",
       "Risks shown by the company's own data are disclosed",
       ref="icdr-2018#Schedule VI, Part A, item 5(G)")
@@ -630,6 +668,23 @@ def ad_risk_coverage(iss):
     return [make(meta, "AMBER", f"{r.title}: your data shows this risk, and none of your risk factors mentions it. {r.ref} requires it wherever it applies.",
                  ["riskFactors.top10", "business.riskFactors"]) for r in absent] or make(
         meta, "GREEN", f"All {len(due)} subjects that your own data calls for are among the risk factors: {'; '.join(r.title.lower() for r in due)}.")
+
+
+@rule("AD-04", "ADVISORY", "ICDR Schedule VI, Part A, item 10(C) (key industry regulations)", "The laws you name are still in force",
+      ref="icdr-2018#Schedule VI, Part A, item 10(C)")
+def ad_laws_in_force(iss):
+    meta, laws = ad_laws_in_force._meta, named(iss.d, "legal.keyRegulations")
+    if not laws:
+        return None
+    old = list(dict.fromkeys(r for law in laws for r in replaced.replaced(str(law["name"]), iss.drafted_on())))
+    if not old:
+        return make(meta, "GREEN", f"None of the {len(laws)} laws you name is among the {replaced.count()} that we know another law has replaced.")
+    new: dict[tuple, list[str]] = {}
+    for r in old:
+        new.setdefault((r.by, r.since), []).append(f"the {r.old}")
+    said = [f"the {by}, in force since {fmt_date_long(since.isoformat())}, has replaced {listed(names)}" for (by, since), names in new.items()]
+    return make(meta, "AMBER", f"The laws you name have changed: {'; '.join(said)}. Name the new law. Rules and schemes made under the old one may go on applying until new "
+                               "ones are made, so let your legal counsel confirm the wording.", ["legal.keyRegulations"])
 
 
 @rule("CS-13", "CONSISTENCY", "ICDR Schedule VI, Part A, instruction (a) (information shall be updated, and the basis of every statement disclosed)",
@@ -687,7 +742,7 @@ def ad_board(iss):
 
 @rule("EL-13", "ELIGIBILITY", "BSE SME / NSE Emerge listing criteria (leverage, applied ex-financials)",
       "Leverage ratio not more than 3:1",
-      ref="icdr-2018#Reg 229(3)")
+      ref="icdr-2018#Reg 229(3)", main=False)
 def el_leverage(iss):
     meta = el_leverage._meta
     fiscals = iss.fiscals()
@@ -803,7 +858,8 @@ def ev_dates(iss):
 
 @rule("EV-04", "EVIDENCE", "ICDR Reg 246(3); Schedule V, Form A and Form G",
       "Schedule V due diligence certificate accompanies the draft",
-      ref=["icdr-2018#Reg 246(3)", "icdr-2018#Schedule V, Form A", "icdr-2018#Schedule V, Form G"])
+      ref=["icdr-2018#Reg 246(3)", "icdr-2018#Schedule V, Form A", "icdr-2018#Schedule V, Form G"],
+      main=("ICDR Reg 25(2); Schedule V, Form A", ["icdr-2018#Reg 25(2)", "icdr-2018#Schedule V, Form A"]))
 def ev_due_diligence(iss):
     meta = ev_due_diligence._meta
     from .. import evidence as ev
@@ -1044,7 +1100,7 @@ def xd_approvals(iss):
     pending = [a for a in approvals if a.get("status") == "applied"]
     missing = [a for a in approvals if a.get("status") == "not_yet_applied"]
     unsaid = [a for a in approvals if a.get("status") is None]
-    over = [a for a in approvals if a.get("status") == "obtained" and (a.get("validUntil") or "9") < today().isoformat()]
+    over = [a for a in approvals if a.get("status") == "obtained" and (a.get("validUntil") or "9") < clock.today().isoformat()]
     out, at = [], ["legal.governmentApprovals"]
     if missing:
         out.append(make(meta, "RED",
@@ -1237,6 +1293,8 @@ def cp_identity_particulars(iss):
     addr = idn.get("registeredOffice") or {}
     co = idn.get("complianceOfficer") or {}
     missing = []
+    if not says(idn.get("legalName")):
+        missing.append(("identity.legalName", "the full name of the company"))
     if not str(idn.get("cin") or "").strip():
         missing.append(("identity.cin", "the Corporate Identity Number"))
     if not str(idn.get("incorporationDate") or "").strip():

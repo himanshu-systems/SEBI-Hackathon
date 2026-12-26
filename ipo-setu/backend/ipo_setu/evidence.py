@@ -22,7 +22,7 @@ requirement; the auditor/independent-CA deliverable list used in Indian IPO prac
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from .model import Issuer
@@ -42,7 +42,7 @@ PARTIES = {
     "chartered_engineer": "Independent Chartered Engineer",
     "syndicate": "Syndicate Member",
     "audit_committee": "Audit Committee of the Board",
-    "exchange": "Stock Exchange (BSE SME / NSE Emerge)",
+    "exchange": "Stock Exchange",
     "third_party": "Third party",
 }
 
@@ -72,6 +72,7 @@ class EvidenceSpec:
     stage: str = "drhp"            # key of STAGES — when this actually falls due
     applies: Callable[[Issuer], bool] | None = None   # None → always applies
     note: str = ""
+    main: dict | None = None       # what is different on the main board: citation, title, note
 
     def is_applicable(self, iss: Issuer) -> bool:
         if self.applies is None:
@@ -119,7 +120,7 @@ def _needs_monitoring(iss: Issuer) -> bool:
     fi = ((iss.offer.get("components") or {}).get("freshIssue") or {}).get("amountMn")
     if iss.objects.get("monitoringAgencyRequired"):
         return True
-    return fi is not None and fi > policy.mn("monitoring_threshold")
+    return fi is not None and fi > policy.mn("monitoring_threshold" if iss.is_sme else "main_monitoring_threshold")
 
 
 def _is_sme(iss: Issuer) -> bool:
@@ -145,6 +146,7 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  "Peer review certificate of the statutory auditor, valid as at the date of filing",
                  "statutory_auditor", "ICDR Reg 229(3) and Schedule VI, Part A, item 11; ICAI Peer Review Board",
                  backs=("Restated Financial Information",),
+                 main={"citation": "ICDR Schedule VI, Part A, item 11; ICAI Peer Review Board"},
                  note="The restated financials are only acceptable if the auditor holds a valid peer "
                       "review certificate on the filing date."),
     EvidenceSpec("cert.restated-examination", "certificate",
@@ -162,8 +164,8 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  backs=("Capital Structure", "Basis for Offer Price"), applies=_has_ofs),
     EvidenceSpec("cert.promoter-contribution", "certificate",
                  "Certificate on minimum promoters' contribution and lock-in",
-                 "independent_ca", "ICDR Reg 236 & 238", udin_required=True,
-                 backs=("Capital Structure",)),
+                 "independent_ca", "ICDR Reg 236 and 238", udin_required=True,
+                 backs=("Capital Structure",), main={"citation": "ICDR Reg 14 and 16"}),
     EvidenceSpec("cert.basis-offer-price", "certificate",
                  "Certificate on the Basis for Offer Price, including the accounting ratios",
                  "independent_ca", "ICDR Schedule VI, Part A, item 9(K)(1) (basis for issue price)", udin_required=True,
@@ -248,8 +250,9 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
     EvidenceSpec("cert.eligibility", "certificate",
                  "Certificate of eligibility to make the offer under Chapter IX of the ICDR "
                  "Regulations",
-                 "practising_cs", "ICDR Reg 229 & 230", udin_required=True,
-                 backs=("Other Regulatory and Statutory Disclosures",), applies=_is_sme),
+                 "practising_cs", "ICDR Reg 229 and 230", udin_required=True,
+                 backs=("Other Regulatory and Statutory Disclosures",),
+                 main={"citation": "ICDR Reg 6 and 7", "title": "Certificate of eligibility to make the offer under Chapter II of the ICDR Regulations"}),
     EvidenceSpec("cert.corporate-governance", "certificate",
                  "Certificate on the composition of the Board and its committees",
                  "practising_cs", "ICDR Schedule VI, Part A, item 10(F)(g); Companies Act, 2013", udin_required=True,
@@ -279,6 +282,8 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  "the draft offer document",
                  "lead_manager", "ICDR Reg 246(3); Schedule V, Form A and Form G",
                  backs=("Other Regulatory and Statutory Disclosures",),
+                 main={"citation": "ICDR Reg 25(2)(b); Schedule V, Form A",
+                       "note": "Filed with SEBI along with the draft offer document. Without it the draft is not a valid filing."},
                  note="Filed with the exchange along with the draft offer document. Without it the "
                       "draft is not a valid filing."),
 
@@ -296,7 +301,7 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
     EvidenceSpec("consent.intermediaries", "consent",
                  "Consents of the Lead Manager, Registrar, Bankers, Market Maker and Underwriters",
                  "lead_manager", "Companies Act, 2013 s.26(5); ICDR Schedule VI, Part A, item 14(L)",
-                 backs=("General Information",)),
+                 backs=("General Information",), main={"title": "Consents of the Lead Managers, Registrar, Bankers and Underwriters"}),
     EvidenceSpec("consent.industry-expert", "consent",
                  "Consent of the industry report agency to the reproduction of extracts and to "
                  "being named",
@@ -312,11 +317,13 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
     EvidenceSpec("agr.issue", "agreement",
                  "Issue Agreement between the Company and the Lead Manager",
                  "lead_manager", "ICDR Reg 244(5); Schedule VI, Part A, item 18 (material contracts)",
-                 backs=("Material Contracts and Documents for Inspection",)),
+                 backs=("Material Contracts and Documents for Inspection",),
+                 main={"citation": "ICDR Reg 23(5); Schedule VI, Part A, item 18 (material contracts)"}),
     EvidenceSpec("agr.registrar", "agreement",
                  "Registrar Agreement between the Company and the Registrar to the Issue",
                  "registrar", "ICDR Reg 244(5) and 244(7); Schedule VI, Part A, item 18 (material contracts)",
-                 backs=("Material Contracts and Documents for Inspection",)),
+                 backs=("Material Contracts and Documents for Inspection",),
+                 main={"citation": "ICDR Reg 23(5) and 23(7); Schedule VI, Part A, item 18 (material contracts)"}),
     EvidenceSpec("agr.market-making", "agreement",
                  "Market Making Agreement between the Company, the Lead Manager and the Market Maker",
                  "lead_manager", "ICDR Reg 261 (SME market making)", stage="rhp",
@@ -325,24 +332,28 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
     EvidenceSpec("agr.underwriting", "agreement",
                  "Underwriting Agreement between the Company, the Lead Manager and the Underwriters",
                  "lead_manager", "ICDR Reg 260 (100% underwriting for SME offers)", stage="rhp",
-                 backs=("Material Contracts and Documents for Inspection",)),
+                 backs=("Material Contracts and Documents for Inspection",),
+                 main={"citation": "ICDR Reg 40 (underwriting)"}),
     EvidenceSpec("agr.banker", "agreement",
                  "Banker to the Issue Agreement among the Company, the Lead Manager, the Banker to "
                  "the Issue and the Registrar",
                  "banker", "ICDR Reg 244(6); Schedule VI, Part A, item 18 (material contracts)", stage="rhp",
-                 backs=("Material Contracts and Documents for Inspection",)),
+                 backs=("Material Contracts and Documents for Inspection",),
+                 main={"citation": "ICDR Reg 23(6); Schedule VI, Part A, item 18 (material contracts)"}),
     EvidenceSpec("agr.tripartite-nsdl", "agreement",
                  "Tripartite Agreement among NSDL, the Company and the Registrar to the Issue",
                  "depository", "Depositories Act, 1996; ICDR Reg 230(1)(b)",
-                 backs=("Material Contracts and Documents for Inspection",)),
+                 backs=("Material Contracts and Documents for Inspection",),
+                 main={"citation": "Depositories Act, 1996; ICDR Reg 7(1)(b)"}),
     EvidenceSpec("agr.tripartite-cdsl", "agreement",
                  "Tripartite Agreement among CDSL, the Company and the Registrar to the Issue",
                  "depository", "Depositories Act, 1996; ICDR Reg 230(1)(b)",
-                 backs=("Material Contracts and Documents for Inspection",)),
+                 backs=("Material Contracts and Documents for Inspection",),
+                 main={"citation": "Depositories Act, 1996; ICDR Reg 7(1)(b)"}),
     EvidenceSpec("agr.monitoring", "agreement",
                  "Monitoring Agency Agreement",
                  "lead_manager", "ICDR Reg 262", stage="rhp",
-                 backs=("Objects of the Offer",), applies=_needs_monitoring),
+                 backs=("Objects of the Offer",), applies=_needs_monitoring, main={"citation": "ICDR Reg 41"}),
 
     # ---- source documents the issuer already holds -----------------------------
     EvidenceSpec("doc.coi", "document",
@@ -381,8 +392,8 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  backs=("Our Business",)),
     EvidenceSpec("doc.statutory-dues", "document",
                  "EPF and ESIC challans evidencing the deposit of employee statutory dues",
-                 "issuer", "ICDR Reg 245(2)(c); EPF Act, 1952; ESI Act, 1948",
-                 backs=("Our Business",)),
+                 "issuer", "ICDR Reg 245(2)(c); Code on Social Security, 2020",
+                 backs=("Our Business",), main={"citation": "Diligence practice; Code on Social Security, 2020"}),
     # ---- items evidenced by the Material Documents list of a real SME filing ----
     EvidenceSpec("cert.chartered-engineer", "certificate",
                  "Chartered Engineer's certificate on installed and production capacity, the "
@@ -398,16 +409,19 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  "Due diligence certificate addressed to SEBI, with the Form G confirmations",
                  "lead_manager", "ICDR Schedule V, Form A and Form G", stage="rhp",
                  backs=("Other Regulatory and Statutory Disclosures",),
+                 main={"citation": "ICDR Reg 25(9)(b); Schedule V, Form C", "title": "Due diligence certificate in Form C, filed with SEBI together with the offer document",
+                       "note": "Distinct from the certificate in Form A that goes to SEBI with the draft."},
                  note="Distinct from the exchange-addressed certificate filed with the draft: an "
                       "SME draft goes to the exchange, and SEBI receives the final offer document."),
     EvidenceSpec("doc.site-visit-report", "document",
                  "Site visit report of the issuer, issued by the Lead Manager",
                  "lead_manager", "ICDR Reg 245(2)(d) and 246(3)",
-                 backs=("Our Business",)),
+                 backs=("Our Business",), applies=_is_sme),
     EvidenceSpec("doc.in-principle-approval", "document",
                  "In-principle listing approval issued by the Stock Exchange",
-                 "exchange", "ICDR Reg 246; exchange listing procedure", stage="post_filing",
+                 "exchange", "ICDR Reg 230(1)(a) and 246; exchange listing procedure", stage="post_filing",
                  backs=("Other Regulatory and Statutory Disclosures",),
+                 main={"citation": "ICDR Reg 7(1)(a); exchange listing procedure", "note": "Follows the exchange's scrutiny of the draft. It cannot exist at draft stage."},
                  note="Follows the exchange's scrutiny, site visit and promoter interview before "
                       "its Listing Advisory Committee. It cannot exist at draft stage."),
     EvidenceSpec("doc.board-resolution-drhp", "document",
@@ -436,6 +450,7 @@ CATALOGUE: tuple[EvidenceSpec, ...] = (
                  "and the Registrar to the Issue",
                  "syndicate", "ICDR Reg 244(6); Schedule VI, Part A, item 18 (material contracts)", stage="rhp",
                  backs=("Material Contracts and Documents for Inspection",),
+                 main={"citation": "ICDR Reg 23(6); Schedule VI, Part A, item 18 (material contracts)"},
                  applies=lambda iss: iss.is_book_built),
     EvidenceSpec("consent.company-bankers", "consent",
                  "Consent of the Bankers to the Company to being named in the offer document",
@@ -506,6 +521,8 @@ def assess(iss: Issuer) -> list[EvidenceState]:
         status = r.get("status")
         if status not in STATUSES:
             status = None
+        if spec.main and not iss.is_sme:
+            spec = replace(spec, **spec.main)
         if not spec.is_applicable(iss):
             # An item the issuer has explicitly marked applicable stays applicable.
             if status in (None, "not_applicable"):

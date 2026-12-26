@@ -43,7 +43,7 @@ def pieces(iss: Issuer) -> list[str]:
         return f"of up to {fmt_shares(shares)} Equity Shares aggregating up to ₹ {fmt_mn(mn)} million by"
     out = [f"a fresh issue {size_of(iss.shares_of(iss.fresh), iss.amount_of(iss.fresh))} our Company (the “Fresh Issue”)"] if fresh or fresh is None and sale == [] else []
     out += [f"an offer for sale {size_of(*iss.sold())} {listed([say(s, 'sellerName') for s in sale])} (the “Offer for Sale”)"] if sale else []
-    return out + ([PLACEHOLDER] if sale is None or fresh is None and sale else [])
+    return out + ([PLACEHOLDER] if sale is None or fresh is None and sale or not out else [])
 
 
 def allocation(iss: Issuer) -> tuple[str, str, str]:
@@ -175,12 +175,16 @@ def nothing_raised(iss: Issuer) -> str:
 def acquisition_costs(iss: Issuer) -> list[list[str]]:
     """What shares were bought for on average in the last year, eighteen months and three years, against the highest price."""
     said, (_, cap), out = iss.capital.get("periodWaca") or {}, iss.price_range(), []
+
+    def span(row: dict) -> str:
+        if isinstance(row.get("waca"), str) and row.get("rangeLow") is None and row.get("rangeHigh") is None:
+            return "Not applicable"                     # nothing was bought, so there is no price
+        return f"{fmt_num(row.get('rangeLow'))} – {fmt_num(row.get('rangeHigh'))}"
     for key, label in (("last1Yr", "one year"), ("last18Mo", "eighteen months"), ("last3Yr", "three years")):
         row = said.get(key) or {}
         paid = row.get("waca")
         times = f"{cap / paid:.2f} times" if cap and isinstance(paid, (int, float)) and paid else "Not applicable" if isinstance(paid, str) or paid == 0 else PLACEHOLDER
-        out.append([f"Last {label} preceding the date of the {iss.doc_name}", fmt_num(paid), times,
-                    f"{fmt_num(row.get('rangeLow'))} – {fmt_num(row.get('rangeHigh'))}"])
+        out.append([f"Last {label} preceding the date of the {iss.doc_name}", fmt_num(paid), times, span(row)])
     return out
 
 
@@ -333,8 +337,9 @@ def promoter_bio(p: dict) -> str:
     bits.append(f"{who} holds {listed(p['qualifications']) if p.get('qualifications') else PLACEHOLDER}")
     if p.get("priorAssociations"):
         bits.append(f"Prior to joining our Company, {who if who == name else who.lower()} was associated with {listed(p['priorAssociations'])}")
-    bits.append(f"{who} has over {int(p['experienceYears'])} years of experience in {p.get('experienceDomain') or PLACEHOLDER}"
-                if p.get("experienceYears") else f"{who} has {PLACEHOLDER} years of experience")
+    years = p.get("experienceYears")
+    bits.append(f"{who} has {PLACEHOLDER} years of experience" if years is None
+                else f"{who} has {'less than one year' if years < 1 else 'over one year' if years < 2 else f'over {int(years)} years'} of experience in {p.get('experienceDomain') or PLACEHOLDER}")
     if p.get("associatedSince"):
         bits.append(f"{who} has been associated with our Company since {p['associatedSince']}")
     if p.get("responsibilities"):

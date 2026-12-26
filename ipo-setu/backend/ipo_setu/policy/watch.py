@@ -34,7 +34,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from . import registry
-from ..clock import today
+from .. import clock
 from ..machine import library_folder
 from ..knowledge import corpus
 from ..knowledge.textnorm import clean, fold
@@ -179,7 +179,7 @@ def check() -> dict:
                 f"SEBI's list could not be read ({problems[url]})." if url in problems else
                 "SEBI's list no longer shows this title, or shows no date for it. Check it by hand.")}
     held = {s["page"] for s in law.sources.values()}
-    since = (today() - dt.timedelta(days=120)).isoformat()
+    since = (clock.today() - dt.timedelta(days=120)).isoformat()
     news = [{"kind": kind, **r, "new": r["date"] > law.built[:10]} for kind, url in NEWS.items() for r in pages.get(url, [])
             if r["date"] >= since and _ABOUT.search(r["title"]) and r["url"] not in held]
     news.sort(key=lambda r: r["date"], reverse=True)

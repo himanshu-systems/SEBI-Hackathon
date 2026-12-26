@@ -7,7 +7,7 @@
       { "name": "Meridian Precision Components Private Limited", "changedOn": "2025-09-12", "reason": "Conversion from private limited to public limited company" }
     ],
     "cin": "U29253GJ2016PLC091847",
-    "incorporationDate": "2016-04-21",
+    "incorporationDate": "2016-04-18",
     "rocOffice": "Registrar of Companies, Ahmedabad",
     "conversionToPublicDate": "2025-09-12",
     "registeredOffice": {
@@ -25,6 +25,7 @@
     "complianceOfficer": {
       "name": "Priya Nair",
       "designation": "Company Secretary and Compliance Officer",
+      "membershipNumber": "ACS 41827",
       "email": "cs@meridianprecision.in",
       "telephone": "+91 281 292 4415"
     }
@@ -78,6 +79,7 @@
       "contactPerson": "Ravi Bhatt",
       "email": "mm@cornichesecurities.in",
       "telephone": "+91 22 4890 2280",
+      "website": "www.cornichesecurities.in",
       "sebiRegistrationNo": "INZ000198735"
     },
     "underwriters": [
@@ -95,6 +97,13 @@
         { "purpose": "WACA", "date": "2026-07-02" },
         { "purpose": "KPI", "date": "2026-07-02" }
       ]
+    },
+    "legalCounsel": {
+      "name": "Desai Trivedi & Partners, Advocates",
+      "contactPerson": "Hetal Trivedi",
+      "email": "ipo@desaitrivedi.in",
+      "telephone": "+91 79 4890 7710",
+      "website": "www.desaitrivedi.in"
     }
   },
 
@@ -687,6 +696,7 @@
     ],
     "kpiCertification": { "certDate": "2026-07-02", "auditCommitteeResolutionDate": "2026-06-30" },
     "auditorQualifications": { "status": "none" },
+    "specialTaxBenefits": null,
     "mdnaFactors": [
       "the volume of platform programmes awarded by our principal customers and the rate at which those programmes are released",
       "the price of steel and aluminium bar stock, and the extent to which price movements can be passed through under our customer contracts",
@@ -703,6 +713,8 @@
       "Changes in inventories of finished goods and work-in-progress": "The build-up reflects higher work-in-progress held against confirmed order releases scheduled for delivery in the following quarter.",
       "Employee benefits expense": "The increase reflects headcount growth from 351 to 412 and an annual wage revision, partly offset by improved output per operator.",
       "Other expenses": "Power and fuel and consumption of stores and spares rose with machine hours run; job-work charges increased as certain secondary operations were outsourced during the capacity ramp.",
+      "Current tax": "The charge rose with taxable profit; the tax rate did not change.",
+      "Deferred tax": "The movement comes from machines commissioned during the year, which are written off faster for tax than in the books.",
       "Finance costs": "Finance costs rose with higher average utilisation of working capital facilities to fund the increase in inventories and receivables.",
       "Depreciation and amortisation expense": "The charge increased on account of machines commissioned during the year, depreciated on a pro-rata basis from the date each was put to use.",
       "Restated profit for the year": "The improvement reflects operating leverage on a higher revenue base, partly offset by higher finance and depreciation charges arising from the capacity addition."
@@ -2916,10 +2928,14 @@
   "capitalStructure": {
     "authorizedCapitalMn": 250.0,
     "sharesOutstanding": 16500000,
+    "securitiesPremiumMn": 17.5,
     "allConvertiblesConverted": true,
+    "partlyPaidShares": false,
+    "requiredHoldingsDematerialised": true,
+    "pledgedShares": [],
     "holders": [
-      {"name": "Nilesh Vaghasiya", "category": "promoter", "shares": 9600000, "isSellingShareholder": true, "waca": 2.86, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 2.86, "age": 51, "nationality": "Indian", "address": "12, Kalpataru Residency, University Road, Rajkot 360 005, Gujarat, India", "qualification": "Bachelor of Engineering (Mechanical), Saurashtra University", "experience": "Nilesh Vaghasiya founded our business in 2016 and has over 25 years of experience in precision machining and tooling. He is responsible for our overall strategy, our customer relationships and capital allocation, and has led the qualification of our manufacturing facility with tier-one automotive suppliers.", "dateOfAppointment": "2016-04-18", "otherDirectorships": ["Meridian Tooling Solutions Private Limited"], "shareholding": 9600000, "remunerationByPeriod": {"FY2026": 7.2, "FY2025": 6.0, "FY2024": 4.8}},
-      {"name": "Bhavika Vaghasiya", "category": "promoter", "shares": 3150000, "isSellingShareholder": false, "waca": 1.95, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 1.95, "age": 47, "nationality": "Indian", "address": "12, Kalpataru Residency, University Road, Rajkot 360 005, Gujarat, India", "qualification": "Master of Commerce, Saurashtra University", "experience": "Bhavika Vaghasiya oversees finance, procurement and administration. She has been associated with our Company since incorporation and is responsible for working capital management and supplier relationships.", "dateOfAppointment": "2016-04-18", "otherDirectorships": [], "shareholding": 3150000, "remunerationByPeriod": {"FY2026": 4.8, "FY2025": 4.2, "FY2024": 3.6}},
+      {"name": "Nilesh Vaghasiya", "category": "promoter", "shares": 9600000, "isSellingShareholder": true, "waca": 2.86, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 2.86},
+      {"name": "Bhavika Vaghasiya", "category": "promoter", "shares": 3150000, "isSellingShareholder": false, "waca": 1.95, "sharesAcquiredLast1Yr": 0, "wacaLast1Yr": "Nil", "wacaLast3Yr": 1.95},
       { "name": "Vaghasiya Family Trust", "category": "promoter_group", "shares": 750000, "waca": 1.5 },
       { "name": "Ashwin Mehta", "category": "public", "shares": 900000, "waca": 12.4 },
       { "name": "Saurin Capital LLP", "category": "public", "shares": 600000, "waca": 18.75 },
@@ -3034,12 +3050,12 @@
       { "name": "Vaghasiya Family Trust", "relationship": "Trust settled by the Promoters" }
     ],
     "directors": [
-      { "name": "Nilesh Vaghasiya", "designation": "Chairman and Managing Director", "din": "07458213", "isKmp": true },
-      { "name": "Bhavika Vaghasiya", "designation": "Whole-Time Director", "din": "07458227", "isKmp": true },
-      {"name": "Jayesh Dholakia", "designation": "Non-Executive Director", "din": "08114592", "age": 58, "nationality": "Indian", "address": "7, Sardar Nagar, Rajkot 360 001, Gujarat, India", "qualification": "Bachelor of Commerce, Saurashtra University", "experience": "Jayesh Dholakia is a Non-Executive Director and has experience in industrial distribution in the Rajkot engineering cluster.", "dateOfAppointment": "2021-08-09", "otherDirectorships": [], "shareholding": 450000, "remunerationByPeriod": {}},
-      {"name": "Meera Shah", "designation": "Independent Director", "din": "09231184", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Chartered Accountant; Fellow member of the Institute of Chartered Accountants of India", "experience": "Meera Shah has over 20 years of experience in audit and financial reporting for manufacturing companies. She chairs our Audit Committee. She is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}},
-      {"name": "R. Krishnan", "designation": "Independent Director", "din": "06874451", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Master of Technology (Production Engineering), Indian Institute of Technology Madras", "experience": "R. Krishnan has over 30 years of experience in automotive component manufacturing and quality systems, including in supplier development for original equipment manufacturers. He is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}},
-      {"name": "Paresh Gandhi", "designation": "Independent Director", "din": "08997263", "age": 55, "nationality": "Indian", "address": "Rajkot 360 001, Gujarat, India", "qualification": "Company Secretary; Bachelor of Laws, Gujarat University", "experience": "Paresh Gandhi advises listed companies on securities law and corporate governance and has served on the boards of two companies listed on the SME platform. He is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}}
+      {"name": "Nilesh Vaghasiya", "designation": "Chairman and Managing Director", "din": "07458213", "isKmp": true, "dateOfBirth": "1975-03-08", "nationality": "Indian", "address": "12, Kalpataru Residency, University Road, Rajkot 360 005, Gujarat, India", "occupation": "Business", "qualification": "Bachelor of Engineering (Mechanical), Saurashtra University", "experience": "Nilesh Vaghasiya founded our business in 2016 and has over 25 years of experience in precision machining and tooling. He is responsible for our overall strategy, our customer relationships and capital allocation, and has led the qualification of our manufacturing facility with tier-one automotive suppliers.", "dateOfAppointment": "2016-04-18", "termExpiry": "2030-09-30", "otherDirectorships": ["Meridian Tooling Solutions Private Limited"], "shareholding": 9600000, "remunerationByPeriod": {"FY2026": 7.2, "FY2025": 6.0, "FY2024": 4.8}},
+      {"name": "Bhavika Vaghasiya", "designation": "Whole-Time Director", "din": "07458227", "isKmp": true, "dateOfBirth": "1978-11-21", "nationality": "Indian", "address": "12, Kalpataru Residency, University Road, Rajkot 360 005, Gujarat, India", "occupation": "Business", "qualification": "Master of Commerce, Saurashtra University", "experience": "Bhavika Vaghasiya oversees finance, procurement and administration. She has been associated with our Company since incorporation and is responsible for working capital management and supplier relationships.", "dateOfAppointment": "2016-04-18", "termExpiry": "2030-09-30", "otherDirectorships": [], "shareholding": 3150000, "remunerationByPeriod": {"FY2026": 4.8, "FY2025": 4.2, "FY2024": 3.6}},
+      {"name": "Jayesh Dholakia", "designation": "Non-Executive Director", "din": "08114592", "dateOfBirth": "1968-01-17", "nationality": "Indian", "address": "7, Sardar Nagar, Rajkot 360 001, Gujarat, India", "occupation": "Business", "qualification": "Bachelor of Commerce, Saurashtra University", "experience": "Jayesh Dholakia is a Non-Executive Director and has experience in industrial distribution in the Rajkot engineering cluster.", "dateOfAppointment": "2021-08-09", "retiresByRotation": true, "otherDirectorships": [], "shareholding": 450000, "remunerationByPeriod": {"FY2026": 0.24, "FY2025": 0.24, "FY2024": 0.2}},
+      {"name": "Meera Shah", "designation": "Independent Director", "din": "09231184", "dateOfBirth": "1971-02-25", "nationality": "Indian", "address": "B-402, Shantiniketan Apartments, Kalawad Road, Rajkot 360 005, Gujarat, India", "occupation": "Chartered Accountant", "qualification": "Chartered Accountant; Fellow member of the Institute of Chartered Accountants of India", "experience": "Meera Shah has over 20 years of experience in audit and financial reporting for manufacturing companies. She chairs our Audit Committee. She is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}},
+      {"name": "R. Krishnan", "designation": "Independent Director", "din": "06874451", "dateOfBirth": "1970-09-12", "nationality": "Indian", "address": "18, Nehru Nagar Society, Raiya Road, Rajkot 360 007, Gujarat, India", "occupation": "Engineering consultant", "qualification": "Master of Technology (Production Engineering), Indian Institute of Technology Madras", "experience": "R. Krishnan has over 30 years of experience in automotive component manufacturing and quality systems, including in supplier development for original equipment manufacturers. He is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}},
+      {"name": "Paresh Gandhi", "designation": "Independent Director", "din": "08997263", "dateOfBirth": "1971-05-30", "nationality": "Indian", "address": "5, Panchavati Society, Jagnath Plot, Rajkot 360 001, Gujarat, India", "occupation": "Practising Company Secretary", "qualification": "Company Secretary; Bachelor of Laws, Gujarat University", "experience": "Paresh Gandhi advises listed companies on securities law and corporate governance and has served on the boards of two companies listed on the SME platform. He is registered in the independent directors databank maintained by the Indian Institute of Corporate Affairs.", "dateOfAppointment": "2026-02-14", "termExpiry": "2031-02-13", "otherDirectorships": [], "shareholding": 0, "remunerationByPeriod": {"FY2026": 0.3}}
     ],
     "kmp": [
       { "name": "Ketan Sanghvi", "designation": "Chief Financial Officer" },
@@ -3049,7 +3065,7 @@
       { "name": "Rajesh Iyer", "designation": "Vice President – Operations" }
     ],
     "groupCompanies": [
-      { "name": "Meridian Toolings LLP", "hasMaterialLitigation": false }
+      { "name": "Meridian Toolings LLP", "relationship": "LLP in which our Promoter Nilesh Vaghasiya is a designated partner", "hasMaterialLitigation": false }
     ],
     "committees": [
       {"name": "Audit Committee", "constitutedOn": "2026-02-14", "members": [{"name": "Meera Shah", "role": "Chairperson"}, {"name": "R. Krishnan", "role": "Member"}, {"name": "Nilesh Vaghasiya", "role": "Member"}], "terms": "Oversight of the financial reporting process; recommendation of the appointment and remuneration of the statutory auditor; review of the Restated Financial Information; approval of related-party transactions; and review of the utilisation of the Net Proceeds."},
@@ -3086,56 +3102,40 @@
         "amountMn": null
       }
     ],
-    "issueExpensesMn": null,
+    "otherFinanceMn": 0,
     "monitoringAgencyRequired": false,
     "issueExpenses": [
       {
         "particulars": "Fees payable to the Book Running Lead Manager",
-        "amountMn": 13.85,
-        "pctOfTotalExpenses": 45.26,
-        "pctOfIssueSize": 3.08
+        "amountMn": 13.85
       },
       {
         "particulars": "Fees payable to the Registrar to the Issue",
-        "amountMn": 1.2,
-        "pctOfTotalExpenses": 3.92,
-        "pctOfIssueSize": 0.27
+        "amountMn": 1.2
       },
       {
         "particulars": "Fees payable to the legal counsel",
-        "amountMn": 2.4,
-        "pctOfTotalExpenses": 7.84,
-        "pctOfIssueSize": 0.53
+        "amountMn": 2.4
       },
       {
         "particulars": "Fees payable to the Statutory Auditor and the independent Chartered Accountant",
-        "amountMn": 3.1,
-        "pctOfTotalExpenses": 10.13,
-        "pctOfIssueSize": 0.69
+        "amountMn": 3.1
       },
       {
         "particulars": "Advertising, printing and stationery",
-        "amountMn": 2.85,
-        "pctOfTotalExpenses": 9.31,
-        "pctOfIssueSize": 0.63
+        "amountMn": 2.85
       },
       {
         "particulars": "Fees payable to the Market Maker (three-year obligation)",
-        "amountMn": 4.5,
-        "pctOfTotalExpenses": 14.71,
-        "pctOfIssueSize": 1.0
+        "amountMn": 4.5
       },
       {
         "particulars": "Regulatory, listing and depository fees",
-        "amountMn": 1.8,
-        "pctOfTotalExpenses": 5.88,
-        "pctOfIssueSize": 0.4
+        "amountMn": 1.8
       },
       {
         "particulars": "Miscellaneous expenses",
-        "amountMn": 0.9,
-        "pctOfTotalExpenses": 2.94,
-        "pctOfIssueSize": 0.2
+        "amountMn": 0.9
       }
     ],
     "appraisedBy": null,
@@ -3215,11 +3215,13 @@
       "boardResolutionDate": "2026-06-18"
     },
     "litigation": [
-      { "entityClass": "company", "direction": "against", "category": "tax", "count": 2, "amountMn": 8.42 },
+      { "entityClass": "company", "direction": "against", "category": "tax", "count": 2, "amountMn": 10.26 },
       { "entityClass": "company", "direction": "by", "category": "material_civil", "count": 1, "amountMn": 4.15, "description": "Recovery suit filed by the Company against a customer for outstanding dues" },
-      { "entityClass": "promoters", "direction": "against", "category": "tax", "count": 1, "amountMn": 1.28 }
+      { "entityClass": "promoters", "direction": "against", "category": "tax", "count": 1, "amountMn": 1.28 },
+      { "entityClass": "promoters", "direction": "against", "category": "statutory_regulatory", "count": 1, "amountMn": "Not Quantifiable" }
     ],
     "groupCompanyLitigationStatement": true,
+    "materialDevelopments": null,
     "regulatoryDeclarations": {
       "debarredBySebi": false,
       "wilfulDefaulter": false,
@@ -3285,9 +3287,9 @@
     ],
     "keyRegulations": [
       {
-        "name": "The Factories Act, 1948",
-        "description": "Regulates labour in factories, including health, safety, welfare, working hours and leave, and requires registration and licensing of the factory premises.",
-        "applicability": "Our manufacturing facility at Metoda GIDC is a factory within the meaning of the Act and holds a factory licence."
+        "name": "The Occupational Safety, Health and Working Conditions Code, 2020",
+        "description": "Regulates labour in factories, including health, safety, welfare, working hours and leave, and requires registration of the establishment and licensing of the factory. In force since November 21, 2025.",
+        "applicability": "Our manufacturing facility at Metoda GIDC is a factory within the meaning of the Code and holds a factory licence."
       },
       {
         "name": "The Environment (Protection) Act, 1986, the Water (Prevention and Control of Pollution) Act, 1974 and the Air (Prevention and Control of Pollution) Act, 1981",
@@ -3295,14 +3297,14 @@
         "applicability": "Our machining operations generate metal waste and used cutting fluids, and we hold a Consent to Operate from the Gujarat Pollution Control Board."
       },
       {
-        "name": "The Employees Provident Funds and Miscellaneous Provisions Act, 1952 and the Employees State Insurance Act, 1948",
-        "description": "Require registration and monthly contributions in respect of eligible employees to the provident fund and to the employees state insurance scheme.",
-        "applicability": "We are registered under both statutes; month-wise contribution details are set out in “Our Business”."
+        "name": "The Code on Social Security, 2020",
+        "description": "Requires registration and monthly contributions in respect of eligible employees to the provident fund and to the employees state insurance scheme, and provides for gratuity and maternity benefit. In force since November 21, 2025.",
+        "applicability": "We are registered with the provident fund and with the state insurance; month-wise contribution details are set out in “Our Business”."
       },
       {
         "name": "The Code on Wages, 2019 and the Industrial Relations Code, 2020",
-        "description": "Consolidate the law on wages, bonus, industrial disputes, standing orders and trade unions. Provisions are being brought into force in stages.",
-        "applicability": "As an employer of a substantial workforce we will be required to comply with the standing-orders provisions when they are notified."
+        "description": "Consolidate the law on wages, bonus, industrial disputes, standing orders and trade unions. In force since November 21, 2025.",
+        "applicability": "As an employer of more than 300 workers we are required to have certified standing orders."
       },
       {
         "name": "The Legal Metrology Act, 2009",
@@ -3513,6 +3515,7 @@
     "reportSource": "D&B Report",
     "reportProvider": "Dun & Bradstreet Information Services India Private Limited",
     "reportDate": "2026-06-15",
+    "commissioned": true,
     "summaryParagraphs": [
       "The Indian auto-components industry recorded a turnover of approximately ₹ 6.6 lakh crore in Fiscal 2025 and is projected to grow at a CAGR of 9-11% through Fiscal 2030, supported by rising vehicle production, increasing localisation of high-precision parts and growing export demand as global OEMs diversify their supply chains. The precision machined components segment, which serves engine, transmission, chassis and hydraulic applications, is expected to outpace overall industry growth on account of rising per-vehicle machining content and the migration of global sourcing to India under China-plus-one strategies.",
       "Government initiatives, including the Production Linked Incentive (PLI) scheme for automobiles and auto components and improving industrial infrastructure in machining clusters such as Rajkot, Pune and Chennai, are strengthening the competitiveness of Indian precision component manufacturers. The Rajkot-Saurashtra cluster, with its dense ecosystem of forging, casting and machining units, has emerged as one of the leading supply bases for turned and machined automotive components in India.",
@@ -3523,8 +3526,8 @@
       { "fact": "Projected industry CAGR, Fiscal 2025-2030", "value": "9-11%", "page": "31" }
     ],
     "peerCompanies": [
-      { "name": "Precision Camshafts Limited", "listed": true, "peRatio": null },
-      { "name": "Talbros Engineering Limited", "listed": true, "peRatio": null }
+      { "name": "Kirtan Machined Parts Limited", "listed": true, "faceValue": 10, "revenueMn": 2315.4, "basicEps": 14.2, "dilutedEps": 14.2, "ronwPct": 15.3, "navPerShare": 92.8, "peRatio": 24.6 },
+      { "name": "Aravalli Gears and Shafts Limited", "listed": true, "faceValue": 5, "revenueMn": 1876.2, "basicEps": 9.65, "dilutedEps": 9.6, "ronwPct": 13.1, "navPerShare": 73.7, "peRatio": 19.8 }
     ]
   },
 

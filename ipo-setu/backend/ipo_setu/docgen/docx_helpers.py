@@ -388,6 +388,7 @@ def page_break(doc):
     p.add_run().add_break(WD_BREAK.PAGE)
 
 
+@functools.lru_cache(maxsize=256)
 def _qr_png(url: str) -> bytes:
     import io
     import qrcode

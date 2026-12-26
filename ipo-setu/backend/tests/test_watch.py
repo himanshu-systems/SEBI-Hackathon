@@ -68,7 +68,7 @@ def halve(rows):
         if r["ref"] == "Reg 230(2)":
             r["text"] = r["text"].replace("fifteen per cent.", "ten per cent.").replace("₹10 crores", "₹3 crores")
             r["meta"]["amendments"].append({"note": 999, "action": "substituted", "wef": "2027-01-15"})
-        if r["ref"] == "Reg 5(1)":
+        if r["ref"] == "Reg 46(1)":
             r["text"] += " This sentence is new."
     rows.append({"ref": "Reg 230A", "refs": ["Reg 230A"], "heading": "Chapter IX: SME > New", "text": "Every issuer shall keep a website.",
                  "kind": "provision", "page": [176, 176], "scope": "sme"})
@@ -116,7 +116,7 @@ def test_an_amendment_from_notice_to_new_number(sebi, monkeypatch):
     s = publish(sebi, monkeypatch)
     i = s["impact"]["icdr-2018"]
     # what changed, in SEBI's words, with the checks that depend on it first
-    assert [p["name"] for p in i["provisions"]] == ["Reg 230", "Reg 230A", "Reg 5"]
+    assert [p["name"] for p in i["provisions"]] == ["Reg 230", "Reg 230A", "Reg 46"]
     assert [p["kind"] for p in i["provisions"]] == ["changed", "added", "changed"] and "OS-01" in i["provisions"][0]["rules"]
     assert i["provisions"][0]["refs"] == ["Reg 230(2)"]
     assert [(e["before"], e["after"]) for e in i["provisions"][0]["edits"]] == [("fifteen", "ten"), ("₹10", "₹3")]
@@ -145,11 +145,26 @@ def test_an_amendment_from_notice_to_new_number(sebi, monkeypatch):
 def test_a_change_elsewhere_leaves_the_checks_alone(sebi, monkeypatch):
     def edit(rows):
         for r in rows:
-            if r["ref"].startswith("Reg 5(1)"):
+            if r["ref"] == "Reg 46(2)":
                 r["text"] = r["text"].replace("issuer", "company")
     i = publish(sebi, monkeypatch, edit)["impact"]["icdr-2018"]
-    assert [p["name"] for p in i["provisions"]] == ["Reg 5"] and not i["numbers"] and not i["sme"]
+    assert [p["name"] for p in i["provisions"]] == ["Reg 46"] and not i["numbers"] and not i["sme"]
     assert gcp().severity == "GREEN" and watch.doubts() == []
+
+
+def test_a_change_for_the_main_board_concerns_main_board_companies_only(sebi, monkeypatch):
+    def debarred(platform):
+        return next(f.severity for f in run_all(Issuer({**NORSPIN, "offer": {**NORSPIN["offer"], "platform": platform}})) if f.rule_id == "EL-05")
+
+    def edit(rows):
+        for r in rows:
+            if r["ref"].startswith("Reg 5(1)"):
+                r["text"] = r["text"].replace("issuer", "company")
+    before = debarred("BSE_SME"), debarred("MAINBOARD")
+    assert before == ("GREEN", "GREEN")
+    [p] = publish(sebi, monkeypatch, edit)["impact"]["icdr-2018"]["provisions"]
+    assert p["name"] == "Reg 5" and p["rules"] == ["EL-05"]
+    assert (debarred("BSE_SME"), debarred("MAINBOARD")) == ("GREEN", "AMBER")
 
 
 def test_an_amended_schedule_item_is_named_and_nothing_else_is(sebi, monkeypatch):

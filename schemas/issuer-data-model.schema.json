@@ -646,7 +646,6 @@
     },
     "scheduleRow": {
       "type": "object",
-      "required": ["particulars"],
       "properties": {
         "particulars": { "type": "string" },
         "indent": { "type": "integer", "default": 0, "description": "0-2 — nesting depth within the schedule" },
@@ -656,7 +655,6 @@
     },
     "financialSchedule": {
       "type": "object",
-      "required": ["title", "rows"],
       "properties": {
         "note": { "type": "string", "description": "Annexure/note number as it appears in the restated financials, e.g. '2.14'" },
         "title": { "type": "string" },

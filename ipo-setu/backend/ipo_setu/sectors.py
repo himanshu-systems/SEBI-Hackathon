@@ -237,7 +237,7 @@ CATALOGUE: tuple[Sector, ...] = (
 
     Sector("pharma", "Pharmaceuticals and life sciences",
            ("pharma*", "drug*", "active pharmaceutical*", "nutraceutical*", "medical device*", "medicine*", "ayurved*",
-            "vaccine*"),
+            "vaccine*", "capsules"),
            _FACTORY + (
                Approval("drug.mfg", "licence", "Drug manufacturing licence (Form 25 / 28)",
                         "State Food and Drug Administration",

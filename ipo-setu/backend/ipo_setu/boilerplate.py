@@ -130,7 +130,7 @@ def eligibility_cell(iss: Issuer) -> str:
         f"of Capital and Disclosure Requirements) Regulations, 2018, as amended (“SEBI ICDR Regulations”). For "
         f"further details, see “Other Regulatory and Statutory Disclosures – Eligibility for the {w}” on page "
         f"{PLACEHOLDER} of the {iss.doc_name}. For details in relation to share allocation and reservation among "
-        f"Qualified Institutional Bidders, Non-Institutional Investors and Retail Individual Investors, see "
+        f"Qualified Institutional Buyers, Non-Institutional Investors and Retail Individual Investors, see "
         f"“{w} Structure” on page {PLACEHOLDER} of the {iss.doc_name}."
     )
 

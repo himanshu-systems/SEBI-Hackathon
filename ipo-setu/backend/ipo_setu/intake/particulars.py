@@ -489,7 +489,9 @@ def _cards(ts: list[Text]) -> list[Fact]:
         when = periods.dates(said.get("dateOfAppointment", ""))
         ends = periods.dates(said.get("termExpiry", ""))
         age = re.match(r"\D{0,3}(\d{2})\b", said.get("age", ""))
-        more = {"age": int(age.group(1)) if age else None, "nationality": said.get("nationality"), "address": said.get("address"), "qualification": said.get("qualification"),
+        born = periods.dates(said.get("born", ""))
+        more = {"age": int(age.group(1)) if age else None, "dateOfBirth": born[0][2].isoformat() if born and born[0][0] < 4 else None,
+                "occupation": said.get("occupation"), "nationality": said.get("nationality"), "address": said.get("address"), "qualification": said.get("qualification"),
                 "experience": said.get("experience"), "termExpiry": ends[0][2].isoformat() if ends and ends[0][0] < 4 else None,
                 "otherDirectorships": [x.strip(" .") for x in re.split(r"[•▪●➢]\s*|\n", "".join(re.findall(r"[•▪●➢].*", card))) if len(x.strip()) > 3] or None}
         out.append(_director(name, m.group(1), role.group(1), when[0][2].isoformat() if when else None, t.page, t.raw[:600], 3, more))
