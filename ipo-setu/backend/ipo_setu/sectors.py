@@ -2,7 +2,7 @@
 
 The "Government and Other Approvals" chapter of a DRHP is the one place where the
 question "what do we need?" has no general answer — it depends entirely on what the
-company does. A precision-machining company needs a Factories Act licence and a
+company does. A precision-machining company needs a factory licence and a
 Consent to Operate; a hospital needs a Clinical Establishments registration, an AERB
 licence for its imaging, and a biomedical-waste authorisation; an NBFC needs none of
 those and a Certificate of Registration from the RBI instead.
@@ -115,11 +115,11 @@ UNIVERSAL: tuple[Approval, ...] = (
              "CGST Act 2017 s.22", "Revenue recognition and the tax disclosures rest on it.",
              renewable=False, typical_validity="perpetual", backs=(_APPROVALS, "Restated Financial Information")),
     Approval("pan", "registration", "Permanent Account Number",
-             "Income Tax Department", "Income-tax Act 1961 s.139A",
+             "Income Tax Department", "Income-tax Act 2025 (before April 2026: Income-tax Act 1961 s.139A)",
              "Identity of the issuer in every filing.", renewable=False,
              typical_validity="perpetual", backs=(_APPROVALS,)),
     Approval("tan", "registration", "Tax Deduction Account Number",
-             "Income Tax Department", "Income-tax Act 1961 s.203A",
+             "Income Tax Department", "Income-tax Act 2025 (before April 2026: Income-tax Act 1961 s.203A)",
              "Withholding compliance; a gap shows up as a tax proceeding.",
              renewable=False, typical_validity="perpetual", backs=(_APPROVALS,)),
     Approval("shops", "registration", "Shops and Establishments registration",
@@ -128,12 +128,12 @@ UNIVERSAL: tuple[Approval, ...] = (
              "Required for every office; commonly missed for branch offices.",
              typical_validity="1-5 years", backs=(_APPROVALS,)),
     Approval("epf", "registration", "EPF registration",
-             "Employees' Provident Fund Organisation", "EPF and MP Act 1952",
+             "Employees' Provident Fund Organisation", "Code on Social Security 2020 (earlier: EPF and MP Act 1952)",
              "Monthly remittance data is a standing SEBI 2025 disclosure.",
              renewable=False, typical_validity="perpetual",
              backs=(_APPROVALS, "Other Regulatory and Statutory Disclosures")),
     Approval("esic", "registration", "ESIC registration",
-             "Employees' State Insurance Corporation", "ESI Act 1948",
+             "Employees' State Insurance Corporation", "Code on Social Security 2020 (earlier: ESI Act 1948)",
              "Same monthly-remittance disclosure as EPF.",
              renewable=False, typical_validity="perpetual",
              backs=(_APPROVALS, "Other Regulatory and Statutory Disclosures")),
@@ -155,7 +155,7 @@ UNIVERSAL: tuple[Approval, ...] = (
 _FACTORY: tuple[Approval, ...] = (
     Approval("factory.licence", "licence", "Factory licence",
              "State Factory Inspectorate / Directorate of Industrial Safety and Health",
-             "Factories Act 1948 s.6",
+             "Occupational Safety, Health and Working Conditions Code 2020 (earlier: Factories Act 1948 s.6)",
              "Names the authorised capacity the Our Business chapter must not exceed.",
              typical_validity="1-5 years", backs=(_APPROVALS, _BUSINESS)),
     Approval("pcb.cte", "consent", "Consent to Establish",

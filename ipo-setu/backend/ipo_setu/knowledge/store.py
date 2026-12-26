@@ -372,6 +372,11 @@ class Store:
         return [(r["workspace"], r["id"]) for r in self.db.execute(
             "SELECT id, workspace FROM document WHERE state NOT IN ('ready','failed') ORDER BY created")]
 
+    def progress(self) -> tuple:
+        """Changes with every page, passage and vector that is stored: whoever waits can tell slow from stuck."""
+        return tuple(self.db.execute("SELECT (SELECT COUNT(*) FROM page), COUNT(*), COUNT(vector), (SELECT TOTAL(starts) FROM document),"
+                                     " (SELECT GROUP_CONCAT(state) FROM document) FROM passage").fetchone())
+
     def has(self, doc: str) -> bool:
         return self.db.execute("SELECT 1 FROM document WHERE id=?", (doc,)).fetchone() is not None
 

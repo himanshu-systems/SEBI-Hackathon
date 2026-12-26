@@ -4,6 +4,7 @@ import inspect
 import os
 import sys
 import textwrap
+import threading
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,8 @@ def _all(things) -> bool:
 def pytest_collection_modifyitems(items):
     for item in items:
         item.module.all = _all
+        if "filed" in item.fixturenames:                       # one worker reads the large filing, not every one
+            item.add_marker(pytest.mark.xdist_group("filing"))
 
 
 def pytest_assertion_pass(item):
@@ -41,6 +44,15 @@ def pytest_runtest_makereport(item, call):
     elif report.passed and call.when == "call" and item.nodeid not in _checked and "pytest.raises(" not in inspect.getsource(item.function):
         report.outcome, report.longrepr = "failed", "this test passed without checking anything"
     return report
+
+
+@pytest.fixture(autouse=True)
+def readers_go_home():
+    """A file that is still being read when its test ends would take part in the next one."""
+    yield
+    for thread in threading.enumerate():
+        if thread.name == "library-reader" and (loop := getattr(thread, "_target", None)):
+            loop.__self__.stop(60)
 
 
 DEMO = BACKEND.parents[1] / "demo files"

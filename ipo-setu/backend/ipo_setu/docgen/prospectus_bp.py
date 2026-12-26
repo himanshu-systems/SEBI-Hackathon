@@ -13,63 +13,44 @@ assembler in ``prospectus.py`` controls the actual DOCX styling.
 """
 from __future__ import annotations
 
-from ..model import Issuer, PLACEHOLDER, fmt_date_long, fmt_mn, join_names
+import re
 
-# The abridged-prospectus legends are reused verbatim on the cover / disclaimers.
-from .. import boilerplate as dap_bp
+from .. import boilerplate as dap_bp, policy
+from ..entries import listed
+from ..model import PLACEHOLDER, Issuer, accountants, fmt_date_long, fmt_mn, fmt_rupees, fmt_shares, say
+from . import parts
 
 
 # ==================================================================== cover page
 
-def cover_offer_type(iss: Issuer) -> str:
-    comp = iss.offer.get("components") or {}
-    fi, ofs = comp.get("freshIssue"), (comp.get("offerForSale") or [])
-    if fi and ofs:
-        return "FRESH ISSUE AND OFFER FOR SALE"
-    return "FRESH ISSUE" if fi else "OFFER FOR SALE"
-
-
 def cover_nature(iss: Issuer) -> list[str]:
     """The italic 'nature of document / promoter / book-built' block under the box."""
     w = iss.offer_word
+    start = f"This {w} is being made in accordance with {iss.eligibility_regulation} of the SEBI ICDR Regulations through the "
     lines = [
         f"THE {iss.doc_name.upper()} IS NOT AN OFFER DOCUMENT OR A PROSPECTUS AND WILL NOT "
         f"RESULT IN AN OFFER OR SALE OF THE EQUITY SHARES.",
     ]
-    if iss.is_book_built:
-        # The SME platforms replaced Retail Individual Investors with an Individual Investor
-        # category from 1 July 2025; mainboard is unchanged.
-        cat = "Individual Investors" if iss.is_sme else "Retail Individual Investors"
-        lines.append(
-            f"This {w} is being made in accordance with {iss.eligibility_regulation} of the SEBI ICDR "
-            f"Regulations through the Book Building Process, in compliance with Regulation "
-            f"{'253(1)' if iss.is_sme else '32(1)'} of the SEBI ICDR Regulations, wherein not more than 50% of the Net {w} shall be available "
-            f"for allocation to Qualified Institutional Buyers, not less than 15% shall be "
-            f"available for allocation to Non-Institutional Investors and not less than 35% "
-            f"shall be available for allocation to {cat}.")
-    else:
-        lines.append(
-            f"This {w} is being made in accordance with {iss.eligibility_regulation} of the SEBI ICDR "
-            f"Regulations through the Fixed Price Process.")
-    return lines
+    if not iss.is_book_built:
+        return lines + [start + "Fixed Price Process."]
+    institutions, others, small = parts.allocation(iss)
+    return lines + [
+        start + f"Book Building Process, in compliance with Regulation {'253(1)' if iss.is_sme else '32(1)'} of the SEBI ICDR Regulations, wherein not more than {institutions} of the "
+        f"Net {w} shall be available for allocation to Qualified Institutional Buyers, not less than {others} shall be available for allocation to Non-Institutional Investors and not "
+        f"less than {small} shall be available for allocation to {individual_category(iss)[0]}."]
 
 
 # ==================================================================== definitions
 
 def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
     """Definitions & Abbreviations grouped by category → [(term, meaning)]."""
-    idn = iss.identity
-    name = idn.get("legalName", PLACEHOLDER)
-    w = iss.offer_word
-    lm = iss.lm_abbrev
-    reg = "Registrar of Companies" + (f", {idn['rocOffice'].split(',')[-1].strip()}"
-                                      if idn.get("rocOffice") else "")
+    idn, w, lm = iss.identity, iss.offer_word, iss.lm_abbrev
+    office = parts.address(idn.get("registeredOffice"))
+    leads = [say(l, "name") for l in iss.intermediaries.get("leadManagers") or [{}]]
 
     company = [
         ("“Our Company”, “the Company”, “the Issuer”",
-         f"{name}, a company incorporated under the Companies Act, "
-         f"{'1956' if (idn.get('incorporationDate','9999') < '2013') else '2013'}, having its "
-         f"Registered Office at {dap_addr(idn.get('registeredOffice') or {})}."),
+         f"{iss.legal_name}, a company incorporated under the {parts.companies_act(iss)}, having its Registered Office at {office}."),
         ("“we”, “us”, “our”",
          "Unless the context otherwise indicates or implies, refers to our Company."),
         ("Articles / Articles of Association / AoA",
@@ -79,15 +60,11 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
         ("Memorandum / MoA",
          "The memorandum of association of our Company, as amended from time to time."),
         ("Promoters",
-         f"The promoters of our Company, namely {join_names(iss.promoter_names) or PLACEHOLDER}. For "
+         f"The promoters of our Company, namely {listed(iss.promoter_names) if iss.promoter_names else PLACEHOLDER}. For "
          f"details, see “Our Promoters and Promoter Group”."),
-        ("Registered Office",
-         f"The registered office of our Company situated at "
-         f"{dap_addr(idn.get('registeredOffice') or {})}."),
+        ("Registered Office", f"The registered office of our Company situated at {office}."),
         ("Statutory Auditor / Auditor",
-         f"The statutory auditor of our Company, namely "
-         f"{(iss.intermediaries.get('statutoryAuditor') or {}).get('firmName', PLACEHOLDER)}, "
-         f"Chartered Accountants."),
+         f"The statutory auditor of our Company, namely {accountants(iss.intermediaries.get('statutoryAuditor'))}."),
         ("Restated Financial Information",
          "The restated financial information of our Company comprising the restated statement of "
          "assets and liabilities, the restated statement of profit and loss, the restated "
@@ -97,19 +74,18 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
 
     offer = [
         (f"“{w}” / “the {w}”",
-         f"The {'initial public offer' if iss.is_book_built else 'initial public issue'} of "
-         f"Equity Shares of face value of ₹ {iss.face_value} each of our Company " +
-         ("comprising the Fresh Issue and the Offer for Sale." if iss.has_ofs
-          else "comprising the Fresh Issue.")),
-        ("Fresh Issue",
-         f"The fresh issue of Equity Shares aggregating up to ₹ "
-         f"{fmt_mn(((iss.offer.get('components') or {}).get('freshIssue') or {}).get('amountMn'))} "
-         f"million by our Company, as described in “The {w}”."),
-        (f"{lm} / Lead Manager",
-         f"The {dap_bp._lm_long(iss)} to the {w}, namely "
-         f"{', '.join(l.get('name', PLACEHOLDER) for l in (iss.intermediaries.get('leadManagers') or [])) or PLACEHOLDER}."),
-        (f"Registrar / Registrar to the {w}",
-         f"{(iss.intermediaries.get('registrar') or {}).get('name', PLACEHOLDER)}."),
+         f"The initial public {w.lower()} of Equity Shares of face value of ₹ {iss.face_value} each of our Company, comprising {listed(parts.pieces(iss))}.")]
+    if not iss.no_new_shares:
+        offer.append(("Fresh Issue", f"The issue of up to {fmt_shares(iss.shares_of(iss.fresh))} new Equity Shares aggregating up to ₹ {fmt_mn(iss.amount_of(iss.fresh))} million by "
+                                     "our Company."))
+    if iss.sellers:
+        shares, mn = iss.sold()
+        offer += [("Offer for Sale", f"The offer for sale of up to {fmt_shares(shares)} Equity Shares aggregating up to ₹ {fmt_mn(mn)} million by the Selling Shareholders."),
+                  ("Selling Shareholders", f"{listed([say(s, 'sellerName') for s in iss.sellers])}.")]
+    floor, cap = iss.price_range()
+    offer += [
+        (f"{lm} / Lead Manager{'s' if len(leads) > 1 else ''}", f"The {dap_bp._lm_long(iss)} to the {w}, namely {listed(leads)}."),
+        (f"Registrar / Registrar to the {w}", f"{say(iss.intermediaries.get('registrar'), 'name')}."),
         ("Net Proceeds",
          f"The proceeds of the Fresh Issue less our Company's share of the {w} expenses. For "
          f"details, see “Objects of the {w}”."),
@@ -119,22 +95,22 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
          f"Equity Shares will be " + ("Allotted." if not iss.is_book_built else
          f"offered and the size of the {w}.")),
         ("Price Band" if iss.is_book_built else f"{w} Price",
-         (f"The price band of a minimum price of ₹ {PLACEHOLDER} per Equity Share (Floor Price) "
-          f"and the maximum price of ₹ {PLACEHOLDER} per Equity Share (Cap Price)."
+         (f"The price band of a minimum price of ₹ {fmt_rupees(floor)} per Equity Share (Floor Price) "
+          f"and the maximum price of ₹ {fmt_rupees(cap)} per Equity Share (Cap Price)."
           if iss.is_book_built else
-          f"The price of ₹ {PLACEHOLDER} per Equity Share at which the Equity Shares will be "
-          f"Allotted, to be determined by our Company in consultation with the {lm}.")),
+          f"The price of ₹ {fmt_rupees(iss.issue_price)} per Equity Share at which the Equity Shares will be "
+          f"Allotted, determined by our Company in consultation with the {lm}.")),
         ("QIBs / Qualified Institutional Buyers",
          "Qualified institutional buyers as defined under Regulation 2(1)(ss) of the SEBI ICDR "
          "Regulations."),
         ("ASBA / Application Supported by Blocked Amount",
-         "An application, whether physical or electronic, used by ASBA Bidders to make a Bid by "
+         _worded(iss, "An application, whether physical or electronic, used by ASBA Bidders to make a Bid by "
          "authorising an SCSB to block the Bid Amount in the ASBA Account, and includes "
-         "applications made by UPI Bidders using the UPI Mechanism."),
+         "applications made by UPI Bidders using the UPI Mechanism.")),
     ]
     if iss.is_sme:
         offer.append(("Market Maker",
-            f"{(iss.intermediaries.get('marketMaker') or {}).get('name', PLACEHOLDER)}, the market "
+            f"{say(iss.intermediaries.get('marketMaker'), 'name')}, the market "
             f"maker appointed by our Company to fulfil the market making obligations under the SEBI "
             f"ICDR Regulations and the SME platform requirements."))
 
@@ -146,13 +122,13 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
         ("FEMA", "Foreign Exchange Management Act, 1999"), ("FY / Fiscal", "Financial Year"),
         ("GST", "Goods and Services Tax"), ("ICDR", "SEBI (Issue of Capital and Disclosure Requirements) Regulations, 2018"),
         ("NSDL", "National Securities Depository Limited"), ("P/E Ratio", "Price/Earnings Ratio"),
-        ("RBI", "Reserve Bank of India"), ("RoC", reg), ("RoNW", "Return on Net Worth"),
+        ("RBI", "Reserve Bank of India"), ("RoC", say(idn, "rocOffice")), ("RoNW", "Return on Net Worth"),
         ("SCRR", "Securities Contracts (Regulation) Rules, 1957"), ("SEBI", "Securities and Exchange Board of India"),
         ("UPI", "Unified Payments Interface"),
     ]
 
     tech = _industry_terms(iss)
-    groups = [("Company Related Terms", company), ("Offer Related Terms", offer)]
+    groups = [("Company Related Terms", company), (f"{w} Related Terms", offer)]
     if tech:
         groups.append(("Industry / Technical Terms", tech))
     groups.append(("Conventional and General Terms / Abbreviations", abbrev))
@@ -160,18 +136,14 @@ def build_definitions(iss: Issuer) -> list[tuple[str, list[tuple[str, str]]]]:
 
 
 def _industry_terms(iss: Issuer) -> list[tuple[str, str]]:
-    terms = []
-    for v in (iss.business.get("verticals") or []):
-        if v.get("description"):
-            terms.append((v.get("name", PLACEHOLDER), v["description"]))
-    return terms[:6]
+    return [(say(v, "name"), v["description"]) for v in iss.business.get("verticals") or [] if v.get("description")][:6]
 
 
 # ==================================================================== conventions
 
 def conventions(iss: Issuer) -> list[tuple[str, list[str]]]:
-    basis = "consolidated" if iss.financials.get("basis") == "consolidated" else "standalone"
-    gaap = "Ind AS" if iss.financials.get("gaap") == "IndAS" else "Indian GAAP"
+    basis = say(iss.financials, "basis")
+    gaap = {"IndAS": "Ind AS", "AS": "Indian GAAP"}.get(iss.financials.get("gaap"), PLACEHOLDER)
     return [
         ("Certain Conventions", [
             f"All references in the {iss.doc_name} to “India” are to the Republic of India, and all "
@@ -197,8 +169,7 @@ def conventions(iss: Issuer) -> list[tuple[str, list[str]]]:
         ]),
         ("Industry and Market Data", [
             f"Unless stated otherwise, industry and market data used in the offer document has been "
-            f"derived from the report titled {_industry_report(iss)} commissioned and paid for by "
-            f"our Company for the purposes of the {iss.offer_word}. Industry publications generally "
+            f"derived from the report titled {_industry_report(iss)}, {parts.report_paid_for(iss)}. Industry publications generally "
             f"state that the information contained therein has been obtained from sources believed "
             f"to be reliable but that their accuracy and completeness are not guaranteed and their "
             f"reliability cannot be assured.",
@@ -231,47 +202,50 @@ def forward_looking(iss: Issuer) -> list[str]:
 # ==================================================================== tax / regulations
 
 def special_tax_benefits(iss: Issuer) -> list[str]:
-    auditor = (iss.intermediaries.get("statutoryAuditor") or {}).get("firmName", PLACEHOLDER)
+    w, on = iss.offer_word, f"as on the date of this {iss.doc_name}"
+    start = "The special tax benefits available to our Company and its shareholders under the applicable tax laws in India are set out below"
+    if parts.received(iss, "cert.tax-benefits"):
+        start += f", as stated by {accountants(iss.intermediaries.get('statutoryAuditor'))}"
+    said = iss.financials
+    if "specialTaxBenefits" not in said:
+        benefits = [f"Special tax benefits available to our Company and its shareholders: {PLACEHOLDER}."]
+    elif said["specialTaxBenefits"]:
+        benefits = [said["specialTaxBenefits"]]
+    else:
+        benefits = [f"Special tax benefits available to the Company: Our Company is not entitled to any special tax benefits under the applicable tax laws {on}, other than deductions "
+                    "and allowances available in the ordinary course of business under the Income-tax Act, 2025.",
+                    "Special tax benefits available to the shareholders: The shareholders of our Company are not entitled to any special tax benefits under the applicable tax laws "
+                    f"{on}."]
     return [
-        f"The statement of special tax benefits available to our Company and its shareholders "
-        f"under the applicable tax laws in India, prepared by {auditor}, Chartered Accountants, is "
-        f"set out below. This statement is only intended to provide general information to "
+        f"{start}. This statement is only intended to provide general information to "
         f"investors and is neither designed nor intended to be a substitute for professional tax "
         f"advice.",
         "IN VIEW OF THE INDIVIDUAL NATURE OF THE TAX CONSEQUENCES AND THE CHANGING TAX LAWS, EACH "
         "INVESTOR IS ADVISED TO CONSULT HIS OR HER OWN TAX ADVISOR WITH RESPECT TO THE SPECIFIC TAX "
-        "IMPLICATIONS ARISING OUT OF THEIR PARTICIPATION IN THE OFFER.",
-        "Special tax benefits available to the Company: Our Company is not entitled to any special "
-        "tax benefits under the applicable tax laws as on the date of this offer document, other "
-        "than deductions and allowances available in the ordinary course of business under the "
-        "Income-tax Act, 1961.",
-        "Special tax benefits available to the shareholders: The shareholders of our Company are "
-        "not entitled to any special tax benefits under the applicable tax laws as on the date of "
-        "this offer document.",
-    ]
+        f"IMPLICATIONS ARISING OUT OF THEIR PARTICIPATION IN THE {w.upper()}.", *benefits]
 
 
 def key_regulations(iss: Issuer) -> tuple[str, list[tuple[str, str]]]:
+    """An overview for a company that has not listed its own. What only matters to a factory is named only for one."""
     intro = ("The following is an overview of certain relevant laws, regulations and policies in "
              "India which are applicable to the operations of our Company. The information detailed "
              "below has been obtained from publications available in the public domain. The "
              "description below may not be exhaustive and is only intended to provide general "
              "information to investors, and is neither designed nor intended to substitute for "
              "professional legal advice.")
+    makes = any(f.get("kind") == "manufacturing" for f in iss.business.get("facilities") or [])
     regs = [
         ("The Companies Act, 2013", "Governs the incorporation, management and administration of "
          "companies in India, including provisions relating to prospectuses and public offers."),
-        ("The Factories Act, 1948", "Regulates labour and safety in factories, including provisions "
-         "relating to health, safety, welfare, working hours and employment of workers."),
-        ("Environmental legislation", "The Environment (Protection) Act, 1986, the Water "
-         "(Prevention and Control of Pollution) Act, 1974 and the Air (Prevention and Control of "
-         "Pollution) Act, 1981 require consents to establish and operate from the relevant State "
-         "Pollution Control Board."),
-        ("Labour and industrial laws", "Including the Code on Wages, 2019, the Employees' Provident "
-         "Funds and Miscellaneous Provisions Act, 1952, the Employees' State Insurance Act, 1948 "
-         "and the Payment of Gratuity Act, 1972."),
-        ("The Goods and Services Tax regime", "The Central Goods and Services Tax Act, 2017 and "
-         "allied State legislation governing the levy and collection of GST."),
+        ("Labour laws", "The Code on Wages, 2019, the Industrial Relations Code, 2020, the Code on Social Security, 2020 and the Occupational Safety, Health and Working Conditions "
+         "Code, 2020 bring together 29 earlier labour laws and have been in force since November 21, 2025. The earlier laws, and the rules, registrations and schemes under them, "
+         "continue to apply as far as provisions of the Codes or the rules under them are not yet in force."),
+        *([("Environmental legislation", "The Environment (Protection) Act, 1986, the Water "
+            "(Prevention and Control of Pollution) Act, 1974 and the Air (Prevention and Control of "
+            "Pollution) Act, 1981 require consents to establish and operate from the relevant State "
+            "Pollution Control Board.")] if makes else []),
+        ("Tax laws", "The Income-tax Act, 2025, which applies from April 1, 2026 in place of the Income-tax Act, 1961, and the Central Goods and Services Tax Act, 2017 with the allied "
+         "State legislation on goods and services tax."),
         ("Foreign investment laws", "The Foreign Exchange Management Act, 1999 read with the "
          "Foreign Exchange Management (Non-debt Instruments) Rules, 2019 and the Consolidated FDI "
          "Policy, which govern foreign investment in Indian companies."),
@@ -299,22 +273,17 @@ def terms_of_offer(iss: Issuer) -> list[tuple[str, list[str]]]:
             "provisions of the Companies Act, 2013, the SEBI Listing Regulations and the Articles "
             "of Association."]),
         (f"Face Value and {w} Price", [
-            f"The face value of each Equity Share is ₹ {fv} and the {w} Price is ₹ {PLACEHOLDER} "
-            f"per Equity Share. The {w} Price and the {'Price Band' if iss.is_book_built else 'Offer Price'} "
-            f"shall be determined by our Company in consultation with the {iss.lm_abbrev} and "
-            f"advertised at least two Working Days prior to the Bid/{w} Opening Date."]),
+            f"The face value of each Equity Share is ₹ {fv} and the {w} Price is ₹ {fmt_rupees(iss.issue_price)} per Equity Share. "
+            + (f"The Price Band and the {w} Price are determined by our Company in consultation with the {iss.lm_abbrev}. The Price Band shall be announced at least "
+               f"{policy.value('price_band_notice_days'):g} Working Days prior to the Bid/{w} Opening Date." if iss.is_book_built
+               else f"The {w} Price is determined by our Company in consultation with the {iss.lm_abbrev}.")]),
         ("Rights of the Equity Shareholders", [
             "Subject to applicable laws, rules, regulations and guidelines and the Articles of "
             "Association, the equity shareholders shall have the right to receive dividends, to "
             "attend general meetings and exercise voting rights, to vote on a poll in proportion to "
             "their shareholding, and to receive offers for rights shares and be allotted bonus "
             "shares, if announced."]),
-        ("Minimum Subscription", [
-            f"If our Company does not receive the minimum subscription of 90% of the Fresh Issue, or "
-            f"subscription level falls below 90% after the {w} Closing Date on account of "
-            f"withdrawal of applications, or after technical rejections, or if the listing or "
-            f"trading approval is not obtained, our Company shall forthwith refund the entire "
-            f"subscription amount received in accordance with applicable law."]),
+        ("Minimum Subscription", _minimum_subscription(iss)),
         ("Market Lot and Trading Lot", [
             f"The Equity Shares shall be Allotted only in dematerialised form. The trading of the "
             f"Equity Shares shall happen in the minimum contract size as decided by the "
@@ -331,6 +300,20 @@ def individual_category(iss: Issuer) -> tuple[str, str]:
     issues are unaffected, so this branches on platform rather than being renamed everywhere.
     """
     return ("Individual Investors", "IIs") if iss.is_sme else ("Retail Individual Investors", "RIIs")
+
+
+#: A fixed-price issue has applicants and applications; bids and bidders belong to book building.
+_BIDS = [(re.compile(a), b) for a, b in (
+    (r"\b([Aa]) Bid cum Application Form", r"\1n Application Form"), (r"Bid cum Application Form", "Application Form"), (r"\b([Aa]) (individual )?Bidder", r"\1n \2Applicant"),
+    (r"Bidder", "Applicant"), (r"\b([Aa]) Bid\b", r"\1n Application"), (r"\bBid(s?)\b", r"Application\1"), (r"\bbid for\b", "applied for"), (r"\bbidding\b", "application"),
+    (r"\b(price) bid\b", r"\1"))]
+
+
+def _worded(iss: Issuer, text: str) -> str:
+    if not iss.is_book_built:
+        for pattern, word in _BIDS:
+            text = pattern.sub(word, text)
+    return text
 
 
 def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
@@ -353,8 +336,7 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         f"Bidders, by the Sponsor Bank under the UPI Mechanism. The Bid Amount is blocked in the Bidder's "
         f"own account and is debited only upon Allotment; it is not transferred to our Company at the time "
         f"of bidding."
-        + ("" if not sme else " Anchor Investors, where applicable, are not permitted to participate through "
-                             "the ASBA process."),
+        + (" Anchor Investors are not permitted to participate through the ASBA process." if (iss.offer.get("reservations") or {}).get("anchorIntended") else ""),
         f"The {w} Procedure is subject to change in accordance with the SEBI ICDR Regulations, the SEBI "
         f"Master Circular for Issue of Capital and Disclosure Requirements and the operating instructions "
         f"issued by the Stock Exchange. Bidders are advised to read the General Information Document for "
@@ -364,16 +346,14 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
 
     if sme:
         blocks.append(("Revised Bidding Process for SME Issues", [
-            f"With effect from 1 July 2025 the SME platforms of the Stock Exchanges revised the bidding "
-            f"process applicable to issues on those platforms. The following apply to this {w} and Bidders "
-            f"should note them before submitting a Bid:",
+            f"With effect from July 1, 2025 the Stock Exchanges revised the bidding process for issues on their SME platforms. As specified by them, the following apply to this {w}, and "
+            f"Bidders should note them before submitting a Bid:",
             f"(a) the Retail Individual Investor category has been replaced by the Individual Investor "
-            f"category, and a Bid by an Individual Investor must be for a minimum of two Lots;",
+            f"category, and a Bid by an Individual Investor must be for a minimum of two Lots, above ₹ {fmt_shares(policy.value('min_application') * 100_000)};",
             f"(b) Bids at the Cut-off Price are not available to any category of Bidder;",
             f"(c) once submitted, a Bid may not be modified or cancelled by any category of Bidder;",
             f"(d) on the {w} Closing Date the bidding window closes at 4:00 p.m. for all categories; and",
-            f"(e) a UPI mandate must be accepted by the Bidder within the time specified by the Sponsor "
-            f"Bank, failing which the Bid will not be considered.",
+            f"(e) a UPI mandate must be accepted by the Bidder by 5:00 p.m. on that date, failing which the Bid will not be considered.",
             f"Because a Bid may not be modified or cancelled and the Cut-off Price is unavailable, a Bidder "
             f"must decide the price and quantity before submitting the Bid.",
         ]))
@@ -409,15 +389,14 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
                 if sme else
                 f"Bids must be for a minimum of one Lot and in multiples of one Lot thereafter.")
     blocks.append(("Bid Lot and Bid Amount", [
-        f"The Bid Lot and the price band or the {'Offer' if not iss.is_book_built else 'Floor'} Price will "
+        f"The Bid Lot and the {'Price Band' if iss.is_book_built else f'{w} Price'} will "
         f"be decided by our Company in consultation with the {iss.lm_abbrev} and advertised in the "
-        f"newspapers in which the pre-{w} advertisement is published, at least two Working Days before the "
-        f"{w} Opening Date. {lot_note}",
+        f"newspapers in which the pre-{w} advertisement is published"
+        + (f", at least {policy.value('price_band_notice_days'):g} Working Days before the {w} Opening Date" if iss.is_book_built else "") + f". {lot_note}",
         f"The Bid Amount is the number of Equity Shares bid for multiplied by the price bid, and is the "
-        f"amount blocked in the Bidder's account. Where a Bidder revises a Bid upwards, the incremental Bid "
-        f"Amount is blocked; a downward revision does not release the amount already blocked until "
-        f"finalisation of the Basis of Allotment."
-        + (" Bids in this Offer may not be revised." if sme else ""),
+        f"amount blocked in the Bidder's account."
+        + ("" if sme else " Where a Bidder revises a Bid upwards, the incremental Bid Amount is blocked; a downward revision does not release the amount already blocked until "
+                          "finalisation of the Basis of Allotment."),
     ]))
 
     blocks.append(("Grounds for Technical Rejection", [
@@ -427,7 +406,7 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         f"not blocked, or the UPI mandate is not accepted within the time specified; the Bid is submitted "
         f"without a valid bank account or UPI ID; the Bid is for less than the minimum Bid Lot; or the Bid "
         f"is made by a person not eligible to invest under applicable law."
-        + (" A Bid at the Cut-off Price will be rejected, that facility not being available in this Offer."
+        + (" A Bid at the Cut-off Price will be rejected, that facility not being available."
            if sme else ""),
         f"Bidders are advised to retain the acknowledgement slip issued by the Designated Intermediary; it "
         f"is the only evidence of submission of the Bid.",
@@ -437,15 +416,16 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         f"The Basis of Allotment will be finalised by our Company and the Registrar in consultation with "
         f"the Designated Stock Exchange, in accordance with the SEBI ICDR Regulations. Allotment will be "
         f"made in dematerialised form only.",
-        f"In the event of over-subscription, Allotment will be made on a proportionate basis within each "
-        f"category, subject to the minimum Allotment being not less than the minimum Bid Lot. Where the "
+        f"In the event of over-subscription, Allotment will be made within each category as laid down in the SEBI ICDR Regulations, "
+        f"subject to the minimum Allotment being not less than the minimum application size. Where the "
         f"number of Equity Shares available in a category is less than the minimum Allotment, Allotment "
         f"within that category will be made by draw of lots, in the presence of a representative of the "
         f"Designated Stock Exchange."
-        + (f" Allotment is further subject to Allotment being made to not less than 200 Allottees, failing "
-           f"which the entire application money will be refunded." if sme else ""),
+        + f" Allotment is further subject to there being not less than {fmt_shares(policy.value('min_allottees')) if sme else '1,000'} Allottees, failing which no Allotment will be made "
+          f"and the entire application money will be refunded.",
     ]))
 
+    late = f"Regulation {'269(3)' if sme else '50(3)'} of the SEBI ICDR Regulations"
     blocks.append(("Unblocking, Refunds and Listing", [
         f"Upon finalisation of the Basis of Allotment, the Registrar will instruct the SCSBs and the "
         f"Sponsor Bank to unblock the Bid Amount to the extent Equity Shares are not Allotted, and to "
@@ -455,7 +435,7 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         f"Stock Exchange within the timeline prescribed by SEBI, being three Working Days from the {w} "
         f"Closing Date. If our Company fails to make Allotment, unblock the Bid Amounts or list the Equity "
         f"Shares within the prescribed period, our Company shall be liable to pay interest at the rate "
-        f"prescribed under applicable law.",
+        f"of fifteen per cent. per annum, in accordance with {late}.",
         f"Bidders may contact the Registrar or our Company Secretary and Compliance Officer in the event of "
         f"any pre-{w} or post-{w} related grievance, including non-Allotment, non-unblocking of the Bid "
         f"Amount or non-receipt of the Allotment advice.",
@@ -471,36 +451,46 @@ def offer_procedure(iss: Issuer) -> list[tuple[str, list[str]]]:
         "applicable laws of the jurisdiction in which those offers and sales occur.",
     ]))
 
-    return blocks
+    return [(title, [_worded(iss, p) for p in paras]) for title, paras in blocks]
 
 
 # ============================================================ regulatory disclosures
 
-def other_regulatory_disclosures(iss: Issuer) -> list[tuple[str, list[str]]]:
+def _minimum_subscription(iss: Issuer) -> list[str]:
     w = iss.offer_word
-    lm = iss.lm_abbrev
-    blocks: list[tuple[str, list[str]]] = []
-
+    fewest = fmt_shares(policy.value("min_allottees")) if iss.is_sme else "1,000"        # main board: Regulation 49(1)
+    few = f"Our Company shall not make an Allotment if the number of prospective allottees is less than {fewest}, in accordance with Regulation {'268(1)' if iss.is_sme else '49(1)'} of the SEBI ICDR Regulations."
     if iss.is_sme:
-        capital = {"Regulation 229(1)": "is not more than ₹ 10 crore",
-                   "Regulation 229(2)": "is more than ₹ 10 crore and not more than ₹ 25 crore"}.get(
-                       iss.eligibility_regulation, f"will be {PLACEHOLDER}, which is not more than ₹ 25 crore,")
-        elig = (
-            f"Our Company is eligible for the {w} in accordance with {iss.eligibility_regulation} and other "
-            f"applicable provisions of Chapter IX of the SEBI ICDR Regulations, as our post-{w} paid-up "
-            f"capital {capital} and we satisfy the applicable eligibility criteria of the "
-            f"{_exchange_short(iss)}. Our Company confirms that it is in compliance with the "
-            f"conditions specified in Regulation 230 of the SEBI ICDR Regulations, to the extent "
-            f"applicable.")
+        return [f"The {w} shall be underwritten for {policy.share('underwriting_share'):.0%} of its size and shall not be restricted to a minimum subscription level, in accordance with "
+                f"Regulation 260(1) of the SEBI ICDR Regulations.", few]
+    if iss.no_new_shares:
+        return [few]
+    return ["The minimum subscription to be received shall be at least 90% of the Fresh Issue, in accordance with Regulation 45(1) of the SEBI ICDR Regulations. If it is not received, "
+            f"all application monies received shall be refunded to the applicants forthwith, but not later than four days from the closure of the {w}.", few]
+
+
+def other_regulatory_disclosures(iss: Issuer) -> list[tuple[str, list[str]]]:
+    w, lm, where = iss.offer_word, iss.lm_abbrev, _exchange_short(iss)
+    blocks: list[tuple[str, list[str]]] = [("Authority for the " + w, [parts.authority(iss)])]
+
+    # Whether the issuer meets the conditions is what the certificate of eligibility says. Until it is in hand the
+    # draft states the provision and the figures, and leaves the confirmation open.
+    sure = parts.received(iss, "cert.eligibility")
+    if iss.is_sme:
+        elig = (f"The {w} is being made in accordance with {iss.eligibility_regulation} and other applicable provisions of Chapter IX of the SEBI ICDR Regulations. Our post-{w} paid-up "
+                f"capital {dap_bp.capital_after(iss)}. "
+                + (f"Our Company satisfies the applicable eligibility criteria of {where} and is in compliance with the conditions specified in Regulation 230 of the SEBI ICDR "
+                   "Regulations, to the extent applicable." if sure else
+                   f"Confirmation that our Company satisfies the eligibility criteria of {where} and the conditions specified in Regulation 230 of the SEBI ICDR Regulations: {PLACEHOLDER}."))
     else:
-        elig = (f"Our Company is eligible for the {w} in accordance with Regulation 6(1) of the "
-                f"SEBI ICDR Regulations.")
+        elig = (f"The {w} is being made in accordance with Regulation 6(1) of the SEBI ICDR Regulations. "
+                + ("Our Company satisfies the conditions laid down there." if sure else f"Confirmation that our Company satisfies the conditions laid down there: {PLACEHOLDER}."))
     # The Regulation 228 negative declarations are rendered once, from the recorded declarations, under
     # "Wilful Defaulters, Fraudulent Borrowers and Fugitive Economic Offenders" below — they are not
     # restated here, so the document cannot assert a clean record that the data does not support.
     blocks.append(("Eligibility for the " + w, [
         elig,
-        f"For the confirmations required under Regulation 228 of the SEBI ICDR Regulations in respect of "
+        f"For the confirmations required under Regulation {'228' if iss.is_sme else '5'} of the SEBI ICDR Regulations in respect of "
         f"our Company, our Promoters, the members of our Promoter Group and our Directors, see "
         f"“Wilful Defaulters, Fraudulent Borrowers and Fugitive Economic Offenders” below."]))
 
@@ -508,33 +498,29 @@ def other_regulatory_disclosures(iss: Issuer) -> list[tuple[str, list[str]]]:
         # An SME draft offer document is filed with the STOCK EXCHANGE for in-principle approval,
         # not with SEBI; SEBI receives the final offer document with the due diligence certificate.
         # The exchange disclaimer is therefore the primary disclaimer for an SME issue.
-        exch = _exchange_short(iss)
-        blocks.append((f"Disclaimer Clause of {exch}", [
-            f"The {iss.doc_name} has been submitted to {exch} for its in-principle approval for the "
-            f"listing of the Equity Shares on {exch}. {exch} shall scrutinise the {iss.doc_name} "
-            f"and issue its observations thereon, and our Company shall carry out such changes to "
-            f"the {iss.doc_name} as may be required by {exch} prior to the filing of the "
+        blocks.append((f"Disclaimer Clause of {where}", [
+            f"The {iss.doc_name} will be submitted to {where} for its in-principle approval for the "
+            f"listing of the Equity Shares on {where}. {where} will scrutinise the {iss.doc_name}, "
+            f"and our Company shall carry out such changes to "
+            f"the {iss.doc_name} as may be required by {where} prior to the filing of the "
             f"{iss.doc_name_final} with the RoC.",
             f"IT IS TO BE DISTINCTLY UNDERSTOOD THAT SUBMISSION OF THE {iss.doc_name.upper()} TO "
-            f"{exch.upper()} SHOULD NOT IN ANY WAY BE DEEMED OR CONSTRUED THAT THE SAME HAS BEEN "
-            f"CLEARED OR APPROVED BY {exch.upper()}. {exch.upper()} DOES NOT IN ANY MANNER "
+            f"{where.upper()} SHOULD NOT IN ANY WAY BE DEEMED OR CONSTRUED THAT THE SAME HAS BEEN "
+            f"CLEARED OR APPROVED BY {where.upper()}. {where.upper()} DOES NOT IN ANY MANNER "
             f"WARRANT, CERTIFY OR ENDORSE THE CORRECTNESS OR COMPLETENESS OF ANY OF THE CONTENTS "
             f"OF THE {iss.doc_name.upper()}, NOR DOES IT WARRANT THAT THE EQUITY SHARES WILL BE "
-            f"LISTED OR WILL CONTINUE TO BE LISTED ON {exch.upper()}, NOR DOES IT TAKE ANY "
+            f"LISTED OR WILL CONTINUE TO BE LISTED ON {where.upper()}, NOR DOES IT TAKE ANY "
             f"RESPONSIBILITY FOR THE FINANCIAL OR OTHER SOUNDNESS OF OUR COMPANY, ITS PROMOTERS, "
             f"ITS MANAGEMENT OR ANY SCHEME OR PROJECT OF OUR COMPANY. THE DISCLAIMER CLAUSE AS "
-            f"INTIMATED BY {exch.upper()} TO OUR COMPANY, POST SCRUTINY OF THE "
+            f"INTIMATED BY {where.upper()} TO OUR COMPANY, POST SCRUTINY OF THE "
             f"{iss.doc_name.upper()}, SHALL BE INCLUDED IN THE {iss.doc_name_final.upper()} PRIOR "
             f"TO FILING WITH THE ROC.",
         ]))
         blocks.append((f"Filing of the {iss.doc_name}", [
-            f"THE {iss.doc_name.upper()} IS NOT BEING FILED WITH SEBI. This {w} being an issue on "
-            f"{exch} in terms of Chapter IX of the SEBI ICDR Regulations, the {iss.doc_name} has "
-            f"been filed with {exch} and not with SEBI, and SEBI shall not issue any observations "
-            f"on the {iss.doc_name}.",
-            f"A copy of the {iss.doc_name_final}, along with the due diligence certificate of the "
-            f"{lm}, shall be furnished to SEBI in accordance with Regulation 246 of the SEBI ICDR "
-            f"Regulations at the time of filing of the {iss.doc_name_final}, and a copy of the "
+            f"THE {iss.doc_name.upper()} IS NOT BEING FILED WITH SEBI. This {w} being made under Chapter IX of the SEBI ICDR Regulations, the {iss.doc_name} is filed "
+            f"with {where}, together with the due diligence certificate of the {lm}, in accordance with Regulation 246(3) of the SEBI ICDR Regulations.",
+            f"A copy of the {iss.doc_name_final} shall be filed with SEBI through the {lm} immediately upon its filing with the RoC, in accordance with Regulation 246(1) of the SEBI ICDR "
+            f"Regulations. SEBI shall not issue any observation on it, in terms of Regulation 246(2). A copy of the "
             f"Prospectus shall be filed with the RoC in accordance with Section 26 of the Companies "
             f"Act, 2013.",
         ]))
@@ -548,60 +534,43 @@ def other_regulatory_disclosures(iss: Issuer) -> list[tuple[str, list[str]]]:
             + (f"THE {lm.upper()}, HAS CERTIFIED THAT THE DISCLOSURES MADE IN THE "
                f"{iss.doc_name.upper()} ARE GENERALLY ADEQUATE AND ARE IN CONFORMITY WITH THE SEBI "
                f"ICDR REGULATIONS.")]))
-
-        blocks.append((f"Disclaimer Clause of the {_exchange_short(iss)}", [
+        blocks.append((f"Disclaimer Clause of the {where}", [
             f"As required, a copy of the {iss.doc_name} will be submitted to the "
-            f"{_exchange_short(iss)}. The disclaimer clause as intimated by the "
-            f"{_exchange_short(iss)} to our Company, post scrutiny of the {iss.doc_name}, shall be "
+            f"{where}. The disclaimer clause as intimated by the "
+            f"{where} to our Company, post scrutiny of the {iss.doc_name}, shall be "
             f"included in the {iss.doc_name_final} prior to filing with the RoC."]))
 
     blocks.append(("Listing", [
-        f"An application will be made to the {_exchange_short(iss)} for permission to deal in and "
-        f"for an official quotation of the Equity Shares. {_designated(iss)} shall be the "
-        f"Designated Stock Exchange with which the Basis of Allotment will be finalised. If the "
-        f"permissions to deal in and for an official quotation of the Equity Shares are not granted "
-        f"by the Stock Exchange, our Company shall forthwith repay, without interest, all monies "
-        f"received from the applicants in pursuance of the {iss.doc_name}, in accordance with "
-        f"applicable law."]))
-
-    blocks.append(("Consents", [
-        "Consents in writing of our Directors, our Company Secretary and Compliance Officer, our "
-        "Chief Financial Officer, the Statutory Auditor, the legal counsel, the Lead Manager, the "
-        "Registrar to the Offer, the Bankers to the Company and the Market Maker (in the case of an "
-        "SME offer) to act in their respective capacities have been obtained and shall be filed "
-        "along with a copy of the offer document with the RoC as required under the Companies Act, "
-        "2013, and such consents shall not be withdrawn up to the time of delivery of the offer "
-        "document for registration with the RoC."]))
-
+        f"An application will be made to {'' if iss.is_sme else 'the '}{where} for permission to deal in and "
+        f"for an official quotation of the Equity Shares. {iss.designated_exchange} shall be the "
+        f"Designated Stock Exchange with which the Basis of Allotment will be finalised.",
+        f"If our Company fails to obtain listing or trading permission from the Stock Exchange, it shall refund through verifiable means the entire monies received within four days of "
+        f"receipt of intimation from the Stock Exchange rejecting the application for listing. Any money not repaid within that time bears interest at the rate of fifteen per cent. per "
+        f"annum, in accordance with Regulation {'272(2)' if iss.is_sme else '53(2)'} of the SEBI ICDR Regulations."]))
+    blocks.append(("Consents", parts.consents(iss)))
     blocks.append(("Price Information of Past Issues Handled by the " + lm, [
         f"The price information and the track record of the past issues handled by the {lm} shall "
         f"be disclosed in the {iss.doc_name_final} as required under the SEBI ICDR Regulations and "
         f"the SEBI Master Circular."]))
-
     blocks.append(("Stock Market Data of Equity Shares", [
-        f"This being the first public {('offer' if iss.is_book_built else 'issue')} of the Equity "
+        f"This being the first public {w.lower()} of the Equity "
         f"Shares of our Company, no stock market data is available for the Equity Shares."]))
-
+    signed = parts.received(iss, "agr.registrar")
     blocks.append(("Mechanism for Redressal of Investor Grievances", [
-        "The agreement between the Registrar to the Offer and our Company provides for retention of "
-        "records with the Registrar to the Offer for a period of at least eight years from the last "
+        f"The agreement between the Registrar to the {w} and our Company {'provides' if signed else 'will provide'} for retention of "
+        f"records with the Registrar to the {w} for a period of at least eight years from the last "
         "date of despatch of the letters of Allotment, or demat credit, or unblocking of the ASBA "
         "Account, as the case may be, to enable the investors to approach the Registrar to the "
-        "Offer for redressal of their grievances. Investors can contact the Company Secretary and "
-        "Compliance Officer or the Registrar to the Offer in case of any pre-Offer or post-Offer "
+        f"{w} for redressal of their grievances. Investors can contact the Company Secretary and "
+        f"Compliance Officer or the Registrar to the {w} in case of any pre-{w} or post-{w} "
         "related problems."]))
-
     return blocks
 
 
-def articles_of_association(iss: Issuer) -> tuple[str, list[tuple[str, str]]]:
-    intro = (f"The following is a summary of certain provisions of our Articles of Association. Each "
-             f"provision below is numbered as per the corresponding article of our Articles of "
-             f"Association and this summary does not purport to be complete or to constitute legal "
-             f"advice. Capitalised terms used in this section have the meaning given to them in the "
-             f"Articles of Association.")
-    arts = [
-        ("Share Capital", "The authorised share capital of our Company is as stated in Clause V of "
+def articles_of_association(iss: Issuer) -> list[tuple[str, str]]:
+    """The subjects the articles of a public company cover, in general words, until its own articles are inserted."""
+    return [
+        ("Share Capital", "The authorised share capital of the company is stated in the capital clause of "
          "the Memorandum of Association. The Company may from time to time by ordinary resolution "
          "increase its share capital by such sum, to be divided into shares of such amount, as may "
          "be specified in the resolution."),
@@ -628,7 +597,6 @@ def articles_of_association(iss: Issuer) -> tuple[str, list[tuple[str, str]]]:
          "the surplus assets shall be distributed among the members in proportion to the capital "
          "paid up at the commencement of the winding up."),
     ]
-    return intro, arts
 
 
 def declaration(iss: Issuer) -> list[str]:
@@ -645,30 +613,17 @@ def declaration(iss: Issuer) -> list[str]:
         f"true and correct and do not omit disclosure of any material fact which may make the "
         f"statements made therein, in light of the circumstances under which they were made, "
         f"misleading, and that the {iss.doc_name} does not contain any misstatements.",
-        "Signed by the Directors, the Chief Financial Officer and the Company Secretary and "
-        "Compliance Officer of our Company.",
     ]
 
 
 # ==================================================================== helpers
-
-def dap_addr(a: dict) -> str:
-    a = a or {}
-    if not a:
-        return PLACEHOLDER
-    parts = [a.get("line1"), a.get("line2"), a.get("city"),
-             f"{a.get('state', '')} {a.get('pincode', '')}".strip(), a.get("country", "India")]
-    return ", ".join(x for x in parts if x)
-
 
 def _draft(iss: Issuer) -> str:
     return fmt_date_long((iss.offer.get("documentDates") or {}).get("draftDate"))
 
 
 def _industry_report(iss: Issuer) -> str:
-    ind = iss.industry
-    prov = ind.get("reportProvider", ind.get("reportSource", PLACEHOLDER))
-    return f"“{ind.get('reportSource', 'the Industry Report')}” prepared by {prov}"
+    return f"“{say(iss.industry, 'reportSource')}” prepared by {say(iss.industry, 'reportProvider')}"
 
 
 def _exchange_short(iss: Issuer) -> str:
@@ -676,12 +631,3 @@ def _exchange_short(iss: Issuer) -> str:
         "BSE_SME": "BSE SME", "NSE_EMERGE": "NSE Emerge",
         "BOTH_SME": "BSE SME and NSE Emerge", "MAINBOARD": "Stock Exchanges",
     }.get(iss.offer.get("platform"), PLACEHOLDER)
-
-
-def _designated(iss: Issuer) -> str:
-    p = iss.offer.get("platform")
-    if p == "BSE_SME":
-        return "BSE Limited"
-    if p == "NSE_EMERGE":
-        return "National Stock Exchange of India Limited"
-    return PLACEHOLDER

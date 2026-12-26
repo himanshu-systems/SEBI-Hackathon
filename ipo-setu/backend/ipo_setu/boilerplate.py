@@ -6,7 +6,8 @@ Slots are filled from the Issuer model; anything price/allotment-dependent rende
 """
 from __future__ import annotations
 
-from .model import Issuer, PLACEHOLDER, fmt_mn
+from . import policy
+from .model import PLACEHOLDER, Issuer, accountants, fmt_date_long, fmt_mn, fmt_num, say
 
 
 def risks_first_offer(iss: Issuer) -> str:
@@ -75,7 +76,7 @@ def listing_para(iss: Issuer) -> str:
     return (
         f"The Equity Shares offered through the {iss.doc_name_final} are proposed to be listed on "
         f"{iss.exchange_names}. For the purposes of the {iss.offer_word}, the Designated Stock Exchange shall be "
-        f"{_designated_exchange(iss)}."
+        f"{iss.designated_exchange}."
     )
 
 
@@ -91,7 +92,7 @@ def pre_ipo_footnote(iss: Issuer) -> str | None:
         f"undertaken, will be at a price to be decided by our Company, in consultation with the {iss.lm_abbrev}. If "
         f"the Pre-IPO Placement is completed, the amount raised pursuant to the Pre-IPO Placement will be reduced "
         f"from the Fresh Issue, subject to compliance with Rule 19(2)(b) of the SCRR. The Pre-IPO Placement, if "
-        f"undertaken, shall not exceed 20% of the size of the Fresh Issue. Prior to the completion of the "
+        f"undertaken, shall not exceed {policy.share('pre_ipo_share'):.0%} of the size of the Fresh Issue. Prior to the completion of the "
         f"{iss.offer_word}, our Company shall appropriately intimate the subscribers to the Pre-IPO Placement, prior "
         f"to allotment pursuant to the Pre-IPO Placement, that there is no guarantee that our Company may proceed "
         f"with the {iss.offer_word} or that the {iss.offer_word} may be successful and will result in listing of the "
@@ -99,6 +100,14 @@ def pre_ipo_footnote(iss: Issuer) -> str | None:
         f"subscribers to the Pre-IPO Placement (if undertaken) shall be appropriately made in the relevant sections "
         f"of the {iss.doc_name_final} and the Prospectus."
     )
+
+
+def capital_after(iss: Issuer) -> str:
+    """The paid-up capital after the issue against the most an SME may have. The comparison is made only where it holds:
+    when the capital is unknown it is open, and when it is above the limit check EL-01 says so."""
+    after, most = iss.capital_after_mn(), policy.mn("paid_up_cap")
+    small = {"Regulation 229(1)": "is not more than ₹ 10 crore", "Regulation 229(2)": "is more than ₹ 10 crore and not more than ₹ 25 crore"}.get(iss.eligibility_regulation)
+    return f"will be ₹ {fmt_num(None if after is None else after / 10)} crore" + (f", which {small}" if small and after is not None and after <= most else "")
 
 
 def eligibility_cell(iss: Issuer) -> str:
@@ -111,7 +120,7 @@ def eligibility_cell(iss: Issuer) -> str:
         return (
             f"This {w} is being made pursuant to {iss.eligibility_regulation} of Chapter IX of the Securities and Exchange Board of India "
             f"(Issue of Capital and Disclosure Requirements) Regulations, 2018, as amended (“SEBI ICDR "
-            f"Regulations”), as our Company is an SME whose post-issue paid-up capital will not exceed ₹ 25 crore. "
+            f"Regulations”), as our Company is an SME whose post-{w} paid-up capital {capital_after(iss)}. "
             f"For further details, see “Other Regulatory and Statutory Disclosures – Eligibility for the {w}” on "
             f"page {PLACEHOLDER} of the {iss.doc_name}. For details in relation to share allocation and reservation "
             f"among the Market Maker, {cats}, see “{w} Structure” on page {PLACEHOLDER} of the {iss.doc_name}."
@@ -137,7 +146,7 @@ def qr_caption(iss: Issuer) -> str:
 
 def preamble_paras(iss: Issuer) -> list[str]:
     lm_sites = " and ".join(
-        lm.get("website", PLACEHOLDER)
+        say(lm, "website")
         for lm in (iss.intermediaries.get("leadManagers") or [{}])) or PLACEHOLDER
     exch_sites = {
         "BSE_SME": "BSE Limited at www.bseindia.com",
@@ -151,11 +160,11 @@ def preamble_paras(iss: Issuer) -> list[str]:
         f"in the {iss.doc_name} or all details relevant to prospective investors. This summary should be read in "
         f"conjunction with, and is qualified in its entirety by, the more detailed information appearing elsewhere "
         f"in the {iss.doc_name}, which is available at the websites of SEBI at www.sebi.gov.in, {exch_sites}, the "
-        f"Company at {iss.identity.get('website', PLACEHOLDER)} and the {iss.lm_abbrev} at {lm_sites}."
+        f"Company at {say(iss.identity, 'website')} and the {iss.lm_abbrev} at {lm_sites}."
     )
     p2 = (
         f"References below to page numbers are to page numbers of the {iss.doc_name} dated "
-        f"{_draft_date(iss)}. Unless otherwise specified all capitalised terms used herein and not specifically "
+        f"{fmt_date_long((iss.offer.get('documentDates') or {}).get('draftDate'))}. Unless otherwise specified all capitalised terms used herein and not specifically "
         f"defined bear the same meaning as ascribed to them in the {iss.doc_name}."
     )
     return [p1, p2]
@@ -184,13 +193,10 @@ def closing_legends(iss: Issuer) -> list[str]:
 
 def cert_footnote(iss: Issuer, purpose: str = "WACA") -> str:
     ca = iss.intermediaries.get("certifyingCA") or {}
-    firm = ca.get("firmName", PLACEHOLDER)
-    frn = ca.get("frn")
-    frn_txt = f" (FRN: {frn})" if frn else ""
-    date = next((c.get("date") for c in ca.get("certificates", []) if c.get("purpose") == purpose),
-                None) or next((c.get("date") for c in ca.get("certificates", [])), None)
-    from .model import fmt_date_long
-    return (f"As certified by {firm}, Chartered Accountants{frn_txt}, pursuant to their certificate dated "
+    frn_txt = f" (FRN: {ca['frn']})" if ca.get("frn") else ""
+    papers = [c for c in ca.get("certificates") or [] if c.get("date")]
+    date = next((c["date"] for c in papers if c.get("purpose") == purpose), None) or next((c["date"] for c in papers), None)
+    return (f"As certified by {accountants(ca)}{frn_txt}, pursuant to their certificate dated "
             f"{fmt_date_long(date)}.")
 
 
@@ -201,17 +207,3 @@ def _lm_long(iss: Issuer) -> str:
     if iss.is_book_built:
         return "book running lead manager" + ("s" if n > 1 else "")
     return "lead manager" + ("s" if n > 1 else "")
-
-
-def _designated_exchange(iss: Issuer) -> str:
-    p = iss.offer.get("platform")
-    if p == "BSE_SME":
-        return "BSE Limited"
-    if p == "NSE_EMERGE":
-        return "National Stock Exchange of India Limited"
-    return PLACEHOLDER
-
-
-def _draft_date(iss: Issuer) -> str:
-    from .model import fmt_date_long
-    return fmt_date_long((iss.offer.get("documentDates") or {}).get("draftDate"))

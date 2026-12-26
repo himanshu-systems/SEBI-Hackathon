@@ -3,6 +3,7 @@ import io
 import os
 import re
 import threading
+import time
 import zipfile
 
 import pytest
@@ -10,6 +11,7 @@ import pytest
 os.environ.setdefault("EMBEDDINGS", "off")      # these tests are about reading, not ranking
 
 from ipo_setu.knowledge import jobs, ocr
+from ipo_setu.knowledge.readers import Page
 from ipo_setu.knowledge.store import NotFound, Store
 
 
@@ -85,6 +87,30 @@ def test_reading_resumes_where_it_stopped(library, filing, monkeypatch):
     assert worker.wait(60)
     assert again.document(wid, doc["id"])["read"] == 504
     assert not set(read) & set(saved), "pages already read were read again"
+
+
+def test_waiting_for_the_reader_ends_when_it_stands_still_not_when_it_is_slow(library, monkeypatch):
+    """On a busy machine a large file takes minutes. A fixed limit would call that a fault."""
+    _, wid = library.open()
+    pages, go_on = 12, threading.Event()
+
+    def slowly(store, doc, stop=None):
+        for n in range(1, pages + 1):
+            if n > 6:
+                go_on.wait(20)
+            time.sleep(0.15)
+            store.save_pages(doc, [Page(n, f"page {n}")])
+        store.update(doc, state="ready")
+    monkeypatch.setattr(jobs, "process", slowly)
+    path = library.store.where / "copy"
+    path.write_bytes(b"slow")
+    doc, _ = library.store.add(wid, "slow.txt", path)
+    library.worker.submit(doc["id"])
+    started = time.monotonic()
+    assert library.worker.wait(0.6) is False                    # six pages arrive one after another, then nothing moves
+    assert time.monotonic() - started > 0.9, "it gave up while pages were still coming in"
+    go_on.set()
+    assert library.worker.wait(5) is True
 
 
 def test_searching_while_a_file_is_being_read(library, filing):

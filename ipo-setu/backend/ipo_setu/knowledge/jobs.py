@@ -122,13 +122,17 @@ class Worker:
         _embed(self.store, doc, self._stop)
 
     def wait(self, seconds: float = 120) -> bool:
-        """Block until idle. For scripts and tests."""
-        end = time.time() + seconds
-        while time.time() < end:
+        """Block until idle, for scripts and tests. Gives up when nothing has moved for so many seconds, however long the whole takes."""
+        end, look, seen = time.monotonic() + seconds, 0.0, None
+        while (now := time.monotonic()) < end:
             with self._lock:
                 idle = self._queue.empty() and not self._waiting and not self._busy
             if idle and not self.store.unfinished() and not (embedder.get() and self.store.without_vectors()):
                 return True
+            if now > look:
+                look = now + min(1.0, seconds / 10)
+                if (so_far := self.store.progress()) != seen:
+                    seen, end = so_far, now + seconds
             time.sleep(0.05)
         return False
 

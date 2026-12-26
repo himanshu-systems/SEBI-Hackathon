@@ -151,6 +151,12 @@ def say(group: dict | None, key: str) -> str:
     return str((group or {}).get(key) or "").strip() or PLACEHOLDER
 
 
+def accountants(firm: dict | None) -> str:
+    """The name of a firm, with its profession where the name does not already say it."""
+    name = say(firm, "firmName")
+    return name if "chartered accountant" in name.lower() else f"{name}, Chartered Accountants"
+
+
 def join_names(names: list[str]) -> str:
     """['A','B','C'] -> 'A, B AND C' (used upper-cased in banners)."""
     if not names:

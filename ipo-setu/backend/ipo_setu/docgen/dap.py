@@ -64,21 +64,7 @@ def _header_block(doc, iss: Issuer):
     para(doc, f"CORPORATE IDENTITY NUMBER: {say(idn, 'cin')}", size=BODY_PT, bold=True,
          align="center", space_after=3)
 
-    # offices / contact table
-    co, officer = idn.get("corporateOffice"), iss.officer
-    offices = [parts.address(idn.get("registeredOffice"))]
-    contact = [f"{say(officer, 'name')}\n{officer.get('designation') or 'Company Secretary and Compliance Officer'}",
-               (f"Email: {say(officer, 'email')}\nTelephone: {say(officer, 'telephone')}", {"color": COLOR_LINK}),
-               (say(idn, "website"), {"color": COLOR_LINK})]
-    if co:
-        table(doc,
-              ["REGISTERED OFFICE", "CORPORATE OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-              [offices + [parts.address(co)] + contact], widths_in=[1.6, 1.6, 1.4, 1.7, 1.1], size=BODY_PT - 0.5)
-    else:
-        table(doc,
-              ["REGISTERED AND CORPORATE OFFICE", "CONTACT PERSON", "EMAIL AND TELEPHONE", "WEBSITE"],
-              [offices + contact], widths_in=[2.4, 1.6, 2.0, 1.4], size=BODY_PT - 0.5)
-
+    parts.contacts(doc, iss)
     para(doc, "OUR PROMOTERS: " + (join_names(iss.promoter_names).upper() or PLACEHOLDER),
          bold=True, align="center", space_before=3, space_after=3)
 
@@ -92,18 +78,7 @@ def _header_block(doc, iss: Issuer):
           widths_in=[0.85, 1.25, 1.25, 1.25, 2.8], size=BODY_PT - 0.5)
     ppf = bp.pre_ipo_footnote(iss)
 
-    # selling shareholders + WACA
-    if iss.sellers:
-        title_bar(doc, "DETAILS OF THE SELLING SHAREHOLDERS, OFFER FOR SALE AND "
-                       "WEIGHTED AVERAGE COST OF ACQUISITION")
-        rows = [[say(s, "sellerName"), say(s, "sellerType"), parts.size(iss.shares_of(s), iss.amount_of(s), iss.face_value),
-                 parts.cost(iss, s)] for s in iss.sellers]
-        table(doc, ["NAME", "TYPE",
-                    f"NUMBER OF EQUITY SHARES OFFERED/ AMOUNT (₹ IN MILLION)",
-                    f"WEIGHTED AVERAGE COST OF ACQUISITION PER EQUITY SHARE OF FACE VALUE OF ₹ {iss.face_value} EACH (IN ₹)*"],
-              rows, widths_in=[1.7, 1.5, 2.3, 1.9], size=BODY_PT - 0.5,
-              align_cells=["left", "left", "left", "center"])
-        footnote(doc, "* " + bp.cert_footnote(iss, "WACA"), italic=True)
+    parts.selling_shareholders(doc, iss)
 
     for bar, text in [
         (f"RISKS IN RELATION TO THE FIRST {iss.offer_word.upper()}", bp.risks_first_offer(iss)),
@@ -124,32 +99,7 @@ def _header_block(doc, iss: Issuer):
         title_bar(doc, f"MARKET MAKER TO THE {iss.offer_word.upper()}")
         _intermediary_table(doc, [iss.intermediaries.get("marketMaker") or {}])
 
-    # offer period
-    w = iss.offer_word.upper()
-    if iss.is_book_built:
-        title_bar(doc, f"BID/{w} PERIOD")
-        anchor = (iss.offer.get("reservations") or {}).get("anchorIntended")
-        headers = ((["ANCHOR INVESTOR BIDDING DATE"] if anchor else [])
-                   + [f"BID/{w} OPENS ON", f"BID/{w} CLOSES ON"])
-        row = ([f"{PLACEHOLDER}*"] if anchor else []) + [PLACEHOLDER, f"{PLACEHOLDER}**^"]
-        table(doc, headers, [row], size=BODY_PT - 0.5,
-              widths_in=None, align_cells=["center"] * len(headers))
-        if anchor:
-            footnote(doc, f"* Our Company, in consultation with the {iss.lm_abbrev}, may consider participation by "
-                          f"Anchor Investors, in accordance with the SEBI ICDR Regulations. The Anchor Investor "
-                          f"Bidding Date shall be one Working Day prior to the Bid/{iss.offer_word} Opening Date.",
-                     italic=True)
-        footnote(doc, f"** Our Company, in consultation with the {iss.lm_abbrev}, may consider closing the "
-                      f"Bid/{iss.offer_word} Period for QIBs one Working Day prior to the Bid/{iss.offer_word} "
-                      f"Closing Date, in accordance with the SEBI ICDR Regulations.", italic=True)
-        footnote(doc, f"^ UPI mandate end time and date shall be at 5:00 p.m. on the Bid/{iss.offer_word} "
-                      f"Closing Date.", italic=True)
-    else:
-        title_bar(doc, f"{w} PROGRAMME")
-        table(doc, [f"{w} OPENS ON", f"{w} CLOSES ON"], [[PLACEHOLDER, f"{PLACEHOLDER}^"]],
-              size=BODY_PT - 0.5, align_cells=["center", "center"])
-        footnote(doc, f"^ UPI mandate end time and date shall be at 5:00 p.m. on the {iss.offer_word} "
-                      f"Closing Date.", italic=True)
+    parts.programme(doc, iss)
     if ppf:
         footnote(doc, "# " + ppf, italic=True)
 
@@ -191,68 +141,21 @@ def _s1_business(doc, iss: Issuer, narr: dict):
         para(doc, say(b, "overview"))
 
     _sub(doc, "a. Business Overview – Products and Services")
-    verticals = b.get("verticals") or []
-    for v in verticals or [{}]:
+    for v in b.get("verticals") or [{}]:
         para(doc, f"{say(v, 'name')}: {say(v, 'description')}" if v else PLACEHOLDER)
 
     _sub(doc, "b. Industries Served and Typical Customers")
-    served = [b["industriesServed"]] if b.get("industriesServed") else []
-    if b.get("customerClasses"):
-        served.append("Our customer base comprises " + ", ".join(b["customerClasses"]) + ".")
-    para(doc, " ".join(served) or PLACEHOLDER)
+    para(doc, parts.customers(iss))
 
     _sub(doc, "c. Segment Reporting and Revenue Contribution")
-    single = (b.get("segmentReporting") or {}).get("single")
-    periods = iss.periods()
-    split = len(verticals) > 1 and any(v.get("revenueByPeriod") for v in verticals)
-    if single:
-        para(doc, "Information reported to and evaluated regularly by the Chief Operating Decision Maker "
-                  "(CODM) for the purposes of resource allocation and assessing performance focuses on the "
-                  "business as a whole and accordingly, in the context of Operating Segment as defined under "
-                  f"{parts.standard(iss, 'segments')}, there is a single reportable segment.")
-    elif single is None or not split:
-        para(doc, f"The reportable segments of our Company are {PLACEHOLDER}.")
-    if split and periods:
-        headers = ["Business verticals"]
-        for p in periods:
-            headers += [f"{_pshort(p)}\nRevenue from Operations (₹ in million)",
-                        f"{_pshort(p)}\nAs a % of Revenue from Operations"]
-        rows = []
-        for v in verticals:
-            row = [say(v, "name")]
-            for p in periods:
-                amt = (v.get("revenueByPeriod") or {}).get(p.get("periodId"))
-                rev = p.get("revenueFromOperationsMn")
-                row += [fmt_mn(amt), fmt_pct(amt / rev * 100) if (amt is not None and rev) else PLACEHOLDER]
-            rows.append(row)
-        total = ["Total"]
-        for p in periods:
-            rev = p.get("revenueFromOperationsMn")
-            total += [fmt_mn(rev), "100.00%" if rev else PLACEHOLDER]
-        rows.append([(c, {"bold": True}) for c in total])
-        n = len(headers)
-        table(doc, headers, rows, widths_in=[1.3] + [(CONTENT_W_IN - 1.3) / max(n - 1, 1)] * (n - 1),
-              size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
+    parts.segments(doc, iss)
     _xref(doc, "Restated Financial Information – Segment Information", iss)
 
     _sub(doc, "d. Key Geographies Served")
     para(doc, parts.geography(iss))
 
     _sub(doc, "e. Revenue Concentration Among Top 5 Customers")
-    if (b.get("customerConcentration") or {}).get("applicable") is False:
-        para(doc, "Not applicable.")
-    else:
-        headers = ["Customers"]
-        r5, r10 = ["Top five customers"], ["Top ten customers"]
-        for p in periods:
-            headers += [f"{_pshort(p)}\nAmount (₹ in million)", f"{_pshort(p)}\n% of Revenue from Operations"]
-            d = iss.concentration(p)
-            r5 += [fmt_mn(d.get("top5AmountMn")), fmt_pct(d.get("top5Pct"))]
-            r10 += [fmt_mn(d.get("top10AmountMn")), fmt_pct(d.get("top10Pct"))]
-        n = len(headers)
-        table(doc, headers, [r5, r10],
-              widths_in=[1.3] + [(CONTENT_W_IN - 1.3) / max(n - 1, 1)] * (n - 1),
-              size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
+    parts.concentration(doc, iss)
     para(doc, "")
 
     _sub(doc, "f. Key Manufacturing and Other Facilities")
@@ -306,12 +209,8 @@ def _s4_objects(doc, iss: Issuer):
     table(doc, ["Sr. No.", "Particulars", "Brief description", "Estimated amount to be funded from the Net Proceeds (₹ in million)"],
           rows, widths_in=[0.5, 1.9, 3.4, 1.6], size=BODY_PT - 0.5,
           align_cells=["center", "left", "left", "center"])
-    gcp_cap = ("15% of the Gross Proceeds or ₹ 100.00 million, whichever is lower, in compliance with the SEBI "
-               "ICDR Regulations" if iss.is_sme else
-               "25% of the Gross Proceeds, in compliance with Regulation 7(2) of the SEBI ICDR Regulations")
     footnote(doc, f"(1) To be finalised upon determination of the {iss.offer_word} Price and updated in the "
-                  f"Prospectus prior to filing with the RoC. The amount to be utilised for general corporate "
-                  f"purposes shall not exceed {gcp_cap}.", italic=True)
+                  f"Prospectus prior to filing with the RoC. {parts.general_purposes(iss)[0]}", italic=True)
     ppf = bp.pre_ipo_footnote(iss)
     if ppf:
         footnote(doc, "(2) " + ppf, italic=True)
@@ -431,7 +330,7 @@ def _s7_kpis(doc, iss: Issuer):
     periods = iss.periods()
     para(doc, "The table below sets out our key financial and operational metrics for " + _periods_phrase(periods) + ":")
     kpis = iss.financials.get("kpis") or []
-    headers = ["Particulars", "Units"] + [_pshort(p) for p in periods]
+    headers = ["Particulars", "Units"] + [parts.short(p) for p in periods]
     groups = {"operational": "Operational KPIs", "financial-gaap": "Financial KPIs – GAAP Measures",
               "financial-nongaap": "Financial KPIs – Non-GAAP Measures", None: f"KPIs – {PLACEHOLDER}"}
     n = len(headers)
@@ -482,37 +381,7 @@ def _s8_risks(doc, iss: Issuer, narr: dict):
 def _s9_waca(doc, iss: Issuer):
     heading(doc, "9. The details of weighted average cost of acquisition of shares for Promoters and Selling "
                  "Shareholders")
-    fv = iss.face_value
-    holders = [h for h in (iss.capital.get("holders") or [])
-               if h.get("category") == "promoter" or h.get("isSellingShareholder")] or [{}]
-    rows = []
-    for h in holders:
-        bought = h.get("sharesAcquiredLast1Yr")
-        rows.append([say(h, "name"), fmt_shares(h.get("shares")), fmt_num(h.get("waca")),
-                     "Nil" if bought == 0 else fmt_shares(bought), "NA" if bought == 0 else fmt_num(h.get("wacaLast1Yr"))])
-    table(doc, ["Name", f"Number of Equity Shares of face value of ₹ {fv} each held as on the date of the "
-                        + iss.doc_name,
-                f"Weighted average cost of acquisition per Equity Share (in ₹)*",
-                "Number of Equity Shares acquired in the last one year",
-                "Weighted average cost of acquisition per Equity Share acquired in the last one year (in ₹)*"],
-          rows, widths_in=[1.5, 1.6, 1.4, 1.4, 1.5], size=BODY_PT - 0.5,
-          align_cells=["left"] + ["center"] * 4)
-    footnote(doc, "* " + bp.cert_footnote(iss, "WACA") + " The number of Equity Shares and weighted average "
-             "cost of acquisition per Equity Share is calculated after giving effect to corporate actions, "
-             "including bonus issues and splits, if any.", italic=True)
-
-    para(doc, f"Weighted average cost of acquisition of all Equity Shares transacted in the one year, eighteen "
-              f"months and three years preceding the date of the {iss.doc_name}:", space_before=5, bold=True,
-         align="left")
-    price_word = "Cap Price" if iss.is_book_built else f"{iss.offer_word} Price"
-    table(doc, ["Period", "Weighted average cost of acquisition per Equity Share (in ₹)^",
-                f"{price_word} is ‘X’ times the weighted average cost of acquisition*",
-                "Range of acquisition price per Equity Share: lowest price – highest price (in ₹)^"],
-          parts.acquisition_costs(iss), widths_in=[2.6, 1.5, 1.6, 1.7], size=BODY_PT - 0.5,
-          align_cells=["left"] + ["center"] * 3)
-    footnote(doc, "* Subject to finalisation of the Basis of Allotment; to be updated upon finalisation of the "
-                  f"{price_word}.", italic=True)
-    footnote(doc, "^ " + bp.cert_footnote(iss, "WACA"), italic=True)
+    parts.paid_for_shares(doc, iss)
     _xref(doc, "Capital Structure", iss)
 
 
@@ -550,36 +419,7 @@ def _s12_litigation(doc, iss: Issuer):
               f"{'Subsidiaries, ' if iss.people.get('subsidiaries') else ''}Directors, Promoters, Key Managerial "
               f"Personnel and Senior Management as on the date of the {iss.doc_name}, in accordance with the "
               f"SEBI ICDR Regulations and the Materiality Policy, is provided below:")
-    entities = [("company", "Company", "our Company"), ("subsidiaries", "Subsidiaries", "our Subsidiaries"),
-                ("directors", "Directors (other than our Promoters)", "our Directors"), ("promoters", "Promoters", "our Promoters"),
-                ("kmp", "Key Managerial Personnel (other than our Promoters and Directors)", "our KMP"),
-                ("senior_management", "Senior Management", "our Senior Management")]
-    headers = ["Name of entity", "Criminal proceedings", "Tax proceedings",
-               "Statutory or regulatory proceedings",
-               "Disciplinary actions including penalty imposed by SEBI or the Stock Exchanges against our "
-               "Promoters in the last five years, including outstanding actions",
-               "Material civil litigations#", "Aggregate amount involved (₹ in million)*"]
-    n = len(headers)
-    t = table(doc, headers, [], widths_in=[1.35, 0.85, 0.8, 0.95, 1.6, 0.95, 0.9],
-              size=BODY_PT - 1, align_cells=["left"] + ["center"] * (n - 1))
-
-    def number(entity: str, direction: str, category: str) -> str:
-        # nobody can bring tax, regulatory or disciplinary proceedings himself, and only promoters are asked about the exchanges
-        asked = direction == "against" or category in ("criminal", "material_civil")
-        asked = asked and (category != "sebi_exchange_disciplinary_5yr" or entity == "promoters")
-        said = parts.cases(iss, entity, direction, category)
-        return said if asked or said not in ("Nil", PLACEHOLDER) else "NA"
-
-    for key, label, who in entities:
-        if key == "subsidiaries" and not iss.people.get("subsidiaries"):
-            continue
-        add_group_row(t, label)
-        for direction in ("by", "against"):
-            vals = [f"{direction.capitalize()} {who}"] + [number(key, direction, c) for c in parts.CASES] + [parts.at_stake(iss, key, direction)]
-            for cell, (j, v) in zip(t.add_row().cells, enumerate(vals)):
-                _fill_cell(cell, v, size=BODY_PT - 1, align="left" if j == 0 else "center")
-    footnote(doc, "* To the extent quantifiable.", italic=True)
-    footnote(doc, "# In accordance with the Materiality Policy.", italic=True)
+    parts.litigation(doc, iss)
     para(doc, parts.group_company_cases(iss), space_before=3)
     _xref(doc, "Outstanding Litigation and Material Developments", iss)
 
@@ -598,10 +438,6 @@ def _closing(doc, iss: Issuer):
 
 
 # ---------------------------------------------------------------- small utils
-
-
-def _pshort(p: dict) -> str:
-    return p.get("shortLabel") or p.get("periodId") or PLACEHOLDER
 
 
 def _plabel(p: dict) -> str:
