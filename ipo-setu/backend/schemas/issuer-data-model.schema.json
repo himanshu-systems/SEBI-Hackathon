@@ -245,7 +245,8 @@
             "byPeriod": { "type": "object", "additionalProperties": { "type": "number" }, "description": "periodId → amount, ₹ mn" }
           } },
           "description": "Schedule VI, Part A, item 6(C). An empty list says that there are none. Not needed where the notes to the accounts already hold a schedule of them."
-        }
+        },
+        "specialTaxBenefits": { "type": ["string", "null"], "description": "What the auditor's statement says about special tax benefits of the company and its shareholders; null → they are entitled to none, which is itself the statement" }
       }
     },
 
@@ -447,6 +448,7 @@
           "description": "§12 matrix cells derived by aggregation; missing combinations default NA/Nil per matrix template"
         },
         "groupCompanyLitigationStatement": { "type": "boolean", "description": "true → standard 'no material impact' paragraph" },
+        "materialDevelopments": { "type": ["string", "null"], "description": "What has happened since the last balance sheet that materially affects the company; null → nothing, which must be stated" },
         "regulatoryDeclarations": {
           "type": "object",
           "properties": {
@@ -520,6 +522,7 @@
         "reportSource": { "type": "string", "description": "Commissioned report short name, e.g. 'CRISIL Report', 'F&S Report' — every market claim cites this" },
         "reportProvider": { "type": "string" },
         "reportDate": { "type": "string", "format": "date" },
+        "commissioned": { "type": "boolean", "description": "Whether the company ordered and paid for the report: the document must say so" },
         "summaryParagraphs": { "type": "array", "items": { "type": "string" }, "description": "§2 content: market size, CAGR, drivers, policy tailwinds — LLM distills from provided report text" },
         "marketFacts": { "type": "array", "items": { "type": "object", "properties": { "fact": { "type": "string" }, "value": { "type": "string" }, "page": { "type": "string" } } }, "description": "Extracted facts with report page refs — provenance for numeric audit" },
         "peerCompanies": {

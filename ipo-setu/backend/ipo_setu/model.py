@@ -146,6 +146,11 @@ def fmt_rupees(v) -> str:
     return f"{v:.2f}"
 
 
+def say(group: dict | None, key: str) -> str:
+    """The text recorded under this name, or [●]: an emptied field is as open as a missing one."""
+    return str((group or {}).get(key) or "").strip() or PLACEHOLDER
+
+
 def join_names(names: list[str]) -> str:
     """['A','B','C'] -> 'A, B AND C' (used upper-cased in banners)."""
     if not names:
@@ -269,7 +274,7 @@ class Issuer:
 
     @property
     def promoter_names(self) -> list[str]:
-        return [p.get("name", PLACEHOLDER) for p in (self.people.get("promoters") or [])]
+        return [say(p, "name") for p in self.people.get("promoters") or []]
 
     @property
     def officer(self) -> dict:
@@ -482,6 +487,15 @@ class Issuer:
             mn = r.get("amountMn")
             return {k: mn / of * 100 for k, of in (("pctOfTotalExpenses", total["amountMn"]), ("pctOfIssueSize", size)) if mn is not None and of}
         return [r | shares(r) for r in rows], total | shares(total)
+
+    def uses_of_proceeds(self) -> list[dict]:
+        """What the money is for. The cost of the issue is taken off before it, so it is no use of the net proceeds."""
+        return [o for o in self.objects.get("items") or [] if o.get("kind") != "issue_expenses"]
+
+    def net_proceeds_mn(self) -> float | None:
+        """The amounts of all objects together, or None as long as one of them is open."""
+        amounts = [o.get("amountMn") for o in self.uses_of_proceeds()]
+        return None if None in amounts or not amounts else sum(amounts)
 
     def related_totals(self) -> dict[str, float]:
         """Transactions with related parties per period: as stated, else the sum where every transaction has an amount."""
