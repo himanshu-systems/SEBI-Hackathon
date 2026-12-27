@@ -236,7 +236,12 @@ def holders(**categories):
     # transactions with related parties
     ("CS-11", {"financials.relatedParty": {"byPeriod": {"FY2025": 5}, "transactions": [{"party": "A", "byPeriod": {"FY2025": 3}}, {"party": "B", "byPeriod": {}}]}}, "NEEDS_INPUT", "B in FY2025"),
     ("CS-11", {"financials.relatedParty": {"byPeriod": {"FY2025": 5}, "transactions": [{"party": "A", "byPeriod": {"FY2025": 6}}, {"party": "B", "byPeriod": {}}]}}, "RED", "itemised ₹60.00 lakh vs stated ₹50.00 lakh"),
-    ("CS-11", {"financials.relatedParty": {"byPeriod": {"FY2025": 5}, "transactions": [{"party": "A", "byPeriod": {"FY2025": 5}}]}}, "GREEN", "tie to the 1 itemised"),
+    ("CS-11", {"financials.relatedParty": {"byPeriod": {"FY2025": 5}, "transactions": [{"party": "A", "byPeriod": {"FY2025": 5}}]}}, "GREEN", "tie to the 1 itemised transaction across 1 period"),
+    ("CS-15", {"objects.merchantBankerFees": {"fixedFeeMn": 8, "successFeeMn": 4, "otherFeeMn": 1, "totalFeeMn": 13}}, "GREEN", "fees of the merchant banker"),
+    ("CS-15", {"objects.merchantBankerFees": {"fixedFeeMn": 8, "successFeeMn": 4, "otherFeeMn": 0, "totalFeeMn": 13}}, "RED", "given as ₹1.30 crore, but the parts add up to ₹1.20 crore"),
+    ("CS-15", {"objects.merchantBankerFees": {"fixedFeeMn": 8, "successFeeMn": 6, "otherFeeMn": None, "totalFeeMn": 13}}, "RED", "add up to ₹1.40 crore"),
+    ("CS-15", {"objects.issueExpensesMn": 30, "objects.issueExpenses": [{"particulars": "Banker", "amountMn": 13}, {"particulars": "Printing", "amountMn": 4}]}, "RED", "cost of the issue: the total is given as ₹3.00 crore"),
+    ("CS-15", {"objects.issueExpensesMn": 17, "objects.issueExpenses": [{"particulars": "Banker", "amountMn": 13}, {"particulars": "Printing", "amountMn": 4}]}, "GREEN", "cost of the issue"),
     # sums where something is missing
     ("CS-01", holders(Manoj={"shares": None}), "NEEDS_INPUT", "missing for Manoj"), ("CS-01", holders(Manoj={"shares": 9_000_000}), "RED", "exceed"),
     ("CS-04", year("FY2025", ebitdaMn=0, operatingProfitMn=None), "RED", "stated EBITDA Nil"),
@@ -255,6 +260,16 @@ def test_verdicts(rule_id, changes, want, said, monkeypatch):
     iss = company(**changes)
     assert ruling(iss, rule_id) == want, [f.message for f in run_all(iss) if f.rule_id == rule_id]
     assert any(said in f.message for f in run_all(iss) if f.rule_id == rule_id and f.severity == want), [f.message for f in run_all(iss) if f.rule_id == rule_id]
+
+
+@pytest.mark.parametrize("changes", [
+    {"objects.merchantBankerFees": {"fixedFeeMn": 8, "successFeeMn": 4, "otherFeeMn": None, "totalFeeMn": 13}},
+    {"objects.merchantBankerFees": {"fixedFeeMn": 8, "successFeeMn": 4, "otherFeeMn": 0, "totalFeeMn": None}},
+    {"objects.issueExpensesMn": 30, "objects.issueExpenses": [{"particulars": "Banker", "amountMn": 13}, {"particulars": "Printing"}], "objects.merchantBankerFees": {"totalFeeMn": None}},
+])
+def test_cost_of_the_issue_with_a_part_still_open_is_no_contradiction(changes):
+    """The part that is missing can be the rest, and without a total there is nothing to compare."""
+    assert ruling(company(**changes), "CS-15") is None
 
 
 # ------------------------------------------------------------------ court cases

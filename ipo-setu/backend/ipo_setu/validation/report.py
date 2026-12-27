@@ -4,7 +4,7 @@ from __future__ import annotations
 import html
 import json
 
-from .engine import Finding, summary
+from .engine import Finding, some, summary
 
 BADGE = {"RED": "●", "NEEDS_INPUT": "◆", "AMBER": "●", "GREEN": "●", "INFO": "○"}
 COLOR = {"RED": "#c0392b", "NEEDS_INPUT": "#2b5ce6", "AMBER": "#b9770e", "GREEN": "#1e7d46",
@@ -34,7 +34,7 @@ def to_console(findings: list[Finding]) -> str:
         lines.append(f"        cite: {f.citation}")
     lines.append("")
     if s["counts"]["NEEDS_INPUT"]:
-        lines.append(f"({s['counts']['NEEDS_INPUT']} check(s) could not be performed — supply the fields listed "
+        lines.append(f"({some(s['counts']['NEEDS_INPUT'], 'check')} could not be performed — supply the fields listed "
                      f"above and re-run; nothing above is a finding against the issuer)")
     lines.append(f"({s['counts']['GREEN']} GREEN checks passed — full detail in the HTML/JSON report)")
     return "\n".join(lines)

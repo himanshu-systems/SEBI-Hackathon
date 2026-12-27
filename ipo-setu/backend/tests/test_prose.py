@@ -397,7 +397,7 @@ def words_of(doc) -> str:
 
 def test_accepted_text_is_printed_with_todays_figures_in_both_documents():
     d = accepted(GREW)
-    assert rule(d) == [("GREEN", "Every figure in the 1 accepted section(s) of text comes from your data, and nothing in them contradicts it.")]
+    assert rule(d) == [("GREEN", "Every figure in the text you accepted comes from your data, and nothing in it contradicts it.")]
     d["financials"]["periods"][0]["revenueFromOperationsMn"] = 1500.0
     for render in (preview.render, preview.render_dap):
         text = words_of(render(Issuer(copy.deepcopy(d))))

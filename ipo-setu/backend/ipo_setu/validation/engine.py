@@ -55,6 +55,11 @@ def rule(rule_id: str, category: str, citation: str, title: str, ref: str | list
     return wrap
 
 
+def some(n: int, one: str, many: str | None = None) -> str:
+    """"1 paper is", "3 papers are"."""
+    return f"{n} {one if n == 1 else many or one + 's'}"
+
+
 def make(fn_meta: dict, severity: str, message: str, fields: list[str] | None = None) -> Finding:
     return Finding(rule_id=fn_meta["rule_id"], category=fn_meta["category"],
                    severity=severity, title=fn_meta["title"], message=message,

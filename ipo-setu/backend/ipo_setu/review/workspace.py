@@ -24,7 +24,7 @@ from ..docgen.prospectus import OUTLINE, issue_title
 from ..knowledge.store import NotFound, Store
 from ..model import Issuer
 from ..policy.registry import touches
-from ..validation.engine import run_all, summary
+from ..validation.engine import run_all, some, summary
 
 VALID_STATUS = ("pending", "in_review", "approved", "flagged")
 _CHECKLIST = Path(__file__).resolve().parents[2] / "data" / "due_diligence.json"
@@ -204,9 +204,6 @@ def gate(session: dict) -> dict:
     waiting = n["pending"] + n["in_review"]
     open_items = sum(1 for i in ticks if not i["checked"])
     red, needed = counts.get("RED", 0), counts.get("NEEDS_INPUT", 0)
-
-    def some(k: int, one: str, many: str) -> str:
-        return f"{k} {one if k == 1 else many}"
     blockers = [text for k, text in [
         (n["flagged"], some(n["flagged"], "chapter flagged", "chapters flagged")),
         (waiting, some(waiting, "chapter not yet approved", "chapters not yet approved")),

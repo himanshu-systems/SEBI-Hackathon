@@ -73,6 +73,7 @@ class Blank(NamedTuple):
     path: str           # people.directors[0].dateOfBirth
     what: str           # "a date of birth"; for the company itself a whole request: "enter the authorised share capital"
     who: str = ""       # the entry that needs it: "Ravi Shah"
+    places: tuple[str, ...] = ()    # where one request is answered in several places
 
 
 def kind_of_case(category: str, direction: str, whose: str) -> str:
@@ -360,7 +361,8 @@ def _accounts(iss: Issuer) -> Iterator[Blank]:
             if deals.get(k) is None:
                 yield Blank(f"financials.relatedParty.{k}", f"say whether they {what}")
     if moved := _unexplained(iss):
-        yield Blank("financials.mdnaNotes", f"give the reason why these changed from year to year: {_some(moved, 8)}")
+        yield Blank("financials.mdnaNotes", f"give the reason why these changed from year to year: {_some(moved, 8)}",
+                    places=tuple(f"financials.mdnaNotes[{line}]" for line in moved))
     statements = f.get("statements") or {}
     sheets = [(f"financials.statements.{k}", statements.get(k), name) for k, name in
               (("balanceSheet", "Statement of assets and liabilities"), ("profitAndLoss", "Statement of profit and loss"), ("cashFlow", "Statement of cash flows"))]
@@ -457,5 +459,5 @@ def questions(iss: Issuer) -> list[tuple[str, list[str]]]:
         for who, what in needs.items():
             alike.setdefault(tuple(what), []).append(who)
         said = [f"{_some(who, 6)} {'need' if len(who) > 1 else 'needs'} {listed(what)}" for what, who in alike.items()]
-        out.append((f"{topic}: {'; '.join(own + said[:10])}{f'; and {len(said) - 10} more' if len(said) > 10 else ''}.", [b.path for b in topics[topic]]))
+        out.append((f"{topic}: {'; '.join(own + said[:10])}{f'; and {len(said) - 10} more' if len(said) > 10 else ''}.", [p for b in topics[topic] for p in b.places or (b.path,)]))
     return out

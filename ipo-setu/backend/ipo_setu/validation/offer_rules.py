@@ -14,7 +14,7 @@ from .. import clock, entries, policy
 from ..entries import listed, says
 from ..languages import regional_language
 from ..model import fmt_date_long, fmt_shares, money
-from .engine import make, rule
+from .engine import make, rule, some
 
 ICDR = "icdr-2018#"
 SCRR = "scrr-1957#"
@@ -103,8 +103,8 @@ def el_operating_profit(iss):
     meta = el_operating_profit._meta
     fiscals = iss.fiscals()
     if len(fiscals) < 3:
-        return make(meta, "NEEDS_INPUT", f"Only {len(fiscals)} full financial year(s) are on record; the test looks at "
-                    f"the 3 preceding financial years. Provide the remaining year(s) with operating profit, or with profit "
+        return make(meta, "NEEDS_INPUT", f"Only {some(len(fiscals), 'full financial year is', 'full financial years are')} on record; the test looks at "
+                    f"the 3 preceding financial years. Provide the missing ones with operating profit, or with profit "
                     f"before tax, finance costs, depreciation and other income so it can be worked out.",
                     ["financials.periods"])
     vals = []

@@ -16,7 +16,7 @@ from ..policy import replaced
 from ..prose.check import boast
 from ..prose.facts import sheet
 from ..prose.section import SECTIONS, stored
-from .engine import make, rule
+from .engine import make, rule, some
 
 TOL = 0.011                            # ₹ mn tolerance for arithmetic ties (rounding)
 
@@ -421,7 +421,7 @@ def cs_ofs_register(iss):
     if not checked:
         return None  # no seller could be matched to the register — EL-04 carries the ask
     sellers = (iss.offer.get("components") or {}).get("offerForSale") or []
-    return make(meta, "GREEN", f"OFS seller(s) reconciled to the shareholder register ({checked} of "
+    return make(meta, "GREEN", f"The selling shareholders agree with the shareholder register ({checked} of "
                                f"{len(sellers)} matched).")
 
 
@@ -547,10 +547,10 @@ def cp_unfinished(iss):
     for u in entries.unfinished(iss.d):
         lists.setdefault(re.sub(r"\[\d+\]$", "", u.path), []).append(u)
     out = []
-    for some in lists.values():
-        said = [f"{u.called} needs {listed(u.lacks.values())}" if u.lacks else f"{u.called} is empty: fill it in or remove it" for u in some[:8]]
-        out.append(make(meta, "NEEDS_INPUT", "; ".join(said) + (f"; and {len(some) - 8} more" if len(some) > 8 else "") + ".",
-                        [f"{u.path}.{k}".rstrip(".") for u in some for k in u.lacks or [""]]))
+    for begun in lists.values():
+        said = [f"{u.called} needs {listed(u.lacks.values())}" if u.lacks else f"{u.called} is empty: fill it in or remove it" for u in begun[:8]]
+        out.append(make(meta, "NEEDS_INPUT", "; ".join(said) + (f"; and {len(begun) - 8} more" if len(begun) > 8 else "") + ".",
+                        [f"{u.path}.{k}".rstrip(".") for u in begun for k in u.lacks or [""]]))
     ids = [p["periodId"] for p in iss.periods()]
     if twice := sorted({i for i in ids if ids.count(i) > 1}):
         out.append(make(meta, "NEEDS_INPUT", f"{listed(twice)} stands in the accounts more than once. Keep one of each.", ["financials.periods"]))
@@ -702,10 +702,10 @@ def cs_accepted_text(iss):
         n += 1
         at = [f"narrative.{name}"]
         if gone := list(dict.fromkeys(text["audit"]["provenanceGaps"])):
-            out.append(make(meta, "NEEDS_INPUT", f"{title}: the text uses {len(gone)} figure(s) that your data no longer has ({', '.join(gone[:5])}). They are printed as [●].", at))
+            out.append(make(meta, "NEEDS_INPUT", f"{title}: the text uses {some(len(gone), 'figure')} that your data no longer has ({', '.join(gone[:5])}). They are printed as [●].", at))
         out += [make(meta, "AMBER", f"{title}: “{f['context']}” gives a figure that is not in your data.", at) for f in text["audit"]["findings"][:10]]
         out += [make(meta, "AMBER", f"{title}: “{x['text'][:200]}”: {x['why']}.", at) for x in text["toConfirm"][:10]]
-    return out or (make(meta, "GREEN", f"Every figure in the {n} accepted section(s) of text comes from your data, and nothing in them contradicts it.") if n else None)
+    return out or (make(meta, "GREEN", f"Every figure in the {'text' if n == 1 else f'{n} texts'} you accepted comes from your data, and nothing in {'it' if n == 1 else 'them'} contradicts it.") if n else None)
 
 
 @rule("AD-03", "ADVISORY", "ICDR Schedule VI, Part A, instruction (a) (terms such as “market leader” only with a source)",
@@ -722,7 +722,7 @@ def ad_claims(iss):
     claims = [(at, said) for at, t, sourced in texts if not sourced and (said := boast(t))]
     if not claims:
         return make(meta, "GREEN", "No claim of rank or quality stands without a source in the overview, the strengths and the strategies.")
-    return make(meta, "AMBER", f"{len(claims)} claim(s) need a source or should be left out: {'; '.join(f'“{said}”' for _, said in claims[:8])}. "
+    return make(meta, "AMBER", f"{some(len(claims), 'claim needs', 'claims need')} a source or should be left out: {'; '.join(f'“{said}”' for _, said in claims[:8])}. "
                 "The regulations allow such terms only if a proper source that supports them is cited.", [at for at, _ in claims])
 
 
@@ -736,7 +736,7 @@ def ad_board(iss):
         return make(meta, "GREEN", f"Board of {len(dirs)} includes {len(indep)} independent directors.")
     if unknown := [d["name"] for d in dirs if not says(d.get("designation"))]:
         return make(meta, "NEEDS_INPUT", f"Enter the designation of {listed(unknown)}, so that the independent directors can be counted.", ["people.directors"])
-    return make(meta, "AMBER", f"Only {len(indep)} independent director(s) — verify board composition "
+    return make(meta, "AMBER", f"Only {some(len(indep), 'independent director')} — verify board composition "
                                f"requirements applicable on listing.", ["people.directors"])
 
 
@@ -805,7 +805,7 @@ def ev_outstanding(iss):
     out_later = []
     if later:
         out_later.append(make(meta, "INFO",
-                              f"{len(later)} item(s) are not due for the draft filing and are tracked for "
+                              f"{some(len(later), 'paper is', 'papers are')} not due for the draft filing and tracked for "
                               f"later: {'; '.join(x.spec.title for x in later)}."))
     if not outstanding:
         return [make(meta, "GREEN", f"All {len(due)} certificates, consents, agreements and source "
@@ -819,7 +819,7 @@ def ev_outstanding(iss):
                            for s in items)
         chapters = sorted({c for s in items for c in s.spec.backs})
         out.append(make(meta, "NEEDS_INPUT",
-                        f"{len(items)} item(s) outstanding from the {ev.PARTIES.get(party, party)}: {titles}. "
+                        f"{some(len(items), 'paper is', 'papers are')} still missing from {'third parties' if party == 'third_party' else 'the ' + ev.PARTIES.get(party, party)}: {titles}. "
                         f"These support: {', '.join(chapters) if chapters else 'the offer document generally'}.",
                         [f"evidence.{s.spec.kind}s[{s.spec.id}]" for s in items]))
     return out + out_later
@@ -834,7 +834,7 @@ def ev_udin(iss):
     if not bad:
         return None
     return make(meta, "AMBER",
-                f"{len(bad)} certificate(s) are recorded as received but carry no UDIN: "
+                f"{some(len(bad), 'certificate is', 'certificates are')} recorded as received without a UDIN: "
                 f"{'; '.join(s.spec.title for s in bad)}. A UDIN is what makes a professional "
                 f"certificate verifiable on the ICAI/ICSI portal — record it before filing.",
                 [f"evidence.certificates[{s.spec.id}].udin" for s in bad])
@@ -850,7 +850,7 @@ def ev_dates(iss):
     if not bad:
         return None
     return make(meta, "AMBER",
-                f"{len(bad)} item(s) are recorded as received but undated: "
+                f"{some(len(bad), 'paper is', 'papers are')} recorded as received without a date: "
                 f"{'; '.join(s.spec.title for s in bad)}. Several certificates must be current as at "
                 f"the filing date, so the date is part of the evidence.",
                 [f"evidence.certificates[{s.spec.id}].dateOfIssue" for s in bad])
@@ -930,12 +930,12 @@ def xd_litigation_vs_networth(iss):
     total = sum(a for a in amounts if a is not None)
     note = ""
     if unquantified:
-        note = (f" A further {len(unquantified)} matter(s) are not quantified and are excluded from this total — "
+        note = (f" {some(len(unquantified), 'more matter is', 'more matters are')} not quantified and left out of this total — "
                 f"the exchange treats unquantified exposure as a disclosure gap in its own right.")
     if nw <= 0 and against:
         return make(meta, "RED", f"Net worth is {money(nw)}, so any litigation exposure exceeds it.{note}", ["financials.periods[*].netWorthMn"])
     if unsaid and (nw <= 0 or total < nw):
-        return make(meta, "NEEDS_INPUT", f"For {len(unsaid)} line(s) of the court cases it is not said whether they are by or against the person named, "
+        return make(meta, "NEEDS_INPUT", f"For {some(len(unsaid), 'line')} of the court cases it is not said whether they are by or against the person named, "
                     "so the exposure could not be measured against net worth.", ["legal.litigation"])
     pct = total / nw
     detail = (f"Aggregate litigation against the issuer, its promoters and directors is {money(total)} "
@@ -972,7 +972,7 @@ def xd_revenue_spurt(iss):
     if not spurts:
         return make(meta, "GREEN", "No year-on-year revenue growth above 100% in the years presented.")
     return make(meta, "AMBER",
-                f"Revenue more than doubled in the period(s) preceding the filing — {'; '.join(spurts)}. A sudden "
+                f"Revenue more than doubled within a year before the filing — {'; '.join(spurts)}. A sudden "
                 f"spurt in business before an issue is a published ground for exchange observations. Explain the "
                 f"drivers specifically (new customers, new capacity, orders won) in “Management's Discussion and "
                 f"Analysis”, and be prepared to evidence them.", ["financials.periods[*].revenueFromOperationsMn"])
@@ -1058,7 +1058,7 @@ def xd_vague_objects(iss):
     if not vague:
         return make(meta, "GREEN", f"All {len(items)} objects state a specific purpose.")
     return make(meta, "AMBER",
-                f"{len(vague)} object(s) are stated without a specific description of purpose — "
+                f"{some(len(vague), 'object is', 'objects are')} stated without a specific description of purpose — "
                 f"{'; '.join(vague)}. Objects expressed in general terms are a published ground for exchange "
                 f"observations; state what will be bought or built, where, and to what capacity.",
                 ["objects.items[*].briefDescription"])
@@ -1074,10 +1074,10 @@ def xd_capex_detail(iss):
         return None
     thin = [o for o in capex if not says(o.get("detail"))]
     if not thin:
-        return make(meta, "GREEN", f"All {len(capex)} capital expenditure object(s) carry implementation detail.")
+        return make(meta, "GREEN", f"Every capital expenditure object ({len(capex)}) carries implementation detail.")
     names = "; ".join(str(o.get("particulars") or "one without a description") for o in thin)
     return make(meta, "AMBER",
-                f"{len(thin)} of {len(capex)} capital expenditure object(s) carry no implementation detail — "
+                f"{len(thin)} of {some(len(capex), 'capital expenditure object')} without implementation detail — "
                 f"{names}. The exchanges ask for the location, the capacity being added, the quotations relied on "
                 f"and the deployment schedule; capex objects without concrete steps are a published defect.",
                 ["objects.items[*].detail"])
@@ -1094,8 +1094,8 @@ def xd_approvals(iss):
         return make(meta, "NEEDS_INPUT", "No government or statutory approvals are on record. The exchanges check "
                     "that every licence and clearance needed for the existing and the proposed activities is held "
                     "or applied for.", ["legal.governmentApprovals"])
-    def called(some):
-        return "; ".join(a.get("approval") or "one without a name" for a in some)
+    def called(which):
+        return "; ".join(a.get("approval") or "one without a name" for a in which)
 
     pending = [a for a in approvals if a.get("status") == "applied"]
     missing = [a for a in approvals if a.get("status") == "not_yet_applied"]
@@ -1104,11 +1104,11 @@ def xd_approvals(iss):
     out, at = [], ["legal.governmentApprovals"]
     if missing:
         out.append(make(meta, "RED",
-                        f"{len(missing)} approval(s) have not yet been applied for — "
+                        f"{some(len(missing), 'approval has', 'approvals have')} not yet been applied for — "
                         f"{called(missing)}. Missing licences or clearances "
                         f"for the proposed activities are a published ground for exchange observations.", at))
     if over:
-        out.append(make(meta, "AMBER", f"{len(over)} approval(s) have run out: " + "; ".join(
+        out.append(make(meta, "AMBER", f"{some(len(over), 'approval has', 'approvals have')} run out: " + "; ".join(
             f"{a.get('approval') or 'one without a name'} on {fmt_date_long(a['validUntil'])}" for a in over)
             + ". Enter the renewed one, or that you have applied for it.", at))
     if unsaid:
@@ -1117,7 +1117,7 @@ def xd_approvals(iss):
         tail = (" The objects include capital expenditure or an acquisition, so the exchange will ask whether the "
                 "proposed activity can lawfully commence on the timeline disclosed." if expanding else "")
         out.append(make(meta, "AMBER" if expanding else "INFO",
-                        f"{len(pending)} approval(s) are applied for but not yet obtained — "
+                        f"{some(len(pending), 'approval is', 'approvals are')} applied for but not yet obtained — "
                         f"{called(pending)}.{tail}", at))
     if not out:
         return make(meta, "GREEN", f"All {len(approvals)} recorded approvals are obtained.")
@@ -1216,8 +1216,31 @@ def cs_related_party_tie(iss):
         return make(meta, "RED", f"The related-party totals do not tie to the itemised transactions — "
                                  f"{'; '.join(bad)}.",
                     ["financials.relatedParty.byPeriod", "financials.relatedParty.transactions"])
-    return make(meta, "GREEN", f"Related-party totals tie to the {len(txns)} itemised transactions across "
-                               f"{len(stated)} period(s).")
+    return make(meta, "GREEN", f"Related-party totals tie to the {some(len(txns), 'itemised transaction')} across "
+                               f"{some(len(stated), 'period')}.")
+
+
+@rule("CS-15", "CONSISTENCY", "Internal arithmetic tie", "Fees and costs of the issue add up")
+def cs_cost_of_the_issue(iss):
+    """What the merchant banker is paid against its parts, and the cost of the issue against its items. A part that nobody
+    has given yet can only make the sum larger."""
+    meta = cs_cost_of_the_issue._meta
+    fees = iss.objects.get("merchantBankerFees") or {}
+    out, agree = [], []
+    for what, total, parts, at in (
+            ("fees of the merchant banker", fees.get("totalFeeMn"), [fees.get(k) for k in ("fixedFeeMn", "successFeeMn", "otherFeeMn")],
+             ["objects.merchantBankerFees.totalFeeMn"]),
+            ("cost of the issue", iss.objects.get("issueExpensesMn"), [e.get("amountMn") for e in iss.objects.get("issueExpenses") or [] if says(e)],
+             ["objects.issueExpensesMn", "objects.issueExpenses"])):
+        known = [p for p in parts if p is not None]
+        if total is None or not known:
+            continue
+        whole = sum(known)
+        if whole > total + TOL or (len(known) == len(parts) and whole < total - TOL):
+            out.append(make(meta, "RED", f"The {what}: the total is given as {money(total)}, but the parts add up to {money(whole)}.", at))
+        elif len(known) == len(parts):
+            agree.append(what)
+    return out or (make(meta, "GREEN", f"The parts add up to the total: {listed(agree)}.") if agree else None)
 
 
 @rule("CS-12", "COMPLETENESS", "ICDR Schedule VI, Part A, item 8(B)(h) (pledged shares of each promoter)",
@@ -1238,9 +1261,9 @@ def cs_pledge_disclosed(iss):
         return make(meta, "GREEN", "No Promoter or Promoter Group shares are recorded as pledged.")
     subsisting = [p for p in pledges if (p.get("status") or "subsisting") == "subsisting"]
     if not subsisting:
-        return make(meta, "GREEN", f"{len(pledges)} pledge(s) recorded, all released.")
+        return make(meta, "GREEN", f"{some(len(pledges), 'pledge')} recorded, all released.")
     return make(meta, "AMBER",
-                f"{len(subsisting)} pledge(s) of Promoter/Promoter Group shares are recorded as "
+                f"{some(len(subsisting), 'pledge')} of Promoter/Promoter Group shares recorded as "
                 f"subsisting. This is a required Capital Structure disclosure and typically also a "
                 f"standalone risk factor — confirm it is addressed in Risk Factors.",
                 ["capitalStructure.pledgedShares", "riskFactors"])
@@ -1275,10 +1298,10 @@ def xd_undefined_terms(iss):
     if not undefined:
         n = len(defined)
         return make(meta, "GREEN", f"No undefined technical acronym found in the business and objects "
-                                   f"narrative" + (f"; {n} term(s) are defined in the glossary." if n
+                                   f"narrative" + (f"; {some(n, 'term is', 'terms are')} defined in the glossary." if n
                                                    else "."))
     return make(meta, "AMBER",
-                f"{len(undefined)} technical term(s) appear in the narrative but are not defined: "
+                f"{some(len(undefined), 'technical term appears', 'technical terms appear')} in the narrative without a definition: "
                 f"{', '.join(undefined)}. Technical terms left undefined in the Definitions chapter "
                 f"are a published ground for exchange observations. Explain each in one sentence.",
                 ["business.glossary"])
@@ -1404,8 +1427,8 @@ def sec_risks(iss):
                     f"All {len(themes)} risk themes typical of this sector are touched by "
                     f"the risk factors.")
     return make(meta, "AMBER",
-                f"{len(absent)} risk theme(s) that filings in this sector normally address "
-                f"are not visible in your risk factors: {', '.join(absent[:8])}"
+                f"Your risk factors do not touch {some(len(absent), 'theme')} that filings in this sector normally address"
+                f": {', '.join(absent[:8])}"
                 f"{'...' if len(absent) > 8 else ''}. These are prompts, not defects — omit "
                 f"any that genuinely does not apply to you.",
                 ["riskFactors"])
