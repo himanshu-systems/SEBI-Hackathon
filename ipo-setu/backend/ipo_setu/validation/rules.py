@@ -567,6 +567,21 @@ def cp_blanks(iss):
         meta, "GREEN", "Every blank that can be filled in today is filled. What is still open in the documents depends on the price and the dates of the issue.")
 
 
+@rule("CP-11", "COMPLETENESS", "ICDR Schedule VI, Part E, Annexure I, items 1 to 4 (longest summaries in the abridged prospectus)",
+      "The summaries in the abridged prospectus keep to their length",
+      ref=["icdr-2018#Schedule VI, Part E, Annexure I, item 1", "icdr-2018#Schedule VI, Part E, Annexure I, items 2 to 5"])
+def cp_summary_lengths(iss):
+    from ..docgen.dap import summaries          # it prints them, so it knows what counts
+    meta, out = cp_summary_lengths._meta, []
+    if not any(says(iss.business.get(k)) for k in ("overview", "strengths", "strategies")):
+        return None                             # nothing to measure yet
+    for what, words, limit, fields in summaries(iss):
+        if words > (most := policy.value(limit)):
+            tail = "" if len(fields) == 1 else f" (tables not counted). Its longest parts are {listed(fields.values())}"
+            out.append(make(meta, "AMBER", f"{what} in the abridged prospectus has {words} words where the law allows {most:g}{tail}. Shorten {'them' if tail else 'it'}.", list(fields)))
+    return out or make(meta, "GREEN", "The summaries of the business, the industry, the promoters and the objects keep to the length the law allows.")
+
+
 @rule("CP-02", "COMPLETENESS", "ICDR Schedule VI, Part A, item 9(K)(3) (KPIs approved by the audit committee and certified)",
       "KPI certification and audit-committee approval",
       ref="icdr-2018#Schedule VI, Part A, item 9(K)(3)")

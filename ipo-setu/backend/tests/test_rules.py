@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from ipo_setu import clock, evidence, policy, sectors
+from ipo_setu.docgen.dap import summaries
 from ipo_setu.knowledge.law import library as law
 from ipo_setu.languages import cin_codes, regional_language
 from ipo_setu.model import Issuer
@@ -398,3 +399,46 @@ def test_what_the_company_says_about_its_trade_counts_more_than_the_guess():
 @pytest.mark.parametrize("state,codes", [("Haryana", ["HR"]), ("TAMIL NADU", ["TN"]), ("Orissa", ["OR", "OD"]), ("New Delhi", ["DL"]), ("Jammu & Kashmir", ["JK"]), ("Atlantis", []), (None, [])])
 def test_state_in_a_company_number(state, codes):
     assert cin_codes(state) == codes
+
+
+# ------------------------------------------------------------------ how long a summary may be
+
+def _with(place: str, text: str) -> Issuer:
+    """The demo company with short summaries everywhere, and this text in one of them."""
+    d = copy.deepcopy(DEMO)
+    d["business"] = {"overview": "We make towels."}
+    d["industry"]["summaryParagraphs"] = ["Towels are in demand."]
+    d["people"]["promoters"] = [{**p, "bio": "A weaver by trade."} for p in d["people"]["promoters"]]
+    d["objects"]["items"] = [{**i, "briefDescription": "New looms."} for i in d["objects"]["items"]]
+    if place == "business":
+        d["business"]["overview"] = text
+    elif place == "industry":
+        d["industry"]["summaryParagraphs"] = [text]
+    elif place == "promoter":
+        d["people"]["promoters"][0]["bio"] = text
+    else:
+        d["objects"]["items"][0]["briefDescription"] = text
+    return Issuer(d)
+
+
+@pytest.mark.parametrize("place, most, names", [
+    ("business", 500, "summary of your business"), ("industry", 250, "summary of your industry"), ("promoter", 100, "description of"), ("object", 100, "summary of the object")])
+def test_the_summaries_keep_to_the_words_the_law_allows(place, most, names):
+    """Schedule VI, Part E, Annexure I. A text of exactly that many words is right, one word more is not. The sentences the
+    program adds, on where the offices are, count as well."""
+    text = lambda n: _with(place, " ".join(["towel"] * n))
+    ours = max(words for what, words, *_ in summaries(text(most)) if names in what) - most
+    said = lambda n: [f for f in run_all(text(n - ours)) if f.rule_id == "CP-11"]
+    assert 0 <= ours < 60 and [f.severity for f in said(most)] == ["GREEN"]
+    (long,) = said(most + 1)
+    assert long.severity == "AMBER" and names in long.message and f"has {most + 1} words where the law allows {most}." in long.message and long.fields
+
+
+def test_an_accepted_business_text_is_shortened_only_where_the_law_limits_it(client):
+    """The abridged prospectus prints as much of it as 500 words allow, the full one all of it."""
+    d = _with("business", "We make towels.").d
+    paragraphs = [{"topic": f"Part {n}", "text": f"Part {n} says: " + " ".join(["towel"] * 117) + f" end{n}."} for n in range(1, 8)]
+    d["narrative"] = {"businessOverview": {"paragraphs": paragraphs, "draftedBy": "me", "draftedAt": "2026-01-01", "acceptedBy": "Asha", "acceptedAt": "2026-01-02"}}
+    short, whole = (json.dumps(client.post(f"/api/preview/{kind}", json=d).json(), ensure_ascii=False) for kind in ("dap", "prospectus"))
+    assert [f"end{n}." in short for n in range(1, 8)] == [True] * 3 + [False] * 4
+    assert all(f"end{n}." in whole for n in range(1, 8))

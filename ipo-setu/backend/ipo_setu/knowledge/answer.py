@@ -215,7 +215,7 @@ def _on_page(store, doc: str, pages: list[int], words: str, q) -> tuple[int, str
         found = []
         for p in store.pages(doc, first, last - first + 1):
             body = quote.flat(" ".join(b.text for b in p.blocks))
-            if here := [l for l in lines if quote.flat(l)[:80] in body]:
+            if here := [part for l in lines if (part := quote.standing_on(l, body))]:
                 found.append((p.number, here))
         there = sorted(found, key=lambda f: -len(f[1])) or there
     page, here = there[quote.best([" ".join(said) for _, said in there], q)[0]] if len(there) > 1 else there[0]

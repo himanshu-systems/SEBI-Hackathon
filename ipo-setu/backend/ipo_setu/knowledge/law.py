@@ -22,6 +22,7 @@ import sqlite3
 import threading
 import time
 from collections import Counter
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
@@ -44,10 +45,11 @@ _SAYS = set("say says said mean means meaning require requires required state st
 #: and ``_SURE`` closer than any everyday question.
 _OURS, _OURS_EN, _THEIRS, _THEIRS_SAID, _AHEAD, _SURE = 0.03, 0.05, 0.02, 0.22, 0.013, 0.015
 _HEARD = 0.3                    # the part of a question a topic must say to be found by its words
-_ENOUGH = 0.35                  # halfway between what the development questions that have an answer here score and what the others do
+_ENOUGH = 0.335                 # halfway between what the development questions that have an answer here score and what the others do
 _PLAIN_END = re.compile(r"(?:ings?|e[dsr]|ers|ments?|ly|ions?|s)$")
 _ENDING = re.compile(r"(?:e?s|ings?|e?d|ers?|ors?|ments?|ly|ions?|ional|ables?|als?|ives?|ance|ity|y|ies|e)")
 _FIRST = re.compile(r"(?:Reg|Rule) \w+\(1\)")
+_DIVISION = re.compile(r"(?:chapter|part|schedule|annexure?|form [a-h]{1,2})\b", re.I)
 _OTHER_THAN = re.compile(r"\bother than (?:the )?(\w{5,})", re.I)
 #: chapters that are not about an SME's public issue are searched when the question names what they are about
 _OTHER_ISSUE = re.compile(r"\b(?:main ?board|rights? (?:issues?|entitlements?)|renounc\w*|further public|fpo|preferential (?:issues?|allotments?)|"
@@ -88,6 +90,15 @@ class Law:
         for r in self.rows:
             for level in dict.fromkeys(x for ref in (r["ref"], *r["refs"]) for x in _levels(_plain(ref))):
                 self._by_ref.setdefault((r["source"], level), []).append(r["id"])
+        #: circulars, papers and notes number nothing: one with a published PDF is opened by its page, a note by its heading
+        self._places: dict[str, list[str]] = {}
+        for r in self.rows:
+            if not r["ref"]:
+                for place in [f"Page {n}" for n in range(r["page"][0], r["page"][-1] + 1)] if self.sources[r["source"]]["url"] else [r["heading"]]:
+                    self._places.setdefault(r["source"], [])
+                    if place not in self._places[r["source"]]:
+                        self._places[r["source"]].append(place)
+                    self._by_ref.setdefault((r["source"], _plain(place)), []).append(r["id"])
         for t in self.topics:
             source, _, ref = t["ref"].partition("#")
             t["passages"] = self.find(source, ref) if ref else self.saying(source, t["says"])
@@ -148,7 +159,7 @@ class Law:
         ours = {fold(w) for r in self.rows for w in set(re.findall(r"\b[a-z]{4,}\b", r["text"]))}
         sounds: dict[str, list[str]] = {}
         for w, n in full.most_common():
-            if n >= (3 if len(w) > 4 else 20) and w in ours:    # "cimc" must not answer to संख्या, nor a person's name to कटोरी
+            if n >= (3 if len(w) > 4 else 20) and w in ours and w not in Q._STOP:    # "cimc" must not answer to संख्या, nor a person's name to कटोरी
                 one = w.removesuffix("s")
                 for form in {w, one if len(one) > 3 and one[-1] not in "siu" and full[one] < 3 else w}:
                     sounds.setdefault(Q.sound(form), []).append(w)
@@ -229,6 +240,82 @@ class Law:
             want = want[:want.rindex("(")].strip() if want.endswith(")") else ""    # a finer clause than the passages record
         return []
 
+    def meant(self, source: str, typed: str) -> tuple[str, str]:
+        """The provision somebody means who types "229 (2)", "Regulation 229(2)", "schedule vi part a" or "विनियम 229", as it
+        is written here, and what was asked for when that very clause does not exist: Regulation 230 for "Reg 230(9)".
+        ("", "") when nothing is found."""
+        words = fold(typed).strip()
+        if source in self._places:
+            page = re.fullmatch(r"(?:pages?\b|pp?\.?|pg\.?)?\s*(\d{1,4})", words)
+            want = _plain(f"Page {int(page[1])}" if page else typed)
+            return next((p for p in self._places[source] if _plain(p) == want), ""), ""
+        for ref in self._said(source, typed):
+            ref = self._settled(source, ref)[1]
+            found = self.find(source, ref)
+            for level in _levels(ref) if found else ():
+                if (source, _plain(level)) in self._by_ref or self.holds(source, level):
+                    written = next((x for i in found for r in (*self.rows[i]["refs"], self.rows[i]["ref"]) for x in _levels(r)
+                                    if _plain(x) == _plain(level)), level)
+                    return written, "" if level == ref else ref
+        return "", ""
+
+    def _said(self, source: str, typed: str) -> list[str]:
+        """The provisions that a few typed words can name, the likeliest first."""
+        words, kind = fold(typed).strip(), "rule" if source == "scrr-1957" else "regulation"
+        said = [typed] if (source, _plain(typed)) in self._by_ref else []
+        return said + [n.ref for n in Q.named(f"{kind} {words}" if words[:1].isdigit() else words) if not n.law and n.source in ("", source)]
+
+    def omitted(self, source: str, typed: str) -> dict | None:
+        """What is known of a provision that was taken out of the law: since when, by which amendment, what it said, and
+        what stands before and after its place."""
+        for ref in self._said(source, typed):
+            if there := self._omitted.get((source, _plain(ref))):
+                i, a = there
+                beside, top = self.around([i], _top(self.rows[i]["ref"])), _top(self.rows[i]["ref"])
+                first = _order(top) < _order(ref)       # it stood after the provision that carries the note
+                return {"ref": ref, **{k: a.get(k, "") for k in ("wef", "by", "prior")},
+                        "before": top if first else beside["before"], "after": beside["after"] if first else top}
+        return None
+
+    @cached_property
+    def _omitted(self) -> dict[tuple[str, str], tuple[int, dict]]:
+        return {(r["source"], _plain(a["at"])): (i, a) for i, r in enumerate(self.rows) for a in r.get("meta", {}).get("amendments", ())
+                if a["action"] == "omitted" and re.match(r"(?:Reg|Rule) \d", a.get("at", ""))}
+
+    def around(self, found: list[int], ref: str) -> dict[str, str]:
+        """What stands before and after a provision in the text, and what it is a part of."""
+        source, top = self.rows[found[0]]["source"], _top(ref)
+        if source in self._places:
+            i, places = self._places[source].index(ref), ["", *self._places[source], ""]
+            return {"before": places[i], "after": places[i + 2], "whole": ""}
+        beside = {}
+        for name, i, step in (("before", min(found), -1), ("after", max(found), 1)):
+            i += step
+            # from a whole regulation on to the next whole one, from a clause on to the next clause
+            while 0 <= i < len(self.rows) and self.rows[i]["source"] == source and (not self.rows[i]["ref"] or ref == top and _top(self.rows[i]["ref"]) == top):
+                i += step
+            there = self.rows[i]["ref"] if 0 <= i < len(self.rows) and self.rows[i]["source"] == source else ""
+            beside[name] = _top(there) if ref == top else there
+        return {**beside, "whole": "" if ref == top else top}
+
+    def contents(self, source: str) -> list[dict]:
+        """The chapters and schedules of a text with their provisions, in its order. A circular has its pages and a note its headings."""
+        if source in self._places:
+            return [{"title": "", "provisions": [{"ref": p, "title": ""} for p in self._places[source]]}]
+        parts: list[dict] = []
+        seen: set[str] = set()
+        for row in self.rows:
+            if row["source"] != source or not row["ref"] or (top := _top(row["ref"])) in seen:
+                continue
+            seen.add(top)
+            above, _, own = row["heading"].rpartition(" > ")
+            if _DIVISION.match(own):                # a provision without a title of its own
+                above, own = row["heading"], ""
+            if not parts or parts[-1]["title"] != above:
+                parts.append({"title": above, "provisions": []})
+            parts[-1]["provisions"].append({"ref": top, "title": "" if own.startswith(top.partition(",")[0]) else own})
+        return parts
+
     def saying(self, source: str, words: str) -> list[int]:
         """Passages of a circular or a note, which have no numbers, by words that stand in them."""
         want = fold(words)
@@ -304,7 +391,7 @@ class Law:
 
     def count(self, word: str) -> int:
         with self._lock:
-            return self._db.execute("SELECT count(*) FROM p WHERE p MATCH ?", (match_any([word]),)).fetchone()[0]
+            return self._db.execute("SELECT count(*) FROM p WHERE p MATCH ?", (match_any([word, Q.spelled(word)]),)).fetchone()[0]
 
     # -------------------------------------------------------------- searching
 
@@ -388,7 +475,7 @@ class Law:
                 "ms": round(1000 * (time.perf_counter() - started), 1), "query": q}
 
     def _candidates(self, q: Q.Query):
-        words = match_any(q.words)
+        words = match_any([*q.words, *q.figures])
         with self._lock:
             kw = [r[0] - 1 for r in self._db.execute(
                 "SELECT rowid FROM p WHERE p MATCH ? ORDER BY bm25(p, 2.0, 2.0, 1.0) LIMIT ?", (words, 4 * _TAKE))] \
@@ -446,16 +533,20 @@ class Law:
 
     def _same_words(self, q: Q.Query, topics: list[int]) -> tuple[list[int], bool]:
         """Without the model: the topic with a line that says nearly all the question says and little else, when it stands
-        out; and whether an everyday question says it better."""
-        weights = {w: self._weight(w) for w in dict.fromkeys(q.words + q.unknown)}
+        out; and whether an everyday question says it better. The figures in a line are its answer and not something else:
+        "Limit on general corporate purposes: fifteen per cent or ten crore rupees"; and those of the question a guess at it,
+        when it is about two other things at least: "regulation 999" is not about regulations."""
+        units = [(w,) for w in self._content(q)] if q.language == "en" else q.units
+        others = [u for u in units if not all(w.isdigit() or w in Q.NUMBERS for w in u)]
+        weights = {u: max(map(self._weight, u)) for u in (others if len(others) > 1 else units)}
         total = sum(weights.values())
         if not total:
             return [], False
 
         def alike(line: str) -> float:
-            said = [w for w in weights if Q.present(w, line)]
-            words = [w for w in Q.tokens(line) if w not in Q._STOP] if said else []
-            return sum(weights[w] for w in said) / total + 0.4 * sum(any(Q.present(w, x) for w in said) for x in words) / max(1, len(words))
+            said = [u for u in weights if Q.present(u, line)]
+            words = [w for w in Q.tokens(line) if w not in Q._STOP and w not in Q.NUMBERS and not w.isdigit()] if said else []
+            return sum(weights[u] for u in said) / total + 0.4 * sum(any(Q.present(w, x) for u in said for w in u) for x in words) / max(1, len(words))
         scores = {t: max(map(alike, self._lines[t])) for t in topics}
         best = sorted(scores, key=scores.get, reverse=True)
         first, second = [*(scores[t] for t in best[:2]), 0.0, 0.0][:2]
@@ -507,7 +598,7 @@ class Law:
             p *= 0.75
         # "Do we need one?" is answered where the requirement is laid down, which is sub-regulation (1).
         # What follows it says how, when and by whom.
-        if _FIRST.fullmatch(row["ref"]) and q.expects in ("", "date", "place") and _NEEDED.search(q.english):
+        if _FIRST.fullmatch(row["ref"]) and q.expects in ("", "date", "place") and (q.must or _NEEDED.search(q.english)):
             p *= 1.25
         if q.expects in ("duration", "amount"):     # "how long…" is answered by a period, "how much…" by a figure
             has = (Q.HAS_DURATION if q.expects == "duration" else Q.HAS_AMOUNT).search(row["text"])
@@ -523,6 +614,8 @@ class Law:
         if not lead:
             return {"ok": False, "score": 0.0, "why": "Nothing in the library matches this question."}
         weights = {w: self._weight(w) for w in self._content(q)}
+        if weights and all(w.isdigit() or w in Q.NUMBERS for w in weights):
+            return {"ok": False, "score": 0.0, "why": "A number alone does not say what you would like to know."}
         total = sum(weights.values()) or 1.0
 
         def covers(body: str) -> float:
@@ -601,6 +694,17 @@ def _levels(ref: str):
         yield ref
         shorter = re.sub(r"\([^()]*\)$", "", ref).strip()
         ref = shorter if shorter != ref else ref.rpartition(",")[0]
+
+
+def _top(ref: str) -> str:
+    """The regulation, rule or item of a schedule that a clause is a part of: "Reg 229" of "Reg 229(2)"."""
+    return re.sub(r",\s*items?$", "", re.sub(r"(?:\([^()]*\)(?:\s*(?:-|to|and)\s*(?=\())?)+$", "", ref).strip())
+
+
+def _order(ref: str) -> tuple[int, str]:
+    """Where "Reg 59A" comes among the regulations."""
+    m = re.search(r"(\d+)([A-Z]*)", ref)
+    return (int(m[1]), m[2]) if m else (0, "")
 
 
 def _pairs(text: str) -> list[tuple[str, str]]:

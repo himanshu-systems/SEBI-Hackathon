@@ -6,9 +6,12 @@ from base data in model.derived() — nothing hand-copied.
 """
 from __future__ import annotations
 
+from typing import Iterator
+
 from docx.shared import Inches
 
 from .. import boilerplate as bp
+from .. import policy
 from ..entries import listed
 from ..model import (PLACEHOLDER, Issuer, fmt_date_long, fmt_mn, fmt_num,
                      fmt_pct, fmt_rupees, fmt_shares, join_names, say)
@@ -133,13 +136,21 @@ def _preamble(doc, iss: Issuer):
 def _s1_business(doc, iss: Issuer, narr: dict):
     b = iss.business
     heading(doc, "1. Summary of the primary business")
-    if text := narr.get("business-overview"):
-        for p in text["paragraphs"]:
+    if text := narr.get("business-overview"):       # written for the full document: here as much of it as there is room for
+        room = policy.value("dap_business_words") - _words(_business_details, iss)
+        for i, p in enumerate(text["paragraphs"]):
+            room -= len(p["text"].split())
+            if i and room < 0:
+                break
             para(doc, p["text"])
         draft_note(doc, text)
     else:
         para(doc, say(b, "overview"))
+    _business_details(doc, iss)
 
+
+def _business_details(doc, iss: Issuer):
+    b = iss.business
     _sub(doc, "a. Business Overview – Products and Services")
     for v in b.get("verticals") or [{}]:
         para(doc, f"{say(v, 'name')}: {say(v, 'description')}" if v else PLACEHOLDER)
@@ -175,6 +186,41 @@ def _s1_business(doc, iss: Issuer, narr: dict):
     for s in (b.get("strategies") or [PLACEHOLDER]):
         para(doc, "• " + (s or PLACEHOLDER), align="left", space_after=1)
     _xref(doc, "Our Business – Competitive Strengths” and “Our Business – Our Strategies", iss)
+
+
+def _words(write, *args) -> int:
+    """How much running text a part of the document has. Its headings, tables and references to the full document do not count."""
+    from .preview import Record
+    doc = Record()
+    write(doc, *args)
+    return sum(len(b["text"].split()) for b in doc.blocks()
+               if b["kind"] == "para" and not b["bold"] and not b["text"].startswith(XREF.split(",")[0]))
+
+
+def _length(value) -> int:
+    """How many words were entered in a field, or in all the entries of a list."""
+    if isinstance(value, (dict, list)):
+        return sum(map(_length, value.values() if isinstance(value, dict) else value))
+    return len(value.split()) if isinstance(value, str) else 0
+
+
+_BUSINESS = {"overview": "the overview", "verticals": "what you sell", "facilities": "your facilities", "strengths": "your strengths", "strategies": "your strategies"}
+
+
+def summaries(iss: Issuer) -> Iterator[tuple[str, int, str, dict[str, str]]]:
+    """The summaries the law limits: what each is, how many words it has, the figure of the law, and the fields its words
+    come from with what they are called, the longest first."""
+    from ..ai import narrative as narrative_mod
+    long = sorted((k for k in _BUSINESS if iss.business.get(k)), key=lambda k: -_length(iss.business[k]))
+    yield ("The summary of your business", _words(_s1_business, iss, narrative_mod.for_document(iss, False)), "dap_business_words",
+           {f"business.{k}": _BUSINESS[k] for k in long[:3]})
+    yield "The summary of your industry", _words(_s2_industry, iss), "dap_industry_words", {"industry.summaryParagraphs": "the summary"}
+    for i, p in enumerate(iss.people.get("promoters") or []):
+        yield (f"The description of {say(p, 'name')}", _length(parts.promoter_bio(p)), "dap_promoter_words",
+               {f"people.promoters[{i}]" + (".bio" if p.get("bio") else ""): "the description"})
+    for i, ob in enumerate(iss.objects.get("items") or []):
+        yield (f"The summary of the object “{say(ob, 'particulars')}”", _length(ob.get("briefDescription")), "dap_object_words",
+               {f"objects.items[{i}].briefDescription": "the summary"})
 
 
 def _s2_industry(doc, iss: Issuer):

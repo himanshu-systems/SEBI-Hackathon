@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from ipo_setu.figures import figures
-from ipo_setu.knowledge import claims
+from ipo_setu.knowledge import cells, claims
 from ipo_setu.knowledge.law import library
 from ipo_setu.knowledge.query import glossary
 from ipo_setu.knowledge.quote import why_not
@@ -206,3 +206,33 @@ def test_an_amount_told_with_its_unit_and_its_year_passes(sentence, quotation, s
     ("Revenue in fiscal 2025 was ₹10,064.84 crore.", REVENUE, RESULTS)])
 def test_an_amount_without_its_crore_or_from_another_year_is_refused(sentence, quotation, source):
     assert why_not(sentence, quotation, source)
+
+
+# ------------------------------------------------------------------ which year a figure stands under
+
+YEARS = ["Particulars", "FY 2025", "FY 2024"]
+
+
+@pytest.mark.parametrize("over, row, want", [
+    (YEARS, ["Loans", "12", "14"], {"12": "FY 2025", "14": "FY 2024"}),
+    (YEARS, ["Loans", "", "14"], {"14": "FY 2024"}),                                                    # a table with borders keeps the empty cell
+    (["", "FY 2025", "FY 2024", "FY 2023"], ["Loans", "12", "14"], {"12": "FY 2025", "14": "FY 2024"}),
+    (YEARS, ["Loans", "12", "14", "see the note"], {"12": "FY 2025", "14": "FY 2024"}),                 # the last column has no head
+    (YEARS, ["Revenue from", "operations", "12", "14"], {"12": "FY 2025", "14": "FY 2024"}),            # a wide gap in the label
+    (["FY 2025", "FY 2024"], ["Loans", "12", "14"], {"12": "FY 2025", "14": "FY 2024"}),
+    (["Particulars", "Annexure No.", "FY 2025", "FY 2024"], ["Basic EPS", "11", "12"], {"11": "FY 2025", "12": "FY 2024"}),
+    # Nobody can tell which figure is missing in these, or what one of them is:
+    (YEARS, ["Loans", "12"], {}), (["FY 2025", "FY 2024", "FY 2023"], ["Loans", "12", "14"], {}), (YEARS, ["Revenue from", "operations", "12"], {}),
+    (["Particulars", "FY 2025", "FY 2024", "Change %"], ["Loans", "14", "5%"], {}),
+    (["Particulars", "Note No.", "FY 2025", "FY 2024"], ["Loans from", "directors", "12", "100", "200"], {})])
+def test_a_figure_stands_under_its_own_year_or_under_none(over, row, want):
+    got = {row[j]: over[k] for j, k in cells._aligned(row, over) if row[j][:1].isdigit()}
+    assert got == want
+
+
+def test_a_figure_beside_an_empty_cell_is_not_given_to_the_wrong_year():
+    table = "Particulars | FY 2025 | FY 2024 | FY 2023\nRevenue from operations | 100.10 | 90.20 | 80.30\nLoans from directors |  | 14.75 | 16.20"
+    row = table.split("\n")[-1]
+    at = [[table.index(row), len(table)]]
+    assert cells.check("Loans from directors were 14.75 in FY 2025.", row, at, table)[0] == "it says 2025, and the figure it quotes stands under 2024"
+    assert cells.check("Loans from directors were 14.75 in FY 2024.", row, at, table) == ("", "FY 2024")

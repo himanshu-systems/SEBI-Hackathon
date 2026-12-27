@@ -14,12 +14,12 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Iterator
+from typing import Iterable, Iterator
 
 from . import ocr, plain
 from .grid import Grid, GridCell
 from .pdftext import PdfError, PdfFile, PdfPage
-from .textnorm import clean, is_legacy_font, language, undrawn, unreadable
+from .textnorm import cells_of, clean, is_legacy_font, language, undrawn, unreadable
 
 log = logging.getLogger(__name__)
 
@@ -122,13 +122,14 @@ def sniff(path: Path, name: str) -> str:
 
 
 def open_document(path: str | Path, name: str | None = None, *, password: str | None = None,
-                  languages: list[str] | None = None, leave: set[int] = frozenset(), say=lambda word, number: None) -> Reader:
-    """``leave`` and ``say``: see ``jobs.read``."""
+                  languages: list[str] | None = None, leave: set[int] = frozenset(), say=lambda word, number: None,
+                  scans: bool = True) -> Reader:
+    """``leave`` and ``say``: see ``jobs.read``. Without ``scans`` a page that is a picture is left out, and says so."""
     path = Path(path)
     kind = sniff(path, name or path.name)
     if kind == "pdf":
         try:
-            return PdfReader(path, password, languages, leave, say)
+            return PdfReader(path, password, languages, leave, say, scans)
         except PdfError as e:
             raise UnreadableFile(str(e)) from None
     if kind == "docx":
@@ -153,7 +154,8 @@ class PdfReader(Reader):
     kind = "pdf"
 
     def __init__(self, path: Path, password: str | None = None, languages: list[str] | None = None, leave: set[int] = frozenset(),
-                 say=lambda word, number: None):
+                 say=lambda word, number: None, scans: bool = True):
+        self._scans = scans
         self._pdf = PdfFile(path, password)
         self.count = self._pdf.count
         self._languages = languages
@@ -213,6 +215,9 @@ class PdfReader(Reader):
                 page.problem = "blank page"
             return page
         reason = why or "the page is a scanned image"
+        if not self._scans:
+            page.method, page.problem = "unread", reason
+            return page
         if not ocr.available():
             page.method, page.problem = "unread", f"{reason}, and no OCR engine is installed"
             return page
@@ -236,16 +241,25 @@ class PdfReader(Reader):
         spacing = sorted(b.y - a.y for a, b in zip(pg.lines, pg.lines[1:]))
         normal = min(spacing[len(spacing) // 2], 2 * max(body, 6)) if spacing else 12
         out: list[Block] = []
-        prev = None
+        prev = heads = None                     # the line before, and the row of column heads that may go on below it
         for l in pg.items:
             if isinstance(l, Grid):
-                out += _grid_blocks(l)
-                prev = None
+                if not any(g.holds(l) for g in pg.grids):
+                    out += _grid_blocks(l, [g for g in pg.grids if l.holds(g)])
+                prev = heads = None
                 continue
             t = clean(l.text)
             edge = l.y < pg.height * 0.09 or l.y > pg.height * 0.92
             if not t or t in ("st", "nd", "rd", "th") or (edge and (_mask(t) in self._furniture or t.isdigit())):
                 continue
+            if heads and l.bold and len(l.cells) == 1 and l.y - prev.y < 1.4 * normal and (at := _under(heads, l)):
+                cells = cells_of(out[-1].text)
+                if at < len(cells):
+                    cells[at] += " " + t
+                    out[-1].text = " | ".join(cells)
+                    prev = l
+                    continue
+            heads = l if l.bold and len(l.cells) >= 2 else None
             if len(l.cells) >= 2 or _column_heads(t):
                 out.append(Block("row", t, l.bold))
             elif _is_heading(t, l.bold, l.size, body):
@@ -262,18 +276,21 @@ class PdfReader(Reader):
         return out
 
 
-def _grid_blocks(g: Grid) -> list[Block]:
-    """A ruled table as text: one block a row, however many lines the row was printed on."""
+def _under(heads, line) -> int:
+    """Which of the column heads a line goes on with: the one it stands under, but never the first, which may be a title."""
+    wide = line.x1 - line.x0
+    return next((i for i, (x0, x1, _) in enumerate(heads.cells) if i and min(x1, line.x1) - max(x0, line.x0) > 0.5 * wide), 0)
+
+
+def _grid_blocks(g: Grid, inner: Iterable[Grid] = ()) -> list[Block]:
+    """A ruled table as text: one block a row, however many lines the row was printed on. The rows of tables that stand
+    in one of its cells come after the row of that cell."""
     out = []
-    for row in g.lines():
-        for c in row:
-            c.text = clean(c.text).replace("\n", " ").replace(" | ", " / ")
-        said = [c for c in row if c.text]
-        if said:
-            text = " | ".join(c.text for c in said)
-            bold = all(c.bold for c in said)
-            alone = len(said) == 1 and not _numeric(text)
-            out.append(Block("row" if not alone else "heading" if _is_heading(text, bold, 0, 0) else "para", text, bold))
+    rows = g.said() if not inner else sorted((r for t in (g, *inner) for r in ((t.ys[at], *said) for at, *said in t.said())), key=lambda r: r[0])
+    for _, cells, bold in rows:
+        text = " | ".join(cells)
+        alone = len(cells) == 1 and not _numeric(text)
+        out.append(Block("row" if not alone else "heading" if _is_heading(text, bold, 0, 0) else "para", text, bold))
     return out
 
 
@@ -323,8 +340,11 @@ def _continues(before: str, t: str, line, prev, normal: float) -> bool:
     return not before.endswith(_ENDS) or line.x0 <= prev.x0 + 1 and prev.x1 > line.x0 + 200 and t[:1].islower()
 
 
+_DATE = re.compile(r"(?:dated?:? *)?(?:[A-Z][a-z]{2,8}\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}|\d{1,2}(?:st|nd|rd|th)? [A-Z][a-z]{2,8}\.?,? \d{4})", re.I)
+
+
 def _is_heading(t: str, bold: bool, size: float, body: float) -> bool:
-    if len(t) > 140 or len(t) < 3 or t[-1] in ",;" or not any(c.isalpha() for c in t):
+    if len(t) > 140 or len(t) < 3 or t[-1] in ",;" or not any(c.isalpha() for c in t) or _DATE.fullmatch(t):
         return False
     letters = [c for c in t if c.isalpha()]
     latin = [c for c in letters if c.isascii()]

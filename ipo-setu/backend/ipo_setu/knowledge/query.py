@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..figures import in_digits
 from .refs import Named, named, references, titled, without  # noqa: F401  (also used from here)
 from .textnorm import BEGINS, ENDS, INDIAN, any_spelling, fold, language, one_spelling
 
@@ -68,7 +69,8 @@ have how i if in into is it its just kind like long many may me might much must 
 our out over per please put shall should so some such tell than that the their them then there these they this those
 to too under until up us use used want was we were what when where which while who whom whose why will with within
 would you your say says said about allowed allow ok okay etc also only each every all between during per does's
-problem happens happen make making made still able explain show find list
+problem happens happen make making made still able explain show find list arise arises arising
+itself himself herself themselves ourselves yourself myself
 """.split())
 
 # ------------------------------------------------------------------ other languages
@@ -148,9 +150,74 @@ _PLACE_INDIC = re.compile(rf"{BEGINS}(?:{any_spelling('पत्ता')}|{any_s
 _COUNTED = re.compile(r"\b(?:how many|number of|no\. of)\s+(\w+)(?:\s+(\w+))?", re.I)
 _STAFF = {"people", "persons", "staff", "workers"}
 _HOW_MUCH_INDIC = re.compile(any_spelling(r"कितन|किती|કેટલ|কত|எவ்வள|எத்தனை|ఎంత|ఎన్ని|ಎಷ್ಟ|എത്ര|ਕਿੰਨ|କେତେ|\bkitn"), re.I)
+# "Must", "should" and "have to": English says them with words of their own, these languages mostly with an ending
+_MUST_INDIC = re.compile(any_spelling(
+    r"चाहिए|चाहिये|पड़त|पड़े|पड़न|(?:ना|नी|ने) (?:होगा|होगी|होंगे)|पाहिज|लागतो|लागते|लागतात|लागेल|लागतील|જોઈએ|જોઈશે|પડે|પડશે|উচিত|তে হবে|তে হয়|লাগবে|வேண்டு|வேண்டிய|"
+    r"కావాలి|కావాలా|ాలి|ాలా|ಬೇಕ|വേണം|ਚਾਹੀਦ|ਪੈਂਦ|ਪਵੇਗ|ପଡ଼େ|ପଡ଼ିବ|ଉଚିତ")
+    + "|(?:" + any_spelling("ണോ|കണം|യണം|റണം|ടണം") + ")" + ENDS + r"|\b(?:chah?iye|chahie|chaiye|pad(?:ta|ti|te|ega|egi|enge)|\w+n[aei] (?:hoga|hogi|honge))\b", re.I)
+# "In which newspapers must it appear?" and "how must it be done?" do not ask whether something is needed
+_WHICH_INDIC = re.compile(BEGINS + "(?:" + any_spelling(
+    r"कौन|किस|किन|कैसे|कोणत|कसे|कशी|कसा|કયા|કઈ|કયો|કયું|કેવી|કોણ|কোন|কীভাবে|কিভাবে|কে|எந்த|எப்படி|யார்|ఎలా|ఎవరు|ಯಾವ(?!ಾಗ)|ಹೇಗೆ|ಯಾರು|ഏത|എങ്ങനെ|ആര്|ਕਿਹੜ|ਕਿਵੇਂ|ਕਿਸ|ਕੌਣ|କେଉଁ|କିପରି|କିଏ|kaun|kis|kin|kaise")
+    + "|(?:ఏ|ఏయే)" + ENDS + ")", re.I)
 HAS_DURATION = re.compile(r"\b(?:days?|months?|years?|hours?|weeks?|quarter\w*|half.?year\w*)\b", re.I)
 HAS_AMOUNT = re.compile(r"per cent|%|crore|lakh|₹|\brupees\b|\bhundred\b|\blots?\b|\btimes\b|\bone.(?:third|fourth|half)\b|"
                         r"\b(?:at least|not (?:less|more) than) \w+", re.I)
+
+
+# "Is it true that general corporate purposes can go up to 20%?" is not about what is true
+_LEAD_IN = re.compile(r"^\W*(?:(?:please|pls|kindly|sir|madam|hello|hi)\b\W*)*(?:is it (?:true|correct|right|a fact) that|(?:i|we)(?:'ve| have)? (?:heard|read|was told|were told)(?: that)?|"
+                      r"(?:my|our|the) (?:banker|ca|cs|lawyer|friend|consultant|adviser|advisor|auditor) (?:says|said|told (?:me|us))(?: that)?|"
+                      r"(?:(?:can|could|will|would) you )?(?:tell|explain to|help) (?:me|us)(?: understand)?(?: (?:if|whether|about))?|(?:i|we) (?:want|would like|need) to (?:know|understand|ask)(?: (?:if|whether|about))?|"
+                      r"do you know(?: (?:if|whether))?)\s+(?=\w)", re.I)
+
+
+# ------------------------------------------------------------------ figures
+
+_ONES = " one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ")
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBERS = frozenset([*_ONES[1:], *_TENS, *"hundred thousand lakh lakhs crore crores rupees per cent percent".split()])
+_MEASURED = re.compile(r"(?<![\w.,])(\d{1,6})(?!\w|[.,]\d)\s*(%|per\s*cent|percent|crores?|lakhs?|years?|months?|days?|times|lots?|directors?|allottees|shareholders)?", re.I)
+
+
+@functools.lru_cache(maxsize=4096)
+def spelled(figure: str) -> str:
+    """The words for a number: the regulations say "fifteen per cent." and "twenty five", and mean 15% and 25. "" for
+    one that nobody writes out."""
+    n = int(figure) if figure.isdecimal() and len(figure) <= 6 else 0
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        return _TENS[n // 10 - 2] + (f" {_ONES[n % 10]}" if n % 10 else "")
+    if n < 1000:
+        return "hundred" if n == 100 else f"{_ONES[n // 100]} hundred" + (f" and {spelled(str(n % 100))}" if n % 100 else "")
+    return f"{spelled(str(n // 1000))} thousand" if n % 1000 == 0 and n < 100_000 else ""
+
+
+def _as_the_law_writes(text: str) -> list[str]:
+    """Phrases to look for besides the digits: "15%" is also "fifteen per cent", and "3 years" "three years"."""
+    out = []
+    for m in _MEASURED.finditer(text):
+        words, of = spelled(m[1]), re.sub(r"%|per\s*cent|percent", "per cent", (m[2] or "").lower())
+        if words and of:
+            out += [f"{words} {of}", f"{m[1]} {of}"]
+        if words and (int(m[1]) >= 10 or int(m[1]) > 1 and of and of not in ("years", "months", "days")):
+            out.append(words)
+    return list(dict.fromkeys(out))
+
+
+@functools.lru_cache(maxsize=4096)
+def _written_out(figure: str) -> re.Pattern | None:
+    """The same number in words, and not as a part of another: "five" is not in "twenty five" nor in "five hundred", and
+    neither "two hundred" nor "fifty" in "two hundred and fifty"."""
+    if not (words := spelled(figure)):
+        return None
+    n, ones = int(figure), "|".join(_ONES[1:10])
+    larger = ["hundred ", "hundred and ", "thousand ", "thousand and "] if n < 100 else []
+    before = "".join(f"(?<!{w})" for w in larger + [f"{w}{x}" for w in (_TENS if n < 10 else _ONES[2:10] if n == 100 else []) for x in " -"])
+    after = r"(?![ -](?:hundred|thousand)\b)" if n < 100 else rf"(?! (?:and )?(?:{'|'.join([*_ONES[1:], *_TENS])})\b(?! (?:hundred|thousand)))" if n % 100 == 0 else ""
+    if 20 <= n < 100 and n % 10 == 0:
+        after += rf"(?![ -](?:{ones})\b)"
+    return re.compile(rf"(?<!\w){before}{words.replace(' ', '[ -]+')}(?!\w){after}")
 
 
 # ------------------------------------------------------------------ "What is a …?"
@@ -287,6 +354,8 @@ class Query:
     means: tuple[str, ...] = ()                         # "what is a DRHP?" -> ways of writing the term whose meaning is asked
     defines: bool = False                               # it asks for the meaning; "promoter group" or "who is the promoter?" may not
     also: dict[tuple[str, ...], list[tuple[str, ...]]] = field(default_factory=dict)    # what these documents write for one of the ``units``
+    figures: list[str] = field(default_factory=list)    # its numbers as the law writes them: "fifteen per cent"
+    must: bool = False                                  # it asks what has to be done, in a language that says so with an ending
 
     @property
     def own_words(self) -> list[str]:
@@ -648,6 +717,7 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
     q = Query(text=text.strip(), language=lang, english="", refs=[(n.source, n.ref) for n in names if not n.law], foreign=[n for n in names if n.law],
               asks_change=bool(_CHANGE.search(text) and not _IN_CASE.search(text)), asked=asked if asked != text.strip() else "")
     q.law, q.subject = titled(q.text)
+    q.subject = _LEAD_IN.sub("", q.subject)
     words = tokens(q.subject if lang == "en" else text)
     gloss: list[str] = []
     if lang == "en":
@@ -670,6 +740,7 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
                 i += 1
         q.unknown = [w for w in content if w not in SYNONYMS and not w.isdigit() and known and not known(w)]
         q.words = list(dict.fromkeys(content + [w for w in q.words if w not in _STOP]))
+        q.figures = _as_the_law_writes(without(q.subject))
         q.english = text.strip()
         term = " ".join(tokens(m["term"] if (m := _WHAT_IS.match(text) or _MEANING_LAST.match(text)) else text))
         q.means, q.defines = (term, SYNONYMS[term]) if term in SYNONYMS else (term,), bool(m) and not _DEFINITE.match(text)
@@ -678,6 +749,9 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
         return q
 
     table = _phrases(lang)
+    digits = in_digits(text)                            # पंद्रह प्रतिशत, pandrah percent
+    words, shares = tokens(digits), set(re.findall(r"(\d+) ?%", fold(digits)))
+    q.must = bool(_MUST_INDIC.search(text)) and not _WHICH_INDIC.search(text)
     i, how_many = 0, False
     while i < len(words):
         w = words[i]
@@ -695,7 +769,7 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
         i += 1
         if w in _STOP_INDIC or (lang == "hi-Latn" and w in _STOP_LATN) or w.isdigit() or len(w) < 2:
             if w.isdigit():
-                gloss.append(w)
+                gloss.append(f"{w} per cent" if w in shares else w)
             continue
         if not w.isascii():                             # डीआरएचपी, also as डी आर एच पी
             for n in range(min(5, len(words) - i + 1), 0, -1):
@@ -732,6 +806,7 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
     elif _PLACE_INDIC.search(text):
         q.expects = "place"
     q.words = [w for w in dict.fromkeys(tokens(q.english)) if w not in _STOP]
+    q.figures = _as_the_law_writes(without(q.english))
     q.native = list(dict.fromkeys(q.native))
     if gloss and not q.unknown and not q.counted:
         q.means, q.defines = (q.english,), bool(_WHAT_IS_INDIC.search(text)) and q.expects != "name"
@@ -767,6 +842,8 @@ def _begins(word: str) -> re.Pattern:
 
 
 def _has(word: str, body: str) -> bool:
+    if word.isdecimal() and (said := _written_out(word)) and said.search(body):
+        return True
     found = _begins(word).finditer(body)
     return any(_kin(word, m.group()) for m in found) if word.isascii() else next(found, None) is not None
 

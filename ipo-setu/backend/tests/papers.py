@@ -5,6 +5,7 @@ import io
 import json
 import math
 import random
+import struct
 from pathlib import Path
 
 import hostile
@@ -77,3 +78,60 @@ def scanned(path, pages, dpi: int, to: Path, turn: float | None = None, seed: in
 def printed_in(language: str) -> dict:
     """What the scan of this language says: lines of words with a figure in them, and the rows of a table."""
     return json.loads((SCANS / "printed.json").read_text(encoding="utf-8"))[language]
+
+
+# ------------------------------------------------------------------ pages drawn line by line
+
+_FACES = {"F1": "Helvetica", "F2": "Helvetica-Bold", "F3": "Times-Italic"}
+_PRINTED = {"F4": 400, "F5": 700}           # as "Microsoft: Print To PDF" writes them: only the font file knows which one is bold
+
+
+def words(x: float, y: float, text: str, size: float = 11, face: str = "F1", apart: float = 0) -> bytes:
+    """Words at a place, with letters set apart by so much. "Bidder~shall" is printed as two words with no space between them
+    in the text, only a gap of 0.13 of the size, as in a line that was pressed together."""
+    said = b" -130 ".join(b"(" + p.replace("(", r"\(").replace(")", r"\)").encode("cp1252") + b")" for p in text.split("~"))
+    return b"BT /%s %.2f Tf %.2f Tc %.2f %.2f Td [%s] TJ ET" % (face.encode(), size, apart, x, y, said)
+
+
+def rule(x0: float, y0: float, x1: float, y1: float) -> bytes:
+    return b"%.2f %.2f %.2f %.2f re f" % (x0, y0, max(x1 - x0, 0.5), max(y1 - y0, 0.5))
+
+
+def ruled(xs: list[float], ys: list[float], one_shape: bool = False) -> bytes:
+    """The borders of a table; Windows prints several of them as one shape."""
+    bars = [rule(xs[0], y, xs[-1], y) for y in ys] + [rule(x, min(ys), x, max(ys)) for x in xs]
+    return b"\n".join(b[:-2] for b in bars) + b" f" if one_shape else b"\n".join(bars)
+
+
+def _printed(weight: int, at: int) -> list[bytes]:
+    """A font with a nonsense thickness: what the PDF says of it, and its file, the smallest one that can be opened."""
+    tables = {b"OS/2": struct.pack(">HhHHH", 4, 500, weight, 5, 0) + b"\0" * 86,
+              b"head": struct.pack(">IIIIHH", 0x10000, 0, 0, 0x5F0F3CF5, 0, 1000) + b"\0" * 24 + struct.pack(">HHhhh", 0, 8, 2, 0, 0),
+              b"hhea": struct.pack(">IhhhH", 0x10000, 900, -200, 0, 500) + b"\0" * 22 + struct.pack(">H", 1),
+              b"hmtx": struct.pack(">Hh", 500, 0), b"loca": b"\0" * 4, b"maxp": struct.pack(">IH", 0x10000, 1) + b"\0" * 26}
+    file, body = struct.pack(">IHHHH", 0x10000, len(tables), 64, 2, 32), b""
+    for tag, table in tables.items():
+        file += tag + struct.pack(">III", 0, 12 + 16 * len(tables) + len(body), len(table))
+        body += table + b"\0" * (-len(table) % 4)
+    file += body
+    name = b"/CIDFont+F%d" % weight
+    return [b"<< /Type /Font /Subtype /TrueType /BaseFont %s /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [%s] /FontDescriptor %d 0 R >>"
+            % (name, b"500 " * 95, at + 1),
+            b"<< /Type /FontDescriptor /FontName %s /Flags 32 /FontBBox [-600 -300 2000 1000] /ItalicAngle 0 /Ascent 900 /Descent -200 "
+            b"/CapHeight 700 /StemV 1015 /FontFile2 %d 0 R >>" % (name, at + 2), hostile._stream(file, b"/Length1 %d" % len(file))]
+
+
+def drawn(*pages: list[bytes]) -> bytes:
+    """A PDF of such pages."""
+    fonts = {f: n for n, f in enumerate(_FACES, 3)} | {f: 3 + len(_FACES) + 3 * i for i, f in enumerate(_PRINTED)}
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b""] + [b"<< /Type /Font /Subtype /Type1 /BaseFont /%s /Encoding /WinAnsiEncoding >>" % f.encode() for f in _FACES.values()]
+    for weight in _PRINTED.values():
+        objects += _printed(weight, len(objects) + 1)
+    use = b" ".join(b"/%s %d 0 R" % (f.encode(), n) for f, n in fonts.items())
+    kids = []
+    for ops in pages:
+        objects.append(hostile._stream(b"\n".join(ops)))
+        objects.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R /Resources << /Font << %s >> >> >>" % (len(objects), use))
+        kids.append(b"%d 0 R" % len(objects))
+    objects[1] = b"<< /Type /Pages /Count %d /Kids [%s] >>" % (len(kids), b" ".join(kids))
+    return hostile.pdf(objects)

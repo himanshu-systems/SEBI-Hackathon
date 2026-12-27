@@ -243,3 +243,15 @@ def test_number_words(text, value):
 def test_ordinary_words_are_not_numbers():
     assert figures("এটি বাধ্যতামূলক নয়") == [] and figures("एक कंपनी") == []
     assert unsupported("तीन साल", "for a period of three years") == []
+
+
+# ------------------------------------------------------------------ a quotation on a page
+
+@pytest.mark.parametrize("line,held", [
+    ("The deposit paid by the lessee today is returned within thirty days.", "The deposit paid by the lessee today is"),       # it goes on overleaf
+    ("Rent was agreed upon in March. The lessor lets the godown.", "The lessor lets the godown."),                            # it began on the page before
+    ("The lessor lets the godown.", "The lessor lets the godown."), ("THE LESSOR | lets  the godown.", "THE LESSOR | lets  the godown."),
+    ("The lessee pays the electricity bill.", ""), ("", "")])
+def test_what_of_a_quotation_a_page_holds(line, held):
+    page = quote.flat("The lessor lets the godown. The deposit paid by the lessee today is")
+    assert quote.standing_on(line, page) == held

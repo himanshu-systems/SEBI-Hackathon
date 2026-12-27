@@ -7,7 +7,7 @@ import re
 import sqlite3
 from typing import Callable, Iterable, Sequence
 
-from .textnorm import BEGINS, ENDS, any_spelling, fold
+from .textnorm import BEGINS, ENDS, any_spelling, cells_of, fold, is_row
 
 # FTS5 treats combining vowel signs as separators by default, which shatters every Indian
 # script ("कंपनी" becomes three fragments). Categories Mn and Mc must be declared word characters.
@@ -169,7 +169,7 @@ def _whereabouts(text: str, said: Callable[[str], float]) -> float:
     for x in _SENTENCE.split(text):
         found = len(_PLACED.findall(fold(x))) + sum(w.lower() not in _TITLES for m in _IN.finditer(x) for w in re.findall(r"[A-Z][a-z]+", m[1]))
         if found:
-            best = max(best, min(3, found) / 3 * (1.0 if " | " in x else said(fold(x))))
+            best = max(best, min(3, found) / 3 * (1.0 if is_row(x) else said(fold(x))))
     return best
 
 
@@ -262,7 +262,7 @@ def counts(words: Sequence[str], body: str) -> bool:
         if not any(_root(w) in line for w in words):
             continue
         if len(cells := label_cells(line)) > 1:
-            if any(re.search(_FIGURE, c) for c in cells) or any(" | " in x and re.search(_FIGURE, x) for x in lines[i + 1:i + 3]):
+            if any(re.search(_FIGURE, c) for c in cells) or any(is_row(x) and re.search(_FIGURE, x) for x in lines[i + 1:i + 3]):
                 return True
         elif any(re.search(rf"{_FIGURE}[^\w.;]+(?:[\w-]+[^\w.;]+){{0,3}}?{_stem(w)}|(?<!\w){_stem(w)}\w*[^\w.;]+(?:[a-z-]+[^\w.;]+){{0,4}}?{_FIGURE}", line) for w in words):
             return True
@@ -325,7 +325,9 @@ _NUMBERED = re.compile(r"\(?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{1,5})\)?[.)]?\s*")
 
 def label_cells(row: str) -> list[str]:
     """The cells of a table's line without the number it stands under: "2. | Permanent Account Number (PAN) | …"."""
-    cells = row.split(" | ")
+    cells = cells_of(row)
+    while len(cells) > 1 and not cells[0].strip():              # a sheet often begins in its second column
+        cells = cells[1:]
     return cells[1:] if len(cells) > 2 and _NUMBERED.fullmatch(cells[0]) and re.search(r"[^\W\d_]{2}", cells[1]) else cells
 
 

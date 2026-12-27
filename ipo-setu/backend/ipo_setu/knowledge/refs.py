@@ -130,6 +130,7 @@ _SCHED = re.compile(rf"\bschedule[\s-]+{_WHICH}\b(?:[\s,(]*(part|form)[\s-]+([a-
 # the other way round: "item (12)(A) of Part A of Schedule VI", "sub-paragraph (20) of paragraph A of Part A of Schedule III"
 _OF = r"\s*(?:,|of|in|to|under)\s*(?:the\s+)?"
 _SCHED_OF = re.compile(rf"(?:(?:{_ITEM}\s*(,|of|in|to|under)\s*(?:the\s+)?)?{_ITEM}{_OF})?(?:\b(part|form)[\s-]+([a-h]{{1,2}}\d?){_OF})?\bschedule[\s-]+{_WHICH}\b")
+_SHORT_SCHEDULE = re.compile(r"\b(?:sch|sched)\b\.?\s*(?=(?:[ivxl]{1,6}|\d{1,2})\b)")
 _FORM = re.compile(r"\bform\s+(aa|[a-h])\b(?!\s+of\b)")
 _FORM_A = re.compile(r"\bF(?:orm|ORM)\s+A\b|\b(?i:form a)\s*(?:$|[?.,;:)]|(?i:certificate|is|and form)\b)")
 
@@ -189,7 +190,7 @@ def _listed(t: str, at: int) -> tuple[list[tuple[str, str]], int]:
 
 def _scan(text: str) -> tuple[str, list[tuple[int, int, str, str]]]:
     """The text as it is compared, and every provision in it: where it stands, what kind it is, and its reference."""
-    t = fold(text)
+    t = _SHORT_SCHEDULE.sub("schedule ", fold(text))
     for english, how in _WORDS:
         t = how.sub(english + " ", t)
     found: list[tuple[int, int, str, str]] = []

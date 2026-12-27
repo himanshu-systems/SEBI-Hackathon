@@ -81,6 +81,19 @@ def test_a_source_opens_at_the_words_it_quotes(client, me):
     assert client.get(f"/api/documents/{d['id']}/pages/3/image", headers=me).status_code == 404
 
 
+@pytest.mark.parametrize("question,page", [("What is the security deposit?", 1), ("Who bears the stamp duty of the deed?", 2)])
+def test_a_sentence_over_a_page_end_is_marked_where_it_answers(client, me, question, page):
+    """The words that are looked for are those that stand on the page, not the whole sentence."""
+    d = put(client, me, "deed.pdf", make_pdf(
+        ["Deed of lease", "The lessor lets the godown to the lessee.", "The security deposit of Rs. 7,20,000 paid by the lessee today is"],
+        ["returned within thirty days after the end of the lease, and the stamp duty of the deed is borne by Bharat Mills.", "Signed at Panipat."]))
+    a = client.post("/api/ask", json={"question": question, "where": "documents", "write": False}, headers=me).json()
+    src = a["sources"][0]
+    assert "7,20,000 paid by the lessee today is returned within thirty days" in src["text"], "the sentence was not joined"
+    assert (src["page"], src["pages"]) == (page, [1, 2])
+    assert client.get(f"/api/documents/{d['id']}/pages/{page}/image", params={"quote": src["find"]}, headers=me).headers["x-marked"] == "1"
+
+
 def test_nobody_reaches_another_companys_files(client, me):
     d = put(client, me, "deed.pdf", DEED)
     other = {"X-Workspace": client.post("/api/workspace").json()["key"]}
@@ -129,7 +142,19 @@ def test_the_law_can_be_asked_without_an_account(client):
     assert a["sources"][0]["url"].endswith(".pdf#page=175")
     p = client.get("/api/law/provision", params={"source": "icdr-2018", "ref": "Reg 230(2)"}).json()
     assert {n["id"] for n in p["numbers"]} >= {"gcp_share", "gcp_ceiling"} and "OS-01" in {c["rule_id"] for c in p["checks"]}
-    assert client.get("/api/law/provision", params={"source": "icdr-2018", "ref": "Reg 9999"}).status_code == 404
+    assert (p["ref"], p["absent"], p["before"], p["after"], p["whole"]) == ("Reg 230(2)", "", "Reg 230(1)(h)", "Reg 230(3)", "Reg 230")
+    loose = client.get("/api/law/provision", params={"source": "icdr-2018", "ref": "regulation 230 (99)"}).json()
+    assert (loose["ref"], loose["absent"]) == ("Reg 230", "Reg 230(99)")
+    missing = client.get("/api/law/provision", params={"source": "icdr-2018", "ref": "Reg 9999"})
+    assert missing.status_code == 404 and missing.json()["detail"] == "ICDR has no Reg 9999."
+    assert client.get("/api/law/provision", params={"source": "nothing", "ref": "Reg 230"}).status_code == 404
+    gone = client.get("/api/law/provision", params={"source": "icdr-2018", "ref": "Regulation 259"}).json()
+    assert (gone["ref"], gone["passages"], gone["before"], gone["after"]) == ("Reg 259", [], "Reg 258", "Reg 260")
+    assert gone["omitted"]["wef"] == "2024-05-18" and gone["omitted"]["prior"].startswith("Security deposit 259. (1) The issuer shall"), "what it said is kept"
+    for ref in (gone["before"], gone["after"]):                 # one can go on reading from there
+        assert client.get("/api/law/provision", params={"source": "icdr-2018", "ref": ref}).json()["passages"]
+    assert len(client.get("/api/law/contents", params={"source": "icdr-2018"}).json()["parts"]) > 50
+    assert client.get("/api/law/contents", params={"source": "nothing"}).status_code == 404
     assert client.post("/api/ask", json={"question": "Best biryani in Hyderabad?", "write": False}).json()["status"] == "not_covered"
 
 

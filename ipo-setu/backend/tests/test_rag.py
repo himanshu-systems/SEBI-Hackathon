@@ -89,6 +89,72 @@ def test_a_provision_is_found_in_every_wording(text):
     assert [n.ref for n in named(text)] == WORDINGS[text]
 
 
+@pytest.mark.parametrize("source, typed, ref, absent", [
+    ("icdr-2018", "Reg 229(2)", "Reg 229(2)", ""),
+    ("icdr-2018", " reg 229 (2) ", "Reg 229(2)", ""),
+    ("icdr-2018", "Regulation 229(2)", "Reg 229(2)", ""),
+    ("icdr-2018", "229(2)", "Reg 229(2)", ""),
+    ("icdr-2018", "Reg.229", "Reg 229", ""),
+    ("icdr-2018", "२२९(२)", "Reg 229(2)", ""),
+    ("icdr-2018", "विनियम 229", "Reg 229", ""),
+    ("icdr-2018", "Rule 229", "Reg 229", ""),
+    ("icdr-2018", "schedule vi part a", "Schedule VI, Part A", ""),
+    ("icdr-2018", "Sch. 6", "Schedule VI", ""),
+    ("icdr-2018", "SCHEDULE VI, PART A, ITEM 10(b)(1)", "Schedule VI, Part A, item 10(B)(1)", ""),
+    ("icdr-2018", "Reg 230(9)", "Reg 230", "Reg 230(9)"),               # there is no such clause, and that is said
+    ("icdr-2018", "Reg 230(1)(z)", "Reg 230(1)", "Reg 230(1)(z)"),
+    ("scrr-1957", "19(2)(b)", "Rule 19(2)(b)", ""),
+    ("scrr-1957", "Regulation 19", "Rule 19", ""),
+    ("icdr-2018", "Reg 9999", "", ""),
+    ("icdr-2018", "Section 26 of the Companies Act", "", ""),             # not Regulation 26
+    ("icdr-2018", "LODR regulation 33", "", ""),
+    ("icdr-2018", "", "", ""),
+    ("icdr-2018", "(", "", ""),
+    ("notes-process", "229", "", ""),
+    ("notes-process", "the steps in short > 1. decide and get ready", "The steps in short > 1. Decide and get ready", ""),
+    ("mc-icdr-2026", "Page 16", "Page 16", ""),
+    ("mc-icdr-2026", "p. 16", "Page 16", ""),
+    ("mc-icdr-2026", "16", "Page 16", ""),
+    ("mc-icdr-2026", "Page 9999", "", ""),
+    ("mc-icdr-2026", "Reg 16", "", ""),
+    ("icdr-2018", "Page 16", "", ""),
+])
+def test_a_provision_can_be_typed_the_way_people_write_it(source, typed, ref, absent):
+    assert law().meant(source, typed) == (ref, absent)
+
+
+def test_every_passage_is_opened_by_its_own_name():
+    for i, row in enumerate(law().rows):
+        if row["ref"]:
+            assert law().meant(row["source"], row["ref"]) == (row["ref"], "") and i in law().find(row["source"], row["ref"])
+
+
+@pytest.mark.parametrize("ref, before, after, whole", [
+    ("Reg 229(2)", "Reg 229(1)", "Reg 229(3)", "Reg 229"),
+    ("Reg 229", "Reg 228", "Reg 230", ""),                                # from a whole regulation to the next whole one
+    ("Reg 230(1)", "Reg 229(6)", "Reg 230(2)", "Reg 230"),
+    ("Reg 1", "", "Reg 2", ""),
+])
+def test_the_text_can_be_read_on(ref, before, after, whole):
+    assert law().around(law().find("icdr-2018", ref), ref) == {"before": before, "after": after, "whole": whole}
+
+
+@pytest.mark.parametrize("source", [s["id"] for s in json.loads((FOLDER / "manifest.json").read_text("utf-8"))["sources"]])
+def test_leafing_through_a_text_leads_to_every_passage(source):
+    """Regulations by their numbers, circulars page by page, notes by their headings."""
+    listed = [p["ref"] for part in law().contents(source) for p in part["provisions"]]
+    assert listed and len(listed) == len(set(listed)) and all(law().meant(source, ref) == (ref, "") for ref in listed)
+    assert {i for ref in listed for i in law().find(source, ref)} == {i for i, r in enumerate(law().rows) if r["source"] == source}
+    if not law().rows[law().find(source, listed[0])[0]]["ref"]:
+        for a, b in zip(listed, listed[1:]):                            # and one leads to the next, there and back
+            assert law().around(law().find(source, a), a)["after"] == b and law().around(law().find(source, b), b)["before"] == a
+
+
+def test_the_contents_follow_the_chapters():
+    chapter = [p for p in law().contents("icdr-2018") if p["title"].startswith("Chapter IX") and "Part I:" in p["title"]]
+    assert [p["ref"] for p in chapter[0]["provisions"]] == ["Reg 228", "Reg 229", "Reg 230"]
+
+
 @pytest.mark.parametrize("text, ref, whose", [
     ("Section 62(1)(c) of the Companies Act", "Section 62(1)(c)", "the Companies Act"),
     ("clause (c) of sub-section (1) of section 62 of the Companies Act, 2013", "Section 62(1)(c)", "the Companies Act"),
@@ -316,8 +382,8 @@ def test_the_items_of_the_disclosure_schedule_are_all_there_in_order():
 
 
 def test_no_line_stands_twice_in_a_passage():
-    twice = [r["ref"] for r in law().rows if any(n > 1 for x, n in Counter(r["text"].split("\n")).items() if len(x) >= 60)]
-    assert twice in ([], ["Schedule XIII, Part B, item 2(1)-(4)"])                      # whose form repeats a table head
+    twice = [(r["source"], r["ref"], r["page"][0]) for r in law().rows if any(n > 1 for x, n in Counter(r["text"].split("\n")).items() if len(x) >= 60)]
+    assert twice == []
 
 
 def test_passages_fit_the_model_and_say_something():
@@ -481,7 +547,7 @@ The Company\u2019s  \u201cOffice\u201d \ufb01ling \u2013 Caf\u00e9, ﬂoor 2"""
 def test_a_change_in_how_files_are_cut_comes_with_a_new_version():
     cut = digest(f"{p.kind}|{p.heading}|{p.page_from}-{p.page_to}|{p.text}" for p in chunker.passages(SAMPLE))
     spelt = digest([fold_lines(SPELLED)])
-    assert (chunker.VERSION, cut, spelt) == (3, "954a542551648a12", "de53a733d65affa8"), (
+    assert (chunker.VERSION, cut, spelt) == (4, "9027b3e2304296be", "de53a733d65affa8"), (
         "Files are cut or spelt differently in the index than before. Raise chunker.VERSION, so that files already stored are "
         "cut again, and write the new line here.")
 

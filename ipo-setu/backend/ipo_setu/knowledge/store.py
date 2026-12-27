@@ -500,7 +500,7 @@ class Store:
             f"SELECT DISTINCT language FROM passage WHERE doc IN ({marks})", scope)} - {"en", None}
         shorts, longs = q.learn(self.db.execute(f"SELECT DISTINCT short, long FROM short WHERE doc IN ({marks}) ORDER BY short, long", scope))
         own = [*q.own_words, *shorts]       # what was asked, before synonyms widen it
-        wider = [w for w in dict.fromkeys((*q.words, *longs)) if w not in own]
+        wider = [w for w in dict.fromkeys((*q.words, *q.figures, *longs)) if w not in own]
         other = list(q.native)
         for lang in native:                 # an English question, a Gujarati land record
             for stem in Q.expand_to(q.words, lang):

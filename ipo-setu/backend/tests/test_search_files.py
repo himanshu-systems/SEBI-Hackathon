@@ -90,6 +90,118 @@ def test_the_last_passage_of_a_file_keeps_its_heading():
     assert [p.heading for p in chunker.passages(pages)] == ["OUR BUSINESS", "OUR AUDITORS"]
 
 
+def _cut(*blocks: str) -> list:
+    """Passages of a page on which a line in brackets is a title."""
+    return list(chunker.passages([Page(1, "page 1", [Block("heading", b[1:-1]) if b[0] == "[" else Block("para", b) for b in blocks])]))
+
+
+def test_a_numbered_section_keeps_the_sections_it_stands_in():
+    """"5.1.1.4. Rationale" alone does not say what was reasoned about."""
+    text = "The present rule looks at the capital of a company and not at its value. " * 5
+    got = _cut("[5. Proposals]", "[5.1. Eligibility]", "[5.1.1. Market value]", "[5.1.1.1. Existing provision]", text, "[5.1.1.2. Rationale]", text, "[Reasons]", text,
+               "[5.1.2. Conversion]", text, "[5.2 Lock-in]", text, "[6. Comments]", text, "[ANNEXURE A]", text)
+    assert [p.heading for p in got] == [
+        "5. Proposals > 5.1. Eligibility > 5.1.1. Market value > 5.1.1.1. Existing provision", "5. Proposals > 5.1. Eligibility > 5.1.1. Market value > 5.1.1.2. Rationale",
+        "5. Proposals > 5.1. Eligibility > 5.1.1. Market value > 5.1.1.2. Rationale > Reasons", "5. Proposals > 5.1. Eligibility > 5.1.2. Conversion",
+        "5. Proposals > 5.2 Lock-in", "6. Comments", "ANNEXURE A"]
+
+
+def _over(first: list[Block], second: list[Block], label: str = "page") -> list:
+    return list(chunker.passages([Page(7, f"{label} 7", first), Page(8, f"{label} 8", second)]))
+
+
+def test_a_sentence_that_runs_over_the_end_of_a_page_is_one_sentence():
+    """A quotation of its first half says nothing, or the opposite. A source printed at the foot of the page is no part of it."""
+    note = "16 SEBI/HO/CFD/DIL/CIR/P/2020/221 dated November 03, 2020"
+    (p,) = _over([Block("para", "The promoters shall not sell any share unless the"), Block("para", note)], [Block("para", "exchange has agreed in writing."), Block("para", "The end.")])
+    assert p.text.split("\n") == ["The promoters shall not sell any share unless the exchange has agreed in writing.", note, "The end."]
+    assert (p.page_from, p.page_to, p.label) == (7, 8, "page 7 to page 8")
+
+
+@pytest.mark.parametrize("before, after, label", [
+    ("The issue opens on Monday.", "iPhone cases are our main product.", "page"), ("Net worth", "Our net worth rose.", "page"),
+    ("Machine for cutting", "cloth of any width", "Sheet1 rows"), ("Our plan has two parts:", "a new unit and a new store.", "page")])
+def test_what_is_no_running_sentence_is_not_joined(before, after, label):
+    got = _over([Block("para", before)], [Block("para", after)], label)
+    assert before in "\n".join(p.text for p in got).split("\n")
+
+
+@pytest.mark.parametrize("printed", ["on every page", "once"])
+def test_every_row_of_a_long_table_stands_once_under_its_head(printed):
+    """A long table is given out in parts. None of its rows may be taken for a head, and a row cut by a page end stays whole."""
+    head, second = "Name of the customer | Orders | Amount (₹ in lakhs)", "| (in numbers) | (audited)"
+    tail = "supplied under an agreement that both sides can end at any time by a letter sent"
+    pages = []
+    for n in range(12):
+        rows = [f"Customer {n * 40 + k} of the northern region | {n * 40 + k + 7} | {n * 40 + k}.55" for k in range(40)]
+        begins = [] if n == 0 else ["thirty days before | |"]
+        ends = [f"Goods for page {n}, {tail} | |"] if n < 11 else []
+        pages.append(Page(n + 1, f"page {n + 1}", [Block("row", r) for r in ([head, second] if n == 0 or printed == "on every page" else []) + begins + rows + ends]))
+    got = list(chunker.passages(pages))
+    lines = [line for p in got for line in p.text.split("\n")]
+    assert len(got) > 12 and all(p.text.startswith(f"{head}\n{second}\n") for p in got)
+    assert lines.count(head) == lines.count(second) == len(got)
+    for n in range(480):
+        assert lines.count(f"Customer {n} of the northern region | {n + 7} | {n}.55") == 1, n
+    for n in range(11):
+        assert sum(x.startswith(f"Goods for page {n}, {tail} thirty days before") for x in lines) == 1, n
+
+
+@pytest.mark.parametrize("rows,head", [
+    (["Particulars | FY 2025 | FY 2024", "Revenue | 10,064.84 | 6,070.89"], 1),                                     # a row like the others is no head
+    (["Term | Description", "Allottee | A successful bidder"], 1), (["Name | Role", "Aarti Sharma | Director"], 1),
+    (["Particulars | FY 2025 | FY 2024", "| Audited | Audited", "Revenue | 10,064.84 | 6,070.89"], 2),
+    (["Particulars | FY 2025 | FY 2024", "(₹ in lakhs) | |", "Revenue | 10,064.84 | 6,070.89"], 2),
+    (["**Particulars | For the period ended | |", "**| January 31, 2026 | March 31, 2025", "**| (audited) | 2024", "Revenue | 8,717.08 | 10,064.84"], 3),
+    (["**Total | 183.60", "**Total reserves | 2,423.33", "Loans | 14.75"], 1),
+    (["1. | 2025-26 | December | 100", "2. | 2025-26 | November | 450"], 0), (["Loans | | 14.75", "Cash | | 3.10"], 0)])
+def test_which_rows_are_the_head_of_a_table(rows, head):
+    """The head stands again above every part of a table that is cut; ``**`` marks bold rows."""
+    first = [Block("row", r.removeprefix("**"), r.startswith("**")) for r in rows]
+    more = [Block("row", f"Line {n} of the table with some words | {n}.10 | {n}.25") for n in range(120)]
+    got = list(chunker.passages([Page(1, "page 1", first + more)]))
+    assert len(got) > 3
+    for p in got[1:]:
+        lines = p.text.split("\n")
+        assert lines[:head] == [b.text for b in first[:head]] and lines[head].startswith("Line "), lines[:4]
+
+
+def test_a_long_text_over_two_pages_knows_its_pages():
+    first, second = "Our first unit makes towels. " * 60 + "The second one, which", "stands in Panipat, makes bed sheets. " + "It has forty looms. " * 60
+    got = _over([Block("para", first)], [Block("para", second.strip())])
+    assert " ".join(p.text for p in got).count("The second one, which stands in Panipat, makes bed sheets.") == 1
+    pages = [(p.page_from, p.page_to) for p in got]
+    assert pages[0] == (7, 7) and pages[-1] == (8, 8) and (7, 8) in pages
+
+
+def test_the_head_of_a_table_is_said_once_although_every_page_prints_it():
+    head, rows = "Particulars | FY 2025 | FY 2024", [f"Item {n} | {n}.10 | {n}.20" for n in range(1, 9)]
+    (p,) = _over([Block("row", head)] + [Block("row", r) for r in rows[:4]], [Block("row", head)] + [Block("row", r) for r in rows[4:]])
+    assert p.text.split("\n") == [head, *rows] and (p.page_from, p.page_to) == (7, 8)
+
+
+def test_a_row_cut_by_the_end_of_a_page_is_one_row_and_a_new_row_is_not():
+    long = "The company has filed a case against the buyer for a cheque that was not paid by the"
+    (p,) = _over([Block("row", "No. | Case | Amount"), Block("row", f"1 | {long} | 12.50")], [Block("row", " | bank for want of money. | "), Block("row", "2 | another case about the same thing | 14.00")])
+    assert p.text.split("\n") == ["No. | Case | Amount", f"1 | {long} bank for want of money. | 12.50", "2 | another case about the same thing | 14.00"]
+
+
+def test_cells_as_long_as_a_page_are_read_column_by_column():
+    """SEBI sets the rule in force beside the one it suggests. Read across, or cut anywhere, one passes for the other."""
+    now, then = "The capital after the issue is at most ten crore rupees. " * 50, "The value after the issue is at most one thousand crore rupees. " * 50
+    got = _over([Block("heading", "5. Proposals"), Block("row", "No. | Existing provision | Suggested draft", True), Block("row", f"1 | {now.strip()} | {then.strip()}")], [Block("para", "The end.")])
+    assert {p.heading for p in got} == {"5. Proposals > Existing provision", "5. Proposals > Suggested draft", "5. Proposals"} and len(got) > 5
+    for p in got[:-1]:
+        assert "No.: 1\n" in p.text and len(p.text) < 1800 and ("ten crore" in p.text) == p.heading.endswith("Existing provision") != ("thousand" in p.text)
+
+
+def test_the_title_of_a_short_section_stands_before_its_text():
+    """It came after it, so "None." seemed to be said of the section before."""
+    text = "The company makes home textiles in Panipat and sells them in eleven countries. " * 5
+    got = _cut("[1. Business]", text, "[2. Subsidiaries]", "None.", "[3. Associates]", "None either.", "[4. Auditors]", text)
+    assert got[-1].heading == "4. Auditors" and got[-1].text.startswith("2. Subsidiaries\nNone.\n3. Associates\nNone either.\nThe company makes")
+
+
 @pytest.mark.parametrize("before", ["A line.", "A longer line that can stand alone. " * 12])
 def test_a_heading_at_the_very_end_of_a_file_is_a_line_of_its_own(before):
     got = list(chunker.passages([Page(1, "page 1", [Block("heading", "OUR BUSINESS"), Block("para", before), Block("heading", "ANNEXURE")])]))

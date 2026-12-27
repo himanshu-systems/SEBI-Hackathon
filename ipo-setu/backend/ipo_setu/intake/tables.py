@@ -17,7 +17,7 @@ from typing import Iterable, Iterator
 
 from ..figures import indian_unit
 from ..knowledge.readers import Page
-from ..knowledge.textnorm import INDIAN, any_spelling, ascii_digits
+from ..knowledge.textnorm import INDIAN, any_spelling, ascii_digits, cells_of
 from . import periods
 
 _MONEY = r"(?:₹|rs\.?|inr|`)?"
@@ -167,7 +167,7 @@ def _items(page: Page) -> list["_Line | dict"]:
             if b.kind == "row":
                 if not (layout and isinstance(layout[-1][1], dict)):
                     layout.append([float(i), {"rows": 0, "cols": 0, "cells": []}])
-                g, cells = layout[-1][1], b.text.split(" | ")
+                g, cells = layout[-1][1], cells_of(b.text)
                 g["cells"] += [[g["rows"], j, g["rows"] + 1, j + 1, c] for j, c in enumerate(cells) if c.strip()]
                 g["rows"], g["cols"] = g["rows"] + 1, max(g["cols"], len(cells))
             else:

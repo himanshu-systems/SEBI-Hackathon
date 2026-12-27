@@ -50,6 +50,11 @@ _HINGLISH = {
     "deta", "dete", "lene", "leni", "mera", "meri", "hamare", "apna", "apni", "apne", "uska", "uske", "unka", "unke", "iska",
     "iske", "iski", "kyon", "pehle", "baad", "tak", "saal", "mahine", "lekin", "yeh", "woh", "bhi", "bataiye", "samjhao", "jaise",
     "naye", "naya", "nayi", "niyam", "naam", "purana", "purani", "purane", "badlenge", "badlega", "badal", "kharid", "khareed", "paison",
+    "jaye", "jaaye", "jayega", "jayegi", "jaana", "jata", "jati", "jate", "koi", "kuch", "zyada", "jyada", "sirf", "gaya", "gayi", "gaye", "milta", "milti",
+    "kam", "kewal", "keval", "ek", "aap", "aapka", "aapki", "aapke", "aapko", "mujhe", "hume", "humein", "hamein", "isliye", "kyunki", "phir", "sabhi", "bina",
+    "poora", "poori", "itna", "jitna", "bahut", "thoda", "diya", "liya", "rakhna", "rakhne", "rakhni", "rakhe", "rakhein", "rakhega", "hone", "upar", "neeche",
+    "jiska", "jiske", "jiski", "jisme", "isme", "usme", "karni", "denge", "dega", "degi", "lenge", "honge", "hongi", "lagbhag", "taaki", "tabhi", "wapas",
+    "padta", "padti", "padte", "padega", "padegi", "lagte", "lagti", "banta", "banna", "banne", "bante", "karo", "karun", "karwana", "yahan", "wahan",
 }
 
 
@@ -152,8 +157,22 @@ def undrawn(line: str) -> str:
     return " " * len(line) if _ONLY_DRAWN.fullmatch(line) else _DRAWN_LINE.sub(lambda m: " " * len(m.group()), line)
 
 
+_WRAPPED = re.compile(r"(?<=\w)(?:\x02|-\n)\s*(?=[^\W\d_])")
+
+
+def unwrapped(text: str) -> str:
+    """Words that were parted at the end of a line are whole again: "sub-" and "section" are "sub-section"."""
+    return _WRAPPED.sub("-", text)
+
+
+# the rupee sign was typed as ` in a font of its own before Unicode had one
+_OLD_RUPEE = re.compile(r"`(?=[\s.:]{0,2}(?:\d|(?:in )?(?:lakh|crore|million))(?![^\s`]*`))", re.I)
+
+
 def clean(text: str) -> str:
     """Tidy extracted text for storage and display. Keeps the original script and wording."""
+    if "`" in text:
+        text = _OLD_RUPEE.sub("₹", text)
     if "\x02" in text or any("\uf000" <= c <= "\uf0ff" for c in text):
         text = text.translate(_SYMBOLS)
     text = unicodedata.normalize("NFC", text).translate(_INVISIBLE if text.isascii() else
@@ -163,6 +182,19 @@ def clean(text: str) -> str:
     text = re.sub(r"[ \t\u00a0]+", " ", text)
     text = re.sub(r" ?\n ?", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+_BAR = re.compile(r" *(?<!\S)\|(?!\S) *")
+
+
+def cells_of(row: str) -> list[str]:
+    """The cells of a table's row. An empty one keeps its place: "Loans |  | 14.75"."""
+    return _BAR.split(row)
+
+
+def is_row(text: str) -> bool:
+    """Is this a row of a table, and not a line of text? A title over the rows stands alone and is none."""
+    return bool(_BAR.search(text))
 
 
 # ------------------------------------------------------------------ one spelling for words that are written in several ways

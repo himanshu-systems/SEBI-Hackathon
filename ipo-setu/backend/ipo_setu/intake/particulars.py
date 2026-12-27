@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import Iterable
 
 from ..knowledge.readers import Page
+from ..knowledge.textnorm import cells_of, is_row
 from . import periods
 from .facts import Fact, same_name
 from .tables import IN_MILLION, Row, Table, amount, printed, unit_in, unit_of
@@ -50,7 +51,7 @@ class Text:
 
     @property
     def text(self) -> str:
-        return self.raw.replace(" | ", "   ")
+        return "   ".join(cells_of(self.raw))
 
 
 def texts(pages: Iterable[Page]) -> list[Text]:
@@ -129,7 +130,7 @@ def _names(ts: list[Text], near: list[Text]) -> list[Fact]:
         i = index[id(t)]
         for u in (t, *reversed(ts[max(0, i - 4):i])):
             text = _FORMERLY.sub(" ", u.text)
-            if u is not t and u.kind == "row" and " | " in u.raw:           # a line of somebody's table
+            if u is not t and u.kind == "row" and is_row(u.raw):           # a line of somebody's table
                 continue
             if not re.match(r"\s*former", text, re.I) and (m := _COMPANY.search(text)) and not _INSTITUTION.search(m.group(1)):
                 name = re.sub(r"^(?:for|of|by|the)\s+", "", m.group(1), flags=re.I)
@@ -465,7 +466,7 @@ def _cards(ts: list[Text]) -> list[Fact]:
     while i < len(ts):
         t = ts[i]
         i += 1
-        text = t.raw.replace(" | ", "\n")
+        text = "\n".join(cells_of(t.raw))
         m = re.search(r"\bDIN\s*(?:No\.?)?\s*[:\-]?\s*([01]\d{7})(?!\d)", text)
         if t.kind == "row" and not m and (p := _DIN.search(text)) and (r := _ROLE.search(t.text)):      # one line of a table without borders
             left = [_strip_title(re.sub(r"^\W*\d{1,2}[.)]?\s*", "", x)) for x in re.split(r"\s{3,}|\n", _ROLE.sub("\n", text.replace(p.group(1), "\n"), count=1))]
@@ -480,7 +481,7 @@ def _cards(ts: list[Text]) -> list[Fact]:
             next((x for u in reversed(ts[max(0, i - 3):i - 1]) if u.page >= t.page - 1 and _is_person(x := _strip_title(re.split(r"\s{3,}", u.text)[0]))), None)
         card = text[m.start():]
         while i < len(ts) and ts[i].page - t.page <= 1 and not re.search(r"\bDIN\b", ts[i].text) and _LABELS.search(ts[i].text) and len(card) < 3000:
-            card += "\n" + ts[i].raw.replace(" | ", "\n")
+            card += "\n" + "\n".join(cells_of(ts[i].raw))
             i += 1
         said = _labelled(card)
         role = _ROLE.search(said.get("designation", ""))
@@ -776,7 +777,7 @@ def _matters(ts: list[Text]) -> list[Fact]:
 
 
 def _case_of(body: list[Text], title: str, base: dict) -> Fact | None:
-    text = "\n".join(re.sub(rf"^({_CASE}\.?|[A-Z][\w ]{{2,24}}?):? \| ", r"\1: ", t.raw, flags=re.I).replace(" | ", " ") for t in body)
+    text = "\n".join(" ".join(cells_of(re.sub(rf"^({_CASE}\.?|[A-Z][\w ]{{2,24}}?):? \| ", r"\1: ", t.raw, flags=re.I))) for t in body)
     found = list(_DETAILS.finditer(text))
     said: dict[str, str] = {}
     for m, after in zip(found, [*found[1:], None]):
@@ -856,7 +857,7 @@ def _approvals(ts: list[Text]) -> list[Fact]:
             continue
         raw = re.sub(r"(?<=[a-z])(?=(?:Obtained|Applied|Pending|Valid)\b)", " | ", t.raw)          # printed without a gap
         m = _STATUS.search(raw)
-        cells = [c.strip() for c in raw.split(" | ")]
+        cells = cells_of(raw)
         if not m or len(cells) < 2 or not _pick(_LICENCE, cells[0]) or re.match(r"approval\b", cells[0], re.I):
             continue
         s = m.group(1).lower()

@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import re
 
+from .textnorm import cells_of
+
 _SMALL = frozenset("of and the in for to on by a an or with at &".split())
 _WORDS = re.compile(r"[^\W_]+(?:['’][^\W_]+)?|&")
 _CALLED = r"(?:(?:the|hereinafter|referred|to|as|collectively|together|called)\s+){0,6}"
@@ -19,7 +21,7 @@ def short_forms(text: str) -> set[tuple[str, str]]:
     for line in text.split("\n"):
         for m in _IN_BRACKETS.finditer(line):
             found.add((m[1], _spelt(m[1], line[max(0, m.start() - 140):m.start()], last=True)))
-        cells = line.split(" | ")
+        cells = list(filter(None, cells_of(line)))
         for short, long in zip(cells, cells[1:]):           # EBO | Exclusive Brand Outlet
             if m := _ALONE.fullmatch(short.strip()):
                 found.add((m[1], _spelt(m[1], long[:140], last=False)))

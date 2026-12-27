@@ -12,13 +12,14 @@ import ctypes
 import logging
 import math
 import re
+import struct
 import threading
 import unicodedata
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import groupby
 from pathlib import Path
-from typing import Iterator
+from typing import Iterable, Iterator
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
@@ -58,6 +59,7 @@ class TextLine:
     bold: bool
     cells: list[tuple[float, float, str]] = field(default_factory=list)
     marks: list[int] = field(default_factory=list)      # superscript footnote numbers
+    led: bool = False                                   # the first of them stands before the line's first word
 
     @property
     def text(self) -> str:
@@ -73,6 +75,7 @@ class PdfPage:
     fonts: set[str]
     images: int             # raster images covering a real part of the page
     grids: list[grid.Grid] = field(default_factory=list)    # tables with drawn borders; their text is not in ``lines``
+    foot: float | None = None                               # where the line above the footnotes is drawn, when asked for them
 
     @property
     def text(self) -> str:
@@ -116,23 +119,37 @@ class PdfFile:
             try:
                 chars, others, fonts, turn = _chars(pg)
                 images = _image_count(pg, *pg.get_size())
-                rules = _rules(pg, turn) if tables and chars else None
+                rules = _rules(pg, turn) if (tables or superscripts) and chars else None
+                chars = _rupees(pg, turn, chars) if superscripts else chars
             finally:
                 pg.close()
-        chars = _undrawn(chars)
+        ink = _ordinals([c for c in _undrawn(chars) if not c.c.isspace()])
+        marks = _marks(ink) if superscripts else []
+        ink = _without(ink, marks)
         grids: list[grid.Grid] = []
-        if rules and all(rules):
-            grids, used = grid.find([c for c in chars if not c.c.isspace()], *rules, _line)
-            chars = [c for c in chars if id(c) not in used]
-        lines = _lines(chars, superscripts)
-        for ln in (ln for part in others for ln in _lines(part, False)):        # a watermark, a stamp, a note up the margin
+        if tables and rules and all(rules):
+            grids, used = grid.find(ink, *rules, _line, small=superscripts)     # those who ask for footnotes read a rulebook
+            ink = [c for c in ink if id(c) not in used]
+        lines = _lines(ink, [m for m in marks if not any(g.noted(_number(m), m[0].x0, m[0].y - 0.3 * m[0].size) for g in grids)])
+        for ln in (ln for part in others for ln in _lines([c for c in part if not c.c.isspace()])):     # a watermark, a stamp, a note up the margin
             ln.y = max([turn.height, *(o.y for o in lines[-1:])]) + 14
             lines.append(ln)
-        return PdfPage(number, turn.width, turn.height, lines, fonts, images, grids)
+        left = min((ln.x0 for ln in lines), default=0.0)
+        foot = [y for y, x0, x1 in (rules[0] if superscripts and rules else []) if abs(x1 - x0 - _SEPARATOR) < 2.5 and abs(x0 - left) < 20]
+        return PdfPage(number, turn.width, turn.height, lines, fonts, images, grids, max(foot, default=None))
 
     def pages(self, start: int = 1) -> Iterator[PdfPage]:
         for n in range(start, self.count + 1):
             yield self.page(n)
+
+    def raw(self, number: int) -> str:
+        """The page's text just as the file gives it, in no useful order: what everything read from it is measured against."""
+        with LOCK:
+            pg = self._doc[number - 1]
+            try:
+                return pg.get_textpage().get_text_bounded()
+            finally:
+                pg.close()
 
     def render(self, number: int, scale: float = 2.0, grey: bool = False, most: int = 40_000_000):
         """The page as a PIL image of at most so many dots, for OCR and for showing a citation in place."""
@@ -244,8 +261,7 @@ def _chars(page) -> tuple[list[Char], list[list[Char]], set[str], Turn]:
         buf, flags = ctypes.create_string_buffer(128), ctypes.c_int()
         found: list[tuple] = []
         angles: Counter = Counter()
-        fonts: set[str] = set()
-        last_font = None
+        faces: dict[tuple[bytes, int], bool] = {}           # (the name of a font, its thickness): whether it is bold
         pending = 0
         spaced = turned = False
         for i in range(n):
@@ -263,22 +279,21 @@ def _chars(page) -> tuple[list[Char], list[list[Char]], set[str], Turn]:
             size = raw.FPDFText_GetFontSize(tp, i)
             raw.FPDFText_GetLooseCharBox(tp, i, box)
             raw.FPDFText_GetCharOrigin(tp, i, ox, oy)
-            weight = raw.FPDFText_GetFontWeight(tp, i)
+            raw.FPDFText_GetFontInfo(tp, i, buf, 128, flags)
+            face = buf.value, raw.FPDFText_GetFontWeight(tp, i)
+            if face not in faces:
+                faces[face] = _is_bold(tp, i, *face)
             angle = 0.0
             l, b, r, t = box.left, box.bottom, box.right, box.top
             if turned or i % 40 == 0 or abs(ox.value - l) > 0.06 * size:            # upright text begins where its box does
                 angle = -math.degrees(raw.FPDFText_GetCharAngle(tp, i)) % 360
                 angle = 0.0 if angle < 0.1 or angle > 359.9 else angle
                 turned = turned or angle != 0
-            if i % 40 == 0:
-                raw.FPDFText_GetFontInfo(tp, i, buf, 128, flags)
-                if buf.value and buf.value != last_font:
-                    last_font = buf.value
-                    fonts.add(buf.value.decode("utf-8", "replace"))
-            found.append((chr(u), ox.value, oy.value, l, b, r, t, size, weight >= 600, spaced, angle))
+            found.append((chr(u), ox.value, oy.value, l, b, r, t, size, faces[face], spaced, angle))
             if turned:
                 angles[round(angle)] += 1
             spaced = False
+        fonts = {name.decode("utf-8", "replace") for name, _ in faces if name}
     finally:
         tp.close()
     if not turned:
@@ -303,6 +318,35 @@ def _chars(page) -> tuple[list[Char], list[list[Char]], set[str], Turn]:
     return _placed(near, turn, exact), others, fonts, turn
 
 
+_BOLD = re.compile(rb"bold|black|heavy|demi", re.I)
+
+
+def _is_bold(tp, i: int, name: bytes, weight: int) -> bool:
+    """Whether a character is bold. What a PDF says of the thickness of a font is missing for the fonts every reader has, and
+    nonsense in what "Microsoft: Print To PDF" writes: 4200 for plain Arial. Then the font file within the PDF tells."""
+    if _BOLD.search(name):
+        return True
+    if 100 <= weight <= 1000:
+        return weight >= 600
+    obj, size = raw.FPDFText_GetTextObject(tp, i), ctypes.c_size_t()
+    font = raw.FPDFTextObj_GetFont(obj) if obj else None
+    if not font or raw.FPDFFont_GetIsEmbedded(font) != 1 or not raw.FPDFFont_GetFontData(font, None, 0, size) or size.value < 60:
+        return False
+    file = (ctypes.c_uint8 * size.value)()
+    if not raw.FPDFFont_GetFontData(font, file, size, size):
+        return False
+    data = bytes(file)
+    if data[:4] not in (b"\0\1\0\0", b"OTTO", b"true"):         # the older kinds begin with their name
+        return bool(_BOLD.search(data[:1500]))
+    try:
+        at = {data[k:k + 4]: struct.unpack_from(">I", data, k + 8)[0] for k in range(12, 12 + 16 * struct.unpack_from(">H", data, 4)[0], 16)}
+        if b"OS/2" in at:
+            return struct.unpack_from(">H", data, at[b"OS/2"] + 4)[0] >= 600
+        return b"head" in at and bool(struct.unpack_from(">H", data, at[b"head"] + 44)[0] & 1)
+    except struct.error:
+        return False
+
+
 def _placed(found: list[tuple], turn: Turn, degrees: float) -> list[Char]:
     cos, sin = abs(math.cos(math.radians(degrees))), abs(math.sin(math.radians(degrees)))
     square = cos * cos - sin * sin
@@ -314,6 +358,9 @@ def _placed(found: list[tuple], turn: Turn, degrees: float) -> list[Char]:
             w, h = ((w * cos - h * sin) / square, (h * cos - w * sin) / square) if abs(square) > 0.2 else (0.55 * size, 1.15 * size)
             at = ax * (l + r) / 2 + ay * (b + t) / 2 + e - w / 2
         else:
+            over = x - l if c.isascii() and c.isalpha() else 0.0        # an italic p hangs over its neighbour, an italic f over both
+            if 0.02 * size < over < 0.3 * size:
+                l, w = x, w - over * (2 if c == "f" else 1)
             at = l + e
         if size <= 1.01 or h and not 0.4 < 1.15 * size / h < 2.5:        # the size is in the page's scale, or left out
             size = h / 1.15 or (out[-1].size if out else 10.0)
@@ -354,9 +401,9 @@ def _rules(page, turn: Turn) -> tuple[list[grid.Rule], list[grid.Rule]]:
             x0, y0, x1, y1 = a * l.value + d, c_ * b.value + e, a * r.value + d, c_ * t.value + e
             if abs(x1 - x0) <= 2.2 or abs(y1 - y0) <= 2.2:
                 add(x0, y0, x1, y1)
-            elif raw.FPDFPath_GetDrawMode(o, fill, stroke) and stroke.value and 2 <= raw.FPDFPath_CountSegments(o) <= 400:
+            elif raw.FPDFPath_GetDrawMode(o, fill, stroke) and 2 <= raw.FPDFPath_CountSegments(o) <= 400:
                 raw.FPDFPageObj_GetMatrix(o, m)
-                for p, q in _strokes(o, m):
+                for p, q in _strokes(o, m) if stroke.value else _bars(o, m):
                     add(a * p[0] + d, c_ * p[1] + e, a * q[0] + d, c_ * q[1] + e)
     try:
         walk(raw.FPDFPage_CountObjects(page), lambda k: raw.FPDFPage_GetObject(page, k), (1.0, 1.0, 0.0, 0.0), 0)
@@ -365,7 +412,25 @@ def _rules(page, turn: Turn) -> tuple[list[grid.Rule], list[grid.Rule]]:
     return across, down
 
 
-def _strokes(path, m) -> Iterator[tuple[tuple[float, float], tuple[float, float]]]:
+Line2 = tuple[tuple[float, float], tuple[float, float]]
+
+
+def _bars(path, m) -> Iterator[Line2]:
+    """The parts of a filled shape, each by two of its corners. Windows prints the borders of several cells as one shape."""
+    x, y = ctypes.c_float(), ctypes.c_float()
+    part: list[tuple[float, float]] = []
+    for i in range((n := raw.FPDFPath_CountSegments(path)) + 1):
+        seg = raw.FPDFPath_GetPathSegment(path, i) if i < n else None
+        if part and (not seg or raw.FPDFPathSegment_GetType(seg) == raw.FPDF_SEGMENT_MOVETO):
+            xs, ys = zip(*part)
+            yield (min(xs), min(ys)), (max(xs), max(ys))
+            part = []
+        if seg:
+            raw.FPDFPathSegment_GetPoint(seg, x, y)
+            part.append((m.a * x.value + m.c * y.value + m.e, m.b * x.value + m.d * y.value + m.f))
+
+
+def _strokes(path, m) -> Iterator[Line2]:
     x, y = ctypes.c_float(), ctypes.c_float()
     first = last = None
     for i in range(raw.FPDFPath_CountSegments(path)):
@@ -394,52 +459,111 @@ def _image_count(page, w: float, h: float) -> int:
     return n
 
 
+def _rupees(page, turn: Turn, chars: list[Char]) -> list[Char]:
+    """In some of SEBI's texts the rupee sign is a little picture before the figure: "( 1,00,000/-)"."""
+    out = list(chars)
+    for obj in page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE], max_depth=1):
+        a, b, c, d = obj.get_bounds() if hasattr(obj, "get_bounds") else obj.get_pos()
+        (x0, y0), (x1, y1) = turn(a, b), turn(c, d)
+        if abs(x1 - x0) < 8 and abs(y1 - y0) < 14:
+            i = next((i for i, ch in enumerate(out) if ch.c.isdigit() and abs(ch.y - max(y0, y1)) < 0.2 * ch.size
+                      and -0.05 * ch.size < ch.x0 - max(x0, x1) < 0.25 * ch.size), None)
+            if i is not None:
+                out.insert(i, Char("₹", min(x0, x1), out[i].x0, out[i].y, out[i].size, out[i].bold, out[i].spaced))
+                out[i + 1] = replace(out[i + 1], spaced=False)
+    return out
+
+
 def _undrawn(chars: list[Char]) -> list[Char]:
-    """Without borders typed with dashes. Their line often lies so close to the next one that the two are read as one."""
+    """Without borders typed with dashes. Their line often lies so close to the next one that the two are read as one.
+    A row of a table with a dash in every cell is none: there the dashes stand columns apart."""
     drop: set[int] = set()
     for (c, _, _), run in groupby(chars, lambda c: (c.c, round(c.y), c.c in DRAWN)):
-        if c in DRAWN and len(run := list(run)) >= 8:
+        if c in DRAWN and len(run := list(run)) >= 8 and sorted(b.x0 - a.x1 for a, b in zip(run, run[1:]))[len(run) // 2] < 0.6 * run[0].size:
             drop.update(map(id, run))
     return [c for c in chars if id(c) not in drop] if drop else chars
 
 
-def _lines(chars: list[Char], superscripts: bool) -> list[TextLine]:
-    ink = [c for c in chars if not c.c.isspace()]
-    if not ink:
-        return []
-    sizes: dict[float, int] = {}
-    for c in ink:
-        sizes[round(c.size, 1)] = sizes.get(round(c.size, 1), 0) + 1
-    body = max(sizes, key=sizes.get)
+def _ordinals(ink: list[Char]) -> list[Char]:
+    """"31st March" and "30th/60th day" are often typed with raised letters, which would stand on a line of their own."""
+    for d, a, b in zip(ink, ink[1:], ink[2:]):
+        if d.c.isdigit() and (a.c + b.c).lower() in ("st", "nd", "rd", "th") and a.size < 0.85 * d.size \
+                and 0.1 * d.size < d.y - a.y < 0.75 * d.size and abs(a.y - b.y) < 0.5 and -1 < a.x0 - d.x1 < 0.4 * d.size:
+            a.y = b.y = d.y
+    return ink
 
-    # 1. baselines. Small raised characters are footnote markers, attached afterwards.
-    small = [c for c in ink if c.size <= body * 0.72 and c.c.isdigit()] if superscripts else []
-    small_ids = {id(c) for c in small}
+
+def _marks(ink: list[Char]) -> list[list[Char]]:
+    """The small raised numbers that lead to footnotes."""
+    sizes = Counter(round(c.size, 1) for c in ink)
+    largest = max((s for s, n in sizes.items() if n >= 3), default=0)
+    marks = _group_marks([c for c in ink if c.c.isdigit() and c.size <= _RAISED * largest])
+    while marks:
+        lines = _on_baselines(_without(ink, marks))
+        # small and raised beside its own line, that is: most of a page may be set in the size of the footnotes
+        sure = [m for m in marks if lines and m[0].size <= _RAISED * (ln := _beside(m, lines)).size and len(m) <= 4
+                and (0.15 < (up := (ln.y - m[0].y) / ln.size) < 0.6 or abs(up) < 0.05 and _bracket_after(m, ink))]
+        if len(sure) == len(marks):
+            break
+        marks = sure
+    return marks
+
+
+def _without(ink: list[Char], marks: list[list[Char]]) -> list[Char]:
+    out = {id(c) for m in marks for c in m}
+    return [c for c in ink if id(c) not in out] if out else ink
+
+
+def _beside(mark: list[Char], lines: list[TextLine]) -> TextLine:
+    return min(lines, key=lambda ln: abs(ln.y - mark[0].y - ln.size / 3))
+
+
+def _number(mark: list[Char]) -> int:
+    return int("".join(c.c for c in mark))
+
+
+def _lines(ink: list[Char], marks: Iterable[list[Char]] = ()) -> list[TextLine]:
+    lines = _on_baselines(ink)
+    for m in marks if lines else ():
+        ln = _beside(m, lines)
+        ln.led = ln.led or m[0].x0 < ln.x0
+        ln.marks.append(_number(m))
+    return _stitch(lines)
+
+
+_SEPARATOR = 144                # points: Word draws a line of two inches above the footnotes
+_RAISED = 0.72                  # a footnote number is at most this large, measured by the line it stands on
+
+
+def _bracket_after(mark: list[Char], ink: list[Char]) -> bool:
+    return any(c.c == "[" and abs(c.y - mark[-1].y) < 1 and -1 < c.x0 - mark[-1].x1 < 2 for c in ink)
+
+
+def _on_baselines(ink: list[Char]) -> list[TextLine]:
     rows: list[list[Char]] = []
-    for c in sorted((c for c in ink if id(c) not in small_ids), key=lambda c: c.y):
+    for c in sorted(ink, key=lambda c: c.y):
         if rows and abs(c.y - rows[-1][0].y) <= max(1.6, 0.18 * c.size):
             rows[-1].append(c)
         else:
             rows.append([c])
     # sorted() is by y only, so a long table row whose cells differ by a hair can split; rejoin
-    lines = _apart([_line(r) for r in rows], rows)
-    for m in _group_marks(small):
-        if lines:
-            y = m[0].y
-            near = min(lines, key=lambda ln: abs(ln.y - (y + 4)))
-            digits = "".join(c.c for c in m)
-            if len(digits) <= 4:
-                near.marks.append(int(digits))
-    return _stitch(lines)
+    return _apart([_line(r) for r in rows], rows)
 
 
 def _group_marks(small: list[Char]) -> list[list[Char]]:
-    out: list[list[Char]] = []
-    for c in sorted(small, key=lambda c: (round(c.y), c.x0)):
-        if out and abs(c.y - out[-1][-1].y) < 2 and c.x0 - out[-1][-1].x1 < 2:
-            out[-1].append(c)
+    rows: list[list[Char]] = []
+    for c in sorted(small, key=lambda c: c.y):
+        if rows and c.y - rows[-1][0].y < 2:
+            rows[-1].append(c)
         else:
-            out.append([c])
+            rows.append([c])
+    out: list[list[Char]] = []
+    for row in rows:
+        for i, c in enumerate(sorted(row, key=lambda c: c.x0)):
+            if i and -1 < c.x0 - out[-1][-1].x1 < 2 and abs(c.size - out[-1][-1].size) < 0.5:
+                out[-1].append(c)
+            else:
+                out.append([c])
     return out
 
 
@@ -478,13 +602,13 @@ def _line(row: list[Char], cuts: set[int] = frozenset()) -> TextLine:
     size = sorted(c.size for c in row)[len(row) // 2]
     cells: list[tuple[float, float, str]] = []
     cur, x0, prev = [], row[0].x0, None
-    for c in row:
+    for i, c in enumerate(row):
         if prev is not None:
             gap = c.x0 - prev.x1
             if gap > max(1.15 * size, 7.0) or id(c) in cuts:            # a column gutter
                 cells.append((x0, prev.x1, "".join(cur)))
                 cur, x0 = [], c.x0
-            elif (c.spaced and gap > 0.02 * size or gap > 0.2 * size) and not _combining(c.c):
+            elif (c.spaced and gap > 0.02 * size or gap > 0.2 * size or gap > 0.105 * size and _parted(row, i, size)) and not _combining(c.c):
                 cur.append(" ")
         cur.append(c.c)
         if prev is None or c.x1 > prev.x1 or c.x0 > prev.x0 + 0.1:
@@ -496,6 +620,17 @@ def _line(row: list[Char], cuts: set[int] = frozenset()) -> TextLine:
     bold = sum(c.bold for c in row) > 0.6 * len(row)
     return TextLine(row[0].y, row[0].x0, max(c.x1 for c in row), size, bold,
                     [(a, b, t.strip()) for a, b, t in cells if t.strip()])
+
+
+def _parted(row: list[Char], i: int, size: float) -> bool:
+    """Whether a narrow gap before a letter parts two words. In a line that was pressed together the spaces are narrow, and
+    some PDFs leave them out of their text. But where letters are set apart, "t h e", there is such a gap beside every one."""
+    def gap(k: int) -> float:
+        return row[k].x0 - row[k - 1].x1 if 0 < k < len(row) and not row[k].spaced else 0.0
+    if not (row[i - 1].c.isalpha() and row[i].c.isalpha()) or any(gap(k) > 0.06 * size and c.c not in "aAI" for k, c in ((i - 1, row[i - 1]), (i + 1, row[i]))):
+        return False
+    gaps = sorted(gap(k) for k in range(1, len(row)) if not row[k].spaced and row[k - 1].c.isalpha() and row[k].c.isalpha())
+    return gaps[len(gaps) // 2] < 0.035 * size
 
 
 def _combining(ch: str) -> bool:

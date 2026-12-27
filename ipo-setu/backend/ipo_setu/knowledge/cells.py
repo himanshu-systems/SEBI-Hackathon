@@ -14,11 +14,12 @@ from dataclasses import dataclass
 
 from .. import figures
 from .rank import fiscal_years
-from .textnorm import fold
+from .textnorm import cells_of, fold
 
 _AMOUNT = re.compile(r"[^\w]*\d[\d,]*(?:\.\d+)?[^\w]*")
 _ONLY_YEAR = re.compile(r"\W*(?:19|20)\d\d(?:\s*[-–]\s*\d\d(?:\d\d)?)?\W*")
 _IN_ORDER = re.compile(r"(?<![\w,.])(?:fy\s?'?(\d\d)|(20\d\d)(?:-(?:20)?(\d\d))?)(?![\w,])")
+_WORDS = re.compile(r"(?!\W*(?:nil|not|none|n\.? ?a)\b)\D*[^\W\d_]{3}\D*$", re.I)       # "Loans from directors", but not "Nil"
 _PART_OF_YEAR = re.compile(r"\b(?:april|may|june|july|august|september|october|november|december|january|february)\b|\bmonths?\b|\bperiod\b")
 
 
@@ -36,7 +37,7 @@ class Row:
 
 
 def _cells(line: str) -> list[str]:
-    return [c.strip() for c in line.split(" | ")]
+    return [c.strip() for c in cells_of(line)]
 
 
 def _is_data(cells: list[str]) -> bool:
@@ -75,14 +76,24 @@ def _under(lines: list[str], i: int, cells: list[str]) -> Row:
 
 
 def _aligned(cells: list[str], over: list[str]) -> list[tuple[int, int]]:
-    """Which heading stands over which cell. An empty cell leaves no trace in the text, so a row that has fewer cells
-    than its heading is only matched when it has a figure for every period."""
+    """Which heading stands over which cell. In a table with borders and in a spreadsheet an empty cell keeps its place.
+    Where columns are only told by their distance it leaves no trace, and a doubtful row is not matched at all."""
     n, m = len(cells), len(over)
-    if n == m or n == m + 1:
-        return [(k + n - m, k) for k in range(m)]
     dated = [k for k, c in enumerate(over) if fiscal_years(fold(c), loose=True)]
-    amounts = [j for j, c in enumerate(cells) if j and _AMOUNT.fullmatch(c)]
-    return list(zip(amounts, dated)) if n < m and len(dated) == len(amounts) else []
+    if "" in cells or "" in over:
+        return [(k, k) for k in range(min(n, m)) if over[k]]
+    if n < m:                                                   # a figure for every period, and the periods come last
+        amounts = [j for j, c in enumerate(cells) if j and _AMOUNT.fullmatch(c)]
+        return list(zip(amounts, dated)) if len(dated) == len(amounts) and dated == list(range(m - len(dated), m)) else []
+
+    def fits(shift: int) -> bool:
+        """No words stand under a year, and no figure under the head of the labels."""
+        return not any(_WORDS.match(cells[k + shift]) for k in dated) and not (shift and 0 not in dated and _AMOUNT.fullmatch(cells[1]))
+    if not dated:
+        shifts = [n - m] if n - m < 2 else []
+    else:                                                       # the label in two parts, or a last column without a head
+        shifts = [s for s in {0, n - m} if n - m < 2 and fits(s)]
+    return [(k + shifts[0], k) for k in range(m)] if len(shifts) == 1 else []
 
 
 def check(said: str, quotation: str, spans: list[list[int]], source: str) -> tuple[str, str]:

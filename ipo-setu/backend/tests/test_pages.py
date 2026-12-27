@@ -4,10 +4,11 @@ import pytest
 from conftest import make_pdf
 
 from ipo_setu.intake import reading
+from ipo_setu.knowledge import grid
 from ipo_setu.knowledge.chunker import passages
 from ipo_setu.knowledge.pdftext import PdfFile
 from ipo_setu.knowledge.readers import open_document
-from ipo_setu.knowledge.textnorm import undrawn
+from ipo_setu.knowledge.textnorm import cells_of, undrawn
 
 LINES = [" | ".join(r) for r in papers.ROWS]
 
@@ -87,3 +88,82 @@ def test_a_typed_border_does_not_run_into_the_words_of_a_pdf(tmp_path):
 def test_dashes_that_mean_something_stay(line):
     """A dash in a table is a nil, and dots lead to a page number."""
     assert undrawn(line) == line
+
+
+# ------------------------------------------------------------------ what a page looks like
+
+def _blocks(tmp_path, *ops) -> list[tuple[str, str]]:
+    (tmp_path / "page.pdf").write_bytes(papers.drawn(list(ops)))
+    with open_document(tmp_path / "page.pdf") as r:
+        return [(b.kind, b.text) for b in r.page(1).blocks]
+
+
+@pytest.mark.parametrize("plain, bold", [("F1", "F2"), ("F4", "F5")], ids=["fonts every reader has", "Microsoft: Print To PDF"])
+def test_only_what_is_bold_is_a_heading(tmp_path, plain, bold):
+    """Such files name no thickness, or 4200 for all of their fonts. Then no line was bold, or every line was, and the first line
+    of any paragraph became the title of the rest."""
+    got = _blocks(tmp_path, papers.words(72, 760, "Need for review", face=bold), papers.words(72, 740, "The limit of one crore rupees may no longer reflect the", face=plain),
+                  papers.words(72, 726, "size of a company that wants to be listed today.", face=plain))
+    assert got == [("heading", "Need for review"), ("para", "The limit of one crore rupees may no longer reflect the size of a company that wants to be listed today.")]
+
+
+@pytest.mark.parametrize("one_shape", [False, True], ids=["line by line", "as one shape"])
+def test_columns_are_told_apart_by_the_lines_between_them(tmp_path, one_shape):
+    """Read across, "Existing | Proposed" becomes a rule that nobody ever wrote."""
+    got = _blocks(tmp_path, papers.ruled([72, 300, 520], [700, 676, 600], one_shape),
+                  papers.words(78, 684, "Existing provision", face="F2"), papers.words(306, 684, "Suggested draft", face="F2"),
+                  papers.words(78, 660, "An issuer shall be eligible only"), papers.words(306, 660, "An issuer whose value does not"),
+                  papers.words(78, 646, "if its capital is up to ten crore"), papers.words(306, 646, "exceed one thousand crore rupees"),
+                  papers.words(78, 632, "rupees."), papers.words(306, 632, "shall make the offer here."))
+    assert got == [("row", "Existing provision | Suggested draft"),
+                   ("row", "An issuer shall be eligible only if its capital is up to ten crore rupees. | An issuer whose value does not exceed one thousand crore "
+                           "rupees shall make the offer here.")]
+
+
+def test_a_cell_beside_an_empty_one_keeps_its_place(tmp_path):
+    """What is new stands on the right, and nothing on the left. By itself it would not say that it is only a suggestion."""
+    got = _blocks(tmp_path, papers.ruled([72, 300, 520], [700, 676, 600]),
+                  papers.words(78, 684, "Existing provision", face="F2"), papers.words(306, 684, "Suggested draft", face="F2"),
+                  papers.words(306, 660, "Provided that an issuer which has"), papers.words(306, 646, "filed its draft may go on."))
+    assert got == [("row", "Existing provision | Suggested draft"), ("row", " | Provided that an issuer which has filed its draft may go on.")]
+
+
+def test_an_empty_cell_keeps_its_place(tmp_path):
+    """Left out, 14.75 of fiscal 2024 seemed to stand under 2025."""
+    xs, ys = [72, 230, 320, 410, 500], [700, 676, 652, 628, 604]
+    rows = [("", "FY 2025", "FY 2024", "FY 2023"), ("Revenue from operations", "100.10", "90.20", "80.30"), ("Loans from directors", "", "14.75", ""), ("Provisions", "", "", "1.92")]
+    got = _blocks(tmp_path, papers.ruled(xs, ys), *(papers.words(x + 6, y - 16, t, face="F1" if n else "F2") for n, (y, r) in enumerate(zip(ys, rows)) for x, t in zip(xs, r) if t))
+    assert [cells_of(t) for _, t in got] == [["", "FY 2025", "FY 2024", "FY 2023"], ["Revenue from operations", "100.10", "90.20", "80.30"], ["Loans from directors", "", "14.75"],
+                                             ["Provisions", "", "", "1.92"]]
+
+
+def test_a_form_has_no_columns_to_keep(tmp_path):
+    """Every row of it is divided in another way, and the places between would only be noise."""
+    ops = [papers.rule(72, y, 520, y) for y in (700, 676, 652, 628)] + [papers.rule(x, 628, x, 700) for x in (72, 520)]
+    ops += [papers.rule(300, 676, 300, 700), papers.rule(180, 652, 180, 676), papers.rule(400, 628, 400, 652), papers.rule(240, 628, 240, 652)]
+    got = _blocks(tmp_path, *ops, papers.words(78, 684, "Name of the company"), papers.words(306, 684, "Norspin Limited"), papers.words(78, 660, "PAN"), papers.words(186, 660, "AAFCN1234L"),
+                  papers.words(78, 636, "Date of the letter"), papers.words(246, 636, "4 January 2025"), papers.words(406, 636, "Signed"))
+    assert got == [("row", "Name of the company | Norspin Limited"), ("row", "PAN | AAFCN1234L"), ("row", "Date of the letter | 4 January 2025 | Signed")]
+
+
+@pytest.mark.parametrize("first, second, whole", [
+    ("equipment/machineri", "es for the new unit", "equipment/machineries for the new unit"), ("Kotak Mahind", "ra Bank Limited", "Kotak Mahindra Bank Limited"),
+    ("shares of the comp", "any and its rights", "shares of the company and its rights"), ("in the business as", "at the end of the year", "in the business as at the end of the year"),
+    ("selling through D2C", "brands of the group", "selling through D2C brands of the group"), ("write to www.abc.com", "Contact person: Asha", "write to www.abc.com Contact person: Asha")])
+def test_words_broken_at_the_edge_of_a_cell_are_mended_and_others_kept_apart(first, second, whole):
+    assert grid._wrapped([first, second], [True], set()) == whole
+
+
+def test_a_column_head_in_two_lines_is_no_title(tmp_path):
+    got = _blocks(tmp_path, papers.words(72, 760, "Particulars", face="F2"), papers.words(300, 760, "Outstanding for these periods", face="F2"),
+                  papers.words(320, 747, "as at 31 January, 2026", face="F2"), papers.words(72, 730, "Dues to small enterprises"), papers.words(300, 730, "12.40"),
+                  papers.words(72, 700, "31 January 2026", face="F2"), papers.words(72, 670, "Notes to the accounts", face="F2"))
+    assert got == [("row", "Particulars | Outstanding for these periods as at 31 January, 2026"), ("row", "Dues to small enterprises | 12.40"),
+                   ("para", "31 January 2026"), ("heading", "Notes to the accounts")]
+
+
+def test_a_web_address_goes_on_in_the_next_line(tmp_path):
+    got = _blocks(tmp_path, papers.ruled([72, 160, 384], [700, 676, 640, 610]), papers.words(78, 684, "Paper", face="F2"), papers.words(166, 684, "Where to find it", face="F2"),
+                  papers.words(78, 660, "List of banks"), papers.words(166, 660, "https://www.sebi.gov.in/sebiweb/doRecogni"), papers.words(166, 648, "sed=yes on the site"),
+                  papers.words(78, 624, "Form"), papers.words(166, 624, "At the exchange"))
+    assert ("row", "List of banks | https://www.sebi.gov.in/sebiweb/doRecognised=yes on the site") in got

@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from .textnorm import clean, unwrapped
+
 Rule = tuple[float, float, float]           # across: (y, x0, x1); down: (x, y0, y1)
 NEAR = 3.0                                  # points between lines that are meant to meet
 
@@ -38,6 +40,44 @@ class Grid:
     cells: list[GridCell] = field(default_factory=list)
     ys: list[float] = field(default_factory=list)       # where its lines are
     xs: list[float] = field(default_factory=list)
+    notes: list[tuple[int, int]] = field(default_factory=list)      # (row, number of the footnote marked in it)
+
+    def __post_init__(self) -> None:
+        for c in self.cells:
+            c.text = clean(unwrapped(c.text)).replace("\n", " ").replace(" | ", " / ")
+
+    def noted(self, number: int, x: float, y: float) -> bool:
+        """Take the mark of a footnote that stands at this place, if the place is in the table."""
+        inside = self.xs[0] - 1 < x < self.xs[-1] + 1 and self.ys[0] - 1 < y < self.ys[-1] + 1
+        if inside:
+            self.notes.append((min(self.rows - 1, max(0, bisect_right(self.ys, y) - 1)), number))
+        return inside
+
+    def said(self) -> list[tuple[int, list[str], bool]]:
+        """Its rows as text, however many lines each was printed on: (row, what its cells say, whether all is bold).
+
+        An empty cell keeps its place, "Loans |  | 14.75", or the figure would seem to stand under the year before. A cell
+        alone in its row is a title over the rows below it, unless it stands under one of the column heads or is the only
+        one of them. A form in which every row is divided in another way has no columns to keep."""
+        rows = self.lines()
+        told = [[c for c in row if c.text] for row in rows]
+        many = [r for r, row in enumerate(told) if len(row) > 1]
+        columns = sorted({c.col for row in told for c in row}) if 2 * sum(all(c.col_end == c.col + 1 for c in rows[r]) for r in many) > len(many) else []
+        headed = bool(columns) and len(told[0]) == len(columns) and all(c.bold for c in told[0])
+        out = []
+        for r, row in enumerate(told):
+            cells = [c.text for c in row]
+            if columns and (len(row) > 1 or row and row[0].col > columns[0] and (headed or r == 0)):
+                at = {c.col: c.text for c in row}
+                cells = [at.get(k, "") for k in columns[:columns.index(row[-1].col) + 1]]
+            if row:
+                out.append((r, cells, all(c.bold for c in row)))
+        return out
+
+    def holds(self, other: "Grid") -> bool:
+        """Whether another table stands inside this one."""
+        return other is not self and bool(self.xs and other.xs) and self.top < other.top and other.bottom < self.bottom \
+            and self.xs[0] < other.xs[0] and other.xs[-1] < self.xs[-1]
 
     def box(self, c: GridCell) -> tuple[float, float, float, float]:
         return self.xs[c.col], self.ys[c.row], self.xs[c.col_end], self.ys[c.row_end]
@@ -54,23 +94,30 @@ class Grid:
                 "cells": [[c.row, c.col, c.row_end, c.col_end, c.text] for c in self.cells if c.text]}
 
 
-def find(chars: list, across: list[Rule], down: list[Rule], line) -> tuple[list[Grid], set[int]]:
+def find(chars: list, across: list[Rule], down: list[Rule], line, small: bool = False) -> tuple[list[Grid], set[int]]:
     """The ruled tables of a page and the ids of the characters inside them.
 
-    ``chars`` are ``pdftext.Char``; ``line`` turns the characters of one baseline into a text line."""
+    ``chars`` are ``pdftext.Char``; ``line`` turns the characters of one baseline into a text line. ``small`` also takes a
+    single row of cells, which in a prospectus is more often a box drawn round ordinary text."""
     grids: list[Grid] = []
     used: set[int] = set()
-    for hs, vs in _groups(_merged(across), _merged(down)):
+    # the smallest first: a table may stand in a cell of another one, and its words must not be read twice
+    for hs, vs in sorted(_groups(_merged(across), _merged(down)), key=_size):
         ys, xs = _edges([h[0] for h in hs]), _edges([v[0] for v in vs])
         ys = _edges([*ys, *_stops(ys, vs)])
-        if len(ys) < 3 or len(xs) < 3 or len(ys) * len(xs) > 9000:
+        if len(ys) < (2 if small else 3) or len(xs) < 3 or len(ys) * len(xs) > 9000:
             continue
-        inside = [c for c in chars if xs[0] - 1 < (c.x0 + c.x1) / 2 < xs[-1] + 1 and ys[0] - 1 < c.y - 0.3 * c.size < ys[-1] + 1]
-        g = _fill(hs, vs, ys, xs, inside, line) if inside else None
+        inside = [c for c in chars if id(c) not in used and xs[0] - 1 < (c.x0 + c.x1) / 2 < xs[-1] + 1 and ys[0] - 1 < c.y - 0.3 * c.size < ys[-1] + 1]
+        g = _fill(hs, vs, ys, xs, inside, line, small) if inside else None
         if g:
             grids.append(g)
             used.update(id(c) for c in inside)
     return sorted(grids, key=lambda g: g.top), used
+
+
+def _size(table: tuple[list[Rule], list[Rule]]) -> float:
+    hs, vs = ([r[0] for r in rules] for rules in table)
+    return (max(hs) - min(hs)) * (max(vs) - min(vs))
 
 
 def _edges(at: list[float]) -> list[float]:
@@ -188,7 +235,7 @@ def _mended(rows: int, cols: int, right: set[Spot], below: set[Spot]) -> dict[Sp
     return shapes
 
 
-def _fill(hs, vs, ys, xs, chars, line) -> Grid | None:
+def _fill(hs, vs, ys, xs, chars, line, small=False) -> Grid | None:
     rows, cols = len(ys) - 1, len(xs) - 1
     right = {(r, c) for r in range(rows) for c in range(cols - 1) if _covers(vs, xs[c + 1], ys[r], ys[r + 1])}
     below = {(r, c) for r in range(rows - 1) for c in range(cols) if _covers(hs, ys[r + 1], xs[c], xs[c + 1])}
@@ -221,8 +268,11 @@ def _fill(hs, vs, ys, xs, chars, line) -> Grid | None:
         out.append(cell)
     if not any(c.text for c in out) or counted and broken > 0.2 * counted or max(c.col_end - c.col for c in out if c.text) == cols and rows < 3:
         return None         # columns ruled but rows not: several rows would be read as one
-    filled = sum(bool(c.text) for c in out)
-    if filled < 4 or max(len(c.text) for c in out) > 0.8 * sum(len(c.text) for c in out):
+    said = [c for c in out if c.text]
+    if small and any(a.row == b.row for a, b in zip(said, said[1:])):
+        return Grid(ys[0], ys[-1], rows, cols, out, ys, xs)
+    headed = sum(c.row == 0 and c.bold for c in said) == cols and len(said) > cols       # "Existing provision | Proposal"
+    if not headed and (len(said) < 4 or max(len(c.text) for c in said) > 0.8 * sum(len(c.text) for c in said)):
         return None         # a box drawn round ordinary text
     return Grid(ys[0], ys[-1], rows, cols, out, ys, xs)
 
@@ -251,9 +301,14 @@ def _wrapped(texts: list[str], full: list[bool], nearby: set[str]) -> str:
     for t, no_room in zip(texts[1:], full):
         a, b = re.search(r"[^\W\d_]+$", out), re.match(r"[^\W\d_]+", t)
         glue = False
-        if no_room and a and b and b.group(0).islower():
-            whole = (a.group(0) + b.group(0)).lower()
-            glue = whole in nearby or whole in _words() or not (_known(a.group(0), nearby) or _known(b.group(0), nearby))
+        if no_room and re.search(r"(?:https?://|www\.|@)\S*(?<!\.com)(?<!\.in)(?<!\.org)(?<!\.net)$|(?:https?://|www\.)\S+/$", out) and re.match(r"[a-z\d./?=&%#-]", t):
+            glue = True                     # a web address goes on in the next line
+        elif no_room and a and b and b.group(0).islower() and not a.group(0).isupper():         # "D2C / brands"
+            first, second = a.group(0).lower(), b.group(0)
+            if _known(first, nearby) and _known(second, nearby):        # "As / at" and "five / thousand", but "share / holders"
+                glue = _one_word(first, second)
+            else:
+                glue = _known(first + second, nearby) or not (_known(first, nearby) or _known(second, nearby))
         elif no_room and re.search(r"\d[\d,]*(?:\.\d*)?$|\d,$", out) and re.match(r"[\d,.]+[)%]?$", t):
             glue = bool(re.fullmatch(r"\D{0,5}(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?\D{0,2}", out + t))
         elif no_room and re.search(r"[\w.-]*[@/][\w./-]*$", out) and re.match(r"[\w.-]+$", t):
@@ -262,16 +317,29 @@ def _wrapped(texts: list[str], full: list[bool], nearby: set[str]) -> str:
     return out
 
 
+_SHORT = frozenset("a i am an as at be by do go he if in is it me my no of on or so to up us we id ii iv vi ix xi rs".split())
+
+
 def _known(word: str, nearby: set[str]) -> bool:
-    return word.lower() in nearby or word.lower() in _words()
+    """Whether it is a word at all. The end of a broken one often looks like one: "machineri / es", "Mahind / ra"."""
+    word = word.lower()
+    return word in _SHORT if len(word) < 3 else word in nearby or word in _words()
+
+
+@lru_cache(maxsize=1)
+def _language() -> str:
+    """The regulations, as a sample of the language offer documents are written in."""
+    rows = (json.loads(row).get("text", "") for p in sorted((Path(__file__).resolve().parents[2] / "data" / "law").glob("*.jsonl"))
+            for row in p.read_text("utf-8").splitlines())
+    return " ".join(re.sub(r"[^a-z]+", " ", t.lower()) for t in rows)
 
 
 @lru_cache(maxsize=1)
 def _words() -> frozenset[str]:
-    """Words of the regulations, as a small dictionary of the language offer documents are written in."""
-    found: set[str] = set()
-    for p in (Path(__file__).resolve().parents[2] / "data" / "law").glob("*.jsonl"):
-        with open(p, encoding="utf-8") as f:
-            for row in f:
-                found.update(re.findall(r"[a-z]{3,}", json.loads(row).get("text", "").lower()))
-    return frozenset(found)
+    return frozenset(w for w in _language().split() if len(w) > 2)
+
+
+@lru_cache(maxsize=4096)
+def _one_word(a: str, b: str) -> bool:
+    """Whether two words at a break are one, "share" and "holders", or two, "as" and "at": the way they are written more often."""
+    return _language().count(f" {a}{b} ") > _language().count(f" {a} {b} ")

@@ -1,5 +1,5 @@
 {
-  "built": "2026-12-25",
+  "built": "2026-12-27",
   "sources": [
     {
       "id": "icdr-2018",
@@ -13,7 +13,8 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/mar-2026/1774592300989.pdf",
       "watch": "Issue of Capital and Disclosure Requirements",
       "sha256": "98b627709b65f174f9b86b44d725bf5d0c43da79b80a704cf22ea48c6755bcf6",
-      "passages": 1486
+      "passages": 1510,
+      "held": 0.9999
     },
     {
       "id": "lodr-2015",
@@ -27,7 +28,8 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/oct-2026/1792664915776.pdf",
       "watch": "Listing Obligations and Disclosure Requirements",
       "sha256": "003d3e118e8ff9a87977e78a63b84ee828f4a323aa02bc89691c62b1b3f35efa",
-      "passages": 791
+      "passages": 794,
+      "held": 0.9996
     },
     {
       "id": "scrr-1957",
@@ -41,7 +43,8 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/mar-2026/1774870117708.pdf",
       "watch": "Securities Contracts (Regulations) Rules, 1957",
       "sha256": "aeeb479e27e3134cf2b8975951f44f67d3e4582d41ff1417a5117e2205f1b709",
-      "passages": 126
+      "passages": 128,
+      "held": 0.9948
     },
     {
       "id": "mc-icdr-2026",
@@ -55,7 +58,19 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/feb-2026/1770636136785.pdf",
       "watch": "Master Circular for Issue of Capital and Disclosure Requirements",
       "sha256": "1f6763cdb3a30061802e117d5615ec16a2e97d25dfe0c09a3144f449bc1d7ce0",
-      "passages": 449
+      "passages": 356,
+      "held": 0.9952,
+      "pictures": [
+        59,
+        102,
+        103,
+        104,
+        105,
+        125,
+        126,
+        127,
+        128
+      ]
     },
     {
       "id": "mc-mb-2026",
@@ -69,7 +84,8 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/jul-2026/1784029390357.pdf",
       "watch": "Master Circular for Merchant Bankers",
       "sha256": "e4f871e2fc41635e013639cd621526ecc87576d9ea188717eb014720790a36d3",
-      "passages": 403
+      "passages": 301,
+      "held": 0.9922
     },
     {
       "id": "sebi-board-2026-12-22",
@@ -83,7 +99,8 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797943932566.pdf",
       "watch": "",
       "sha256": "3f5ce3abc1dd1d9120334c047f9b2c04a2e1598c4fc12b120685490905e30fe4",
-      "passages": 17
+      "passages": 16,
+      "held": 0.9947
     },
     {
       "id": "cp-sme-2026-10",
@@ -97,7 +114,8 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/oct-2026/1791972839578.pdf",
       "watch": "",
       "sha256": "df53aa62856849befbfd62ee0efc2ba1ff87a46d78d2a5497edbdf33c93d9db6",
-      "passages": 365
+      "passages": 204,
+      "held": 0.9999
     },
     {
       "id": "cp-monitoring-2026-10",
@@ -111,7 +129,8 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/oct-2026/1791903548127.pdf",
       "watch": "",
       "sha256": "2f8316ce8a1a9fb165ef04ef0a2e0c0d5c8e6df4a22055b881fb2c0dd3749775",
-      "passages": 31
+      "passages": 17,
+      "held": 1.0
     },
     {
       "id": "notes-companies-act",
@@ -125,7 +144,7 @@
       "url": "",
       "watch": "",
       "sha256": "3552e5989c829fa36ceed000063ac01656533c0f6cb3bd06ed5e93f3235582c5",
-      "passages": 50
+      "passages": 49
     },
     {
       "id": "notes-process",

@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Iterable, Iterator
+from itertools import zip_longest
+from typing import Iterable, Iterator, NamedTuple
 
 from . import numbering
-from .readers import Page
-from .textnorm import language
+from .readers import Block, Page
+from .textnorm import cells_of, is_row, language
 
-VERSION = 3             # of how documents are cut. Raise it with every change here: stored files are then cut again
+VERSION = 4             # of how documents are cut. Raise it with every change here: stored files are then cut again
 TARGET = 1100           # characters; about 250 tokens of English, 350 of Hindi
 LIMIT = 1700
 MIN_ALONE = 180         # shorter than this joins its neighbour
@@ -45,12 +46,92 @@ class Passage:
 
 # ------------------------------------------------------------------ ordinary documents
 
+_CUT = re.compile(r"p(?:age|\.) \d")         # a printed page ends where the paper ends; a part of a sheet ends after a row
+_LETTERS = re.compile(r"[^\W\d_]{2}")
+_FOOTNOTE = re.compile(r"\d{1,3} [^\d\s.)]")       # "26 SEBI/HO/MIRSD2/DOR/CIR/P/2020/221 dated November 03, 2020"
+
+
+class _Line(NamedTuple):
+    text: str
+    page: int
+    label: str
+    to: int = 0                     # where it ends, if that is another page
+    to_label: str = ""
+
+    @property
+    def end(self) -> tuple[int, str]:
+        return (self.to, self.to_label) if self.to else (self.page, self.label)
+
+
+def _goes_on(before: str, after: str) -> bool:
+    """Whether a page ends in the middle of a sentence."""
+    return after[:1].islower() and not re.search(r"[.;:?!।][”\"’)]*\s*$", before)
+
+
+def _row_goes_on(before: str, after: str) -> bool:
+    """Whether a row of a table was cut in two by the end of a page. A row with a figure of its own is another row."""
+    cells = list(zip_longest(cells_of(before), cells_of(after), fillvalue=""))
+    return any(len(a) >= 60 and _goes_on(a, b) for a, b in cells) and not any(a and b and not (_LETTERS.search(a) and _LETTERS.search(b)) for a, b in cells)
+
+
+def _row(parts: list[_Line]) -> _Line:
+    if len(parts) == 1:
+        return parts[0]
+    cells = zip_longest(*(cells_of(x.text) for x in parts), fillvalue="")
+    return _Line(" | ".join(" ".join(filter(None, c)) for c in cells), *parts[0][1:3], *parts[-1].end)
+
+
+_AMOUNT = re.compile(r"\d\.\d|\d,\d{2,3}(?!\d)")
+_NUMBER_CELL = re.compile(r"[(₹\s-]*(?!(?:19|20)\d\d\s*$)\d[\d,.]*[)%\s]*")
+_UNITS = re.compile(r"₹|\b(?:rs|rupees|lakhs?|lacs?|crores?|millions?|thousands|numbers?|nos|per cent|audited|unaudited|restated)\b|%", re.I)
+
+
+def _begins_head(row: Block) -> bool:
+    """Whether the first row of a table says what its columns are. One with a number in a cell is a row like the others."""
+    return row.bold or not any(_NUMBER_CELL.fullmatch(c) for c in cells_of(row.text))
+
+
+def _more_head(first: Block, row: Block, so_far: list[str]) -> bool:
+    """Whether the next row belongs to the head too: "| Audited | Audited", "(₹ in lakhs)", "| 2025 | 2024". Taken for a part
+    of the head, a row like the others would be repeated above every part of the table."""
+    if len(so_far) >= 5 or sum(map(len, so_far[1:])) + len(row.text) > 400:
+        return False
+    if first.bold and row.bold:
+        return not _AMOUNT.search(row.text)
+    return not any(c.isdigit() for c in row.text) and (not cells_of(row.text)[0] or len(row.text) <= 80 and bool(_UNITS.search(row.text)))
+
+
+def _pages_long(row: str) -> bool:
+    return len(row) > LIMIT and any(len(c) > LIMIT / 3 for c in cells_of(row)[:60])
+
+
+def _over_pages(parts: list[_Line]) -> Iterator[_Line]:
+    """A text that may run over the end of a page, in pieces of which each knows its pages."""
+    def size(t: str) -> int:
+        return len("".join(t.split()))
+    begins, at = [], 0
+    for x in parts:
+        begins.append((at, x))
+        at += size(x.text)
+    at = 0
+    for piece in _split(" ".join(x.text for x in parts)):
+        end = at + size(piece)
+        first = [x for start, x in begins if start <= at][-1]
+        last = [x for start, x in begins if start < end or start == 0][-1]
+        yield _Line(piece, first.page, first.label, *(last.end if last.end[0] != first.page else (0, "")))
+        at = end
+
+
 def passages(pages: Iterable[Page]) -> Iterator[Passage]:
     """Stream passages from pages. Holds one passage in memory at a time."""
-    trail: list[list] = []                  # [level, heading, page, label, whether a passage carries it yet]
-    buf: list[tuple[str, int, str]] = []    # (text, page, label)
-    table: list[tuple[str, int, str]] = []
+    trail: list[list] = []                  # [level, heading, page, label, whether a passage carries it yet, what came before it in buf]
+    buf: list[_Line] = []
+    table: list[list[_Line]] = []           # rows; one that runs over a page end has several parts
     header: list[str] = []
+    top = Block("row", "")                  # the first row of the table
+    again, on = 0, 0                        # how many rows of a table's head came once more on a new page, and which page that is
+    begun = False                           # the beginning of the table was given out already, with its head
+    flowing = False                         # the last thing seen is the paragraph at the end of buf
     caption = ""
     last_para = ""
     bare = False                            # a heading came, and nothing under it yet
@@ -58,91 +139,139 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
     def path() -> str:
         return " > ".join(h[1] for h in trail)
 
-    def leave(level: int) -> None:
-        """Go back up to this level. A heading that nothing stood under is a line of its own ("100% Book Built Issue")."""
+    def leave(level: float) -> None:
+        """Go back up to this level. A heading with nothing under it ("100% Book Built Issue"), or with so little that this
+        goes with what follows, is a line of its own."""
         at = next((i for i, h in enumerate(trail) if h[0] >= level), len(trail))
-        buf.extend((text, number, label) for _, text, number, label, carried in trail[at:] if not carried)
+        for _, text, number, label, carried, before in reversed(trail[at:]):
+            if not carried:
+                buf.insert(before, _Line(text, number, label))
         del trail[at:]
 
-    def emit(items, kind, prefix="") -> Iterator[Passage]:
+    def emit(items: list[_Line], kind, prefix="", under="") -> Iterator[Passage]:
         if not items:
             return
         for h in trail:
             h[4] = True
-        body = "\n".join(t for t, _, _ in items)
-        text = f"{prefix}\n{body}".strip() if prefix else body
-        yield Passage(text, items[0][1], items[-1][1], kind, heading=path(), language=language(body),
-                      label=items[0][2] if items[0][1] == items[-1][1] else f"{items[0][2]} to {items[-1][2]}")
+        body = "\n".join(x.text for x in items)
+        text = f"{prefix}\n{body}".strip("\n") if prefix else body
+        (page, label), (to, to_label) = items[0][1:3], items[-1].end
+        yield Passage(text, page, to, kind, heading=" > ".join(filter(None, (path(), under))), language=language(body),
+                      label=label if page == to else f"{label} to {to_label}")
 
     def close_text() -> Iterator[Passage]:
         nonlocal buf
         yield from emit(buf, "text")
         buf = []
 
-    def close_table() -> Iterator[Passage]:
-        nonlocal table, header, caption
-        if table:
-            rows, first = table, True
-            while rows:
-                take, size = [], 0
-                while rows and (size < TARGET or not take):
-                    take.append(rows[0])
-                    size += len(rows[0][0])
-                    rows = rows[1:]
-                if len(rows) == 1:              # do not strand a single row
-                    take, rows = take + rows, []
-                lead = [caption if first else _opening(caption)] if caption else []
-                if not first:
-                    lead += header
-                yield from emit(take, "table", "\n".join(lead))
-                first = False
-        table, header, caption = [], [], ""
+    def close_table(ended: bool = True) -> Iterator[Passage]:
+        """Give out the rows of a table; of one that goes on, all but the last, which may run over the end of the page."""
+        nonlocal table, header, caption, begun
+        said, first = [_row(parts) for parts in (table if ended else table[:-1])], not begun
+        at = 0
+        while at < len(said):
+            if _pages_long(said[at].text):
+                yield from by_column(table[at], caption if first else "")
+                first, at = False, at + 1
+                continue
+            take, size = [], 0
+            while at < len(said) and (size < TARGET or not take) and not _pages_long(said[at].text):
+                take.append(said[at])
+                size += len(said[at].text)
+                at += 1
+            if at == len(said) - 1 and not _pages_long(said[at].text):      # do not strand a single row
+                take.append(said[at])
+                at += 1
+            if first and at < len(said) and len(take) <= len(header) and _pages_long(said[at].text):
+                continue                                                    # the head alone: it goes with each column
+            lead = [caption if first else _opening(caption)] if caption else []
+            if not first:
+                lead += header
+            yield from emit(take, "table", "\n".join(lead))
+            first = False
+        if ended:
+            table, header, caption, begun = [], [], "", False
+        else:
+            table, begun = table[-1:], True
+
+    def by_column(parts: list[_Line], lead: str) -> Iterator[Passage]:
+        """A row with whole pages in its cells, "Existing provision | Proposed provision", one column after the other. Its
+        short cells ("S. No.: 4") go with each of them."""
+        columns = list(zip_longest(*(cells_of(x.text) for x in parts), fillvalue=""))
+        heads = cells_of(header[0]) if header else []
+        heads += [""] * (len(columns) - len(heads))
+        whole = [" ".join(filter(None, c)) for c in columns]
+        beside = " | ".join(f"{h}: {c}" if h else c for h, c in zip(heads, whole) if c and len(c) <= HEADING)
+        for head, column, text in zip(heads, columns, whole):
+            if len(text) > HEADING:
+                for piece in _over_pages([_Line(c, *x[1:3]) for c, x in zip(column, parts) if c]):
+                    yield from emit([piece], "text", "\n".join(filter(None, (lead, beside))), head)
+                    lead = ""
 
     for page in pages:
-        for b in page.blocks:
+        for nth, b in enumerate(page.blocks):
             if b.kind == "heading" and len(b.text) <= HEADING:
                 yield from close_table()
-                if sum(len(t) for t, _, _ in buf) >= MIN_ALONE:
+                if sum(len(x.text) for x in buf) >= MIN_ALONE:
                     yield from close_text()
                 # what is too small to stand alone stays with what follows
-                lvl = _level(b.text)
+                lvl = 1 if trail and _ANNEXED.match(b.text) and _CHAPTERS.match(trail[0][1]) else _level(b.text)
+                if lvl == 3 and not _ANNEXED.match(b.text) and any(4 < h[0] < 5 for h in trail):
+                    lvl = 4.9                   # "Rationale" between 5.5.1.6 and 5.5.1.7 belongs to the first of them
                 leave(lvl)
-                trail.append([lvl, b.text, page.number, page.label, False])
-                last_para, bare = b.text, True
+                trail.append([lvl, b.text, page.number, page.label, False, len(buf)])
+                last_para, bare, flowing = b.text, True, False
                 continue
-            bare = False
+            goes_on, bare, flowing = flowing, False, False
             if b.kind == "row":
                 if not table:
                     # the line above a table is its caption ("Amount in ₹ lakhs") and changes what it means
                     caption = last_para if len(last_para) < 200 or len(last_para) < 700 and _ANNOUNCES.search(last_para) else ""
-                    if buf and buf[-1][0] == caption:
+                    if buf and buf[-1].text == caption:
                         buf.pop()               # it travels with the table instead
-                    if buf and sum(len(t) for t, _, _ in buf) < MIN_ALONE:      # and so does the line that announces it
-                        caption = "\n".join([*(t for t, _, _ in buf), *([caption] if caption else [])])
+                    if buf and sum(len(x.text) for x in buf) < MIN_ALONE:       # and so does the line that announces it
+                        caption = "\n".join([*(x.text for x in buf), *([caption] if caption else [])])
                         buf = []
                     yield from close_text()
-                if len(table) < 2:
+                if page.number != on:
+                    again, on = 0, page.number
+                if table and again < len(header) and b.text == header[again]:
+                    again += 1
+                    continue
+                again = len(header) + 2
+                row = _Line(b.text, page.number, page.label)
+                if table and table[-1][-1].page == page.number - 1 and _CUT.match(page.label) and _row_goes_on(table[-1][-1].text, b.text):
+                    table[-1].append(row)
+                    continue
+                if not table:
+                    top = b
+                if not begun and (_begins_head(b) if not table else len(header) == len(table) and _more_head(top, b, header)):
                     header.append(b.text)
-                table.append((b.text, page.number, page.label))
-                if sum(len(t) for t, _, _ in table) > 8 * TARGET:
-                    keep = header
-                    cap = caption
-                    yield from close_table()
-                    header, caption = keep, cap
+                table.append([row])
+                if sum(len(x.text) for parts in table for x in parts) > 8 * TARGET:
+                    yield from close_table(ended=False)
                 continue
             if table and len(b.text) < 60 and not b.text.endswith("."):
-                table.append((b.text, page.number, page.label))     # a wrapped cell inside the table
+                table.append([_Line(b.text, page.number, page.label)])      # a wrapped cell inside the table
                 continue
             yield from close_table()
-            last_para = b.text
-            for piece in _split(b.text):
-                size = sum(len(t) for t, _, _ in buf)
-                if buf and (size + len(piece) > LIMIT or size >= TARGET):
+            parts, last_para, flowing = [_Line(b.text, page.number, page.label)], b.text, True
+            notes: list[_Line] = []
+            if goes_on and not nth and _CUT.match(page.label):              # the page may have ended in the middle of a sentence
+                before = [i for i, x in enumerate(buf) if x.end[0] == page.number - 1 and not _FOOTNOTE.match(x.text)]
+                if before and _goes_on(buf[before[-1]].text, b.text) and all(_FOOTNOTE.match(x.text) for x in buf[before[-1] + 1:]):
+                    parts.insert(0, buf[before[-1]])
+                    notes = buf[before[-1] + 1:]
+                    del buf[before[-1]:]
+            for piece in _over_pages(parts):
+                size = sum(len(x.text) for x in buf)
+                if buf and (size + len(piece.text) > LIMIT or size >= TARGET):
                     tail = buf[-1]
                     yield from close_text()
-                    if len(tail[0]) < 220:      # a short overlap keeps a sentence and its reference together
+                    if len(tail.text) < 220:    # a short overlap keeps a sentence and its reference together
                         buf = [tail]
-                buf.append((piece, page.number, page.label))
+                buf.append(piece)
+            buf += notes
     yield from close_table()
     if bare:                                # the document ends with a heading: a line of its own
         leave(trail[-1][0])
@@ -151,17 +280,24 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
     yield from close_text()
 
 
-def _level(t: str) -> int:
+# In an offer document the annexures stand inside a section, and "GENERAL INFORMATION" after them does not belong to
+# them. In a circular they stand by themselves after the last chapter.
+_ANNEXED = re.compile(r"\s*ANNEXURE\b", re.I)
+_CHAPTERS = re.compile(r"\s*(?:CHAPTER|SCHEDULE|ANNEXURE)\b", re.I)
+
+
+def _level(t: str) -> float:
     u = t.strip()
     if re.match(r"^(SECTION|CHAPTER|PART|SCHEDULE)\b", u, re.I):
         return 1
-    if re.match(r"^ANNEXURE\b", u, re.I):       # stands inside a section: "GENERAL INFORMATION" does not belong to it
+    if _ANNEXED.match(u):
         return 3
     letters = [c for c in u if c.isalpha() and c.isascii()]
     if letters and sum(c.isupper() for c in letters) / len(letters) > 0.85:
         return 2
     if re.match(r"^\(?(?:\d{1,3}|[a-z]{1,2}|[ivx]{1,5})[.)]", u):
-        return 4
+        deep = re.match(r"^\(?\d{1,3}((?:\.\d{1,3})*)[.)\s]", u)            # "5.1.1.4. Rationale" stands in 5.1.1, and that in 5.1
+        return 4 + 0.1 * (deep[1].count(".") if deep else 0)
     return 3
 
 
@@ -198,30 +334,54 @@ _ONE_MORE = re.compile(r"\b(?:and|or)$")
 
 def provision_passages(provisions, notes) -> Iterator[Passage]:
     """Passages from parsed regulations (see regparse). One per sub-regulation where possible."""
-    from .regparse import amendment, flow
-    dated = {}
-    for n in notes:
-        a = amendment(n)
-        if a:
-            dated.setdefault(n.num, a)
+    from .regparse import amendments, flow
+    dated = amendments(notes)
+    owed: dict[int, str] = {}                   # footnotes to what was omitted altogether stand with what comes next
     for p in provisions:
         paras = flow(p.lines)
         if not paras:
+            owed |= {n: p.ref for n in (*p.about, *(n for ln in p.lines for n in ln.notes))}
             continue
+        about, owed = owed | p.about, {}
+        for n in about:
+            dated.get(n, {}).setdefault("at", about[n])
+        paras[0].notes = [*about, *paras[0].notes]
         where = [f"Chapter {p.chapter}: {p.chapter_title}" if p.chapter else "", p.part, p.heading]
         heading = " > ".join(w for w in where if w)
         if p.kind == "schedule":
             yield from _schedule(p, paras, dated)
             continue
-        for sub, group in _by_sub(paras):
-            base = f"{p.ref}({sub})" if sub else p.ref
+        for base, group in _standing([(f"{p.ref}({sub})" if sub else p.ref, group) for sub, group in _by_sub(paras)], dated):
             yield from _clauses(base, group, heading, dated)
+
+
+_ONLY_LABEL = re.compile(r"\W*\w{0,5}\W*")
+
+
+def _standing(groups: list[tuple[str, list]], dated: dict) -> list[tuple[str, list]]:
+    """The sub-regulations that still have words. Of one that was omitted only "(3)" is left: what is known of it goes to
+    its neighbour, and says where it stood."""
+    out, left = [], []
+    for ref, group in groups:
+        notes = [n for q in group for n in q.notes]
+        if len(groups) == 1 or not all(_ONLY_LABEL.fullmatch(q.text) for q in group):
+            group[0].notes = left + group[0].notes
+            out.append((ref, group))
+            left = []
+            continue
+        for n in notes:
+            dated.get(n, {}).setdefault("at", ref)
+        if out:
+            out[-1][1][-1].notes = out[-1][1][-1].notes + notes
+        else:
+            left += notes
+    return out
 
 
 def _by_sub(paras):
     groups: list[tuple[str, list]] = []
     for q in paras:
-        m = _SUB.match(q.text)
+        m = None if q.table else _SUB.match(q.text)
         if m or not groups:
             groups.append((m.group(1) if m else "", [q]))
         else:
@@ -274,7 +434,7 @@ def letters(texts: list[str]) -> list[str | None]:
 
 def _clauses(base: str, group, heading: str, dated) -> Iterator[Passage]:
     size = sum(len(q.text) for q in group)
-    labels = letters([q.text for q in group])
+    labels = letters(["" if q.table else q.text for q in group])
     refs = [base] + [f"{base}({c})" for c in labels if c]
     if size <= LIMIT:
         yield _provision(base, refs, group, heading, dated)
@@ -329,7 +489,9 @@ def _provision(ref, refs, group, heading, dated, lead="") -> Passage:
                 seen.add(n)
                 changes.append({k: v for k, v in a.items() if v})
     text = "\n".join(q.text for q in group)
-    meta: dict = {"wef": max(c["wef"] for c in changes), "amendments": changes} if changes else {}
+    lead = "\n".join(x for x in (lead, group[0].head) if x)
+    latest = max((c["wef"] for c in changes if "wef" in c), default="")
+    meta: dict = {**({"wef": latest} if latest else {}), "amendments": changes} if changes else {}
     return Passage(f"{lead}\n{text}" if lead else text, group[0].page_from, group[-1].page_to, "provision",
                    ref, list(dict.fromkeys(refs)), heading, "en", f"page {group[0].page_from}", meta)
 
@@ -337,6 +499,7 @@ def _provision(ref, refs, group, heading, dated, lead="") -> Passage:
 _SPART = re.compile(r"^P(?:ART|art)\s+([A-Z](?:-?\d)?)\b")              # LODR: "SCHEDULE IV PART B: …"
 _FORM = re.compile(r"^F(?:ORM|orm)\s+([A-H]{1,2})\s*[-–]")
 _ANNEX = re.compile(r"^\W{0,2}A(?:NNEXURE|nnexure)\s*[-–]?\s*([IVX]+|\d+)\s*(?P<rest>.*)$", re.S)
+_NUMBERED_ROW = re.compile(r"^\W{0,2}(?:\d{1,3}|[A-Za-z]|[ivxIVX]{1,5})\W{0,2} \| (?=[^|]*[^\W\d_]{3})")
 _TITLE = 90                     # what introduces a list in fewer characters is a title
 
 
@@ -349,6 +512,9 @@ def _schedule(p, paras, dated) -> Iterator[Passage]:
     named = _SPART.match(p.heading)
     sections: list[tuple[str, list]] = [(f"Part {named.group(1)}" if named else "Part A" if first == "B" else "", [])]
     for q in paras:
+        if q.table:
+            sections[-1][1].append(q)
+            continue
         m, short = _SPART.match(q.text), len(q.text) < 320
         if short and (m or (f := _FORM.match(q.text))):
             sections.append((f"{'Part' if m else 'Form'} {(m or f).group(1)}", []))
@@ -365,7 +531,9 @@ def _schedule(p, paras, dated) -> Iterator[Passage]:
 
 
 def _section(base: str, title: str, name: str, group, dated) -> Iterator[Passage]:
-    places = numbering.outline([(q.text, q.bold) for q in group])
+    # a row of a table is an item when its first cell is a number: "9 | Average cost of acquisition"
+    places = numbering.outline([(q.text, q.bold) if not q.table else (re.sub(r"^\W*(\w+)\W*? \| ", r"\1. ", q.text), False)
+                                if _NUMBERED_ROW.match(q.text) else ("", False) for q in group])
     says: dict[numbering.Place, str] = {}       # what opens each item: "(F) Management:"
     for q, at in zip(group, places):
         says.setdefault(at, q.text)
@@ -387,12 +555,14 @@ def _section(base: str, title: str, name: str, group, dated) -> Iterator[Passage
         size = sum(len(x.text) for x, _ in take)
         new = take and at != take[-1][1]                        # an item begins here
         higher = new and len(at) <= min(len(x) for _, x in take)
-        titled = q.bold and numbering.heading(q.text) and not (take and take[-1][0].text.endswith((":", ":-")))
+        titled = q.bold and not q.table and numbering.heading(q.text) and not (take and take[-1][0].text.endswith((":", ":-")))
         if take and (size + len(q.text) > LIMIT or size >= TARGET or size >= MIN_ALONE and titled
                      or new and len(at) == 1 and size >= TARGET * 0.45 or higher and size >= TARGET * 0.65
                      or new and not at and len(q.text) >= MIN_ALONE):                       # the letter goes on after its list
+            # what stands over a group of rows goes with its rows
+            over = [take.pop()] if q.table and len(take) > 1 and take[-1][0].table and not is_row(take[-1][0].text) else []
             yield passage()
-            take = []
+            take = over
         pieces = _split(q.text)
         for piece in pieces[:-1]:
             take.append((type(q)(piece, q.page_from, q.page_to, q.notes, q.bold), at))

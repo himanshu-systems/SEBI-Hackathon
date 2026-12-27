@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections import Counter
 from pathlib import Path
 
 from . import chunker, readers, regparse
+from .pdftext import PdfFile
+from .textnorm import clean, unwrapped
 
 ROOT = Path(__file__).resolve().parents[2]
 _S = "https://www.sebi.gov.in/"
@@ -81,6 +84,23 @@ SOURCES = [
 _INTERNAL = re.compile(r"IPO Setu|^.*> (?:\d+\. )?(?:Sources|Open questions)|Companion to `", re.M)
 
 
+_MARKS = (
+    (re.compile(r"^[ \t]*(?:-{3,}|\*{3,}|={3,})[ \t]*(?:\n|\Z)", re.M), ""),                   # a line across the page
+    (re.compile(r"!?\[([^\]\n]*)\]\([^)\s]*(?: \"[^\"\n]*\")?\)"), r"\1"),                   # [words](address)
+    (re.compile(r"^(\s*)(?:>\s?)+", re.M), r"\1"),
+    (re.compile(r"\*\*"), ""),                              # a table cut into cells can hold one half of a pair
+    (re.compile(r"(?<![\w*])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?![\w*])"), r"\1"),
+    (re.compile(r"`([^`\n]+)`"), r"\1"),
+)
+
+
+def plain(markdown: str) -> str:
+    """The words of a note without the marks that make them bold, a link or a quotation."""
+    for how, instead in _MARKS:
+        markdown = how.sub(instead, markdown)
+    return markdown.strip()
+
+
 def scope_of(src: str, passage) -> str:
     """'sme' for what governs an SME issue, 'other' for the rest of the same regulation."""
     if src == "icdr-2018":
@@ -102,24 +122,60 @@ def scope_of(src: str, passage) -> str:
     return "sme"
 
 
+HELD = 0.98             # of the words on the pages; page numbers and words parted at the end of a line are the rest
+APART = 0.95            # of the footnotes: an earlier wording quoted in one must never be read as the law
+
+
+def held(printed: str, kept: str) -> tuple[float, list[str]]:
+    """The share of the printed words that were kept, and the longest of the others."""
+    words = [Counter(re.findall(r"[^\W\d_]{3,}", unwrapped(t).lower())) for t in (printed, kept)]
+    lost = words[0] - words[1]
+    return 1 - lost.total() / max(1, words[0].total()), sorted(lost, key=len, reverse=True)[:6]
+
+
 def read_source(src: dict, path: Path) -> tuple[dict, list[dict]]:
-    """A source's manifest entry and its passages."""
+    """A source's manifest entry and its passages. Pages that are pictures, like the sample forms of a circular, are
+    not read by OCR, because a law must not be quoted from a guess. The entry names them. A text of which words got
+    lost on the way is refused: nobody would notice that an answer is missing its condition."""
+    pictures: list[int] = []
+    checks: list[tuple[str, str]] = []                      # (what is printed, what we have of it)
     if src.get("unit"):
         body, notes = regparse.read(path)
+        if (share := regparse.told_apart(body, notes)) < APART:
+            raise ValueError(f"only {share:.0%} of its footnotes could be told from the text, so what was the law cannot be told from what it is")
         got = list(chunker.provision_passages(regparse.provisions(body, unit=src["unit"]), notes))
+        with PdfFile(path) as pdf:
+            checks = [("\n".join(pdf.raw(n) for n in range(1, pdf.count + 1)), "\n".join((*(x.text for x in (*body, *notes)), *(n.said for n in notes)))),
+                      ("\n".join(x.text for x in body), "\n".join(f"{p.heading}\n{p.text}" for p in got))]
     else:
         first, last = src.get("pages", (1, 10 ** 9))
-        with readers.open_document(path) as r:
-            got = list(chunker.passages(pg for pg in r.pages() if first <= pg.number <= last))
+        with readers.open_document(path, scans=False) as r:
+            pages = [pg for pg in r.pages() if first <= pg.number <= last]
+        pictures = [pg.number for pg in pages if pg.method == "unread"]
+        if len(pictures) > len(pages) / 5:
+            raise ValueError(f"{len(pictures)} of the {len(pages)} pages are pictures, so this text cannot be used")
+        got = list(chunker.passages(pages))
+        if path.suffix == ".pdf":
+            with PdfFile(path) as pdf:
+                checks = [("\n".join(pdf.raw(pg.number) for pg in pages), "\n".join(f"{p.heading}\n{p.text}" for p in got))]
+    shares = [held(*c) for c in checks]
+    if shares and min(shares)[0] < HELD:
+        share, lost = min(shares)
+        raise ValueError(f"only {share:.0%} of its words could be read; missing are, for example, {', '.join(lost)}")
     rows = []
     for p in got:
         if len(p.text.strip()) < 25 or src["status"] == "notes" and _INTERNAL.search(f"{p.heading}\n{p.text}"):
             continue
-        rows.append({"ref": p.ref, "refs": p.refs, "heading": p.heading, "text": p.text, "kind": p.kind,
+        heading, text = (plain(x) if src["status"] == "notes" else clean(unwrapped(x)) for x in (p.heading, p.text))
+        rows.append({"ref": p.ref, "refs": p.refs, "heading": heading, "text": text, "kind": p.kind,
                      "page": [p.page_from, p.page_to], "scope": scope_of(src["id"], p), **({"meta": p.meta}
                                                                                           if p.meta else {})})
     info = {k: src[k] for k in ("id", "title", "short", "kind", "authority", "status", "as_of", "page", "url")}
     info["watch"] = src.get("watch", "")
     info["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     info["passages"] = len(rows)
+    if shares:
+        info["held"] = round(min(shares)[0], 4)
+    if pictures:
+        info["pictures"] = pictures
     return info, rows

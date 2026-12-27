@@ -46,17 +46,34 @@ def search(question: Text = Body(..., min_length=1, max_length=LONGEST), k: int 
 
 @router.get("/provision")
 def provision(source: Text, ref: Text = Query(..., max_length=200)):
-    """The words of one provision, the numbers it sets, the checks that use it and any change on its way."""
+    """The words of one provision, the numbers it sets, the checks that use it and any change on its way. ``ref`` may be written
+    the way people write it; the reply says which provision was understood."""
     law = library()
     if source not in law.sources:
         raise HTTPException(404, detail="There is no such source.")
+    typed = ref
+    ref, absent = law.meant(source, typed)
+    gone = law.omitted(source, absent or typed) if absent or not ref else None
+    if not ref and not gone:
+        raise HTTPException(404, detail=f"{law.sources[source]['short']} has no {typed}.")
+    if not ref:
+        return {"ref": gone["ref"], "absent": "", "omitted": gone, "before": gone["before"], "after": gone["after"], "whole": "", "passages": [],
+                "numbers": [], "coming": [], "checks": []}
     found = law.find(source, ref)
-    if not found:
-        raise HTTPException(404, detail=f"{law.sources[source]['short']} has no {ref}.")
     refs = list(dict.fromkeys([ref, *(x for i in found for x in law.rows[i]["refs"])]))
-    return {"passages": [law.present(i) for i in found], "numbers": registry.numbers(ref) if source == "icdr-2018" else [],
+    return {"ref": ref, "absent": absent, "omitted": gone, **law.around(found, ref), "passages": [law.present(i) for i in found],
+            "numbers": registry.numbers(ref) if source == "icdr-2018" else [],
             "coming": registry.coming(ref) if source == "icdr-2018" else [],
             "checks": compare_mod.rules_for([f"{source}#{r}" for r in refs])}
+
+
+@router.get("/contents")
+def contents(source: Text):
+    """The chapters and schedules of a text and what each provision in them is about, to leaf through."""
+    law = library()
+    if source not in law.sources:
+        raise HTTPException(404, detail="There is no such source.")
+    return {"parts": law.contents(source)}
 
 
 @router.get("/numbers")

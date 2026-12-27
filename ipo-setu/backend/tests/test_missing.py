@@ -114,6 +114,8 @@ FOLLOWS = re.compile(r"""conversion\ of\ our\ Company\ into\ a\ public | ^info@ 
     | will\ not\ use\ the\ Net\ Proceeds\ for\ any\ investment\ in\ the\ equity | ^Pending\ utilisation | ^(?:Approval\ of\ the\ KPIs|Equity\ Shares\ held\ by|Bridge\ loans|E(?:PF|SIC)\ contributions).*:$
     | \bas\ at\ March\ 31,\ 2025\b | ^As\ (?:at|on)\ March\ 31,\ 2025 | nine\ month\ period\ ended\ December\ 31,\ 2025 | ^The\ figures\ of\ our\ Company\ are\ those\ for
     | ^(?:Revenue\ \(₹\ mn\)|Industry\ P/E\ ratio.*:|Its\ P/E\ ratio\ follows\ from\ the\ Offer\ Price\.)$""", re.X)
+#: A summary is measured by its words, so it is shorter without one of its parts, and that is no better verdict on the part.
+BY_LENGTH = {"CP-11"}
 #: Without "she" or "he" the name is repeated. Without any law or article the outline is printed, which says that it is general.
 OTHER_WORDS = {"people.promoters.pronoun", "legal", "legal.keyRegulations", "legal.articlesProvisions"}
 
@@ -137,7 +139,7 @@ def test_a_value_taken_away(name, part):
             old, new = was.get(rule, []), now.get(rule, [])
             if sum(f.severity == "RED" for f in new) > sum(f.severity == "RED" for f in old):
                 faults.append(f"{where}: {rule} is RED only because something is missing: {next(f.message for f in new if f.severity == 'RED')}")
-            if not has_question and _worst(new) < _worst(old):
+            if not has_question and rule not in BY_LENGTH and _worst(new) < _worst(old):
                 faults.append(f"{where}: {rule} looks better and nobody asks: {new[0].message if new else 'it says nothing now'}")
         text = documents(data)
         if not has_question and sum("[●]" in s for s in text) > sum("[●]" in s for s in said):

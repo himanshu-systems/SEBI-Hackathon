@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
-from .knowledge.textnorm import BEGINS, ENDS, INDIAN, any_spelling, ascii_digits, one_spelling
+from .knowledge.textnorm import BEGINS, ENDS, INDIAN, any_spelling, ascii_digits, language, one_spelling
 
 _DIGITS = r"\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?|\d+(?:\.\d+)?"
 _UNITS = {
@@ -63,6 +63,7 @@ _WORDS = re.compile(rf"\b((?:{_WORD})(?:(?:\s+and\s+|[\s-]+)(?:{_WORD}))*)(?:[\s
                     rf"fifths?))?\b(?:\s*({_UNIT})(?![^\W\d_]))?", re.I)
 ONE = "one|एक|એક|এক|একটি|ஒரு|ஒன்று|ఒక|ఒకటి|ಒಂದು|ഒരു|ഒന്ന്|ਇੱਕ|ਇਕ|ଏକ|ଗୋଟିଏ|ek"      # left out of what follows: mostly it is no figure
 _ONE = re.compile(rf"{BEGINS}(?:{ONE}|a\s+single|sole){ENDS}", re.I)
+HALF = Decimal("0.5")                                   # साढ़े तीन is three and a half
 _FRACTION = re.compile(r"\b(half|a\s+quarter|a\s+third)\s+(?:of|the)\b", re.I)
 
 
@@ -74,6 +75,7 @@ class Figure:
     value: Decimal          # as written: 4.2 in "4.2 crore"
     unit: str               # "%", "1e7" … or ""
     words: bool = False     # spelled out
+    till: int = 0           # where its number words end and its unit begins, for one spelled out in an Indian language
 
     @property
     def amount(self) -> Decimal:
@@ -122,35 +124,78 @@ def _figures(text: str) -> list[Figure]:
     parts = [Figure(m.start(1), m.end(1), text[m.start(1):m.end(1)], _PART[m.group(1).split()[-1].lower()], "", True)
              for m in _FRACTION.finditer(plain) if _free(out, m.start(), m.end())]
     out = sorted(out + parts, key=lambda f: f.start)
-    return out if text.isascii() else sorted(out + _native(text, out), key=lambda f: f.start)
+    if not text.isascii():
+        out = sorted(out + _native(text, out, *_native_words()[:2]), key=lambda f: f.start)
+    words, sure, any_of_them = _native_words()[2:]
+    if any_of_them.search(plain):
+        out = sorted(out + _native(text, out, words, any_of_them if language(text) == "hi-Latn" else sure), key=lambda f: f.start)
+    return out
+
+
+#: what a number in Hindi written with Latin letters counts, besides the units: "das saal", "do lot"
+_COUNTED_HINDI = r"(?:saal|varsh|mahin\w+|dino|dinon|haft\w+|logon|hiss\w+|sadasy\w*)"
+_COUNTED = (rf"(?:{_COUNTED_HINDI}|sal|din|guna|baar|log|lots?|shares?|years?|months?|days?|directors?|promoters?|investors?|"
+            r"allottees?|banks?|compan(?:y|ies)|customers?|members?)")
 
 
 @functools.lru_cache(maxsize=1)
-def _native_words() -> tuple[dict[str, tuple[int, bool]], re.Pattern]:
-    """word -> (value, multiplies what came before), and a pattern for a run of them."""
-    table = json.loads((Path(__file__).resolve().parents[1] / "data" / "number_words.json").read_text("utf-8"))["words"]
-    spelt = {w: (int(n.lstrip("x")), n.startswith("x")) for lang in table.values() for n, ws in lang.items() for w in ws}
-    one = "|".join(any_spelling(w) for w in sorted(spelt, key=len, reverse=True))
+def _native_words() -> tuple[dict, re.Pattern, dict, re.Pattern, re.Pattern]:
+    """word -> (value, multiplies what came before), and a pattern for a run of them; then the same for Hindi in Latin
+    letters, with one pattern for any text and one for a text that is known to be Hindi."""
+    read = json.loads((Path(__file__).resolve().parents[1] / "data" / "number_words.json").read_text("utf-8"))
+    latin, unsure = read["words"].pop("hi-Latn"), set(read["mostly something else"].split())
+
+    def table(languages) -> dict[str, tuple[Decimal, bool]]:
+        return {w: (Decimal(n.strip("x+")), n[0] == "x") for lang in languages for n, ws in lang.items() for w in ws}
+
+    def one_of(words) -> str:
+        return "|".join(any_spelling(w) for w in sorted(words, key=len, reverse=True))
+    spelt, plain = table(read["words"].values()), table([latin])
+    one, any_latin, sure = one_of(spelt), one_of(plain), one_of(set(plain) - unsure)
+    times = one_of(w for w, (_, multiplies) in plain.items() if multiplies)
+    more, of = rf"(?:\s+(?:{any_latin})(?!\w)){{0,7}}", rf"\s*(?:{_UNIT}|{_COUNTED})(?!\w)"
+    counts = rf"(?={more}{of})"                         # Das is a name, and "teen" an English word
+    certain = "|".join((rf"(?=(?:{any_latin})(?!\w){more}\s+{_COUNTED_HINDI}(?!\w))", rf"(?=(?:(?:{any_latin})\s+){{0,7}}(?:{sure})(?!\w){more}{of})",
+                        rf"(?=(?:(?:{any_latin})\s+){{1,7}}(?:{times})(?!\w){more}{of})"))         # "do saal", "pandrah percent", "do sau shares"
     return {one_spelling(w): v for w, v in spelt.items()}, \
-        re.compile(rf"{BEGINS}((?:{one}){ENDS}(?:\s+(?:{one}){ENDS})*|(?:{one})(?=টি|টা|জন))(?:টি|টা|জন)?{ENDS}(?:\s*({_UNIT}){ENDS})?")
+        re.compile(rf"{BEGINS}((?:{one}){ENDS}(?:\s+(?:{one}){ENDS})*|(?:{one})(?=টি|টা|জন))(?:টি|টা|জন)?{ENDS}(?:\s*({_UNIT}){ENDS})?"), plain, \
+        re.compile(rf"(?<!\w)(?:{certain})((?:{any_latin})(?!\w){more})(?:\s*({_UNIT})(?!\w))?", re.I), \
+        re.compile(rf"(?<!\w)((?:(?:{sure})|(?:{any_latin}){counts})(?!\w){more})(?:\s*({_UNIT})(?!\w))?", re.I)
 
 
-def _native(text: str, taken: list[Figure]) -> list[Figure]:
-    words, pattern = _native_words()
+def in_digits(text: str) -> str:
+    """The figures an Indian language spells out, written in digits: "पंद्रह प्रतिशत" is "15 प्रतिशत"."""
+    for f in reversed(figures(text)):
+        if f.till:
+            text = f"{text[:f.start]}{f.value.normalize():f}{text[f.till:]}"
+    return text
+
+
+def _native(text: str, taken: list[Figure], words: dict[str, tuple[Decimal, bool]], pattern: re.Pattern) -> list[Figure]:
     out = []
     for m in pattern.finditer(text):
         if not _free(taken, m.start(), m.end()):
             continue
-        total = current = 0
-        for w in m.group(1).split():
-            n, multiplies = words[one_spelling(w)]
-            if multiplies:
-                current = (current or 1) * n
+        run: list[list] = []                            # [start, end, thousands and more, the rest]
+        for w in re.finditer(r"\S+", m.group(1)):
+            n, multiplies = words[one_spelling(w.group()).lower()]
+            now = run[-1][3] if run else Decimal(0)
+            if multiplies and run:
+                run[-1][3] = (now or 1) * n
                 if n >= 1000:
-                    total, current = total + current, 0
+                    run[-1][2:] = run[-1][2] + run[-1][3], Decimal(0)
+            elif multiplies or not run or now and now != HALF and now % 100 and not (now >= 20 and now % 10 == 0 and n < 10):
+                run.append([w.start(), 0, Decimal(0), n])               # "do teen log" are two or three people, not five
             else:
-                current += n
-        out.append(Figure(m.start(), m.end(), m.group(), Decimal(total + current), _unit(m.group(2)), True))
+                run[-1][3] = now + n
+            run[-1][1] = w.end()
+        for k, (a, b, large, rest) in enumerate(run):
+            last = k == len(run) - 1
+            a, b = m.start(1) + a, m.start(1) + b
+            unit = _unit(m.group(2)) if last else ""
+            if not unit and _BEFORE.search(text, max(0, a - 12), a):                    # ಶೇಕಡಾ ಹದಿನೈದು
+                unit = "%"
+            out.append(Figure(a, m.end() if last else b, text[a:m.end() if last else b], large + rest, unit, True, b))
     return out
 
 

@@ -15,7 +15,7 @@ from . import query as Q
 from .chunker import _SENTENCE, letters
 from .rank import is_column_word, label_cells
 from .refs import PROVISIONS, QUANTITY
-from .textnorm import BEGINS, INDIAN, fold
+from .textnorm import BEGINS, INDIAN, fold, is_row
 
 SHORT = 1000                    # a provision up to this long is quoted whole
 _LIMITS = re.compile(r"^\W*(?:Provided\b|Explanation\b|Note\b)")
@@ -89,7 +89,7 @@ def _clause(text: str, rows, ref: str) -> set[int]:
 def from_document(text: str, kind: str, q: Q.Query) -> Spans:
     """The rows of a table that answer, under their headings, or the sentences that do."""
     rows = lines(text)
-    if kind != "table" or not any(" | " in text[a:b] for a, b in rows):
+    if kind != "table" or not any(is_row(text[a:b]) for a, b in rows):
         if len(text) <= 350:
             return [[0, len(text)]]
         parts = [s for r in rows for s in _split(text, r)]
@@ -163,6 +163,24 @@ _DOTS = re.compile(r"\s*(?:\[\s*(?:\.\.\.|…)\s*\]|\.\.\.|…)\s*")
 def flat(text: str) -> str:
     """Compare what is said, not how it was laid out: table bars, line ends, quote styles."""
     return re.sub(r"[\s|<>‹›]+", " ", fold(text)).strip()
+
+
+def standing_on(line: str, page: str) -> str:
+    """What of a quoted line a page holds, given its text ``flat``: all of it, or its beginning or its end where the
+    sentence runs over the end of a page. "" when that is only a word or two."""
+    if flat(line) in page:
+        return line
+    words = line.split()
+
+    def most(part) -> int:                              # the largest n for which that many words are there
+        low, high = 0, len(words)
+        while low < high:
+            n = (low + high + 1) // 2
+            low, high = (n, high) if (said := flat(" ".join(part(n)))) and said in page else (low, n - 1)
+        return low
+    a, b = most(lambda n: words[:n]), most(lambda n: words[len(words) - n:])
+    held = words[:a] if a >= b else words[len(words) - b:]
+    return " ".join(held) if len(held) >= 4 or len(held) > 1 and 2 * len(held) >= len(words) else ""
 
 
 def parts(quotation: str) -> list[str]:
