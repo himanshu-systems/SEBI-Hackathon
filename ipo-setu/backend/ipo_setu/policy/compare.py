@@ -1,6 +1,8 @@
 """What an approved change would do to one issuer: the same checks, run under both regimes."""
 from __future__ import annotations
 
+import re
+
 from . import registry
 from ..validation.engine import SEVERITY_ORDER, run_all, summary
 
@@ -23,7 +25,11 @@ def compare(iss) -> dict:
         if [(f.severity, f.message) for f in a] == [(f.severity, f.message) for f in b]:
             continue
         ref = (a or b)[0].refs
-        rows.append({"ruleId": rule, "title": (a or b)[0].title, "refs": ref, "now": _show(a), "then": _show(b),
+        now_, then_ = _show(a), _show(b)
+        only = _apart(now_["message"], then_["message"])
+        if only:
+            now_["differs"], then_["differs"] = only
+        rows.append({"ruleId": rule, "title": (a or b)[0].title, "refs": ref, "now": now_, "then": then_,
                      "effect": _effect(a, b), "changes": [c["id"] for c in registry.coming(*[r.split("#")[-1] for r in ref])]})
     rows.sort(key=lambda r: ({"harder": 0, "easier": 1, "different": 2}[r["effect"]], r["ruleId"]))
     return {"now": today, "then": summary(listed), "rows": rows, "transition": registry.transition(),
@@ -50,6 +56,16 @@ def _show(fs: list) -> dict:
         return {"severity": "", "message": "Does not apply."}
     worst = min(fs, key=lambda f: SEVERITY_ORDER[f.severity])
     return {"severity": worst.severity, "message": " ".join(f.message for f in fs)}
+
+
+def _apart(now: str, then: str) -> tuple[str, str] | None:
+    """The sentences of two long messages that are not in both. None when they are short, or when one of them only adds
+    to the other: then the reader needs the whole."""
+    a, b = (re.split(r"(?<=[.?!])\s+(?=[A-Z0-9₹“(])", s) for s in (now, then))
+    left, right = [s for s in a if s not in b], [s for s in b if s not in a]
+    if len(now) + len(then) < 500 or not left or not right or len(left) + len(right) == len(a) + len(b):
+        return None
+    return " ".join(left), " ".join(right)
 
 
 def rules_for(refs: list[str]) -> list[dict]:

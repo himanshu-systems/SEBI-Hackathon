@@ -4,6 +4,7 @@
 import React from "react";
 import Link from "next/link";
 import type { Finding, Severity } from "@/lib/api";
+import { lawLink } from "@/lib/law";
 import { Badge, Tone } from "../ui";
 import { AnswerHere } from "./Answers";
 
@@ -34,7 +35,7 @@ export function Cite({ text, refs }: { text: string; refs?: string[] }) {
   const at = refs?.[0]?.split("#");
   return (
     <p className="ui-cite"><span aria-hidden>§ </span>
-      {at?.length === 2 ? <Link href={`/law?source=${encodeURIComponent(at[0])}&ref=${encodeURIComponent(at[1])}`}>{text}</Link> : text}
+      {at?.length === 2 ? <Link prefetch={false} href={lawLink(at[0], at[1])}>{text}</Link> : text}
     </p>
   );
 }

@@ -60,6 +60,9 @@ _NEEDED = re.compile(r"^(?!\W*(?:which|who|what|how|where)\b).*\b(?:need(?:ed|s)
 _DEFINED = re.compile(r"(?:^\((?P<label>\w{1,4})\)\s*)?[“\"](?P<term>[^”\"\n]{2,90})[”\"](?P<more>(?:\s*(?:,|or|and|/)+\s*[“\"][^”\"\n]{2,90}[”\"])*)\s*,?\s*"
                       r"(?:(?:when used|in relation to|for the purposes? of)[^,;\n]{0,80},\s*)?(?:shall\s+)?(?:mean|means|include|includes|(?:have|has) the (?:same )?meaning)\b", re.M | re.I)
 _MEANING = re.compile(r"\b(?:mean(?:s|ing|ings)?|defin(?:e|es|ed|ition|itions)|what (?:is|are) (?:it|they|these|those)|differen(?:t|ce) (?:between|from))\b")
+_TITLED = re.compile(r"\(?(\d{1,2})[.)]\s+(?:([A-Z][^\n:;.|]{2,75}):(?:\s|$)|([A-Z][^\n:;.|]{2,75}[a-z)])$)")
+_LEADERS = re.compile(r"\.{5,}")
+_SECTION = re.compile(r"\d{1,2}\.\d{1,2}\.?\s")
 _ACT = re.compile(r"\bcompanies act\b|\bsections? \d|\bs\. ?\d|" + COMPANIES_ACT, re.I)
 
 
@@ -299,9 +302,10 @@ class Law:
         return {**beside, "whole": "" if ref == top else top}
 
     def contents(self, source: str) -> list[dict]:
-        """The chapters and schedules of a text with their provisions, in its order. A circular has its pages and a note its headings."""
+        """The chapters and schedules of a text with their provisions, in its order. The chapters of a circular have their
+        pages, a page on which one ends and the next begins stands under both; a note has its headings."""
         if source in self._places:
-            return [{"title": "", "provisions": [{"ref": p, "title": ""} for p in self._places[source]]}]
+            return self._chapters(source) if self.sources[source]["url"] else self._headings(source)
         parts: list[dict] = []
         seen: set[str] = set()
         for row in self.rows:
@@ -313,7 +317,52 @@ class Law:
                 above, own = row["heading"], ""
             if not parts or parts[-1]["title"] != above:
                 parts.append({"title": above, "provisions": []})
-            parts[-1]["provisions"].append({"ref": top, "title": "" if own.startswith(top.partition(",")[0]) else own})
+            title = "" if own.startswith((top.partition(",")[0], "See ")) else re.sub(r"^\(?\d{1,2}\)?\s+", "", own)
+            parts[-1]["provisions"].append({"ref": top, "title": title or self._items(source, top)})
+        return parts
+
+    def _items(self, source: str, ref: str) -> str:
+        """What the items of a schedule are about, as their first words say: "(8) Capital structure:"."""
+        m = re.search(r", items? \(?(\d+)\)?(?: to \(?(\d+)\)?)?$", ref)
+        if not m:
+            return ""
+        names: dict[str, str] = {}
+        for i in self.find(source, ref):
+            for line in self.rows[i]["text"].split("\n"):
+                if (t := _TITLED.match(line)) and int(m[1]) <= int(t[1]) <= int(m[2] or m[1]) and "follow" not in line.lower():
+                    names.setdefault(t[1], (t[2] or t[3]).strip())
+        return "; ".join(names.values())
+
+    def _chapters(self, source: str) -> list[dict]:
+        parts: list[dict] = []
+        said: set[str] = set()
+        for row in self.rows:
+            if row["source"] != source:
+                continue
+            path = [h for h in row["heading"].split(" > ") if not _LEADERS.search(h)]   # "Chapter I ........ 6" stands in the printed contents
+            deep = 2 if len(path) > 1 and _SECTION.match(path[1]) else 1
+            title = " > ".join(path[:deep]) if path or not parts else parts[-1]["title"]
+            if not parts or parts[-1]["title"] != title:
+                parts.append({"title": title, "provisions": []})
+                said = set()
+            pages = {p["ref"]: p for p in parts[-1]["provisions"]}
+            for n in range(row["page"][0], row["page"][-1] + 1):        # a table read column by column goes back a page
+                pages.setdefault(f"Page {n}", {"ref": f"Page {n}", "title": ""})
+            parts[-1]["provisions"] = sorted(pages.values(), key=lambda p: int(p["ref"][5:]))
+            begins = pages[f"Page {row['page'][0]}"]
+            begins["title"] = begins["title"] or next((h for h in path[deep:] if h not in said), "")
+            said.update(path[deep:])
+        return parts
+
+    def _headings(self, source: str) -> list[dict]:
+        paths = [p.split(" > ") for p in self._places[source]]
+        title = len(paths) > 1 and all(p[0] == paths[0][0] for p in paths)              # everything stands under the title of the note
+        parts: list[dict] = []
+        for ref, path in zip(self._places[source], paths):
+            top, *under = path[1:] if title and len(path) > 1 else path
+            if not parts or parts[-1]["title"] != top:
+                parts.append({"title": top, "provisions": []})
+            parts[-1]["provisions"].append({"ref": ref, "title": " > ".join(under)})
         return parts
 
     def saying(self, source: str, words: str) -> list[int]:

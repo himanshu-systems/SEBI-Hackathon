@@ -12,7 +12,7 @@ from ipo_setu.docgen.dap import summaries
 from ipo_setu.knowledge.law import library as law
 from ipo_setu.languages import cin_codes, regional_language
 from ipo_setu.model import Issuer
-from ipo_setu.policy.compare import compare, rules_for
+from ipo_setu.policy.compare import _apart, compare, rules_for
 from ipo_setu.policy.replaced import replaced
 from ipo_setu.validation.engine import registered, run_all
 
@@ -442,3 +442,11 @@ def test_an_accepted_business_text_is_shortened_only_where_the_law_limits_it(cli
     short, whole = (json.dumps(client.post(f"/api/preview/{kind}", json=d).json(), ensure_ascii=False) for kind in ("dap", "prospectus"))
     assert [f"end{n}." in short for n in range(1, 8)] == [True] * 3 + [False] * 4
     assert all(f"end{n}." in whole for n in range(1, 8))
+
+
+def test_two_long_messages_are_shown_without_what_is_the_same_in_both():
+    same = "These papers are still missing: " + "the board resolution, " * 15 + "and others."
+    assert _apart(f"{same} 6 papers come later. End.", f"{same} 7 papers come later. End.") == ("6 papers come later.", "7 papers come later.")
+    assert _apart("6 papers. End.", "7 papers. End.") is None               # short enough to be read whole
+    assert _apart(f"{same} End.", f"{same} 7 papers come later. End.") is None      # one only adds to the other
+    assert _apart(same, same.replace("board", "audit committee's")) is None         # nothing in common to leave out

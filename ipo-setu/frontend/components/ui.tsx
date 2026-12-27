@@ -7,7 +7,7 @@
    so the whole system stays inspectable in one file rather than scattered
    across component-local styles.
    ========================================================================== */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 const cx = (...v: (string | false | null | undefined)[]) => v.filter(Boolean).join(" ");
 
@@ -125,6 +125,9 @@ export function GroupedSelect({ value, onChange, groups, ariaLabel, id, placehol
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const typed = useRef({ letters: "", at: 0 });
+  const own = useId();
   const flat = groups.flatMap((g) => g.options);
   const selected = flat.find((o) => o.value === value);
 
@@ -150,13 +153,21 @@ export function GroupedSelect({ value, onChange, groups, ariaLabel, id, placehol
       ?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
 
-  const commit = (v: string) => { onChange(v); setOpen(false); };
+  const shut = () => { setOpen(false); buttonRef.current?.focus(); };        // the keyboard stays where it was
+  const commit = (v: string) => { shut(); onChange(v); };
+  const jump = (letter: string, now: number) => {                            // typing the beginning of a name goes to it
+    const t = typed.current;
+    t.letters = now - t.at < 700 ? t.letters + letter : letter;
+    t.at = now;
+    const found = flat.findIndex((o) => o.label.toLowerCase().startsWith(t.letters.toLowerCase()));
+    if (found >= 0) setActive(found);
+  };
 
   let cursor = -1;
   return (
     <div className="ui-gsel" ref={rootRef}>
-      <button type="button" id={id} className="ui-input ui-select ui-gsel-trigger"
-              aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel}
+      <button type="button" id={id} ref={buttonRef} className="ui-input ui-select ui-gsel-trigger"
+              aria-haspopup="listbox" aria-expanded={open} aria-label={`${ariaLabel}: ${selected?.label ?? placeholder ?? "nothing chosen"}`}
               onClick={() => setOpen((o) => !o)}
               onKeyDown={(e) => {
                 if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
@@ -168,12 +179,16 @@ export function GroupedSelect({ value, onChange, groups, ariaLabel, id, placehol
       <span className="ui-selarrow" aria-hidden>▾</span>
       {open && (
         <ul className="ui-gsel-list" role="listbox" aria-label={ariaLabel}
-            tabIndex={-1} ref={listRef}
+            tabIndex={-1} ref={listRef} aria-activedescendant={flat[active] ? `${own}-${active}` : undefined}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(flat.length - 1, i + 1)); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+              else if (e.key === " " && e.timeStamp - typed.current.at < 700) { e.preventDefault(); jump(" ", e.timeStamp); }
               else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (flat[active]) commit(flat[active].value); }
-              else if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+              else if (e.key === "Home") { e.preventDefault(); setActive(0); }
+              else if (e.key === "End") { e.preventDefault(); setActive(flat.length - 1); }
+              else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(); }
+              else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) jump(e.key, e.timeStamp);
               else if (e.key === "Tab") { setOpen(false); }
             }}>
           {groups.map((g) => (
@@ -183,7 +198,7 @@ export function GroupedSelect({ value, onChange, groups, ariaLabel, id, placehol
                 cursor++;
                 const idx = cursor;
                 return (
-                  <li key={o.value} role="option" aria-selected={o.value === value} data-idx={idx}
+                  <li key={o.value} id={`${own}-${idx}`} role="option" aria-selected={o.value === value} data-idx={idx}
                       className={cx("ui-gsel-opt", idx === active && "is-active", o.value === value && "is-selected")}
                       onMouseEnter={() => setActive(idx)} onClick={() => commit(o.value)}>
                     {o.label}

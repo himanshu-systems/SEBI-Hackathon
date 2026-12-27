@@ -143,6 +143,8 @@ def test_the_text_can_be_read_on(ref, before, after, whole):
 def test_leafing_through_a_text_leads_to_every_passage(source):
     """Regulations by their numbers, circulars page by page, notes by their headings."""
     listed = [p["ref"] for part in law().contents(source) for p in part["provisions"]]
+    if law().sources[source]["url"] and listed[0].startswith("Page "):          # where one chapter ends the next may begin
+        listed = list(dict.fromkeys(listed))
     assert listed and len(listed) == len(set(listed)) and all(law().meant(source, ref) == (ref, "") for ref in listed)
     assert {i for ref in listed for i in law().find(source, ref)} == {i for i, r in enumerate(law().rows) if r["source"] == source}
     if not law().rows[law().find(source, listed[0])[0]]["ref"]:
@@ -153,6 +155,34 @@ def test_leafing_through_a_text_leads_to_every_passage(source):
 def test_the_contents_follow_the_chapters():
     chapter = [p for p in law().contents("icdr-2018") if p["title"].startswith("Chapter IX") and "Part I:" in p["title"]]
     assert [p["ref"] for p in chapter[0]["provisions"]] == ["Reg 228", "Reg 229", "Reg 230"]
+
+
+def test_the_items_of_a_schedule_are_called_by_what_they_are_about():
+    title = {p["ref"]: p["title"] for part in law().contents("icdr-2018") for p in part["provisions"]}
+    assert title["Schedule VI, Part A, item 9"] == "Particulars of the issue"
+    assert title["Schedule VI, Part A, item 15"] == "Offering Information"
+    assert title["Schedule VI, Part A, items 6 to 7"] == "Introduction; General information"
+    assert title["Schedule VI, Part A, items 16 to 17"] == ""           # a whole sentence is no title
+    assert not any(t.startswith("See ") or "follow" in t.lower() for r, t in title.items() if "Schedule" in r)
+
+
+def test_a_circular_is_opened_by_its_chapters_and_a_note_by_its_headings():
+    parts = law().contents("mc-icdr-2026")
+    chapter = [p for p in parts if p["title"].startswith("Chapter 5: Compensation to Retail Individual Investors")]
+    assert len(chapter) == 1 and [p["ref"] for p in chapter[0]["provisions"]] == ["Page 15", "Page 16", "Page 17"]
+    assert chapter[0]["provisions"][1]["title"].startswith("Half Yearly Report")
+    assert not any("....." in p["title"] or "....." in x["title"] for s in law().sources for p in law().contents(s) for x in p["provisions"])
+    paper = {p["title"]: p["provisions"] for p in law().contents("cp-sme-2026-10")}
+    assert paper["5. Proposals > 5.1. Review of Eligibility Framework"][0]["title"].startswith("5.1.1. Shift from Post-Issue Paid-up Capital")
+    for source in ("cp-sme-2026-10", "mc-icdr-2026", "mc-mb-2026"):
+        for part in law().contents(source):
+            pages = [int(p["ref"].removeprefix("Page ")) for p in part["provisions"]]
+            assert pages == sorted(set(pages)), (source, part["title"], pages)
+    steps = law().contents("notes-process")
+    assert [p["title"] for p in steps] == ["The steps of an SME IPO", "The steps in short", "How long does an SME IPO take"]
+    assert steps[1]["provisions"][1] == {"ref": "The steps in short > 1. Decide and get ready", "title": "1. Decide and get ready"}
+    act = law().contents("notes-companies-act")
+    assert len(act) > 5 and not any(p["title"].startswith("Companies Act 2013 + SCRA") for p in act[1:])
 
 
 @pytest.mark.parametrize("text, ref, whose", [

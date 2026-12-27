@@ -17,6 +17,7 @@ export const SHELL_NAV = [
   { href: "/documents", icon: "◫", label: "Documents" },
   { href: "/assets", icon: "◱", label: "Images" },
   { href: "/preview", icon: "▧", label: "Preview" },
+  { href: "/law", icon: "§", label: "The law" },
   { href: "/studio", icon: "▤", label: "The studio" },
 ] as const;
 

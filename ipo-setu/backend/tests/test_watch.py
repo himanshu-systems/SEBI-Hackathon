@@ -1,5 +1,4 @@
 """When SEBI amends a regulation: it is noticed, explained, and nothing keeps passing on the old words."""
-import copy
 import json
 import os
 import threading
@@ -10,8 +9,7 @@ import pytest
 
 os.environ.setdefault("EMBEDDINGS", "off")
 
-from ipo_setu.clock import today
-from ipo_setu.knowledge import corpus
+from amendment import amended, halve, lists, now_reads, page, site_with
 from ipo_setu.knowledge import law as module
 from ipo_setu.knowledge.law import library as law
 from ipo_setu.model import Issuer
@@ -19,66 +17,19 @@ from ipo_setu.policy import registry, watch
 from ipo_setu.validation.engine import run_all
 
 NORSPIN = json.loads((Path(__file__).resolve().parents[1] / "data" / "demo-norspin.json").read_text("utf-8"))
-PDF = "https://www.sebi.gov.in/sebi_data/attachdocs/jan-2027/1.pdf"
-
-
-def page(kind, *rows):
-    return "<table>" + "".join(f'<tr role="row"><td>{when}</td> <td><a href="{url}" target="_blank">{title}</a></td></tr>'
-                               for when, title, url in rows) + "</table>"
-
-
-def lists(icdr_date="March 21, 2026"):
-    w = "https://www.sebi.gov.in/legal/x/"
-    return {
-        watch.LISTS["regulation"]: page("", (2018, "Securities and Exchange Board of India (Issue of Capital and Disclosure Requirements) "
-                                             f"Regulations 2018 [[Last amended on {icdr_date}]", w + "icdr.html"),
-                                        (2015, "Securities and Exchange Board of India (Listing Obligations and Disclosure Requirements) "
-                                         "Regulations, 2015 [Last amended on October 15, 2026]", w + "lodr.html")),
-        watch.LISTS["rules"]: page("", (1957, "Securities Contracts (Regulations) Rules, 1957 Last amended on March 13, 2026]", w + "scrr.html")),
-        watch.LISTS["circular"]: page("", ("Jul 14, 2026", "Master Circular for Merchant Bankers", w + "mb.html"),
-                                      ("Feb 09, 2026", "Master Circular for Issue of Capital and Disclosure Requirements", w + "mc.html")),
-        **{u: page("", (today().strftime("%b %d, %Y"), t, w + k)) for (k, u), t in zip(watch.NEWS.items(), (
-            "Review of the framework for public issues by SMEs", "Cautionary notice on fractional ownership", "Consultation on gold", "BSE Clearing"))},
-        w + "icdr.html": f"<iframe src='../../../web/?file={PDF}'></iframe>"}
-
-
 @pytest.fixture
 def sebi(tmp_path, monkeypatch):
     """SEBI's site as we choose to have it."""
     monkeypatch.setenv("LIBRARY_DIR", str(tmp_path))
     site = lists()
-
-    def fetch(url):
-        if isinstance(site.get(url), Exception) or url not in site:
-            raise site.get(url) or OSError("not found")
-        return site[url]
-    monkeypatch.setattr(watch, "fetch", fetch)
-    monkeypatch.setattr(watch, "download", lambda url, to: to.write_bytes(b"%PDF-"))
+    site_with(monkeypatch, site)
     return site
-
-
-def amended(edit):
-    """The text now in force, with the edits applied, as if it had been read from a new PDF."""
-    rows = copy.deepcopy([{k: v for k, v in r.items() if k not in ("id", "source")} for r in law().rows if r["source"] == "icdr-2018"])
-    return edit(rows) or rows
-
-
-def halve(rows):
-    for r in rows:
-        if r["ref"] == "Reg 230(2)":
-            r["text"] = r["text"].replace("fifteen per cent.", "ten per cent.").replace("₹10 crores", "₹3 crores")
-            r["meta"]["amendments"].append({"note": 999, "action": "substituted", "wef": "2027-01-15"})
-        if r["ref"] == "Reg 46(1)":
-            r["text"] += " This sentence is new."
-    rows.append({"ref": "Reg 230A", "refs": ["Reg 230A"], "heading": "Chapter IX: SME > New", "text": "Every issuer shall keep a website.",
-                 "kind": "provision", "page": [176, 176], "scope": "sme"})
 
 
 def publish(sebi, monkeypatch, edit=halve):
     rows = amended(edit)
     sebi.update(lists("January 15, 2027"))
-    monkeypatch.setattr(corpus, "read_source", lambda src, path: (
-        {k: src[k] for k in ("id", "title", "short", "kind", "authority", "status", "as_of", "page", "url")} | {"passages": len(rows)}, rows))
+    now_reads(monkeypatch, rows)
     return watch.check()
 
 
@@ -123,6 +74,9 @@ def test_an_amendment_from_notice_to_new_number(sebi, monkeypatch):
     # which numbers it moves, and to what
     moved = {n["id"]: (n["value"], n["suggested"], n["effective"]) for n in i["numbers"]}
     assert moved == {"gcp_share": (15, 10, "2027-01-15"), "gcp_ceiling": (10, 3, "2027-01-15")}
+    # with the words that say so, and not the beginning of the next clause
+    assert [n["suggestedQuote"] for n in i["numbers"]] == [
+        "shall not exceed ten per cent. of the amount being raised by the issuer", "or ₹3 crores, whichever is less."]
     # until somebody has read it, the check neither passes nor fails
     doubted = gcp()
     assert doubted.severity == "AMBER" and "nobody has read the change" in doubted.message
@@ -256,3 +210,18 @@ def test_approvals_need_the_servers_key(client, monkeypatch):
     assert client.post(url, json={**body, "effective": "2026-01-01"}, headers=key).status_code == 200
     assert client.post("/api/validate", json=NORSPIN).json() != before                          # nothing remembered from the old law
     assert client.post("/api/law/updates/icdr-2018/adopt", json={"by": "A"}, headers=key).status_code == 404
+
+
+@pytest.mark.parametrize("old, value, unit, now, want, quote", [
+    ("for at least ten", 10, "days", "open for at least twenty five days", 25, "for at least twenty five"),
+    ("not more than ten working days", 10, "days", "and not more than fifteen working days. (2) In case of", 15, "not more than fifteen working days."),
+    ("shall not exceed ten per cent.", 10, "%", "It shall not exceed twenty five per cent. of the issue", 25, "shall not exceed twenty five per cent."),
+    ("above ₹2 lakhs", 2, "₹ lakh", "size shall be above ₹4 lakhs", 4, "above ₹4 lakhs"),
+    ("more than ten crore rupees and upto twenty five crore rupees", 25, "₹ crore",             # two new numbers: a person decides
+     "capital is more than fifteen crore rupees and upto forty crore rupees, may also issue", None,
+     "more than fifteen crore rupees and upto forty crore rupees, may"),
+    ("shall not exceed ten per cent.", 10, "%", "Every issuer shall keep a website.", None, ""),
+])
+def test_a_new_number_is_suggested_only_when_it_is_clear(old, value, unit, now, want, quote):
+    got = watch._suggest({"quote": old, "value": value, "unit": unit}, now)
+    assert (got["suggested"], got["suggestedQuote"]) == (want, quote)

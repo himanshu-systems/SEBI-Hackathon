@@ -341,20 +341,31 @@ def difference(before: str, after: str, around: int = 7) -> list[dict]:
 def _suggest(p: dict, place: str) -> dict:
     """The number the new text states where the old one stood, or nothing if that is not clear."""
     from ..figures import figures
+    def bare(w: str) -> str:
+        return fold(w).strip(".,;:()")
     words, size = place.split(), len(p["quote"].split())
-    want = [fold(w) for w in p["quote"].split()]
+    want, have = [bare(w) for w in p["quote"].split()], [bare(w) for w in words]
     best, at = 0.0, 0
     for i in range(0, max(1, len(words) - size + 1)):
-        score = difflib.SequenceMatcher(None, want, [fold(w) for w in words[i:i + size]], autojunk=False).ratio()
+        score = difflib.SequenceMatcher(None, want, have[i:i + size], autojunk=False).ratio()
+        score += 0.01 * (have[i:i + 1] == want[:1])         # of two equally near places, the one that begins alike
         if score > best:
             best, at = score, i
-    window = " ".join(words[at:at + size + 2])
-    found = {round(float(f.amount) / {"₹ crore": 1e7, "₹ lakh": 1e5}[p["unit"]] if p["unit"] in ("₹ crore", "₹ lakh") else float(f.value), 4)
-             for f in figures(window)}
-    good = [v for v in found if registry.states(window, v, p["unit"]) and v != p["value"]]
-    if best < 0.55 or len(good) != 1:
-        return {"suggested": None, "suggestedQuote": window if best >= 0.55 else ""}
-    return {"suggested": good[0], "suggestedQuote": window}
+    if best < 0.55:
+        return {"suggested": None, "suggestedQuote": ""}
+    size_of = {"₹ crore": 1e7, "₹ lakh": 1e5}.get(p["unit"])
+
+    def stated(window: str) -> set[float]:
+        found = {round(float(f.amount) / size_of if size_of else float(f.value), 4) for f in figures(window)}
+        return {v for v in found if registry.states(window, v, p["unit"]) and v != p["value"]}
+    # "twenty five" takes more words than "ten", so look a little further, but quote no more than is needed. A number is
+    # sure when the next word does not turn it into another one.
+    windows = [" ".join(words[at:at + size + more]) for more in range(5)]
+    values = [stated(w) for w in windows]
+    for now, then, window in zip(values, values[1:], windows):
+        if len(now) == 1 and now <= then:
+            return {"suggested": next(iter(now)), "suggestedQuote": window}
+    return {"suggested": None, "suggestedQuote": windows[0]}
 
 
 def _effective(rows: list[dict], old: list[dict]) -> str:
