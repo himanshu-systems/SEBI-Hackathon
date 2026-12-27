@@ -13,6 +13,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 for key in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "LLM_PROVIDER"):
     os.environ.pop(key, None)
+os.environ.update(EMBEDDINGS="off", LAW_WATCH="off")        # nor with the search model somebody has downloaded: its rankings would differ
 
 # ------------------------------------------------------------------ a test must have checked something
 

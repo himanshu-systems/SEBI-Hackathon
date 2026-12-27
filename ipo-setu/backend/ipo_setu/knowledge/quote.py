@@ -22,13 +22,15 @@ _LIMITS = re.compile(r"^\W*(?:Provided\b|Explanation\b|Note\b)")
 _OPENS = re.compile(r"(?:[:–—-]|\bthat|\bhereunder)\s*$")
 _STEP = re.compile(r"^\(?([a-z]{1,2}|[ivxl]{1,5}|\d{1,2})\)")
 _NON = re.compile(r"\bnon[- ](?=\w)")
+_SAYS = re.compile(r"\w")
 Spans = list[list[int]]
 
 
 def lines(text: str) -> list[tuple[int, int]]:
+    """Where the lines are that say something: a row of dashes does not."""
     out, at = [], 0
     for line in text.split("\n"):
-        if line.strip():
+        if _SAYS.search(line):
             out.append((at, at + len(line)))
         at += len(line) + 1
     return out
@@ -49,22 +51,33 @@ def from_provision(text: str, ref: str, q: Q.Query) -> Spans:
             return [[0, len(text)]]
         keep = set(best([text[a:b] for a, b in rows], q))
     said = [text[a:b] for a, b in rows]
-    first = min(keep)
-    for i in range(first - 1, -1, -1):                  # "(1) An issuer … shall ensure that:", not the clause before
-        if _OPENS.search(said[i]) and _level(said[i]) != _level(said[first]):
+    kinds = ["letter" if found else _level(line) for found, line in zip(letters(said), said)]
+    chosen, look = sorted(keep), sorted(keep)
+    while look:                                         # "(i)" goes with its "b) … shall be locked-in as follows:"
+        i = _introduces(said, kinds, look.pop())
+        if i >= 0 and i not in keep:
             keep.add(i)
-            break
+            look.append(i)
     i = max(keep) + 1
     while i < len(rows) and _LIMITS.match(said[i]):
-        keep.add(i)
+        chosen.append(i)
         i += 1
-    for i in sorted(keep):                              # a line that opens a list brings the list
-        if _OPENS.search(said[i]) and i >= first:
+    keep |= set(chosen)
+    for i in chosen:                                    # a line that opens a list brings the list
+        if _OPENS.search(said[i]):
             j = i + 1
-            while j < len(rows) and _level(said[j]) and _level(said[j]) != _level(said[i]):
+            while j < len(rows) and kinds[j] and kinds[j] != kinds[i]:
                 keep.add(j)
                 j += 1
     return _merge([rows[i] for i in sorted(keep)], text)
+
+
+def _introduces(said: list[str], kinds: list[str], item: int) -> int:
+    """The line that opens the list in which this item stands, or -1. For "(2)" that is not "(1)(b) … as follows:"."""
+    for i in range(item - 1, -1, -1):
+        if _OPENS.search(said[i]) and kinds[i] != kinds[item] and next(filter(None, kinds[i + 1:item + 1]), "") == kinds[item]:
+            return i
+    return 0 if not kinds[item] and _OPENS.search(said[0]) else -1       # "Explanation: …" after a list is about all of it
 
 
 def _level(line: str) -> str:
@@ -130,19 +143,28 @@ def best(items: list[str], q: Q.Query, by_label: bool = False) -> list[int]:
     has = [[q.present(u, f) for u in units] for f in folded]
     rarity = [1 / (1 + sum(h[j] for h in has)) for j in range(len(units))]
     wants = {"duration": Q.HAS_DURATION, "amount": Q.HAS_AMOUNT}.get(q.expects)
+    told = [bool(wants and wants.search(f)) for f in folded]
     scores = []
-    for f, item, h in zip(folded, items, has):
+    for f, item, h, fits in zip(folded, items, has, told):
         s = sum(r for r, x in zip(rarity, h) if x)
         if by_label and s:
             label = _NON.sub("non", fold(label_cells(item)[0]))         # the row named after the thing, not one that mentions it
             s += 0.5 * sum(r for r, u in zip(rarity, units) if q.present(u, label)) / (1 + 0.1 * len(label.split()))
-        if wants and s and wants.search(f):
+        if fits:
             s += 0.5 * max(rarity, default=0)
+        elif any(told) and not Q.HAS_DURATION.search(f) and not Q.HAS_AMOUNT.search(f):
+            s *= 0.5                                    # "how long" is not answered by "they take most of the time"
         scores.append(s)
     top = max(scores, default=0)
     if not top:
         return [0] if items else []
     return sorted((i for i, s in enumerate(scores) if s >= 0.7 * top), key=lambda i: -scores[i])
+
+
+def covers(q: Q.Query, words: str) -> float:
+    """How much of what was asked these words speak of, from 0 to 1."""
+    said = fold(words)
+    return sum(q.present(u, said) for u in q.units) / max(1, len(q.units))
 
 
 def _merge(spans, text: str) -> Spans:

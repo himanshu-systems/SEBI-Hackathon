@@ -84,6 +84,9 @@ SOURCES = [
 _INTERNAL = re.compile(r"IPO Setu|^.*> (?:\d+\. )?(?:Sources|Open questions)|Companion to `", re.M)
 
 
+#: and single remarks to whoever builds it
+_REMARKS = re.compile(r"[^.\n]*\(open question[^)\n]*\)\.?| at build time\b")
+
 _MARKS = (
     (re.compile(r"^[ \t]*(?:-{3,}|\*{3,}|={3,})[ \t]*(?:\n|\Z)", re.M), ""),                   # a line across the page
     (re.compile(r"!?\[([^\]\n]*)\]\([^)\s]*(?: \"[^\"\n]*\")?\)"), r"\1"),                   # [words](address)
@@ -166,7 +169,7 @@ def read_source(src: dict, path: Path) -> tuple[dict, list[dict]]:
     for p in got:
         if len(p.text.strip()) < 25 or src["status"] == "notes" and _INTERNAL.search(f"{p.heading}\n{p.text}"):
             continue
-        heading, text = (plain(x) if src["status"] == "notes" else clean(unwrapped(x)) for x in (p.heading, p.text))
+        heading, text = (plain(_REMARKS.sub("", x)) if src["status"] == "notes" else clean(unwrapped(x)) for x in (p.heading, p.text))
         rows.append({"ref": p.ref, "refs": p.refs, "heading": heading, "text": text, "kind": p.kind,
                      "page": [p.page_from, p.page_to], "scope": scope_of(src["id"], p), **({"meta": p.meta}
                                                                                           if p.meta else {})})

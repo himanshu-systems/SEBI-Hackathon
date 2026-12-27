@@ -5,7 +5,6 @@ import time
 
 import pytest
 
-os.environ.setdefault("EMBEDDINGS", "off")
 
 from conftest import make_pdf
 

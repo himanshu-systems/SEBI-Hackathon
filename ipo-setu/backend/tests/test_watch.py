@@ -1,13 +1,11 @@
 """When SEBI amends a regulation: it is noticed, explained, and nothing keeps passing on the old words."""
 import json
-import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-os.environ.setdefault("EMBEDDINGS", "off")
 
 from amendment import amended, halve, lists, now_reads, page, site_with
 from ipo_setu.knowledge import law as module

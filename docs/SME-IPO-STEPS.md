@@ -52,6 +52,10 @@ Shares can be allotted only when at least 200 people get some (Reg 268(1)). The 
 
 The market maker works for at least three years (Reg 261(1)). The company publishes results every half year and keeps to the exchange's listing rules. When the new shares raise more than fifty crore rupees, a monitoring agency reports every quarter how the money is used (Reg 262(1)). The promoters' shares stay locked in as Reg 238 says.
 
+## What an SME pays to SEBI and to the exchange
+
+Schedule III of the ICDR Regulations names the filings that carry a fee to SEBI. Reg 246, under which an SME files its offer document, is not among them. The SME exchange charges its own fees: for studying the draft, for the listing, and for every year after that. It publishes the amounts, and they change, so ask the exchange for the current ones.
+
 ## How long does an SME IPO take
 
 The law fixes only the shortest times: 21 days for public comments, three working days between filing the final document and opening, at least three working days during which the issue is open, and three working days from closing to listing. The due diligence, the restated accounts and the questions of the exchange have no fixed length. They take most of the time.

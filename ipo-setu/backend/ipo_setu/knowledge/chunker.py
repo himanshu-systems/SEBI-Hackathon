@@ -420,7 +420,8 @@ def letters(texts: list[str]) -> list[str | None]:
         follows = here[0] == at[0] == len(letter) and at[1] and ord(here[1]) == ord(at[1]) + 1
         if _ROMAN.fullmatch(letter):
             after = next((x for x in found[i + 1:] if x and (x == letter or x[0] == chr(ord(letter[0]) + 1) or x == letter + "i")), None)
-            if not follows or after == letter + "i":
+            part = not at[1] and letter in ("ii", "vv", "xx") and after == 2 * chr(ord(letter[0]) + 1)      # of a long list: (ii), (jj)
+            if not part and (not follows or after == letter + "i"):
                 continue
         if inner and inner < (within := _order(letter, inner)) and ord(within[1]) <= ord(inner[1]) + 1:
             inner = None if last or _LIST_ENDS.search(texts[i]) else within

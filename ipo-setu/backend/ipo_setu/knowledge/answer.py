@@ -116,6 +116,9 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     q = base["query"]
     legal, refs = _legal(law, q) if law else ([], [])
     files = [_file(h, own["query"], store) for h in own["hits"][:3]] if own else []
+    if files:                                   # a title line of the same file adds nothing to its table
+        says = [quote.covers(own["query"], f"{quote.excerpt(f['text'], f['quote'])} {f['heading']}") for f in files]
+        files = [f for f, s in zip(files, says) if s >= 0.5 * says[0]]
     rule = _asks_for_a_rule(law) if law else _is_rule(q)
     ours = _about_the_company(q, question)
     law_ok = bool(law and rules_answer(law, question, beside_files=own is not None))

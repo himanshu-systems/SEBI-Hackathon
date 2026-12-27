@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from .. import cache
+from .. import cache, clock
 from . import query as Q
 from .rank import AHEAD, fiscal_years, is_column_word, light
 from .textnorm import fold
@@ -24,12 +24,12 @@ _LABEL = {"patMn": "profit after tax", "pbtMn": "profit before tax", "ebitdaMn":
 _ALSO = {"revenueFromOperationsMn": "turnover sales", "totalBorrowingsMn": "debt loans", "cin": "corporate identity number",
          "din": "director identification number", "patMn": "net profit", "sharesOutstanding": "paid up issued", "incorporationDate": "incorporated established founded",
          "directors": "board", "legalName": "called"}
-_SKIP = {"meta", "assets", "evidence", "industry", "kpis", "narrative", "facilities", "statements", "annexures", "articlesProvisions",
+_SKIP = {"meta", "assets", "evidence", "industry", "kpis", "narrative", "facilities", "statements", "annexures", "articlesProvisions", "governmentApprovals",
          "kind", "category", "entityClass", "direction", "archetype"}
 _NAMES = ("name", "legalName", "label", "periodId", "particulars", "party", "sellerName", "holderName", "firmName", "title", "approval", "term", "heading", "state")
 _LISTS = {"periods", "holders", "items", "directors", "promoters", "kmp", "verticals"}          # said by the item's own name
 _ITEM = {"holders": "shareholder", "verticals": "business vertical", "promoterGroup": "member of the promoter group", "groupCompanies": "group company",
-         "subsidiaries": "subsidiary", "items": "object of the issue", "governmentApprovals": "government approval", "offerForSale": "selling shareholder",
+         "subsidiaries": "subsidiary", "items": "object of the issue", "offerForSale": "selling shareholder",
          "pledgedShares": "shareholder with pledged shares", "formerNames": "former name", "keyRegulations": "law that applies to the business",
          "topStatesByRevenue": "state with the most revenue", "transactions": "related party", "peerCompanies": "listed peer"}
 _COUNTS = {"directors", "promoters", "kmp", "leadManagers", "subsidiaries", "groupCompanies", "verticals"}     # no "holders": the public is one line there
@@ -37,7 +37,12 @@ _ADDRESS = ("line1", "line2", "line3", "city", "district", "state", "pincode", "
 _MONEY = {"revenueByPeriod", "orderBook", "remunerationByPeriod"}
 _ROLES = {"leadManagers": "lead manager", "registrar": "registrar to the issue", "marketMaker": "market maker", "underwriters": "underwriter",
           "statutoryAuditor": "statutory auditor", "certifyingCA": "certifying chartered accountant", "legalCounsel": "legal counsel", "bankers": "banker to the issue"}
-_BANKER = {"lead manager": "merchant banker brlm", "legal counsel": "lawyer advocate legal advisor"}
+_BANKER = {"lead manager": "merchantbanker brlm", "legal counsel": "lawyer advocate legal advisor"}
+_APPROVAL = "government approval approvals licence licences license licenses registration registrations permit permits permission permissions clearance certificate certificates consent held hold have number issued granted"
+# What people call an approval besides its name in the document
+_APPROVAL_ALSO = (("goods and services tax", "gst gstin"), ("permanent account number", "pan"), ("tax deduction", "tan"), ("importer", "iec import export"), ("provident fund", "epf pf epfo"),
+                  ("state insurance", "esi esic"), ("food safety", "fssai food"), ("fssai", "food safety"), ("pollution", "environment environmental"), ("consent to", "pollution environment environmental"),
+                  ("trade mark", "brand logo"), ("factor", "factory plant"), ("small and medium", "msme udyam"), ("udyam", "msme"))
 _PLACE = {"office": "office", "manufacturing": "manufacturing facility", "warehouse": "warehouse"}
 _PLACE_ALSO = {"manufacturing": "factory factories plant unit units works", "warehouse": "godown storage", "office": "registered corporate"}
 # What people call a figure besides its label in the documents
@@ -57,7 +62,7 @@ def facts(issuer: dict) -> list[dict]:
 
 def _facts(issuer: dict) -> Iterator[dict]:
     known = set()
-    for f in (*_figures(issuer), *_people(issuer), *_places(issuer)):
+    for f in (*_figures(issuer), *_people(issuer), *_places(issuer), *_approvals(issuer)):
         known.add(f["path"])
         yield f
     for f in _values(issuer):
@@ -128,6 +133,21 @@ def _places(issuer: dict) -> Iterator[dict]:
             yield _fact(f"business.facilities[{i}]", _SECTION["business"], _PLACE.get(kind, "facility"), f,
                         f["location"] + (f" ({f['tenure']})" if f.get("tenure") else "") + (f": {f['detail']}" if f.get("detail") else ""),
                         also=f"facility facilities premises location address leased owned rent {_PLACE_ALSO.get(kind, '')}", measure="place")
+
+
+def _approvals(issuer: dict) -> Iterator[dict]:
+    """Each licence by its name, with its number and how long it runs."""
+    from ..model import fmt_date_long
+    for i, a in _rows((issuer.get("legal") or {}).get("governmentApprovals")):
+        if not (name := a.get("approval")):
+            continue
+        until, low = str(a.get("validUntil") or ""), name.lower()
+        said = [f"No. {a['registrationNumber']}" if a.get("registrationNumber") else "", f"issued on {fmt_date_long(a['issuedOn'])}" if a.get("issuedOn") else "",
+                (f"ran out on {fmt_date_long(until)}" if (over := until < clock.today().isoformat()) else f"valid until {fmt_date_long(until)}") if until else "",
+                {"applied": "applied for", "not_yet_applied": "not applied for yet"}.get(a.get("status"), "")]
+        yield _fact(f"legal.governmentApprovals[{i}]", _SECTION["legal"], name, a, ", ".join(x for x in said if x) or "Held", of=a.get("authority") or "", measure="approval",
+                    also=" ".join([_APPROVAL, *(more for part, more in _APPROVAL_ALSO if part in low), *(["valid validity expire expires expiry renew renewal"] if until else []),
+                                   *(["expired lapsed"] if until and over else [])]))
 
 
 def _values(issuer: dict) -> Iterator[dict]:
@@ -211,20 +231,22 @@ def search(issuer: dict, q: Q.Query, k: int = 6) -> list[dict]:
         if years and not years & fiscal_years(fold(f"{f['label']} | {f['of']} | {f['shown']}"), loose=True):
             continue                                                        # nobody said that it is the figure of that year
         label = [x for x in _words(f["label"]) if x != "number"]
-        extra = sum(not any(_same(w, x) for u in asked for w in u) for x in label) if not measure or f["measure"] != measure else 0
+        extra = sum(not any(_same(w, x) for u in asked for w in u) for x in label) if f["measure"] != "approval" and (not measure or f["measure"] != measure) else 0
         score = sum(fits) / len(fits) / (1 + 0.15 * min(extra, 3 if f["measure"].startswith(("objects", "litigation")) else 9))
         score += 0.4 if fold(f["label"]) in fold(q.text) else 0.0           # "profit after tax" is not the profit before it
         score += 0.3 if q.expects == "name" and _is_name(f) or q.expects == "place" and f["measure"] == "place" else 0.0
         score += 0.6 if q.counted and f["measure"] == "number" else 0.0
         found.append((-round(score, 3), n, f))
     found.sort(key=lambda x: x[:2])
+    if q.expects == "name":                                                 # "which banks" is not answered by how much is owed to them
+        found = [x for x in found if not isinstance(x[2]["value"], (int, float))]
     if q.expects == "name" and found and _is_name(found[0][2]):
         found = [x for x in found if _is_name(x[2])]
     best, out, said = -found[0][0] if found else 0, [], set()
     for s, _, f in found:
         once = f["shown"] if _is_name(f) else (f["shown"], f["of"])
         # The figure or office asked for leaves no room for things that share a word with it
-        if once not in said and -s >= max(0.4, 0.8 * best) and len(out) < (12 if _is_name(f) else k):
+        if once not in said and -s >= max(0.4, 0.8 * best) and len(out) < (12 if _is_name(f) or f["measure"] == "approval" else k):
             said.add(once)
             out.append({**{x: v for x, v in f.items() if x not in ("also", "measure")}, "score": -s})
     return out
@@ -248,12 +270,13 @@ def _measure(q: Q.Query) -> tuple[str, set[str]]:
 
 
 def _words(text: str) -> list[str]:
-    """"Non-independent" is one word here, and no "independent"."""
-    return Q.tokens(re.sub(r"\bnon[- ](?=\w)", "non", fold(text)))
+    """What means one thing is one word here: "non-independent" is no "independent", a merchant banker no bank, a trade mark no trade."""
+    return Q.tokens(re.sub(r"\btrade[- ]?marks?\b", "trademark", re.sub(r"\bmerchant bank(?:er|ers|ing)?\b", "merchantbanker", re.sub(r"\bnon[- ](?=\w)", "non", fold(text)))))
 
 
 def _units(q: Q.Query) -> list[tuple[str, ...]]:
-    return [(w,) for w in dict.fromkeys(_words(q.text)) if w not in Q._STOP and len(w) > 1] if q.language == "en" else q.units
+    return [(w,) for w in dict.fromkeys(_words(q.text)) if w not in Q._STOP and len(w) > 1] if q.language == "en" else [
+        tuple(_words(" ".join(u))) or u for u in q.units]
 
 
 def _fits(unit: tuple[str, ...], words: list[str], also: list[str], named) -> float:

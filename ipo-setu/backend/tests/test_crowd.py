@@ -13,7 +13,6 @@ from collections import Counter
 import numpy as np
 import pytest
 
-os.environ.setdefault("EMBEDDINGS", "off")
 
 from conftest import make_pdf
 

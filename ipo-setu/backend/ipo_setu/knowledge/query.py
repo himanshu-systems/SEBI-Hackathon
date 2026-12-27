@@ -160,7 +160,7 @@ _WHICH_INDIC = re.compile(BEGINS + "(?:" + any_spelling(
     r"कौन|किस|किन|कैसे|कोणत|कसे|कशी|कसा|કયા|કઈ|કયો|કયું|કેવી|કોણ|কোন|কীভাবে|কিভাবে|কে|எந்த|எப்படி|யார்|ఎలా|ఎవరు|ಯಾವ(?!ಾಗ)|ಹೇಗೆ|ಯಾರು|ഏത|എങ്ങനെ|ആര്|ਕਿਹੜ|ਕਿਵੇਂ|ਕਿਸ|ਕੌਣ|କେଉଁ|କିପରି|କିଏ|kaun|kis|kin|kaise")
     + "|(?:ఏ|ఏయే)" + ENDS + ")", re.I)
 HAS_DURATION = re.compile(r"\b(?:days?|months?|years?|hours?|weeks?|quarter\w*|half.?year\w*)\b", re.I)
-HAS_AMOUNT = re.compile(r"per cent|%|crore|lakh|₹|\brupees\b|\bhundred\b|\blots?\b|\btimes\b|\bone.(?:third|fourth|half)\b|"
+HAS_AMOUNT = re.compile(r"per ?cent|%|crore|lakh|₹|\brupees\b|\bhundred\b|\blots?\b|\btimes\b|\bone.(?:third|fourth|half)\b|"
                         r"\b(?:at least|not (?:less|more) than) \w+", re.I)
 
 
@@ -264,7 +264,7 @@ def _letters(word: str) -> int:
 def spelling(counts: dict[str, int]) -> dict[str, list[tuple[str, int, int]]]:
     """Known words by their first letter, for ``nearest``."""
     out: dict[str, list[tuple[str, int, int]]] = {}
-    for w, n in counts.items():
+    for w, n in sorted(counts.items()):
         if len(w) >= 4 and re.fullmatch("[a-z]+", w):
             out.setdefault(w[0], []).append((w, n, _letters(w)))
     return out

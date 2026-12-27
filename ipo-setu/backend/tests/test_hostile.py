@@ -1,12 +1,10 @@
 """Damaged, misnamed and hostile files, each read as the server reads it: in the second process, one after another."""
 import io
-import os
 import resource
 import zipfile
 
 import pytest
 
-os.environ.setdefault("EMBEDDINGS", "off")
 
 import hostile
 

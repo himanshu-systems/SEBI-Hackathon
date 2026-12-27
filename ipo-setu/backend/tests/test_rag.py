@@ -3,9 +3,12 @@ exist, an answer where there is none, a slip of the pen, an index made by anothe
 No model, no key and no network is needed."""
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
+import subprocess
+import sys
 import threading
 from collections import Counter
 from pathlib import Path
@@ -179,7 +182,8 @@ def test_a_circular_is_opened_by_its_chapters_and_a_note_by_its_headings():
             pages = [int(p["ref"].removeprefix("Page ")) for p in part["provisions"]]
             assert pages == sorted(set(pages)), (source, part["title"], pages)
     steps = law().contents("notes-process")
-    assert [p["title"] for p in steps] == ["The steps of an SME IPO", "The steps in short", "How long does an SME IPO take"]
+    assert [p["title"] for p in steps] == ["The steps of an SME IPO", "The steps in short", "What an SME pays to SEBI and to the exchange",
+                                           "How long does an SME IPO take"]
     assert steps[1]["provisions"][1] == {"ref": "The steps in short > 1. Decide and get ready", "title": "1. Decide and get ready"}
     act = law().contents("notes-companies-act")
     assert len(act) > 5 and not any(p["title"].startswith("Companies Act 2013 + SCRA") for p in act[1:])
@@ -321,6 +325,25 @@ def test_nothing_of_our_own_notes_on_the_program_is_shown_as_law():
     for row in law().rows:
         assert "IPO Setu" not in row["text"] + row["heading"], row["heading"]
         assert not re.search(r"> (?:\d+\. )?(?:Sources|Open questions)", row["heading"]), row["heading"]
+
+
+def test_no_remark_to_a_developer_is_shown_as_an_answer():
+    """The notes were written while the program was built: "verify the table before hard-coding a fee (open question §11)"."""
+    for row in law().rows:
+        if law().sources[row["source"]]["status"] == "notes":
+            said = f"{row['heading']}\n{row['text']}"
+            assert not re.search(r"open question|hard-?cod|build time|\bTODO\b|to be verified|not yet verified", said, re.I), row["heading"]
+
+
+@pytest.mark.parametrize("question, first", [
+    ("What fee does SEBI charge?", "What an SME pays to SEBI and to the exchange"),
+    ("fees payable to the Board along with the draft offer document", "Schedule III, item 2(a)"),
+    ("application fee for a relaxation from SEBI", "Reg 300"),
+    ("what does it cost to stay listed every year", "Exchange fees")])
+def test_a_question_about_fees_leads_to_the_fee_that_is_meant(question, first):
+    got = law().search(question)
+    top = got["lanes"][got["leads"]][0]
+    assert first in top["ref"] + top["heading"], (got["leads"], top["ref"], top["heading"])
 
 
 def test_every_reference_in_the_program_leads_to_its_text():
@@ -500,6 +523,26 @@ def test_a_question_about_something_else_is_declined(question):
 ])
 def test_what_only_a_circular_or_a_note_says_is_found(question, says):
     assert says in fold(first(question)["text"] + " " + first(question)["heading"])
+
+
+_ONE_START = """
+import hashlib, json, sys
+sys.path.insert(0, "eval")
+from ipo_setu.knowledge.law import library
+law = library()
+asked = [json.loads(line)["q"] for name in ("law_dev", "asks_dev", "asks_faq") for line in open(f"eval/{name}.jsonl", encoding="utf-8")]
+said = [[[(h["id"], h["score"], h["topic"]) for h in lane] for lane in got["lanes"].values()] + [got["leads"], got["confidence"], got["understoodAs"]]
+        for got in map(law.search, asked)]
+print(len(asked), hashlib.sha256(json.dumps(said).encode()).hexdigest())
+"""
+
+
+def test_every_start_gives_the_same_answers():
+    """Python shuffles its sets anew at every start. An answer that hangs on their order changes when the server restarts."""
+    runs = [subprocess.Popen([sys.executable, "-c", _ONE_START], cwd=BACKEND, stdout=subprocess.PIPE, text=True,
+                             env={**os.environ, "PYTHONHASHSEED": seed, "EMBEDDINGS": "off"}) for seed in ("1", "2")]
+    said = [run.communicate(timeout=120)[0].split() for run in runs]
+    assert said[0] == said[1] and int(said[0][0]) > 300
 
 
 class Remembering:

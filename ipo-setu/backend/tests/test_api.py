@@ -1,7 +1,6 @@
 """The server over HTTP: large uploads, private files, sources that can be opened, and limits."""
 import io
 import json
-import os
 import re
 import time
 import zipfile
@@ -10,7 +9,6 @@ from types import SimpleNamespace
 
 import pytest
 
-os.environ.setdefault("EMBEDDINGS", "off")
 
 from conftest import make_pdf
 

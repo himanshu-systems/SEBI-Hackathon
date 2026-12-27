@@ -1,6 +1,5 @@
 """Uploads: every page accounted for, nothing leaked, nothing lost."""
 import io
-import os
 import re
 import threading
 import time
@@ -8,7 +7,6 @@ import zipfile
 
 import pytest
 
-os.environ.setdefault("EMBEDDINGS", "off")      # these tests are about reading, not ranking
 
 from ipo_setu.knowledge import jobs, ocr
 from ipo_setu.knowledge.readers import Page

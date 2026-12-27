@@ -66,6 +66,36 @@ def test_an_excerpt_keeps_what_introduces_it_and_what_limits_it(question, openin
     assert shown(top).startswith(opening) and also in shown(top)
 
 
+@pytest.mark.parametrize("question,begins", [
+    ("How long does an SME IPO take?", "The law fixes only the shortest times: 21 days"),           # not "They take most of the time."
+    ("how long do we wait between filing the final document and opening the issue", "The issue shall be opened after at least three working days")])
+def test_how_long_is_answered_with_a_time(question, begins):
+    assert shown(answer(question)["sources"][0]).startswith(begins)
+
+
+def test_a_part_of_a_list_is_quoted_under_the_line_that_introduces_it():
+    lines = ["(1) An issuer shall ensure that:", "(a) its shares are listed on an exchange;", "(b) the promoters are locked in as follows:",
+             "(i) one half of their holding for two years;", "(ii) the rest for one year.", "(2) The issuer shall file its papers:",
+             "Provided that this does not apply where:", "(a) it is exempt; or", "(b) the Board allows it.",
+             "(3) " + "Nothing of use is said here. " * 40]            # a short provision is quoted whole
+    text = "\n".join(lines)
+
+    def said(question):
+        got = quote.excerpt(text, quote.from_provision(text, "", parse(question)))
+        return [n for n, line in enumerate(lines) if line in got]
+    assert said("how long is one half of the holding locked in") == [0, 2, 3]
+    assert said("which papers must be filed") == [5, 6, 7, 8]              # and not "(b) … as follows:", which belongs to (1)
+    assert said("when is it exempt") == [5, 6, 7]
+    many = "\n".join(["(1) In these regulations:", "(ii) “nominated investor” means a fund;", "(jj) “offer” means an offer of shares;"] + lines[-1:])
+    assert quote.excerpt(many, quote.from_provision(many, "", parse("what is an offer of shares"))) == "(1) In these regulations: … (jj) “offer” means an offer of shares;"
+
+
+def test_a_line_without_words_is_never_quoted():
+    text = "Fees\n-----------|----------\nLess than or equal to ten crore rupees | One lakh rupees\n- - -\n…"
+    spans = quote.from_document(text, "table", parse("what are the fees up to ten crore rupees"))
+    assert quote.excerpt(text, spans) == "Less than or equal to ten crore rupees | One lakh rupees"
+
+
 def test_quotes_are_positions_in_the_text_for_every_topic():
     """Every quotation is cut out of the source by position and never empty."""
     law = law_library()
@@ -133,6 +163,31 @@ def test_a_year_nobody_entered_is_not_answered_with_another_year():
 
 def test_a_question_about_banks_is_not_answered_with_the_merchant_banker():
     assert not [a for a in answer("Which banks does the company use?", issuer=DEMO)["answers"] if "intermediaries" in a["path"]]
+
+
+def test_a_licence_is_found_by_what_people_call_it():
+    def said(question, issuer=DEMO):
+        return [(a["label"], a["shown"]) for a in facts.search(issuer, parse(question))]
+    assert said("Do we have a GST registration?") == [("Goods and Services Tax registration", "No. 06AAGCN4521R1ZP, issued on May 10, 2018")]
+    assert said("what is our GSTIN") == said("Do we have a GST registration?") == said("who issued our GST registration")
+    everything = [a["approval"] for a in DEMO["legal"]["governmentApprovals"]]
+    for q in ("list our government approvals", "what registrations does the company have", "हमारे पास कौन से लाइसेंस हैं?"):
+        assert [label for label, _ in said(q)] == everything, q
+    assert said("Which licences do we hold for the factory?") == []         # Norspin has entered none
+    assert said("is our trade licence valid") == []                         # a trade mark is no trade licence
+
+    own = {"legal": {"governmentApprovals": [{"approval": "Factory licence", "registrationNumber": "F/1", "validUntil": "2020-03-31"},
+                                             {"approval": "Consent to Operate under the Water Act", "validUntil": "2999-03-31"}, {"approval": "", "authority": "Nobody"}]}}
+    assert said("which approvals have expired", own) == [("Factory licence", "No. F/1, ran out on March 31, 2020")]
+    assert said("when does the pollution consent expire", own) == [("Consent to Operate under the Water Act", "valid until March 31, 2999")]
+
+
+def test_who_the_bankers_are_is_not_how_much_is_owed_to_them():
+    def said(question):
+        return [a["label"] for a in facts.search(DEMO, parse(question))]
+    assert said("Which banks does the company use?") == said("who are our bankers") == []
+    assert set(said("how much do we owe to banks")) == {"Total borrowings"}
+    assert said("who is our merchant banker") == said("हमारा मर्चेंट बैंकर कौन है?") == ["lead manager"]
 
 
 # ------------------------------------------------------------------ with a model

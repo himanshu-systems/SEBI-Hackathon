@@ -89,6 +89,8 @@ class Law:
         with open(folder / "topics.jsonl", encoding="utf-8") as f:
             self.topics = [json.loads(line) for line in f]
         self.everyday = [line for path in folder.glob("everyday.txt") for line in path.read_text("utf-8").splitlines() if line.strip() and line[0] != "#"]
+        #: every passage as it is matched. Cleaning them takes most of the time a start needs, so it is done once
+        self._matched = [fold(r["text"]) for r in self.rows]
         self._by_ref: dict[tuple[str, str], list[int]] = {}
         for r in self.rows:
             for level in dict.fromkeys(x for ref in (r["ref"], *r["refs"]) for x in _levels(_plain(ref))):
@@ -146,7 +148,7 @@ class Law:
         db.execute(f'CREATE VIRTUAL TABLE p USING fts5(ref, heading, body, tokenize="{TOKENIZER}")')
         db.execute(f'CREATE VIRTUAL TABLE t USING fts5(topic, ask, tokenize="{TOKENIZER}")')
         db.executemany("INSERT INTO p(rowid, ref, heading, body) VALUES (?,?,?,?)",
-                       ((r["id"] + 1, fold(r["ref"]), fold(r["heading"]), fold(r["text"])) for r in self.rows))
+                       ((r["id"] + 1, fold(r["ref"]), fold(r["heading"]), text) for r, text in zip(self.rows, self._matched)))
         db.executemany("INSERT INTO t(rowid, topic, ask) VALUES (?,?,?)",
                        ((i + 1, fold(t["topic"]), fold(" ; ".join(t["ask"]))) for i, t in enumerate(self.topics)))
         return db
@@ -158,17 +160,18 @@ class Law:
         for w, n in self._db.execute("SELECT term, doc FROM vt"):
             counts[w] += n
         # sound -> words, commonest first, so a borrowed word in any script finds its English form
-        full = Counter(w for r in self.rows if r["scope"] == "sme" for w in set(re.findall(r"[a-z]{4,}", fold(r["text"]))))
-        ours = {fold(w) for r in self.rows for w in set(re.findall(r"\b[a-z]{4,}\b", r["text"]))}
+        words = [set(re.findall(r"[a-z]{4,}", text)) for text in self._matched]
+        full = Counter(w for r, said in zip(self.rows, words) if r["scope"] == "sme" for w in said)
+        ours = {fold(w) for w in {w for r in self.rows for w in re.findall(r"\b[a-z]{4,}\b", r["text"])}}
         sounds: dict[str, list[str]] = {}
-        for w, n in full.most_common():
+        for w, n in sorted(full.items(), key=lambda x: (-x[1], x[0])):       # the same after every start
             if n >= (3 if len(w) > 4 else 20) and w in ours and w not in Q._STOP:    # "cimc" must not answer to संख्या, nor a person's name to कटोरी
                 one = w.removesuffix("s")
                 for form in {w, one if len(one) > 3 and one[-1] not in "siu" and full[one] < 3 else w}:
                     sounds.setdefault(Q.sound(form), []).append(w)
                     sounds.setdefault("ta:" + Q.sound(form, hard=True), []).append(w)
         self.sounds = sounds
-        written = Counter(w for r in self.rows for w in set(re.findall(r"[a-z]{4,}", fold(r["text"]))))
+        written = Counter(w for said in words for w in said)
         named = [w for t in self.topics for text in (t["topic"], *t["ask"]) for w in Q.tokens(text)]
         self._spelt = Q.spelling({w: n for w, n in (written + Counter(named * 2) + Counter([*Q.SYNONYMS] * 2)).items() if n > 1})
         return counts
@@ -368,7 +371,7 @@ class Law:
     def saying(self, source: str, words: str) -> list[int]:
         """Passages of a circular or a note, which have no numbers, by words that stand in them."""
         want = fold(words)
-        return [r["id"] for r in self.rows if r["source"] == source and want in fold(r["text"])]
+        return [r["id"] for r in self.rows if r["source"] == source and want in self._matched[r["id"]]]
 
     def holds(self, source: str, ref: str) -> bool:
         """Whether there is a provision with this very number. ``find`` is kinder: for Regulation 230(9) it gives Regulation 230."""
@@ -378,7 +381,7 @@ class Law:
                 return False
             finer.append(want[want.rindex("("):])
             want = want[:want.rindex("(")].strip()
-        return bool(want) and any(all(x in fold(self.rows[i]["text"]).replace(" ", "") for x in finer) for i in self.find(source, want))
+        return bool(want) and any(all(x in self._matched[i].replace(" ", "") for x in finer) for i in self.find(source, want))
 
     def _settled(self, source: str, ref: str) -> tuple[str, str]:
         """ "Rule 230" is how many people say Regulation 230, and "Regulation 19(2)(b)" how many say Rule 19(2)(b)."""
@@ -503,7 +506,7 @@ class Law:
         weights = {w: self._weight(w) for w in rest}
         if not weights:
             return found
-        covers = {i: sum(weights[w] for w in weights if Q.present(w, fold(f"{self.rows[i]['heading']} {self.rows[i]['text']}")))
+        covers = {i: sum(weights[w] for w in weights if Q.present(w, f"{fold(self.rows[i]['heading'])} {self._matched[i]}"))
                   / sum(weights.values()) for i in found}
         return sorted((i for i in found if covers[i] >= 0.5), key=lambda i: -covers[i])
 
