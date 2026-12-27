@@ -453,19 +453,6 @@ kbd, code {
   .hdr h1 { font-size: var(--fs-xl); }
 }
 
-/* Respect a reduced-motion preference — none of the transitions carry meaning. */
-/* Below the tablet breakpoint a long label wraps instead of overflowing — the page
-   body must never scroll sideways, and truncating a button is worse than two lines. */
-@media (max-width: 767px) {
-  .btn { white-space: normal; height: auto; min-height: 38px; padding-block: 9px; }
-  .btn-sm { min-height: 32px; }
-  .btn-lg { min-height: 46px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
-}
-
 /* ============================================================================
    --- ui primitives ---   backing components/ui.tsx
    ========================================================================== */
@@ -518,6 +505,26 @@ kbd, code {
 }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
 
+.ui-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.ui-confirmq { flex: 1 1 24ch; max-width: var(--measure); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink); }
+
+.ui-notice {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-4); padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--tone-edge); border-radius: var(--r-card); background: var(--tone-tint);
+  font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink);
+}
+.ui-notice > div:first-child { flex: 1 1 32ch; max-width: var(--measure); }
+.ui-noticeword { color: var(--tone); }
+.ui-noticeact { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* A button that reads as a link: it opens something where the reader is, it does not lead away. */
+.lk {
+  padding: 0; border: 0; background: none; cursor: pointer; font: inherit; text-align: left;
+  color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere;
+}
+.lk:hover { color: var(--accent-hover); }
+
 /* --------------------------------------------------------------- form field */
 .uf { display: flex; flex-direction: column; gap: 6px; }
 .uf-label { font-size: var(--fs-caption); font-weight: 550; color: var(--ink-2); }
@@ -538,7 +545,7 @@ kbd, code {
 .ui-input.is-invalid { border-color: var(--red); }
 .ui-input.is-invalid:focus { box-shadow: 0 0 0 3px var(--red-tint); }
 .ui-input::placeholder { color: var(--placeholder); }
-textarea.ui-input { height: auto; min-height: 92px; padding: var(--s-2) var(--s-3);
+textarea.ui-input { height: auto; min-height: 62px; padding: var(--s-2) var(--s-3);
   line-height: var(--lh-body); resize: vertical; }
 
 .ui-selwrap { position: relative; display: block; }
@@ -661,6 +668,12 @@ textarea.ui-input { height: auto; min-height: 92px; padding: var(--s-2) var(--s-
   .btn { white-space: normal; height: auto; min-height: 38px; padding-block: 9px; }
   .btn-sm { min-height: 32px; }
   .btn-lg { min-height: 46px; }
+}
+
+/* A finger needs more room than a mouse pointer. */
+@media (pointer: coarse) {
+  .btn, .ui-input { min-height: 44px; }
+  .lk { min-height: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

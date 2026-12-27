@@ -1,13 +1,16 @@
-// Typed client for the IPO Setu FastAPI backend.
-// 127.0.0.1, not localhost: localhost resolves to ::1 first on Windows and uvicorn binds IPv4, so every call pays a ~2s IPv6 connect timeout first.
-import { restoreKV } from "./storage";
+// The server's answers as types, and one function for each question to it.
+// What the company's files say is in library.ts, the law and free questions in law.ts, the draft in draft.ts.
+import { call, mine } from "./http";
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8471";
+export { ApiError, said } from "./http";
+export { DRAFT_KEY, ASSETS_ATTACHED_KEY, loadIssuer } from "./draft";
 
 export type Severity = "RED" | "NEEDS_INPUT" | "AMBER" | "GREEN" | "INFO";
 export interface Finding {
   rule_id: string; category: string; severity: Severity;
   title: string; message: string; citation: string; fields: string[];
+  /** The provisions it rests on, as the law library names them: "icdr-2018#Reg 229(2)". */
+  refs?: string[];
 }
 export interface ValidationResult {
   summary: { counts: Record<Severity, number>; verdict: string; total: number };
@@ -15,26 +18,17 @@ export interface ValidationResult {
 }
 export interface AiStatus {
   provider: string; model: string; live: boolean;
-  // set only on a narrative draft's generatedBy when the configured provider failed on
-  // that specific call and the response fell back to the deterministic mock drafter
+  /** Set when the AI that was asked did not answer and the program's own drafter wrote the text. */
   degradedFrom?: string; degradedReason?: string;
 }
-export interface Period {
-  periodId: string; kind: string; label?: string;
-  revenueFromOperationsMn?: number | null; patMn?: number | null;
-  netWorthMn?: number | null; equityShareCapitalMn?: number | null;
-  totalBorrowingsMn?: number | null;
-}
-export interface ExtractionResult {
-  basis: string; gaap?: string; periods: Period[];
-  provenance: { source: string; extractedBy: AiStatus };
-  checks: { period: string; check: string; ok: boolean }[];
-}
-
 export type SegKind = "plain" | "sourced" | "unsourced";
 export interface Segment { kind: SegKind; text: string; factId?: string; source?: string; label?: string }
-export interface NarrativePara { topic: string; text: string; segments: Segment[] }
+/** `raw` carries {{factId}} in place of each figure. That is what is kept once a person accepts the text,
+ *  so the document always prints today's figure. */
+export interface NarrativePara { topic: string; text: string; raw: string; segments: Segment[] }
 export interface AuditFinding { literal: string; context: string; paragraph?: string }
+export interface LeftOut { text: string; why: string; planted?: boolean }
+export interface ToConfirm { text: string; why: string; basis?: string }
 export interface NarrativeAudit {
   sourced: number; unsourced: number; benign: number; provenanceGaps: string[];
   clean: boolean; verdict: string; findings: AuditFinding[];
@@ -42,11 +36,19 @@ export interface NarrativeAudit {
 export interface ProvItem { factId: string; value: string; label: string; source: string; count: number }
 export interface NarrativeSection {
   section: string; title: string; paragraphs: NarrativePara[];
-  provenance: ProvItem[]; audit: NarrativeAudit; generatedBy: AiStatus; adversarial: boolean;
+  provenance: ProvItem[]; audit: NarrativeAudit; generatedBy: AiStatus; adversarial?: boolean;
+  /** Sentences that failed a check. They are not in the text. */
+  leftOut: LeftOut[];
+  /** Sentences that are in the text and rest on something only the company can confirm. */
+  toConfirm: ToConfirm[];
+  /** Risk factors this adds to the ones the company recorded itself. */
+  adds?: boolean; added?: string[];
 }
 export interface FactItem { id: string; label: string; value: string; source: string }
 export interface NarrativeResult {
   generatedBy: AiStatus; adversarial: boolean; factSheet: FactItem[]; sections: NarrativeSection[];
+  /** False sentences put in on purpose, to show the checks at work. */
+  planted?: { count: number; caught: number };
 }
 
 export type ReviewStatus = "pending" | "in_review" | "approved" | "flagged";
@@ -54,9 +56,12 @@ export interface ReviewComment { author: string; text: string; at: string }
 export interface ReviewSectionItem {
   id: string; num: number; title: string; group: string; status: ReviewStatus;
   comments: ReviewComment[]; updatedAt: string | null; updatedBy: string | null;
+  /** The text changed after it was approved, so it needs another look. */
+  changed?: boolean;
 }
 export interface ChecklistItem {
-  id: string; text: string; citation: string; checked: boolean; checkedBy: string | null; checkedAt: string | null;
+  id: string; text: string; ref?: string; citation: string; checked: boolean; checkedBy: string | null; checkedAt: string | null;
+  findings?: { rule_id: string; severity: Severity; title: string }[];
 }
 export interface AuditEntry { at: string; actor: string; action: string; detail: string }
 export interface ReviewGate {
@@ -67,7 +72,13 @@ export interface ReviewGate {
 export interface ReviewSession {
   id: string; issuer: string; cin: string | null; docType: string; createdAt: string;
   sections: ReviewSectionItem[]; checklist: ChecklistItem[]; validation: ValidationResult;
-  audit: AuditEntry[]; gate: ReviewGate; certifiedBy?: string; certifiedAt?: string;
+  audit: AuditEntry[]; gate: ReviewGate; certifiedBy?: string | null; certifiedAt?: string | null;
+  /** The regulations as amended up to this day are what the draft was checked against. */
+  lawAsOn?: string;
+  /** False when an entry of the record was changed after it was written. */
+  recordIntact: boolean;
+  /** Provisions SEBI has changed and nobody here has read yet. */
+  lawChanges: { source: string; title: string; on: string; why: string; refs: string[] }[];
 }
 
 export type EvidenceKind = "certificate" | "consent" | "agreement" | "document";
@@ -80,6 +91,8 @@ export interface EvidenceItem {
   id: string; kind: EvidenceKind; title: string; party: string; partyLabel: string;
   citation: string; backs: string[]; udinRequired: boolean; note: string;
   applicable: boolean; status: EvidenceStatus; record: EvidenceRecord;
+  /** False for what is needed only with a later version of the document, which `stageLabel` names. */
+  dueNow: boolean; stageLabel: string;
 }
 export interface EvidenceSummary {
   total: number; applicable: number; received: number; requested: number;
@@ -89,20 +102,12 @@ export interface EvidenceSummary {
    *  received/applicable. Reporting it against `applicable` understates readiness. */
   dueNow: number; later: number; pctComplete: number;
 }
-export interface ExtractorKind {
-  kind: string; group: string; label: string; evidenceId: string | null;
-}
-export interface ExtractionCheck { check: string; ok: boolean; detail?: string; period?: string }
-export interface ExtractionFragment {
-  kind: string; group: string;
-  provenance: { source: string; extractedBy: AiStatus };
-  checks?: ExtractionCheck[];
-  [k: string]: any;
-}
 export interface WorkTask {
   id: string; kind: "collect" | "provide" | "write"; owner: string; title: string;
   how: string; source: string; supports?: string[]; rules?: string[];
   priority: number; evidenceId?: string; fields?: string[]; status?: string;
+  /** What exactly is asked, each with the places where it is answered. */
+  asks?: { rule: string; severity: Severity; message: string; fields: string[] }[];
 }
 export interface WorkGroup { owner: string; label: string; internal: boolean; tasks: WorkTask[] }
 export interface WorklistResult {
@@ -149,155 +154,48 @@ export interface EvidenceResult {
   summary: EvidenceSummary; parties: Record<string, string>; items: EvidenceItem[];
 }
 
-export class ApiError extends Error {
-  constructor(message: string, public statusCode?: number) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
-
-async function j<T>(path: string, opts?: RequestInit): Promise<T> {
-  let r: Response;
-  try {
-    r = await fetch(BASE + path, {
-      headers: { "Content-Type": "application/json" }, ...opts,
-    });
-  } catch (networkErr: any) {
-    // Network-level failures: DNS, connection refused, timeout, offline
-    if (!navigator.onLine) {
-      throw new ApiError("You appear to be offline. Please check your internet connection and try again.");
-    }
-    throw new ApiError(
-      "Unable to reach the server. The service may be temporarily unavailable — please try again in a moment."
-    );
-  }
-  if (!r.ok) {
-    let detail: unknown = await r.text();
-    try { detail = JSON.parse(detail as string); } catch {}
-    const d: any = (detail as any)?.detail ?? detail;
-    // The backend's one structured error shape (schema validation) — read it as a
-    // sentence instead of dumping the raw {schemaError, path} JSON at the user. This
-    // is what a 422 usually IS here, so it takes priority over the generic 422 mapping
-    // below.
-    if (d && typeof d === "object" && typeof d.schemaError === "string") {
-      const where = Array.isArray(d.path) && d.path.length ? d.path.join(" → ") : "the issuer data";
-      throw new ApiError(`${where}: ${d.schemaError}`, r.status);
-    }
-    const raw = typeof d === "string" ? d : JSON.stringify(d);
-    // Map HTTP status codes to user-friendly messages
-    if (r.status === 502 || r.status === 503 || r.status === 504) {
-      throw new ApiError("The server is temporarily unavailable. Please try again in a few moments.", r.status);
-    }
-    if (r.status === 429) {
-      throw new ApiError("Too many requests — please wait a moment and try again.", r.status);
-    }
-    if (r.status === 422) {
-      throw new ApiError(`Validation error: ${raw}`, r.status);
-    }
-    throw new ApiError(raw || "Something went wrong. Please try again.", r.status);
-  }
-  return r.json() as Promise<T>;
-}
+const post = <T>(path: string, json: unknown, timeoutMs?: number) => call<T>(path, { json, timeoutMs });
+/** Writing is slow with a real AI: several long answers one after the other. */
+const LONG = 600_000;
 
 export const api = {
-  aiStatus: () => j<AiStatus>("/api/ai/status"),
-  demo: () => j<any>("/api/demo"),
-  blank: () => j<any>("/api/blank"),
-  validate: (issuer: any) => j<ValidationResult>("/api/validate", { method: "POST", body: JSON.stringify(issuer) }),
-  worklist: (issuer: any) => j<WorklistResult>("/api/worklist", { method: "POST", body: JSON.stringify(issuer) }),
-  evidence: (issuer: any) => j<EvidenceResult>("/api/evidence", { method: "POST", body: JSON.stringify(issuer) }),
-  extractKinds: () => j<{ kinds: ExtractorKind[] }>("/api/extract/kinds"),
-  extract: (kind: string, body: { text?: string; pdfBase64?: string }) =>
-    j<ExtractionFragment>(`/api/extract/${kind}`, { method: "POST", body: JSON.stringify(body) }),
-  extractFinancials: (text: string) =>
-    j<ExtractionResult>("/api/extract/financials", { method: "POST", body: JSON.stringify({ text }) }),
-  extractFinancialsPdf: (pdfBase64: string) =>
-    j<ExtractionResult>("/api/extract/financials", { method: "POST", body: JSON.stringify({ pdfBase64 }) }),
+  aiStatus: () => call<AiStatus>("/api/ai/status"),
+  demo: () => call<any>("/api/demo"),
+  blank: () => call<any>("/api/blank"),
+  validate: (issuer: any) => post<ValidationResult>("/api/validate", issuer),
+  worklist: (issuer: any) => post<WorklistResult>("/api/worklist", issuer),
+  evidence: (issuer: any) => post<EvidenceResult>("/api/evidence", issuer),
   narrativeDraft: (issuer: any, adversarial = false) =>
-    j<NarrativeResult>("/api/narrative/draft" + (adversarial ? "?adversarial=true" : ""),
-      { method: "POST", body: JSON.stringify(issuer) }),
-  async generateDap(issuer: any, ai = false): Promise<Blob> {
-    const r = await fetch(BASE + "/api/generate/dap" + (ai ? "?ai=true" : ""), {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(issuer),
-    });
-    if (!r.ok) throw new Error(await r.text());
-    return r.blob();
-  },
-  async generateProspectus(issuer: any, ai = false): Promise<Blob> {
-    const r = await fetch(BASE + "/api/generate/prospectus" + (ai ? "?ai=true" : ""), {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(issuer),
-    });
-    if (!r.ok) throw new Error(await r.text());
-    return r.blob();
-  },
+    post<NarrativeResult>("/api/narrative/draft" + (adversarial ? "?adversarial=true" : ""), issuer, LONG),
+  /** Text a person wrote or changed, held against the company's data. No AI takes part. */
+  narrativeCheck: (issuer: any, section: string, paragraphs: { topic: string; text: string }[]) =>
+    post<NarrativeSection>("/api/narrative/check", { issuer, section, paragraphs }),
+  generateDap: (issuer: any, ai = false) => document("dap", issuer, ai),
+  generateProspectus: (issuer: any, ai = false) => document("prospectus", issuer, ai),
   /** What images the document needs, and who actually supplies each one. */
-  assets: (issuer: any) => j<AssetResult>("/api/assets",
-    { method: "POST", body: JSON.stringify(issuer) }),
+  assets: (issuer: any) => post<AssetResult>("/api/assets", issuer),
   /** The prospectus as structured blocks. Same chapter functions as
-   *  generateProspectus, recorded instead of written — see backend
+   *  generateProspectus, recorded instead of written: see backend
    *  tests/preview_matches_docx.py, which asserts the two agree string for string. */
   previewProspectus: (issuer: any, ai = false) =>
-    j<PreviewResult>("/api/preview/prospectus" + (ai ? "?ai=true" : ""),
-      { method: "POST", body: JSON.stringify(issuer) }),
-  reviewInit: (issuer: any) =>
-    j<ReviewSession>("/api/review/init", { method: "POST", body: JSON.stringify(issuer) }),
+    post<PreviewResult>("/api/preview/prospectus" + (ai ? "?ai=true" : ""), issuer, ai ? LONG : 120_000),
+  reviewInit: (issuer: any, reset = false) =>
+    mine<ReviewSession>("/api/review/init" + (reset ? "?reset=true" : ""), { json: issuer, timeoutMs: 120_000 }),
   reviewSection: (sid: string, sectionId: string, body: { status?: ReviewStatus; comment?: string; actor?: string }) =>
-    j<ReviewSession>(`/api/review/${sid}/section/${sectionId}`, { method: "POST", body: JSON.stringify(body) }),
+    mine<ReviewSession>(`/api/review/${sid}/section/${sectionId}`, { json: body }),
   reviewChecklist: (sid: string, itemId: string, checked: boolean, actor: string) =>
-    j<ReviewSession>(`/api/review/${sid}/checklist/${itemId}`, { method: "POST", body: JSON.stringify({ checked, actor }) }),
-  reviewCertify: (sid: string, actor: string) =>
-    j<ReviewSession>(`/api/review/${sid}/certify`, { method: "POST", body: JSON.stringify({ actor }) }),
+    mine<ReviewSession>(`/api/review/${sid}/checklist/${itemId}`, { json: { checked, actor } }),
+  /** Sends the data as it is now, so what is certified is what will be filed. */
+  reviewCertify: (sid: string, actor: string, issuer: any) =>
+    mine<ReviewSession>(`/api/review/${sid}/certify`, { json: { actor, issuer }, timeoutMs: 120_000 }),
 };
 
-/** localStorage key the Studio wizard persists its draft under (app/studio/page.tsx).
- *  Also carries two step-scoped result caches as extra top-level keys on the same JSON
- *  object — `narrative` (NarrativeStep's drafted result) and `diligence` (DiligenceStep's
- *  validation result) — written directly by those components since both unmount on every
- *  studio step switch and would otherwise lose an expensive result (narrative drafting is
- *  ~86s against a live model) for nothing. Both are cleared by IssuerStep's load()/startBlank()
- *  whenever a wholesale new issuer is loaded — a cached result computed against a different
- *  issuer would be actively wrong to show, not just stale. */
-export const DRAFT_KEY = "ipo-studio-draft";
-
-/** localStorage key documents/page.tsx persists its per-slot upload/extraction history
- *  under (the `Version[]` list — metadata and extraction results only, never raw file
- *  bytes). Kept as its own key rather than folded into DRAFT_KEY since it isn't part of
- *  the issuer record itself, but invalidated alongside DRAFT_KEY's narrative/diligence
- *  caches: the studio's IssuerStep clears it whenever a wholesale new issuer is loaded,
- *  since a version list of extracted fragments is only valid for the issuer it was read
- *  against. */
-export const DOCS_VERSIONS_KEY = "ipo-studio-documents-versions";
-
-/** localStorage key assets/page.tsx persists its per-slot attached filenames under
- *  (`Record<string, string[]>`). Same rationale and invalidation as DOCS_VERSIONS_KEY. */
-export const ASSETS_ATTACHED_KEY = "ipo-studio-assets-attached";
-
-/** The issuer currently being worked on in the Studio, if one has been saved there,
- *  else the bundled demo issuer. Every page outside the Studio (Dashboard, Findings,
- *  Documents, Images, Preview) should load through this — calling api.demo() directly
- *  ignores whatever the user actually built and always shows the demo company.
- *  `fromDraft` tells the caller which one it got, for a label ("demo issuer" vs. not). */
-export async function loadIssuer(): Promise<{ issuer: any; fromDraft: boolean }> {
-  try {
-    const saved = JSON.parse((await restoreKV(DRAFT_KEY)) || "null");
-    if (saved?.issuer) return { issuer: saved.issuer, fromDraft: true };
-  } catch {}
-  const demo = await api.demo();
-  return { issuer: demo.issuer ?? demo, fromDraft: false };
-}
+const document = (kind: "dap" | "prospectus", issuer: any, ai: boolean) =>
+  call<Blob>(`/api/generate/${kind}${ai ? "?ai=true" : ""}`, { json: issuer, timeoutMs: ai ? LONG : 180_000 }, (r) => r.blob());
 
 export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
+  const a = window.document.createElement("a");
   a.href = url; a.download = filename; a.click();
-  URL.revokeObjectURL(url);
-}
-
-export function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result)); // data: URL — backend strips the prefix
-    r.onerror = reject;
-    r.readAsDataURL(file);
-  });
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);         // some browsers start reading only after the click has returned
 }

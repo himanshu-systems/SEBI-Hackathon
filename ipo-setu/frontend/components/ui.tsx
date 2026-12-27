@@ -15,17 +15,47 @@ const cx = (...v: (string | false | null | undefined)[]) => v.filter(Boolean).jo
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
-export function Button({
-  variant = "secondary", size = "md", loading, icon, className, children, ...rest
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+export const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: BtnVariant; size?: Size; loading?: boolean; icon?: React.ReactNode;
-}) {
+}>(function Button({ variant = "secondary", size = "md", loading, icon, className, children, ...rest }, ref) {
   return (
-    <button {...rest} className={cx("btn", `btn-${variant}`, `btn-${size}`, className)}
+    <button type="button" {...rest} ref={ref} className={cx("btn", `btn-${variant}`, `btn-${size}`, className)}
             disabled={rest.disabled || loading} aria-busy={loading || undefined}>
       {loading ? <span className="btn-spin" aria-hidden /> : icon}
       {children}
     </button>
+  );
+});
+
+/** A button for what cannot be taken back. It says what will happen before it does it. */
+export function Confirm({ label, question, sure, onConfirm, variant = "ghost", size = "md", loading }: {
+  label: string; question: string; sure: string; onConfirm: () => void; variant?: BtnVariant; size?: Size; loading?: boolean;
+}) {
+  const [asking, setAsking] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null), keep = useRef<HTMLButtonElement>(null);
+  const was = useRef(false);
+  useEffect(() => {
+    if (asking) keep.current?.focus();
+    else if (was.current) opener.current?.focus();
+    was.current = asking;
+  }, [asking]);
+  if (!asking) return <Button ref={opener} variant={variant} size={size} loading={loading} onClick={() => setAsking(true)}>{label}</Button>;
+  return (
+    <span className="ui-confirm" role="group" aria-label={question} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setAsking(false); } }}>
+      <span className="ui-confirmq">{question}</span>
+      <Button variant="danger" size={size} onClick={() => { setAsking(false); onConfirm(); }}>{sure}</Button>
+      <Button ref={keep} size={size} onClick={() => setAsking(false)}>Cancel</Button>
+    </span>
+  );
+}
+
+/** Something the reader should know before going on. The word in front says how serious it is. */
+export function Notice({ tone = "accent", word, children, action }: { tone?: Tone; word?: string; children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className={cx("ui-notice", `t-${tone}`)} role={tone === "red" ? "alert" : "status"}>
+      <div>{word && <b className="ui-noticeword">{word}: </b>}{children}</div>
+      {action && <div className="ui-noticeact">{action}</div>}
+    </div>
   );
 }
 

@@ -71,28 +71,44 @@ async function idbGet(key: string): Promise<string | null> {
   } catch { return null; }
 }
 
+/** What this tab last wrote, for the moment localStorage has no room for it. */
+const kept = new Map<string, string>();
+
 /** Write-through: localStorage now (sync), IndexedDB in the background. Fire-and-forget
- *  is intentional — callers that need the merge-then-write pattern already read the
- *  fresh value back out of localStorage synchronously, which this keeps current. */
+ *  is intentional: callers that need the merge-then-write pattern read the fresh value
+ *  back with peekKV, which this keeps current.
+ *  When localStorage is full, the value it still holds is an older one. It is removed,
+ *  because restoreKV would otherwise return it before the newer one in IndexedDB. */
 export function persistKV(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch {}
+  kept.set(key, value);
+  try { localStorage.setItem(key, value); }
+  catch { try { localStorage.removeItem(key); } catch {} }
   void idbSet(key, value);
 }
 
 export function removeKV(key: string): void {
+  kept.delete(key);
   try { localStorage.removeItem(key); } catch {}
   void idbDelete(key);
 }
 
-/** Read localStorage first; if it has nothing (evicted, cleared, quota-rejected on a
- *  prior write), fall back to IndexedDB and repair localStorage from what it finds. */
-export async function restoreKV(key: string): Promise<string | null> {
+/** The current value without waiting, for reading, changing and writing back in one go. */
+export function peekKV(key: string): string | null {
   try {
     const v = localStorage.getItem(key);
     if (v != null) return v;
   } catch {}
+  return kept.get(key) ?? null;
+}
+
+/** Read localStorage first; if it has nothing (evicted, cleared, no room on a prior
+ *  write), fall back to IndexedDB and repair localStorage from what it finds. */
+export async function restoreKV(key: string): Promise<string | null> {
+  const now = peekKV(key);
+  if (now != null) return now;
   const v = await idbGet(key);
   if (v != null) {
+    kept.set(key, v);
     try { localStorage.setItem(key, v); } catch {}
   }
   return v;

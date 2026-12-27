@@ -22,6 +22,8 @@ yarn-error.log*
 ipo-setu/backend/out/
 ipo-setu/frontend/e2e-shots/
 ipo-setu/frontend/tsc-out.txt
+ipo-setu/frontend/test-results/
+ipo-setu/frontend/playwright-report/
 
 # --- Runtime state (reviewer sessions are recreated from an issuer) ---
 ipo-setu/backend/data/reviews/

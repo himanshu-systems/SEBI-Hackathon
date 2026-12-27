@@ -83,6 +83,8 @@
 }
 
 .sh-body { padding: var(--s-6); max-width: 1280px; width: 100%; }
+/* What is jumped to must not end up under the bar at the top. */
+.sh-body :is(section, details, h2, h3, [id]) { scroll-margin-top: 72px; }
 
 /* --------------------------------------------------------------- page head */
 .sh-head { margin-bottom: var(--s-6); display: flex; align-items: flex-start; gap: var(--s-4); }
