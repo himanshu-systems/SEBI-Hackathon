@@ -11,6 +11,7 @@ from ipo_setu.knowledge.answer import answer
 from ipo_setu.knowledge.law import library as law_library
 from ipo_setu.knowledge.query import parse
 from ipo_setu.knowledge.textnorm import fold
+from ipo_setu.policy import registry
 
 BACKEND = Path(__file__).resolve().parents[1]
 DEMO, EVAL = json.loads((BACKEND / "data" / "demo-norspin.json").read_text("utf-8")), BACKEND / "eval"
@@ -127,10 +128,64 @@ def test_off_topic_is_declined_and_no_model_is_asked():
     assert a["status"] == "not_covered" and a["why"] and not m.sent and not a["checks"] and not a["coming"]
 
 
-def test_a_question_about_a_decision_says_it_is_not_law_yet():
-    a = answer("What did SEBI decide about underwriting?")
-    assert a["leads"] == "coming" and a["sources"][0]["status"] == "approved"
-    assert any(s["status"] == "in_force" for s in a["sources"])           # beside what applies today
+# ------------------------------------------------------------------ what SEBI has decided to change
+
+@pytest.mark.parametrize("question,ids,today", [
+    ("What did SEBI decide about underwriting?", ["underwriting"], ["Reg 260(1)"]),
+    ("Is market making being removed?", ["market-making"], ["Reg 261(1)"]), ("What is the new minimum application size SEBI has approved?", ["application"], ["Reg 267(2)"]),
+    ("Is the ₹10 crore limit on general corporate purposes going away?", ["gcp"], ["Reg 230(2)"]),
+    ("What is the new lock-in period after SEBI's December 2026 decision?", ["lock-in-promoters", "lock-in-others"], ["Reg 238", "Reg 239(a)-(b)"]),
+    ("Did SEBI change the lot size?", ["trading-lot"], []),             # a circular of 2012 says it today, and not the regulations
+    ("क्या नए नियमों में मार्केट मेकर जरूरी नहीं रहेगा?", ["market-making"], ["Reg 261(1)"]), ("naye niyam me minimum application kitni hogi?", ["application"], ["Reg 267(2)"])])
+def test_a_decided_change_is_answered_in_sebis_words_beside_todays_rule(question, ids, today):
+    """Such a question was answered with whatever passages of the press release and of the consultation paper shared most words with it."""
+    a = answer(question, write=False)
+    assert a["leads"] == "coming" and a["sources"][0]["status"] == "approved" and [c["id"] for c in a["coming"]] == ids
+    said = quote.flat(" ".join(shown(s) for s in a["sources"] if s["status"] == "approved"))
+    assert [c["id"] for c in a["coming"] if quote.flat(c["quote"]) not in said] == []
+    assert [s["ref"] for s in a["sources"] if s["status"] == "in_force"] == today and a["transition"]["days"] == 90
+
+
+@pytest.mark.parametrize("question", ["What will change for SME IPOs in 2027?", "What did SEBI decide in December 2026?", "kya SME IPO ke niyam badal rahe hain?"])
+def test_what_changes_altogether_is_every_decided_change(question):
+    a = answer(question, write=False)
+    assert [c["id"] for c in a["coming"]] == [c["id"] for c in registry.changes()] and len(a["coming"]) == 16
+    assert {s["status"] for s in a["sources"]} == {"approved"} and "comprehensive review" in shown(a["sources"][0])
+
+
+@pytest.mark.parametrize("question", ["When will the new SME rules come into force?", "Can we choose between the old and the new framework?", "SME IPO के नए नियम कब से लागू होंगे?"])
+def test_from_when_the_changes_apply(question):
+    a = answer(question, write=False)
+    assert quote.flat("A transition period of 90 days from the date of notification") in quote.flat(shown(a["sources"][0])) and a["coming"] == []
+
+
+def test_the_consultation_paper_speaks_for_itself_and_what_was_decided_stands_beside_it():
+    a = answer("What does the consultation paper propose about market making?", write=False)
+    assert {s["status"] for s in a["sources"]} == {"proposed"} and "Remove the requirement of compulsory market making" in shown(a["sources"][0])
+    assert [c["id"] for c in a["coming"]] == ["market-making"]
+    a = answer("What does the paper propose about the lock-in?", write=False)       # today's rule and the examples stand before the proposal
+    assert not any(w in a["sources"][0]["heading"].rsplit(" > ", 1)[-1] for w in ("Existing", "Need for", "Illustration")) and len(a["coming"]) == 2
+    a = answer("What is SEBI's discussion paper about?", write=False)
+    assert "The objective of this consultation paper" in shown(a["sources"][0]) and "SME IPO" in a["sources"][0]["short"] and len(a["coming"]) == 16
+
+
+@pytest.mark.parametrize("question", ["What is the minimum application size?", "How will the money raised in our upcoming issue be used?", "Can the lock-in be reduced?",
+                                      "Must the exchange be notified of a change in directors?", "What did our auditor change in fiscal 2025?"])
+def test_todays_rules_are_not_answered_with_what_may_come(question):
+    assert answer(question, write=False)["leads"] != "coming"
+
+
+def test_the_writer_is_told_what_is_decided_but_not_in_force():
+    m = Model(says())
+    answer(GCP, llm=m)
+    sent = m.sent[0][1]
+    n = next(int(line.split('"')[1]) for line in sent.split("\n") if "ceiling on general corporate purposes goes" in line)
+    assert "NOT YET LAW" in next(line for line in sent.split("\n") if line.startswith(f'<source n="{n}"')) and "90 days" in sent
+    limit = "shall not exceed fifteen per cent. of the amount being raised by the issuer or ₹10 crores, whichever is less"
+    gone = "The ceiling of ₹10 crore on utilisation of issue proceeds towards General Corporate Purpose (“GCP”) was removed"
+    a = answer(GCP, llm=Model(says(("Today the limit is 15% of the issue or ₹10 crore, whichever is less.", 1, limit), ("SEBI has decided to remove the ₹10 crore ceiling.", n, gone))))
+    assert [(s["source"], s.get("notYetLaw", False)) for s in a["written"]["sentences"]] == [(1, False), (n, True)], a["written"]
+    assert gone in next(s["text"] for s in a["written"]["sources"] if s["n"] == n)
 
 
 # ------------------------------------------------------------------ the company's own answers

@@ -59,3 +59,202 @@
 - | புதிய நிறுவனத்திற்கான விதிகள் என்ன?
 - | nayi company ke liye kya niyam hai
 - | प्राइस बैंड बदलने का नियम क्या है?
++ | What did SEBI decide in December 2026?
++ | What are the new rules for SME IPOs?
++ | list all changes approved by the SEBI board for SME issues
++ | When will the new SME rules come into force?
++ | Can we choose between the old and the new framework?
++ | How long is the transition period?
++ | Is market making being removed?
++ | Will underwriting still be compulsory under the new rules?
++ | What is the new minimum application size SEBI has approved?
++ | How will the profit requirement change?
++ | What changes to eligibility has SEBI approved?
++ | Is the ₹10 crore cap on general corporate purposes being removed?
++ | What will change for offer for sale?
++ | Has SEBI decided to change the trading lot?
++ | Is the limit on paid-up capital being replaced?
++ | Did SEBI change the lot size?
++ | Has SEBI reduced the lock-in?
++ | Will the lock-in for public shareholders be reduced?
++ | will paid-up capital be replaced by market capitalisation
++ | Are the profit criteria going to be raised?
++ | Has the amendment been notified in the Gazette?
++ | Are the SME changes notified yet?
++ | What does the consultation paper propose about market making?
++ | What does SEBI propose for anchor investors?
++ | What is proposed about the trading lot size for SME shares
++ | new minimum number of allottees approved by SEBI
++ | Which upcoming changes affect us?
++ | Are the limits going to change next year?
++ | What amendments to the ICDR did the board approve?
++ | existing versus revised framework
++ | SEBI's latest decisions on SME IPOs
++ | Is compulsory market making about to be abolished?
++ | Will the minimum application be lowered?
++ | What changes in 2027?
++ | latest SEBI rules for SME listing
++ | Which rules are being relaxed?
++ | Is the threshold for the main board being increased?
++ | What has changed in the SME framework?
++ | transition provisions for issues already filed
++ | Will one share be the trading lot in future under SEBI's decision?
++ | Which SEBI rules for small companies were relaxed this year?
++ | Is the board going to abolish market makers?
++ | Has the minimum number of allottees been raised to 500?
++ | What did the SEBI board approve about offer for sale?
++ | Will the ₹50 crore limit for the monitoring agency stay?
++ | What are the upcoming SEBI amendments?
++ | From when do the revised eligibility norms apply?
++ | Has the ten crore ceiling been dropped?
++ | Is the lock-in for non-promoters going to be shortened?
++ | What is SEBI planning for SME companies?
++ | New SEBI eligibility criteria for SME IPO 2026
++ | Explain the revised SME framework
++ | Did the rules for conversion of partnership firms change?
++ | Which requirements were removed by SEBI?
++ | Has the lot size been changed?
++ | Are there changes coming for market making?
++ | What is the status of the SME consultation paper?
++ | Will the new profit test apply to us?
++ | When was the SEBI ICDR last amended?
++ | Will SEBI cut the lock-in period?
++ | What is different under the revised ICDR?
++ | Has the requirement of a market maker gone away?
++ | Are the SME listing norms being eased?
++ | How do the proposed amendments affect promoters?
++ | What will the profit test be from 2027?
++ | Is there a new limit for offer for sale?
++ | Which conditions did SEBI drop in December?
++ | Will companies with a market value of 1,200 crore be able to choose the platform under the new rules?
++ | What new requirement has SEBI brought in for the monitoring agency?
++ | Is the change in minimum application already in force?
++ | Has SEBI finalised the consultation on SME IPOs?
++ | Is it true that underwriting will no longer be compulsory?
+- | Must the price be fixed in consultation with the lead manager?
+- | Can the proposed issue include an offer for sale?
+- | How much may we raise in the proposed issue?
+- | What must we disclose if we propose to repay a loan from the issue?
+- | How much is proposed to be raised?
+- | Within how many days must the exchange be notified?
+- | When must SEBI be notified of a change in directors?
+- | Do we need a transition to Ind AS?
+- | What do we need for our upcoming IPO?
+- | Can we issue shares in the future?
+- | What if our export licence is not yet obtained?
+- | Must the articles of association be amended before the IPO?
+- | Does an amendment of the object clause need a special resolution?
+- | Are accounts up to 31 December 2026 acceptable?
+- | Do existing and new shareholders get the same rights?
+- | What changes in the draft need a fresh filing?
+- | What share of the amount being raised can go to general corporate purposes?
+- | How will the money raised be used?
+- | How will the funds being raised be monitored?
+- | Will our paid-up capital be increased by the issue?
+- | Can the issue size be increased after filing?
+- | Can the offer price be revised?
+- | Is a director being removed a material event?
+- | What happens when an auditor is replaced?
+- | Does a new company meet the eligibility conditions?
+- | Which latest audited accounts are required?
+- | Is the minimum application lower for employees?
+- | Do we have to disclose a proposed acquisition?
+- | What is the minimum subscription?
+- | How much must promoters hold after the issue?
+- | Who approves the draft?
+- | What are the objects of the proposed issue?
+- | Must a change in shareholding be disclosed?
+- | What are the requirements for a new factory?
+- | Is a new promoter locked in?
+- | When do the shares lock-in end?
+- | Can the lock-in be reduced?
+- | Has our company changed its name?
+- | What was the reason for the change of auditor in 2025?
+- | Did revenue increase in fiscal 2025?
+- | Has the company raised capital in the last three years?
+- | What are the terms of the loan being replaced?
+- | How did the borrowings change?
+- | Which regulation deals with revision of the price band?
+- | Will the promoters' holding be reduced below 20 per cent?
+- | What changes in inventories were there in fiscal 2025?
+- | How do the new shares rank with the old ones?
+- | What if a director leaves after the draft is filed?
+- | Is a change of the registered office a problem?
+- | How is the issue price decided?
+- | Who decides the price band?
+- | Does the board of directors have to approve the issue?
+- | When does the board of directors meet?
+- | What must the new directors declare?
+- | Can we end the agreement with the registrar?
+- | What is the latest date for opening the issue?
+- | Do we need approval from existing lenders?
+- | Which recent balance sheet must be audited?
+- | Do new machines need three quotations?
+- | How are changes in working capital shown?
+- | How many recent related party transactions must be listed?
+- | Have the promoters pledged their shares?
+- | Has the auditor changed in the last three years?
+- | Is there a limit on the price band?
+- | How can the fresh issue be reduced after filing?
+- | Is a revised draft needed after SEBI's comments?
+- | Which events after the balance sheet date must be reported?
+- | When does the lock-in of the promoters end?
+- | Will the exchange inspect our factory?
+- | Is the coming financial year's projection allowed in the prospectus?
+- | Who has to notify the exchange about the allotment?
+- | What are the penalties if the amount raised is less than planned?
+- | What is the maximum number of shares a new investor can apply for?
+- | Has the company introduced a new product?
+- | Which documents must be amended after the conversion into a public company?
+- | Will the bankers release the money after listing?
+- | Has the limit for related party transactions been crossed?
+- | What happens to the application money when the issue is withdrawn?
+- | Is the lock-in period counted from allotment?
+- | Will SEBI look at our draft?
+- | What does SEBI check in the draft?
+- | When does SEBI give its observations?
+- | Does SEBI charge a fee for changes in the draft?
+- | Will the issue still be open on a holiday?
+- | Has the exchange a limit for the number of applications?
+- | Does the company need new auditors for the restated accounts?
+- | What are the conditions for a new issue after listing?
+- | Will the lock-in still apply when shares are transferred?
+- | Is the minimum price fixed by SEBI?
+- | How much have costs increased?
+- | Are the raw material prices reduced by the new contract?
+- | Which limits apply to loans to directors?
+- | Can the period of the issue be extended?
+- | Is the application form changed for NRIs?
+- | How is a rise in capital between the draft and the prospectus treated?
+- | What if fewer than 200 allottees remain?
+# Weaker signs: such a question is about a change only when one that was decided fits it.
++ | What's new for SME issuers?
++ | What is new about the minimum application size?
++ | Will we still need a market maker after the changes?
++ | Has SEBI approved a higher number of allottees?
++ | How long is the promoter lock-in under the changes?
+- | What is new in our business this year?
+- | Do we have to file again after the change in directors?
+- | Has SEBI approved our prospectus?
+- | What happens after the change of the registered office?
++ | क्या मार्केट मेकिंग का नियम खत्म हो रहा है?
++ | सेबी ने दिसंबर में क्या फैसला लिया?
++ | क्या अब अंडरराइटिंग जरूरी नहीं रहेगी?
+- | नियम के अनुसार लॉक-इन कब खत्म होता है?
+- | नियम के अनुसार आवेदन की रकम कितनी बढ़ाई जा सकती है?
+- | क्या हमारे अंडरराइटर को हटाया जा सकता है?
+- | क्या प्रमोटर निदेशक नहीं रहेंगे?
++ | सेबीने अंडररायटिंगबद्दल काय निर्णय घेतला?
++ | SEBI એ લોટ સાઈઝ વિશે શું નિર્ણય લીધો?
++ | সেবি ডিসেম্বরে কী সিদ্ধান্ত নিয়েছে?
++ | செபி டிசம்பரில் என்ன முடிவு செய்தது?
++ | మార్కెట్ మేకింగ్ నియమం తొలగిస్తున్నారా?
++ | ಅಂಡರ್‌ರೈಟಿಂಗ್ ನಿಯಮ ತೆಗೆದುಹಾಕಲಾಗುತ್ತಿದೆಯೇ?
++ | ലോക്ക്-ഇൻ സംബന്ധിച്ച് സെബി എന്ത് തീരുമാനിച്ചു?
++ | ਕੀ ਮਾਰਕੀਟ ਮੇਕਿੰਗ ਦਾ ਨਿਯਮ ਹਟਾਇਆ ਜਾ ਰਿਹਾ ਹੈ?
++ | ସେବି ଡିସେମ୍ବରରେ କଣ ନିଷ୍ପତ୍ତି ନେଲା?
++ | kya underwriting ka rule khatam ho raha hai?
++ | sebi ne lock-in ke bare me kya faisla kiya
++ | kya market maker ab zaroori nahi rahega?
+- | rule ke hisab se lock-in kab khatam hota hai
+- | kya company secretary ko hataya ja sakta hai

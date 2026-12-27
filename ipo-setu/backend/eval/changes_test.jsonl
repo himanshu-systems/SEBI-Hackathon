@@ -1,0 +1,42 @@
+{"lang": "en", "q": "Which SME IPO requirements has SEBI relaxed recently?", "expect": ["*"]}
+{"lang": "en", "q": "Summary of the SEBI board meeting of 22 December 2026", "expect": ["*"]}
+{"lang": "en", "q": "What is new in the SME IPO framework?", "expect": ["*"]}
+{"lang": "en", "q": "From which date do the approved amendments apply?", "expect": ["when"]}
+{"lang": "en", "q": "We file next month: will the revised rules apply to us?", "expect": ["when"]}
+{"lang": "en", "q": "Are the December 2026 decisions already law?", "expect": ["when", "*"]}
+{"lang": "en", "q": "How many allottees will be needed under the revised framework?", "expect": ["allottees"]}
+{"lang": "en", "q": "Will the lead manager still have to underwrite 15 per cent?", "expect": ["underwriting"]}
+{"lang": "en", "q": "What will the minimum lot value be in future?", "expect": ["application"]}
+{"lang": "en", "q": "Is the EBITDA test going to be raised?", "expect": ["profit"]}
+{"lang": "en", "q": "Will lock-in for non-promoter shareholders be reduced?", "expect": ["lock-in-others"]}
+{"lang": "en", "q": "new market capitalisation threshold for the SME platform", "expect": ["market-cap"]}
+{"lang": "en", "q": "Will compulsory market makers be scrapped?", "expect": ["market-making"]}
+{"lang": "en", "q": "What changes for the use of money for general corporate purposes?", "expect": ["gcp"]}
+{"lang": "en", "q": "Will shareholders' approval no longer be needed to migrate to the main board under the new rules?", "expect": ["migration"]}
+{"lang": "en", "q": "Under the new framework, do issues below ₹50 crore need a monitoring agency?", "expect": ["monitoring"]}
+{"lang": "en", "q": "Will selling shareholders have to hold their shares for a year under the new rules?", "expect": ["ofs"]}
+{"lang": "en", "q": "Can a company without operating profit list under the new rules?", "expect": ["qib-route", "profit"]}
+{"lang": "en", "q": "Will SME shares trade one share at a time after the change?", "expect": ["trading-lot"]}
+{"lang": "en", "q": "new rule for proprietorships and partnerships that became companies", "expect": ["conversion"]}
+{"lang": "hi", "q": "एसएमई आईपीओ में 2027 से क्या बदलाव होंगे?", "expect": ["*"]}
+{"lang": "hi", "q": "नए नियमों के अनुसार न्यूनतम आवेदन राशि कितनी है?", "expect": ["application"]}
+{"lang": "hi", "q": "क्या अंडरराइटिंग का नियम हटाया जा रहा है?", "expect": ["underwriting"]}
+{"lang": "hi-Latn", "q": "SEBI ne December me SME ke liye kya decide kiya?", "expect": ["*"]}
+{"lang": "hi-Latn", "q": "naye rules kab se lagu honge?", "expect": ["when"]}
+{"lang": "hi-Latn", "q": "naye niyam me promoter ka lock-in kitna hoga", "expect": ["lock-in-promoters"]}
+{"lang": "mr", "q": "नवीन नियम कधीपासून लागू होतील?", "expect": ["when"]}
+{"lang": "gu", "q": "નવા નિયમોમાં માર્કેટ મેકિંગ રહેશે?", "expect": ["market-making"]}
+{"lang": "ta", "q": "புதிய விதிகளில் குறைந்தபட்ச ஒதுக்கீடு பெறுபவர்கள் எத்தனை பேர்?", "expect": ["allottees"]}
+{"lang": "te", "q": "కొత్త నియమాలు ఎప్పటి నుండి అమలులోకి వస్తాయి?", "expect": ["when"]}
+{"lang": "kn", "q": "ಹೊಸ ನಿಯಮಗಳಲ್ಲಿ ಕನಿಷ್ಠ ಲಾಭ ಎಷ್ಟು ಇರಬೇಕು?", "expect": ["profit"]}
+{"lang": "ml", "q": "പുതിയ നിയമങ്ങൾ പ്രകാരം ലോക്ക്-ഇൻ കാലാവധി എത്ര?", "expect": ["lock-in-promoters", "lock-in-others"]}
+{"lang": "bn", "q": "নতুন নিয়মে ন্যূনতম আবেদনের পরিমাণ কত?", "expect": ["application"]}
+{"lang": "pa", "q": "ਨਵੇਂ ਨਿਯਮਾਂ ਵਿੱਚ ਅੰਡਰਰਾਈਟਿੰਗ ਜ਼ਰੂਰੀ ਹੈ?", "expect": ["underwriting"]}
+{"lang": "or", "q": "ନୂଆ ନିୟମ କେବେ ଲାଗୁ ହେବ?", "expect": ["when"]}
+{"lang": "en", "q": "What does the consultation paper of October 2026 say about the profit requirement?", "expect": ["paper"]}
+{"lang": "en", "q": "SEBI's proposals on lock-in in the consultation paper", "expect": ["paper"]}
+{"lang": "en", "q": "What happens if we change the objects after filing the draft offer document?", "expect": []}
+{"lang": "en", "q": "What is the minimum application size?", "expect": []}
+{"lang": "en", "q": "Which changes in the draft need a fresh filing?", "expect": []}
+{"lang": "en", "q": "Can a newly formed company make an SME IPO?", "expect": []}
+{"lang": "en", "q": "Is a new auditor allowed in the last year before the issue?", "expect": []}

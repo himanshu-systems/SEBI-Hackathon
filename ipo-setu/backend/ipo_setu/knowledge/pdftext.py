@@ -528,7 +528,7 @@ def _lines(ink: list[Char], marks: Iterable[list[Char]] = ()) -> list[TextLine]:
         ln = _beside(m, lines)
         ln.led = ln.led or m[0].x0 < ln.x0
         ln.marks.append(_number(m))
-    return _stitch(lines)
+    return _stitch(_drawn_together(lines))
 
 
 _SEPARATOR = 144                # points: Word draws a line of two inches above the footnotes
@@ -639,6 +639,23 @@ def _combining(ch: str) -> bool:
 
 
 _NUMERIC = set("0123456789.,()-%–—₹[]●*+/ ")
+
+
+def _drawn_together(lines: list[TextLine]) -> list[TextLine]:
+    """Undo what justified text does to a line with few words: they are set so far apart that each looks like a cell of a
+    table, "Company | also | enhances | its | market". But they stand the same distance apart, and the line begins and ends
+    where the one before or after it does."""
+    for at in (range(len(lines)), reversed(range(len(lines)))):         # two such lines can follow each other
+        for i in at:
+            l = lines[i]
+            gaps = [b[0] - a[1] for a, b in zip(l.cells, l.cells[1:])]
+            if len(gaps) < 2 or max(gaps) - min(gaps) > 1.5:
+                continue
+            indent = 45 if len(gaps) > 2 else 3                         # the first line of a paragraph may stand further in
+            if any(len(m.cells) == 1 and m.x1 - m.x0 > 150 and abs(m.x1 - l.x1) < 3 and abs(m.x0 - l.x0) < indent and 0 < abs(m.y - l.y) < 4 * l.size
+                   for m in lines[max(0, i - 1):i + 2]):
+                l.cells = [(l.x0, l.x1, " ".join(t for *_, t in l.cells))]
+    return lines
 
 
 def _stitch(lines: list[TextLine]) -> list[TextLine]:

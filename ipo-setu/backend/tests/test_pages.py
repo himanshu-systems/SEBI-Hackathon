@@ -162,6 +162,30 @@ def test_a_column_head_in_two_lines_is_no_title(tmp_path):
                    ("para", "31 January 2026"), ("heading", "Notes to the accounts")]
 
 
+def _across(y: float, text: str, x0: float = 72, x1: float = 512) -> bytes:
+    """The words of a line set apart until it fills this width. Every letter of this font is half as wide as it is high."""
+    said = text.split()
+    gap = (x1 - x0 - sum(5.5 * len(w) for w in said)) / (len(said) - 1)
+    return b"\n".join(papers.words(x0 + 5.5 * len("".join(said[:i])) + i * gap, y, w, face="F4") for i, w in enumerate(said))
+
+
+def test_a_line_drawn_out_to_the_margin_is_no_row_of_a_table(tmp_path):
+    """"Company | also | enhances | its | market": where a long address does not fit, the line before it is left with a few words
+    set far apart. That cut the sentence in three."""
+    full, few, fewer, last = ("The company sells its goods in its own shops and in those of its dealers. The", "company also enhances its market reach through its websites like",
+                              "the two that are named below and those that it", "will open in the years to come.")
+    got = _blocks(tmp_path, _across(760, full), _across(746, few), papers.words(72, 732, last, face="F4"))
+    assert got == [("para", f"{full} {few} {last}")]
+    got = _blocks(tmp_path, _across(760, few), _across(746, fewer), _across(732, full), papers.words(72, 718, last, face="F4"))
+    assert got == [("para", f"{few} {fewer} {full} {last}")], "at the top of a page, and two such lines in a row"
+
+
+def test_heads_that_stand_the_same_distance_apart_stay_heads(tmp_path):
+    got = _blocks(tmp_path, papers.words(512 - 5.5 * 44, 760, "(Amounts in lakhs, unless otherwise stated.)", face="F4"),
+                  _across(740, "Particulars Year-2025 Year-2024 Year-2023"), papers.words(72, 726, "Revenue", face="F4"), papers.words(457, 726, "10,064.84", face="F4"))
+    assert got[1] == ("row", "Particulars | Year-2025 | Year-2024 | Year-2023")
+
+
 def test_a_web_address_goes_on_in_the_next_line(tmp_path):
     got = _blocks(tmp_path, papers.ruled([72, 160, 384], [700, 676, 640, 610]), papers.words(78, 684, "Paper", face="F2"), papers.words(166, 684, "Where to find it", face="F2"),
                   papers.words(78, 660, "List of banks"), papers.words(166, 660, "https://www.sebi.gov.in/sebiweb/doRecogni"), papers.words(166, 648, "sed=yes on the site"),

@@ -21,7 +21,7 @@ from . import numbering
 from .readers import Block, Page
 from .textnorm import cells_of, is_row, language
 
-VERSION = 4             # of how documents are cut. Raise it with every change here: stored files are then cut again
+VERSION = 5             # of how documents are cut. Raise it with every change here: stored files are then cut again
 TARGET = 1100           # characters; about 250 tokens of English, 350 of Hindi
 LIMIT = 1700
 MIN_ALONE = 180         # shorter than this joins its neighbour
@@ -210,7 +210,7 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
 
     for page in pages:
         for nth, b in enumerate(page.blocks):
-            if b.kind == "heading" and len(b.text) <= HEADING:
+            if b.kind == "heading" and (len(b.text) <= HEADING or _next_letter(b.text, trail)):
                 yield from close_table()
                 if sum(len(x.text) for x in buf) >= MIN_ALONE:
                     yield from close_text()
@@ -284,6 +284,12 @@ def passages(pages: Iterable[Page]) -> Iterator[Passage]:
 # them. In a circular they stand by themselves after the last chapter.
 _ANNEXED = re.compile(r"\s*ANNEXURE\b", re.I)
 _CHAPTERS = re.compile(r"\s*(?:CHAPTER|SCHEDULE|ANNEXURE)\b", re.I)
+
+
+def _next_letter(t: str, trail: list[list]) -> bool:
+    """"B. Amendments to the Securities and Exchange Board of India …", three lines long, is a heading if "A. …" is one."""
+    m = re.match(r"([B-Z])\. \S", t)
+    return bool(m) and any(h[1].startswith(f"{chr(ord(m[1]) - 1)}. ") for h in trail)
 
 
 def _level(t: str) -> float:

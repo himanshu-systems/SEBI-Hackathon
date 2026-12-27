@@ -16,7 +16,7 @@ import time
 from .. import cache
 from ..ai.llm import LLM, LLMError
 from ..model import Issuer
-from ..policy.registry import coming, numbers, touches
+from ..policy.registry import changes, coming, in_words, numbers, touches, transition
 from . import facts, quote
 from .law import library
 from .rank import fiscal_years
@@ -82,11 +82,12 @@ def answer(question: str, *, store=None, workspace: str = "", docs: list[str] | 
     told = facts.search(issuer, q) if issuer and where != "law" else []
     sources = found["sources"] if found["ok"] or not told else []       # what does not answer is no source of an answer
     refs = found["refs"]
+    open_ = found["coming"] if found["ok"] else []
     out = {
         "question": question, "language": found["language"], "understoodAs": found["understoodAs"],
         "status": "answered" if found["ok"] or told else "not_covered", "why": "" if found["ok"] or told else found["why"],
         "note": found["note"], "leads": "answers" if told and not found["rule"] else found["leads"], "sources": sources, "answers": told,
-        "numbers": [_number(p) for p in numbers(*refs)], "coming": coming(*refs),
+        "numbers": [_number(p) for p in numbers(*refs)], "coming": open_, "transition": transition() if open_ or any(s.get("status") == "approved" for s in sources) else None,
         "checks": _checks(issuer, refs) if issuer and found["ok"] else [], "written": None, "writtenProblem": failed,
         "engine": llm.info(), "confidence": found["confidence"],
     }
@@ -112,7 +113,7 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     if base is None:
         return {"ok": False, "leads": "law", "sources": [], "refs": [], "confidence": 0.0, "why": "There are no documents to search yet.",
                 "language": language(question), "understoodAs": "", "query": library().search(question, k=1)["query"], "rule": False,
-                "note": ""}
+                "note": "", "coming": []}
     q = base["query"]
     legal, refs = _legal(law, q) if law else ([], [])
     files = [_file(h, own["query"], store) for h in own["hits"][:3]] if own else []
@@ -143,7 +144,19 @@ def _look(question: str, store, workspace: str, docs, where: str) -> dict:
     why = " ".join(dict.fromkeys(r["why"] or r is law and "The regulations here do not seem to cover this." for r in (law, own) if r and (r["why"] or r is law and not law_ok)))
     return {"ok": law_ok or own_ok, "leads": lead, "sources": sources, "refs": refs if law_ok and first == "law" else [], "why": why,
             "confidence": max(r["confidence"] for r in (law, own) if r), "language": q.language,
-            "understoodAs": base["understoodAs"], "query": q, "rule": rule, "note": law["note"] if law and first == "law" else ""}
+            "understoodAs": base["understoodAs"], "query": q, "rule": rule, "note": law["note"] if law and first == "law" else "",
+            "coming": _coming(law, sources, refs) if law_ok and first == "law" else []}
+
+
+def _coming(law: dict, sources: list[dict], refs: list[str]) -> list[dict]:
+    """The decided changes an answer has to name: those the question is about, or else those of the provisions it rests on
+    and those that stand in the words it quotes from SEBI's decision."""
+    waiting = {c["id"]: c for c in changes() if not c["notified"]}
+    if what := law["decided"]:
+        return list(waiting.values()) if what.everything else [waiting[i] for i in what.ids]
+    here = [quote.flat(s["text"]) for s in sources if s["status"] == "approved"]
+    read = [c for c in waiting.values() if any(quote.flat(w) in text for text in here for w in in_words([c["id"]])[1])]
+    return list({c["id"]: c for c in [*coming(*refs), *read]}.values())
 
 
 def rules_answer(law: dict, question: str, beside_files: bool = False) -> bool:
@@ -182,7 +195,9 @@ def _legal(law: dict, q) -> tuple[list[dict], list[str]]:
     lead = law["lanes"][law["leads"]]
     exact = [h for h in lead if h["exact"]] or [h for h in lead if h["mentions"]]
     hits = exact or [h for i, h in enumerate(lead[:3]) if i == 0 or h["score"] >= 0.55 * lead[0]["score"]]
-    if law["leads"] == "coming":                # what is changing makes sense only beside what applies now
+    if said := [h for h in lead if h["decided"]]:       # SEBI's words for it, and the rule of today it does away with
+        hits = said[:3] + [h for h in law["lanes"]["law"] if h["decided"]][:2]
+    elif law["leads"] == "coming" and not q.paper:      # what is changing makes sense only beside what applies now
         hits = hits[:3] + law["lanes"]["law"][:1]
     asked = [r for _, r in q.refs]
     out, refs = [], []
@@ -193,7 +208,7 @@ def _legal(law: dict, q) -> tuple[list[dict], list[str]]:
                     "status": src["status"], "asOf": src["as_of"], "page": h["page"][0], "link": src["page"],
                     "url": f"{src['url']}#page={h['page'][0]}" if src["url"] and h["page"][0] else src["url"], "topic": h["topic"],
                     "amendments": h["meta"].get("amendments", []), "text": h["text"],
-                    "quote": quote.from_provision(h["text"], ref, q) if h["kind"] == "provision"
+                    "quote": quote.holding(h["text"], h["said"]) if h["said"] else quote.from_provision(h["text"], ref, q) if h["kind"] == "provision"
                     else quote.from_document(h["text"], h["kind"], q)})
         if src["status"] == "in_force" and (i == 0 or h["exact"]) and h["ref"]:
             refs += [ref] if h["clause"] or h["topicRef"] or asked else h["refs"] or [h["ref"]]
@@ -254,6 +269,15 @@ def _write(llm: LLM, question: str, found: dict, reply_in: str) -> dict:
         under = s["heading"].rsplit(" > ", 1)[-1] if s["kind"] == "document" else ""
         listed.append((s["n"], f"{s['title']}, {s['ref']}" + (f", {_STATUS[s['status']]}" if s["status"] in _STATUS else "") + (f", under the heading “{under}”" if under else ""), s["text"]))
     n = len(listed)
+    held = [quote.flat(t) for t in texts.values()]
+    for name, about in [*((c["id"], f"what will change: {c['title']}") for c in found["coming"]), *([("applies", "from when the changes apply")] if found["transition"] else [])]:
+        source, quotes = in_words([name])
+        words = "\n".join(quotes)
+        if not any(quote.flat(words) in t for t in held):       # the ₹10 crore ceiling is in force, and its end is decided
+            n += 1
+            texts[n] = words
+            open_.add(n)
+            listed.append((n, f"{library().sources[source]['title']}, {about}, {_STATUS['approved']}", words))
     for c in found["checks"]:
         n += 1
         texts[n] = c["message"]

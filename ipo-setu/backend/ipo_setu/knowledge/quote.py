@@ -99,6 +99,12 @@ def _clause(text: str, rows, ref: str) -> set[int]:
     return set(range(at, next((i for i in range(at + 1, len(rows)) if found[i]), len(rows))))
 
 
+def holding(text: str, words: list[str]) -> Spans:
+    """The lines in which these words stand."""
+    at = [p for w in words for p in find(w, text)]
+    return _merge([[a, b] for a, b in lines(text) if any(x < b and y > a for x, y in at)], text)
+
+
 def from_document(text: str, kind: str, q: Q.Query) -> Spans:
     """The rows of a table that answer, under their headings, or the sentences that do."""
     rows = lines(text)

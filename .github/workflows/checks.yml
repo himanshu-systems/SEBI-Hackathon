@@ -93,6 +93,12 @@ jobs:
         run: |
           python eval/asks.py --set faq --min-on 0.82 --min-off 0.30
           EMBEDDINGS=off python eval/asks.py --set faq --min-on 0.67 --min-off 0.45
+      - name: What SEBI has decided to change and from when, and questions about today's rules that must not be answered with it
+        run: |
+          python eval/changes.py --misses --min 0.97
+          python eval/changes.py --set test --misses --min 0.95
+          EMBEDDINGS=off python eval/changes.py --misses --min 0.97
+          EMBEDDINGS=off python eval/changes.py --set test --misses --min 0.95
       - name: Questions about a 504-page filing, and questions it does not answer
         run: python eval/filing.py --misses --min-top3 0.90 --min-declined 0.93
       - name: The same without the model

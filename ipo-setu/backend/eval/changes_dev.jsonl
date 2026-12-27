@@ -1,0 +1,42 @@
+{"lang": "en", "q": "What will change for SME IPOs in 2027?", "expect": ["*"]}
+{"lang": "en", "q": "What did SEBI decide in December 2026?", "expect": ["*"]}
+{"lang": "en", "q": "What are the new rules for SME IPOs?", "expect": ["*"]}
+{"lang": "en", "q": "list all changes approved by the SEBI board for SME issues", "expect": ["*"]}
+{"lang": "en", "q": "When will the new SME rules come into force?", "expect": ["when"]}
+{"lang": "en", "q": "Can we choose between the old and the new framework?", "expect": ["when"]}
+{"lang": "en", "q": "How long is the transition period?", "expect": ["when"]}
+{"lang": "en", "q": "Is market making being removed?", "expect": ["market-making"]}
+{"lang": "en", "q": "Will underwriting still be compulsory under the new rules?", "expect": ["underwriting"]}
+{"lang": "en", "q": "What is the new minimum application size SEBI has approved?", "expect": ["application"]}
+{"lang": "en", "q": "How will the profit requirement change?", "expect": ["profit"]}
+{"lang": "en", "q": "What is the new lock-in period after SEBI's December 2026 decision?", "expect": ["lock-in-promoters", "lock-in-others"]}
+{"lang": "en", "q": "What changes to eligibility has SEBI approved?", "expect": ["market-cap", "profit", "qib-route", "conversion"]}
+{"lang": "en", "q": "Is the ₹10 crore cap on general corporate purposes being removed?", "expect": ["gcp"]}
+{"lang": "en", "q": "Will every issue need a monitoring agency under the revised framework?", "expect": ["monitoring"]}
+{"lang": "en", "q": "What will change for offer for sale?", "expect": ["ofs"]}
+{"lang": "en", "q": "Has SEBI decided to change the trading lot?", "expect": ["trading-lot"]}
+{"lang": "en", "q": "What will change about moving to the main board?", "expect": ["migration"]}
+{"lang": "en", "q": "new rule on how shares are allotted to retail investors", "expect": ["allotment", "allottees"]}
+{"lang": "en", "q": "Is the limit on paid-up capital being replaced?", "expect": ["market-cap"]}
+{"lang": "en", "q": "What will change for a company converted from an LLP?", "expect": ["conversion"]}
+{"lang": "en", "q": "new rules for loss making companies", "expect": ["qib-route", "profit"]}
+{"lang": "hi", "q": "SME IPO के नियम कब बदलेंगे?", "expect": ["when", "*"]}
+{"lang": "hi", "q": "सेबी ने एसएमई आईपीओ के लिए कौन से नए नियम तय किए हैं?", "expect": ["*"]}
+{"lang": "hi", "q": "नए नियमों में लॉक-इन कितने समय का होगा?", "expect": ["lock-in-promoters", "lock-in-others"]}
+{"lang": "hi", "q": "क्या नए नियमों में मार्केट मेकर जरूरी नहीं रहेगा?", "expect": ["market-making"]}
+{"lang": "hi-Latn", "q": "kya SME IPO ke niyam badal rahe hain?", "expect": ["*"]}
+{"lang": "hi-Latn", "q": "naye niyam me minimum application kitni hogi?", "expect": ["application"]}
+{"lang": "hi-Latn", "q": "naye rules me kitna profit chahiye?", "expect": ["profit"]}
+{"lang": "mr", "q": "नवीन नियमांनुसार किमान किती अलॉटी लागतील?", "expect": ["allottees"]}
+{"lang": "gu", "q": "નવા નિયમોમાં અંડરરાઇટિંગ ફરજિયાત રહેશે?", "expect": ["underwriting"]}
+{"lang": "ta", "q": "புதிய விதிகளின்படி குறைந்தபட்ச லாபம் எவ்வளவு?", "expect": ["profit"]}
+{"lang": "te", "q": "కొత్త నిబంధనల ప్రకారం లాక్-ఇన్ ఎంత కాలం?", "expect": ["lock-in-promoters", "lock-in-others"]}
+{"lang": "bn", "q": "নতুন নিয়মে মনিটরিং এজেন্সি কি সব ইস্যুর জন্য বাধ্যতামূলক?", "expect": ["monitoring"]}
+{"lang": "en", "q": "What does the consultation paper propose about market making?", "expect": ["paper"]}
+{"lang": "en", "q": "What did SEBI propose for the trading lot in its October 2026 consultation paper?", "expect": ["paper"]}
+{"lang": "en", "q": "Which changes in shareholding must be disclosed?", "expect": []}
+{"lang": "en", "q": "What if the price band is revised during the issue?", "expect": []}
+{"lang": "en", "q": "What is the minimum number of allottees?", "expect": []}
+{"lang": "en", "q": "Can new shares be issued after filing the draft?", "expect": []}
+{"lang": "en", "q": "Does a new company need three years of track record?", "expect": []}
+{"lang": "en", "q": "How long are the promoters' shares locked in?", "expect": []}

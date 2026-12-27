@@ -56,7 +56,7 @@ SYNONYMS = {
     "cin": "corporate identity number", "din": "director identification number", "eps": "earnings per share",
     "nav": "net asset value", "roce": "return on capital employed", "ronw": "return on net worth",
     "mainboard": "main board", "buyback": "buy-back", "ipo": "initial public offer",
-    "underwriter": "underwriting", "allottee": "allottees", "website": "websites",
+    "market making": "market maker", "underwriter": "underwriting", "allottee": "allottees", "website": "websites",
     "loans": "borrowings", "borrowed": "borrowings", "salary": "remuneration", "salaries": "remuneration", "rent": "lease", "rented": "lease",
     "clients": "customers", "vendors": "suppliers", "competitors": "peers", "pieces": "pcs", "quantity": "qty", "payroll": "employees", "headcount": "employees", "cfo": "chief financial officer",
     "ceo": "chief executive officer", "pan": "permanent account number", "tan": "tax deduction account number",
@@ -111,22 +111,67 @@ _GENERIC = {"days", "months", "years", "period", "minimum", "maximum limit shall
 _DAILY = {"loan", "repayment", "insurance", "lease rent", "certificate", "remuneration salary", "guarantee", "pledge", "price", "buy", "sell", "gift",
           "old", "cash", "account", "expenses", "interest rate", "land property", "registered office address", "notice", "employees"}
 
-# A question about the law changing. "Will", "new" or "changed" alone say nothing: "how many days will the issue stay
-# open", "can new shares be issued", "the company changed its name".
-_ALTER = r"(?:chang\w*|revis\w+|replac\w+|remov\w+|abolish\w*|relax\w*|tighten\w*|increas\w+|reduc\w+|rais\w+|lower\w*|scrap\w*|end(?:ed|ing)?|introduc\w+)"
-_LAWS = r"(?:rules?|regulations?|norms?|framework|regime|laws?|requirements?|criteria|eligibility|limits?|thresholds?|conditions?|minimum|maximum)"
-_CHANGE = re.compile(
-    r"\b(propos(?:e|es|ed|al|als|ing)|consultation|sebi(?:'s)? board|board (?:decision|decid\w*)|transition|notified|not yet|upcoming|"
-    r"in (?:the )?future|amend(?:s|ed|ing|ment|ments)|existing (?:and|or|versus)|(?:dec(?:ember)?|oct(?:ober)?) 2026|"
-    rf"what (?:will |is |has |have |are )?(?:be )?chang\w+|(?:new|latest|recent|revised|changed|coming) (?:\w+ ){{0,2}}{_LAWS}|"
-    rf"{_LAWS} (?:\w+ ){{0,3}}{_ALTER}|decided by sebi|sebi(?:'s)? (?:\w+ ){{0,2}}(?:decid\w*|decisions?|plans?|planning)|"
-    rf"(?:will|being|going to|about to) (?:[\w-]+ ){{0,4}}{_ALTER}|chang\w+ .*\b20(?:2[7-9]|3\d)|20(?:2[7-9]|3\d)\b.* chang\w+)\b", re.I)
+# A question about the law changing, and not about something that changes in a company or an issue. "Will", "new",
+# "proposed" and "changed" alone say nothing: "how will the money raised be used", "can new shares be issued", "the company
+# changed its name", "what do we need for our upcoming issue".
+_LAWS = r"(?:rules?|regulations?|norms?|framework|regime|laws?|requirements?|criteri(?:a|on)|eligibility|limits?|ceilings?|thresholds?|conditions?|minimum|maximum|tests?)"
+_RULED = rf"(?:{_LAWS}|lock.?in|underwriting|market.?mak\w+|allottees|lots?|application(?! forms?)|monitoring|migration|cap|paid.?up capital)"      # what the rules are about
+_ALTER = r"(?:chang\w*|revis\w+|replac\w+|remov\w+|abolish\w*|relax\w*|tighten\w*|increas\w+|reduc\w+|rais\w+|lower(?:ed|ing)|scrap\w*|end(?:ed|ing)?|introduc\w+|cut|eas(?:ed|ing)|drop(?:ped)?|gone|go(?:ing|es)? away)"
+_ENDS_IT = r"(?:(?:abolish|relax|shorten|tighten)(?:ed|es|ing)?|scrap(?:ped|s|ping)?|drop(?:ped|s|ping)?|do(?:ne|ing)? away)"          # "a relaxation from SEBI" is asked for by an issuer
+#: things of a company or an issue: their change is no change of the law
+_THEIRS = r"(?:directors?|auditors?|managers?|registrars?|bankers?|compan(?:y|ies)|issuers?|issues?|share(?:s|holding|holders)?|holdings?|promoters?|investors?|lenders?|loans?|borrowings?|" \
+          r"agreements?|prices?|band|objects?|drafts?|documents?|prospectus|articles|memorandum|moa|aoa|clauses?|resolutions?|accounts?|statements?|inventor(?:y|ies)|names?|address|office|funds?|" \
+          r"money|amounts?|proceeds|bids?|revenue|employees|projects?|machine\w*|factor(?:y|ies)|plants?|licen[cs]es?|certificates?)"
+#: it names who changes the law, or the new law itself
+_NEW_LAW = re.compile("|".join((
+    rf"\bsebi(?:'s)? (?:\w+ ){{0,2}}(?:board|decid\w*|decisions?|plan(?:s|ning)?|propos\w+|consult\w+|new|latest|recent|upcoming|{_ALTER})\b|\bdecided by sebi|\b(?:chang\w+|amend\w+|rules?|norms|framework|relaxations|decisions?|new|reforms?) (?:\w+ ){{0,3}}approved by sebi|\bboard (?:decision|decid|approved)",
+    r"\b(?:consultation|discussion) papers?\b|\bpublic consultation\b|\bgazette\b|\btransition(?:al)? (?:period|provisions?|time|rules?)\b",
+    rf"\b(?:proposed|new|latest|recent|revised|changed|amended|upcoming|coming) (?:(?!{_THEIRS}\b)[\w-]+ ){{0,3}}(?:{_LAWS}|icdr|lodr)\b|\b(?:proposed|new|latest|recent|upcoming|coming|approved|planned) (?:changes?|amendments?)\b(?! (?:in|of|to) (?:the |our |its )?{_THEIRS})|\bchanges (?:are )?(?:coming|planned|expected|on (?:the|their) way)\b|\b(?:is|are|was|were) (?:\w+ )?proposed (?!to\b)",
+    rf"\b(?:{_LAWS}|changes|amendments?|decisions?) (?:\w+ ){{0,3}}notified\b|\bnot(?:ified)? (?:yet|already)(?: the)?(?: law| in force|\W*$)|\balready (?:the )?(?:law|in force)\b",
+    rf"\bamend(?:ments?|ed|s|ing)? (?:\w+ ){{0,4}}(?:{_LAWS}|sebi|icdr|lodr)\b|\b(?:{_LAWS}|sebi|icdr|lodr) (?:\w+ ){{0,3}}amend(?:ments?|ed|s|ing)?\b|\b(?:changes|amendments) (?:\w+ )?(?:approved|apply)\b",
+    rf"\b(?:existing|old) (?:and|or|versus|vs) (?:the )?(?:revised|new|proposed) (?:\w+ )?{_LAWS}\b|\bfrom 20(?:2[7-9]|3\d)\b|\bchang\w+ .*\b20(?:2[7-9]|3\d)|\b20(?:2[7-9]|3\d)\b.* chang\w+",
+)), re.I)
+#: a rule goes, falls or rises; "can the lock-in be reduced?" asks for the rule as it is
+_RULE_ALTERS = re.compile(rf"\b(?:will|has|have|is|are|did) (?:[\w%₹.,-]+ ){{0,8}}?{_RULED} (?:[\w-]+ ){{0,6}}{_ALTER}\b|\b{_RULED} (?:[\w-]+ ){{0,3}}(?:will|is|are|was|were|has|have|being|been) (?:[\w-]+ ){{0,3}}{_ALTER}\b|"
+                          rf"\b(?:how|what) (?:will|has|have|is|are) (?:the )?(?:\w+ )?{_RULED} chang\w*|\bwill (?:[\w%₹.,-]+ ){{0,8}}?{_RULED} (?:[\w-]+ ){{0,5}}(?:stay|(?:still|no longer|continue to|remain) (?:be |compulsory|mandatory|required))|"
+                          rf"\b{_RULED} (?:[\w-]+ ){{0,3}}will (?:still|no longer|not|soon) be\b|"
+                          rf"^(?!\W*(?:can|may|could|must)\b).*\b(?:{_RULED} .*\b{_ENDS_IT}\b|{_ENDS_IT} (?:with )?(?:[\w-]+ ){{0,4}}{_RULED})", re.I)
+_WHAT_CHANGES = re.compile(r"\bwhat (?:else |all )?(?:(?:will|is|has|have|are) (?:be |been )?chang\w+|changes\b(?!.*\b(?:must|need\w*|requir\w+|should|disclos\w+|report\w*|inform\w*)\b))", re.I)
+_MONTH = re.compile(r"\b(?:dec(?:ember)?|oct(?:ober)?) 2026\b", re.I)          # of the Board's meeting, and of the paper before it
+#: the paper is where to look, and "propose" says nothing about what
+_PAPER = re.compile(r"\b(?:(?:sebi(?:'s)?|the|its|this|that|public|recent|latest|oct(?:ober)?|2026|in|of|from|by) )*(?:(?:consultation|discussion) papers?|(?<=2026 )paper|(?<=sebi's )paper|(?<=the )paper(?= (?:propos|suggest|recommend)))\b"
+                    r"(?: (?:of|from|dated|in|published|issued|on|\d{1,2}(?:st|nd|rd|th)?|oct(?:ober)?|2026)\b)*", re.I)
+_PAPER_SAYS = re.compile(r"\b(?:propos(?:e[sd]?|als?|ing)|suggest(?:s|ed|ions?)?|recommend(?:s|ed|ations?)?|says?|sebi(?:'s)?|does|did)\b", re.I)
 _YEAR_AHEAD = re.compile(r"(?<!\d)20(?:2[7-9]|3\d)(?!\d)")
 _CHANGING_INDIC = re.compile(any_spelling(
     r"बदलेंग|बदलेग|बदल रह|बदल गए|बदल गये|बदलने वाल|बदलाव|संशोधन|बदलणार|बदलत|बदलले|सुधारणा|બદલાશે|બદલાય|બદલાઈ|સુધાર|বদলাবে|বদলাচ্ছে|বদলেছে|পাল্টাবে|"
     r"সংশোধন|மாறும்|மாறுகி|மாறப்|மாறிய|திருத்த|మారుతా|మారుతున్న|మారబో|మారాయి|సవరణ|ಬದಲಾಗ|ತಿದ್ದುಪಡಿ|മാറും|മാറുന്ന|മാറിയ|ഭേദഗതി|ਬਦਲਣਗੇ|ਬਦਲੇਗ|ਬਦਲ ਰਹ|"
     r"ਬਦਲ ਰਿਹ|ਬਦਲ ਗਏ|ਸੋਧ|ବଦଳିବ|ବଦଳୁଛ|ବଦଳିଛ|ସଂଶୋଧନ|\bbadlenge\b|\bbadleg|\bbadal rah|\bbadalne wal|\bsanshodhan\b"), re.I)
+# Weaker signs. The question is about a change only when one that was decided fits it: "What is new in our business?" has none.
+_PERHAPS = re.compile(r"\bwhat(?:'s| is| are)? (?:the |all )?new\b|\b(?:after|under|with|once) (?:the|these|those) (?:changes?|reforms?|amendments?)\b(?! (?:in|of|to)\b)|"
+                      r"\bsebi(?: has| had)?(?: now| just| finally| recently| already)? (?:approved|cleared|announced|agreed)\b", re.I)
+_ALTERS = {"removal removed", "ended expiry", "cancelled cancellation", "increase", "decrease reduction"}      # with "rule" beside it
+#: "according to the rules" asks for the rule as it is, and "our" for something of the company
+_AS_IT_IS = re.compile(BEGINS + "(?:" + any_spelling(
+    "अनुसार|मुताबिक|तहत|हिसाब|नुसार|प्रमाणे|મુજબ|અનુસાર|પ્રમાણે|অনুযায়ী|অনুসারে|মতে|ప్రకారం|ಪ್ರಕಾರ|പ്രകാരം|ਅਨੁਸਾਰ|ਮੁਤਾਬਕ|ਤਹਿਤ|ଅନୁସାରେ|ଅନୁଯାୟୀ|"
+    "हमार|हमें|आमच|आपल्या|અમાર|આપણ|আমাদের|আমার|எங்கள்|எங்களது|எங்களுக்கு|ನಮ್ಮ|ഞങ്ങള|ਸਾਡ|ਆਪਣ|anusar|mutabik|tehat|hisab|hamar|humar|apn") + "|(?:" + any_spelling("మా|మాకు|మన|మనకు|ଆମ|ଆମର") + ")" + ENDS + r")|விதிகளின்\s?படி|விதிப்படி", re.I)
+_DECIDED = re.compile(any_spelling(
+    "फैसल|फ़ैसल|निर्णय|तय किय|तय की|मंजूर किय|मंजूर की|मंज़ूर किय|मंज़ूर की|ठरवल|मंजूर केल|નિર્ણય|નક્કી કર્ય|મંજૂર કર્ય|সিদ্ধান্ত|অনুমোদন করে|முடிவு செய்|முடிவெடு|నిర్ణయ|"
+    "ನಿರ್ಧಾರ|ನಿರ್ಣಯ|ನಿರ್ಧರಿಸ|തീരുമാന|ਫੈਸਲ|ਫ਼ੈਸਲ|ਤੈਅ ਕੀਤ|ਮਨਜ਼ੂਰ ਕੀਤ|ਮਨਜੂਰ ਕੀਤ|ନିଷ୍ପତ୍ତି") + r"|\bdecide\b|\bfa[iy]?sla|\bnirnay|\b(?:tay|tai|approve|manzoor|manjoor|manjur) ki", re.I)
+_NO_LONGER = re.compile(any_spelling(
+    "नहीं रहेग|नहीं रहेंग|राहणार नाह|નહીં રહે|નહિ રહે|રહેશે નહ|থাকবে না|లేకుండా పో|ఇకపై|ಇನ್ನು ಮುಂದೆ|ഇനി|இனி|ਨਹੀਂ ਰਹੇ|ରହିବ ନାହିଁ") + r"|\bnah(?:i|in|ee|een) rahe", re.I)
 _IN_CASE = re.compile(rf"\b(?:if|when|once|after|in case|where)\b[^?.]{{0,80}}\b{_ALTER}\b", re.I)     # "what will happen if the price band is revised"
+
+
+def _asks_change(text: str) -> bool:
+    """Whether a question in English is about what SEBI has decided or proposed, and not about the law as it stands."""
+    if _NEW_LAW.search(text):
+        return True
+    if _IN_CASE.search(text):
+        return False
+    alters = _RULE_ALTERS.search(text) or _WHAT_CHANGES.search(text)
+    return bool(alters and not re.search(rf"\b(?:our|their|its|the company's) (?:[\w-]+ ){{0,2}}(?:{_THEIRS}|capital)\b|{_ALTER} (?:in|of|to) (?:the |our |its )?{_THEIRS}\b", text, re.I)
+                or _MONTH.search(text) and re.search(rf"\b(?:sebi|board|decision|{_LAWS})\b", text, re.I))
 
 
 # Of these, the ones that say how much, how long or whether, and never what about.
@@ -348,6 +393,8 @@ class Query:
     law: str = ""                                       # one of the laws held here, when the question names it
     subject: str = ""                                   # the question without the name of that law
     asks_change: bool = False                           # about proposals or decisions, not today's law
+    perhaps_change: bool = False                        # so it is if one of the decided changes fits it
+    paper: bool = False                                 # about what SEBI's consultation paper says, not what was decided on it
     expects: str = ""                                   # "duration", "amount", "name", "date", "place", or nothing in particular
     counted: tuple[str, ...] = ()                       # "how many directors" -> ("directors",)
     asked: str = ""                                     # as it was typed, when ``text`` has its slips mended
@@ -431,7 +478,7 @@ def _new_rules() -> re.Pattern:
     rules = next(t for t in glossary() if t["en"] == "regulation")
     stems = "|".join(w for stems in rules.values() if isinstance(stems, list) for w in stems)
     return re.compile(BEGINS + "(?:" + any_spelling("नए|नये|नवीन|नवे|નવા|নতুন|புதிய|కొత్త|ಹೊಸ|പുതിയ|ਨਵੇਂ|ନୂଆ|ନୂତନ|naye|nae|naya") + r")\s+(?:"
-                      + any_spelling(stems) + ")", re.I)
+                      + any_spelling(stems) + "|rules?|norms|regulations?|framework)", re.I)
 
 
 @functools.lru_cache(maxsize=1)
@@ -476,9 +523,14 @@ def _match(words: list[str], i: int, table) -> tuple[int, str] | None:
     return None
 
 
+_GLUED = tuple(one_spelling(e) for e in ("बद्दल", "विषयी", "संबंधी", "बाबत", "साठी", "मध्ये", "मधील", "मधून", "नुसार", "प्रमाणे", "पर्यंत", "पासून", "शिवाय", "बरोबर", "कडून", "वरील", "मुळे"))
+
+
 def _stem(word: str, stem: str, last: bool) -> bool:
     if word == stem:
         return True
+    if "\u0900" <= word[0] < "\u0980":                   # Marathi writes "about", "for" and "in" into the word: अंडररायटिंगबद्दल
+        word = next((word[:-len(e)] for e in _GLUED if word.endswith(e) and len(word) - len(e) >= len(stem)), word)
     if word.isascii():                                  # Hindi in Latin letters: "banate" (makes) is not "ban"
         return len(stem) >= 4 and word.startswith(stem) and len(word) - len(stem) <= 3
     # Inflections are suffixes: प्रमोटर -> प्रमोटरों. A short stem must not swallow a long, different word. The southern
@@ -715,9 +767,12 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
     asked, text = text.strip(), respelt(text, lang, written or known, near) if near else text
     names = named(text)
     q = Query(text=text.strip(), language=lang, english="", refs=[(n.source, n.ref) for n in names if not n.law], foreign=[n for n in names if n.law],
-              asks_change=bool(_CHANGE.search(text) and not _IN_CASE.search(text)), asked=asked if asked != text.strip() else "")
+              asks_change=_asks_change(text), perhaps_change=bool(_PERHAPS.search(text) and not re.search(r"\b(?:our|my)\b", text, re.I)), asked=asked if asked != text.strip() else "")
     q.law, q.subject = titled(q.text)
     q.subject = _LEAD_IN.sub("", q.subject)
+    if _PAPER.search(q.subject):
+        rest = _PAPER_SAYS.sub(" ", _PAPER.sub(" ", q.subject))
+        q.paper, q.asks_change, q.subject = True, True, rest if set(tokens(rest)) - _STOP else q.subject
     words = tokens(q.subject if lang == "en" else text)
     gloss: list[str] = []
     if lang == "en":
@@ -797,6 +852,9 @@ def parse(text: str, vocabulary: dict[str, list[str]] | None = None, known=None,
     changing = {"change", "proposed"} & set(q.concepts) or _CHANGING_INDIC.search(text)
     if changing and ("regulation" in q.concepts or _YEAR_AHEAD.search(text)) or _new_rules().search(text):
         q.asks_change = True
+    elif not _AS_IT_IS.search(text):
+        ruled, sebi = "regulation" in q.concepts or re.search(rf"\b{_LAWS}\b", text, re.I), "SEBI Board" in q.concepts or re.search(r"\bsebi\b", text, re.I)
+        q.perhaps_change = bool(ruled and _ALTERS & set(q.concepts) or sebi and _DECIDED.search(text) or _NO_LONGER.search(text))
     if _HOW_MUCH_INDIC.search(text):
         q.expects = "duration" if {"days", "months", "years", "period"} & set(q.concepts) else "amount"
     elif _NAME_INDIC.search(text):

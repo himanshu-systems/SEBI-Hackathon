@@ -58,7 +58,7 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/feb-2026/1770636136785.pdf",
       "watch": "Master Circular for Issue of Capital and Disclosure Requirements",
       "sha256": "1f6763cdb3a30061802e117d5615ec16a2e97d25dfe0c09a3144f449bc1d7ce0",
-      "passages": 356,
+      "passages": 351,
       "held": 0.9952,
       "pictures": [
         59,
@@ -84,8 +84,8 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/jul-2026/1784029390357.pdf",
       "watch": "Master Circular for Merchant Bankers",
       "sha256": "e4f871e2fc41635e013639cd621526ecc87576d9ea188717eb014720790a36d3",
-      "passages": 301,
-      "held": 0.9922
+      "passages": 294,
+      "held": 0.9921
     },
     {
       "id": "sebi-board-2026-12-22",
@@ -99,7 +99,7 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797943932566.pdf",
       "watch": "",
       "sha256": "3f5ce3abc1dd1d9120334c047f9b2c04a2e1598c4fc12b120685490905e30fe4",
-      "passages": 16,
+      "passages": 15,
       "held": 0.9947
     },
     {
@@ -129,7 +129,7 @@
       "url": "https://www.sebi.gov.in/sebi_data/attachdocs/oct-2026/1791903548127.pdf",
       "watch": "",
       "sha256": "2f8316ce8a1a9fb165ef04ef0a2e0c0d5c8e6df4a22055b881fb2c0dd3749775",
-      "passages": 17,
+      "passages": 15,
       "held": 1.0
     },
     {

@@ -185,12 +185,29 @@ def changes() -> list[dict]:
     """Approved changes, each marked with whether the Gazette has caught up."""
     out = copy.deepcopy(_shipped()[1]["items"])
     for c in out:
+        del c["ask"]
         c["notified"] = bool(c["sets"]) and all(_notified(p, c) for p in c["sets"])
     return out
 
 
 def transition() -> dict:
-    return _shipped()[1]["transition"]
+    """How the approved changes come into force: how long both frameworks may be used, and SEBI's words for it."""
+    t = _shipped()[1]["transition"]
+    return {"days": t["days"], "quote": t["quote"]}
+
+
+def in_words(ids: list[str]) -> tuple[str, list[str]]:
+    """Where SEBI's decision stands and its words for these changes; under "decided" for all of them together, and under
+    "applies" for when they apply."""
+    t = _shipped()[1]["transition"]
+    said = {c["id"]: [c["quote"]] for c in _shipped()[1]["items"]}
+    return t["source"], [q for i in ids for q in (t[i] if i in ("decided", "applies") else said[i])]
+
+
+def asked_as() -> dict[str, tuple[str, str]]:
+    """What people call each approved change, by its id, and what it says; under "" how they ask when the changes apply."""
+    said = {c["id"]: (" ; ".join([c["title"], *c["ask"]]), f"{c['now']} ; {c['then']}") for c in _shipped()[1]["items"]}
+    return {**said, "": (" ; ".join(_shipped()[1]["transition"]["ask"]), "")}
 
 
 def touches(a: str, b: str) -> bool:

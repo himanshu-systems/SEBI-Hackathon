@@ -27,7 +27,9 @@ from pathlib import Path
 
 import numpy as np
 
+from ..policy import registry
 from . import embedder, query as Q
+from .decided import Asked, asked
 from .rank import TOKENIZER, fuse, idf, match_any
 from .refs import COMPANIES_ACT, Named
 from .textnorm import fold
@@ -50,6 +52,9 @@ _PLAIN_END = re.compile(r"(?:ings?|e[dsr]|ers|ments?|ly|ions?|s)$")
 _ENDING = re.compile(r"(?:e?s|ings?|e?d|ers?|ors?|ments?|ly|ions?|ional|ables?|als?|ives?|ance|ity|y|ies|e)")
 _FIRST = re.compile(r"(?:Reg|Rule) \w+\(1\)")
 _DIVISION = re.compile(r"(?:chapter|part|schedule|annexure?|form [a-h]{1,2})\b", re.I)
+_OBJECTIVE = re.compile(r"(?:[\d.]+ )?objective", re.I)
+_PROPOSES = re.compile(r"recommendation|(?<!on the )proposal$|deliberation|rationale", re.I)
+_BESIDE_IT = re.compile(r"existing|need for review|illustration|background|questions? for|proposed amendments", re.I)     # the last prints the rule it strikes out
 _OTHER_THAN = re.compile(r"\bother than (?:the )?(\w{5,})", re.I)
 #: chapters that are not about an SME's public issue are searched when the question names what they are about
 _OTHER_ISSUE = re.compile(r"\b(?:main ?board|rights? (?:issues?|entitlements?)|renounc\w*|further public|fpo|preferential (?:issues?|allotments?)|"
@@ -462,6 +467,10 @@ class Law:
             exact += [i for i in self.find(source, ref) if i not in exact]
         rest = [w for w in Q.tokens(Q.without(q.text)) if w not in Q._STOP and w not in _SAYS and len(w) > 1] if q.refs or q.foreign else []
         about = self._about(q, rest) if q.foreign and not exact else []
+        decided = asked(q, self.count, len(self.rows)) if (q.asks_change or q.perhaps_change) and not (exact or q.refs or q.foreign) else None
+        if decided and not q.asks_change and decided.sure < 0.6:
+            decided = None
+        first = {} if not decided else self._decided(decided) if not q.paper else self._papers() if decided.everything else {}
         if len(q.refs) > 1:                         # two regulations asked about are both shown
             found = [self.find(*r)[:max(2, k // len(q.refs))] for r in q.refs]
             exact = list(dict.fromkeys(i for f in found for i in f))
@@ -470,14 +479,15 @@ class Law:
         lanes: dict[str, list[dict]] = {"law": [], "coming": [], "notes": []}
         wide = everything or bool(_OTHER_ISSUE.search(fold(q.english)) and not q.refs)
         its = set(self.topics[closest]["passages"]) if closest is not None else set()
-        for i in exact + about + sorted((i for i in scores if i not in {*exact, *about}), key=scores.get, reverse=True):
+        for i in [*exact, *about, *first, *sorted((i for i in scores if i not in {*exact, *about, *first}), key=scores.get, reverse=True)]:
             row = self.rows[i]
             lane = LANES[self.sources[row["source"]]["status"]]
-            if len(lanes[lane]) >= k or (row["scope"] != "sme" and not wide and i not in its and i not in exact and i not in about):
+            if len(lanes[lane]) >= k or (row["scope"] != "sme" and not wide and i not in its and i not in exact and i not in about and i not in first):
                 continue
-            lanes[lane].append({**self.present(i, scores.get(i, 0.0), topic_hits.get(i), i in exact), "clause": meant.get(i, ""),
-                                "mentions": i in about})
-        leads = "coming" if q.asks_change and lanes["coming"] and not exact else "law"
+            clause, said = first.get(i, (meant.get(i, ""), []))
+            lanes[lane].append({**self.present(i, scores.get(i, 0.0), topic_hits.get(i), i in exact), "clause": clause,
+                                "mentions": i in about, "decided": i in first, "said": said})
+        leads = "coming" if (q.asks_change or decided) and lanes["coming"] and not exact else "law"
         trust = self._trust(q, best, "law", lanes[leads] or lanes["coming"] or lanes["notes"], exact)
         if meant and not q.defines:                 # "promoter group", "who is the promoter?": perhaps their own is meant
             trust["score"] = 0.7
@@ -488,6 +498,9 @@ class Law:
             if not rest or trust["score"] < 0.6:
                 trust = {"ok": False, "score": min(trust["score"], 0.3), "why": _away(q.foreign, False)}
             return self._result(q, lanes, leads, meant, trust, _away(q.foreign, False) if trust["ok"] else "", started)
+        elif first:
+            trust = {"ok": True, "score": round(0.6 + 0.35 * min(1.0, decided.sure), 2), "why": ""}
+            return self._result(q, lanes, "coming", meant, trust, "", started, decided)
         # the Companies Act and the fees of the exchanges are only in the notes
         act = not exact and not about and bool(_ACT.search(q.text))
         nearest = not exact and not about and best["ours"] >= _OURS and any(self._is_note[i] for i in its)
@@ -498,7 +511,7 @@ class Law:
         note = _away(q.foreign, bool(about)) or self._numbered(q)
         if note and not trust["ok"]:
             trust, note = {**trust, "why": note}, ""
-        return self._result(q, lanes, leads, meant, trust, note, started)
+        return self._result(q, lanes, leads, meant, trust, note, started, decided)
 
     def _about(self, q: Q.Query, rest: list[str]) -> list[int]:
         """Passages that mention the foreign provision a question names, and what else the question is about."""
@@ -520,11 +533,30 @@ class Law:
                 said.append(f"There is no {_full(ref)} in the texts held here" + (f"; what follows is {_full(near.split('(')[0])}." if near else "."))
         return " ".join(said)
 
-    def _result(self, q: Q.Query, lanes: dict, leads: str, meant: dict, trust: dict, note: str, started: float) -> dict:
+    def _result(self, q: Q.Query, lanes: dict, leads: str, meant: dict, trust: dict, note: str, started: float, decided: Asked | None = None) -> dict:
         return {"question": q.asked or q.text, "language": q.language, "understoodAs": q.english if q.language != "en" else q.text if q.asked else "",
                 "lanes": lanes, "leads": leads, "defines": bool(meant and q.defines),
                 "answerable": trust["ok"], "why": trust["why"], "note": note, "confidence": trust["score"],
-                "ms": round(1000 * (time.perf_counter() - started), 1), "query": q}
+                "ms": round(1000 * (time.perf_counter() - started), 1), "query": q, "decided": decided}
+
+    def _decided(self, what: Asked) -> dict[int, tuple[str, list[str]]]:
+        """The passages of SEBI's decision that a question about it is answered from, with its words, and for the first two
+        changes the rule of today they do away with."""
+        out: dict[int, tuple[str, list[str]]] = {}
+        for name in what.ids or (["decided", "applies"] if what.everything else ["applies"]):
+            source, words = registry.in_words([name])
+            for w in words:
+                for i in self.saying(source, w)[:1]:
+                    out.setdefault(i, ("", []))[1].append(w)
+        for name in what.ids[:2]:
+            for ref in next(c["affects"][:1] for c in registry.changes() if c["id"] == name):
+                for i in self.find("icdr-2018", ref)[:1]:
+                    out.setdefault(i, (ref, []))
+        return out
+
+    def _papers(self) -> dict[int, tuple[str, list[str]]]:
+        """What the consultation papers are about, each in the words it begins with."""
+        return {r["id"]: ("", []) for r in self.rows if self.sources[r["source"]]["status"] == "proposed" and _OBJECTIVE.fullmatch(r["heading"])}
 
     def _candidates(self, q: Q.Query):
         words = match_any([*q.words, *q.figures])
@@ -640,7 +672,11 @@ class Law:
             # LODR governs a company after it lists; before that the ICDR answers
             p *= 1.1 if re.search(r"\b(listed|after listing|post.listing|annual report|lodr)\b", fold(q.english)) else 0.8
         # A Board decision replaces the consultation it came from, unless the paper itself is asked about
-        if src["status"] == "proposed" and not re.search(r"\b(consult\w*|propos\w*|paper|october)\b", fold(q.english)):
+        if q.paper:
+            p *= {"proposed": 1.3, "approved": 0.6}.get(src["status"], 1.0)
+            under = row["heading"].rsplit(" > ", 1)[-1]     # what it proposes, and not today's rule or an example, which it prints first
+            p *= 1.2 if _PROPOSES.search(under) else 0.7 if _BESIDE_IT.search(under) else 1.0
+        elif src["status"] == "proposed" and not re.search(r"\b(consult\w*|propos\w*|paper|october)\b", fold(q.english)):
             p *= 0.75
         if self._only_defines(row) and not self._asks_meaning(q):
             p *= 0.7

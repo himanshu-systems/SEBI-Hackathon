@@ -606,7 +606,10 @@ SAMPLE = [Page(1, "page 1", [Block("heading", "SECTION I: GENERAL", True), Block
                              Block("para", "The details are as follows:"), Block("row", "Particulars | FY 2025 | FY 2024", True)]
                + [Block("row", f"Line {n} | {n * 11}.10 | {n * 7}.25") for n in range(1, 60)]),
           Page(2, "page 2", [Block("row", "Total | 9,999.00 | 7,777.00"), Block("heading", "RISK FACTORS", True),
-                             Block("para", "We depend on a few customers. " * 60), Block("para", "Short note.")])]
+                             Block("para", "We depend on a few customers. " * 60), Block("para", "Short note.")]),
+          Page(3, "page 3", [Block("heading", "A. Review of the framework", True), Block("heading", "1.2.7. Other measures:", True), Block("para", "The limit goes. " * 15),
+                             Block("heading", "B. Amendments to the Regulations on listing obligations and disclosure requirements and to those on the issue of capital, "
+                                              "relating to the monitoring of how the proceeds are used", True), Block("para", "Every issue needs an agency. " * 9)])]
 
 
 # The same sentence in ten languages, with the letters that can be written in two ways. The index holds every word in one
@@ -620,7 +623,7 @@ The Company\u2019s  \u201cOffice\u201d \ufb01ling \u2013 Caf\u00e9, ﬂoor 2"""
 def test_a_change_in_how_files_are_cut_comes_with_a_new_version():
     cut = digest(f"{p.kind}|{p.heading}|{p.page_from}-{p.page_to}|{p.text}" for p in chunker.passages(SAMPLE))
     spelt = digest([fold_lines(SPELLED)])
-    assert (chunker.VERSION, cut, spelt) == (4, "9027b3e2304296be", "de53a733d65affa8"), (
+    assert (chunker.VERSION, cut, spelt) == (5, "922e60061f391184", "de53a733d65affa8"), (
         "Files are cut or spelt differently in the index than before. Raise chunker.VERSION, so that files already stored are "
         "cut again, and write the new line here.")
 

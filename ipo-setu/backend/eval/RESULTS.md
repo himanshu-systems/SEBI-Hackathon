@@ -1,7 +1,6 @@
 # Search quality: what was measured, and how far to trust it
 
-Measured on 25 December 2026. Results marked "unseen" are from earlier the same day, before those sets were used for
-tuning. "With the model" is the search as it ships: words, a glossary in ten Indian languages, an index of plain
+Measured on 27 December 2026. Results marked "unseen" are from 25 December, before those sets were used for tuning. "With the model" is the search as it ships: words, a glossary in ten Indian languages, an index of plain
 questions, and a small language model that compares meanings on the server. "Words only" is the same without that
 model, which is what a very small server falls back to. No AI service takes part in any of these numbers.
 
@@ -18,8 +17,8 @@ is answered and the right provision is among the first three results.
 |---|---|---|
 | **First run, before anything was changed for them**, with the model | **52%** | **23%** |
 | … words only | 46% | 50% |
-| Now, with the model | 87% | 41% |
-| Now, words only | 74% | 59% |
+| Now, with the model | 89% | 36% |
+| Now, words only | 77% | 55% |
 
 The first row is the honest measure of how the search did on questions it had never seen. The misses were then studied:
 the circulars and the notes on the process were almost never found, and everyday wordings were missing. Both were
@@ -47,9 +46,9 @@ Each question has the provision that answers it. `python eval/run.py`, `--set te
 | Question set | | First | Top 3 | Top 5 | About something else, declined |
 |---|---|---|---|---|---|
 | Written by us, used while building (59 + 6) | with the model | 98% | 100% | 100% | 6 of 6 |
-| | words only | 92% | 100% | 100% | 6 of 6 |
-| Written by us and kept apart (67 + 10) | with the model | 87% | 96% | 100% | 10 of 10 |
-| | words only | 70% | 93% | 93% | 10 of 10 |
+| | words only | 100% | 100% | 100% | 6 of 6 |
+| Written by us and kept apart (67 + 10) | with the model | 88% | 96% | 100% | 10 of 10 |
+| | words only | 81% | 96% | 96% | 10 of 10 |
 | … the same set, **the last time it was still unseen** | with the model | **79%** | **96%** | **100%** | 10 of 10 |
 | | words only | 73% | 93% | 93% | 10 of 10 |
 
@@ -63,12 +62,27 @@ about something else. `python eval/asks.py`, `--set test`, `--set faq`.
 | Written by us, used while building (111 + 83) | with the model | 100% | 83 of 83 |
 | | words only | 99% | 83 of 83 |
 | Written by us and kept apart (94 + 82) | with the model | 97% | 82 of 82 |
-| | words only | 81% | 79 of 82 |
+| | words only | 82% | 79 of 82 |
 | … the same set, **the last time it was still unseen** | with the model | **72%** | 77 of 82 |
 | | words only | 70% | 73 of 82 |
 
 The weakest part of that last run was questions in everyday Indian words, where only half were right: words such as
 "gift", "school" or "water" were unknown in all ten languages.
+
+## What SEBI has decided to change
+
+Whether a question about the reforms of 22 December 2026 is answered with the right one of the 16 decided changes, with
+all of them, or with the words on when they apply, and whether a question about today's rules is not answered with them.
+`python eval/changes.py`, `--set test`.
+
+| Question set | | Right |
+|---|---|---|
+| Used while building (42) | with the model, and words only | 42 of 42 |
+| **Written with it and kept apart (42), first run** | with the model, and words only | **35 of 42 (83%)** |
+| … the same set now | with the model, and words only | 42 of 42 |
+
+The seven misses of the first run were studied: weaker signs of a question about change ("What is new?", "after the
+change", "SEBI decided"), and grammar words that the lists of nine languages lacked. So the last row is flattering.
 
 ## Searching a company's own papers
 
@@ -77,8 +91,8 @@ fact, such as the figure or the name. `python eval/filing.py`, `--held` for the 
 
 | Question set | | First | Top 3 | Top 5 | About something else, declined | Not in this filing, declined |
 |---|---|---|---|---|---|---|
-| Used while building (43 + 20 + 15) | with the model | 74% | 93% | 95% | 20 of 20 | 14 of 15 |
-| | words only | 72% | 93% | 95% | 19 of 20 | 13 of 15 |
+| Used while building (43 + 20 + 15) | with the model | 70% | 95% | 95% | 20 of 20 | 14 of 15 |
+| | words only | 72% | 95% | 95% | 19 of 20 | 13 of 15 |
 | **Kept apart** (30 + 15 + 10) | with the model | **80%** | **90%** | **90%** | 14 of 15 | 8 of 10 |
 | | words only | 73% | 80% | 87% | 14 of 15 | 9 of 10 |
 
@@ -91,9 +105,9 @@ The same questions with both searched at once, as a person does on the ask page.
 
 | | | About the law: led by the law | About the company: led by its papers | … and the right passage is listed | Answered by neither: declined |
 |---|---|---|---|---|---|
-| Used while building | with the model | 59 of 59 | 40 of 43 | 40 of 43 | 34 of 35 |
-| | words only | 59 of 59 | 39 of 43 | 39 of 43 | 32 of 35 |
-| **Kept apart** | with the model | 60 of 67 | 21 of 30 | 25 of 30 | 22 of 25 |
+| Used while building | with the model | 59 of 59 | 40 of 43 | 41 of 43 | 34 of 35 |
+| | words only | 59 of 59 | 39 of 43 | 40 of 43 | 32 of 35 |
+| **Kept apart** | with the model | 60 of 67 | 21 of 30 | 26 of 30 | 22 of 25 |
 | | words only | 57 of 67 | 20 of 30 | 22 of 30 | 23 of 25 |
 
 Telling whether a short question is about the rule or about the company is the weakest point. When it goes wrong, the
@@ -101,7 +115,7 @@ passage from the other side is usually still listed below.
 
 ## What each part adds
 
-First and top 5 on the 59 questions used while building, with the same word handling throughout:
+First and top 5 on the 59 questions used while building, with the same word handling throughout, as it was on 25 December:
 
 | | First | Top 5 |
 |---|---|---|

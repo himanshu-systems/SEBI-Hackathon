@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from ipo_setu import policy
+from ipo_setu.knowledge.law import library
 from ipo_setu.knowledge.textnorm import fold
 from ipo_setu.policy import registry
 
@@ -46,6 +47,15 @@ def test_change_is_in_the_board_decision(c):
 
 def test_transition_is_quoted():
     assert fold(registry.transition()["quote"]) in text_of("sebi-board-2026-12-22")
+
+
+def test_a_question_about_any_change_can_be_led_to_sebis_words():
+    """The words of every change stand in one passage of the decision, and the words people use for it stay in the house."""
+    changes = json.loads((LAW.parent / "policy" / "changes.json").read_text("utf-8"))
+    for name in [c["id"] for c in changes["items"]] + ["decided", "applies"]:
+        source, words = registry.in_words([name])
+        assert words and all(library().saying(source, w) for w in words), name
+    assert all(c["ask"] for c in changes["items"]) and not any("ask" in c for c in [*registry.changes(), registry.transition()])
 
 
 def test_regimes():
