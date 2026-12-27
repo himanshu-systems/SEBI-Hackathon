@@ -6,6 +6,7 @@ import { download } from "@/lib/api";
 import { sentence } from "@/lib/humanise";
 import { ApiError, said } from "@/lib/http";
 import { library, PageText } from "@/lib/library";
+import { cellsOf } from "@/lib/rows";
 import { Button, Skeleton } from "../ui";
 import "./files.css";
 
@@ -160,8 +161,8 @@ function Words({ text, quote }: { text: PageText; quote: string }) {
     for (const b of text.blocks) {
       const last = out[out.length - 1];
       if (b.kind !== "row") out.push(b);
-      else if (last?.rows) { last.rows.push(b.text.split(" | ")); last.raw.push(b.text); }
-      else out.push({ rows: [b.text.split(" | ")], raw: [b.text] });
+      else if (last?.rows) { last.rows.push(cellsOf(b.text)); last.raw.push(b.text); }
+      else out.push({ rows: [cellsOf(b.text)], raw: [b.text] });
     }
     return out;
   }, [text]);
