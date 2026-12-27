@@ -25,6 +25,8 @@
 .lt-table tbody tr:first-child td { border-top: 1px solid var(--line); }
 .lt-table table > tbody:first-child tr:first-child td { border-top: 0; }
 .lt-table th { font-weight: 600; background: var(--panel2); }
+.lt-table .is-figure { text-align: right; }
+.lt-table :is(td.is-figure, .is-number) { white-space: nowrap; }
 
 /* what was changed: one quiet line under the passage */
 .lt-was { margin: 0 0 var(--s-4); font-family: var(--font-ui); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); }

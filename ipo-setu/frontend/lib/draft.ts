@@ -24,7 +24,8 @@ export interface Draft {
 }
 export interface Paragraph { topic: string; text: string }
 
-const parsed = (text: string | null): Draft => {
+/** What a stored or saved text says, without the parts that cannot be used. */
+export const draftOf = (text: string | null): Draft => {
   try {
     const d = JSON.parse(text || "{}");
     if (!d || typeof d !== "object" || Array.isArray(d)) return {};
@@ -45,7 +46,7 @@ const watchers = new Set<() => void>();
 const put = (next: Draft) => { now = next; watchers.forEach((w) => w()); };
 
 export const readDraft = (): Promise<Draft> =>
-  now ? Promise.resolve(now) : (reading ??= restoreKV(DRAFT_KEY).then((t) => { if (!now) put(parsed(t)); return now!; }));
+  now ? Promise.resolve(now) : (reading ??= restoreKV(DRAFT_KEY).then((t) => { if (!now) put(draftOf(t)); return now!; }));
 
 const watch = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
 /** The draft, and null as long as the browser has not been asked for it. */
@@ -82,10 +83,10 @@ let companies = 0;
 /** Changes when another company is opened, so that a slow answer about the last one is not kept for this one. */
 export const whichCompany = (): number => companies;
 
-/** Another company: nothing made for the last one may stay. */
-export function startDraft(issuer: any): void {
+/** Another company: nothing made for the last one may stay. `rest` is what was saved with this one. */
+export function startDraft(issuer: any, rest: Partial<Draft> = {}): void {
   companies++;
-  const next: Draft = { issuer, step: 0, done: [] };
+  const next: Draft = { step: 0, done: [], ...rest, issuer };
   persistKV(DRAFT_KEY, JSON.stringify(next));
   removeKV(ASSETS_ATTACHED_KEY);
   put(next);
@@ -95,8 +96,8 @@ export function startDraft(issuer: any): void {
 if (typeof window !== "undefined") window.addEventListener("storage", (e) => {
   if (e.key !== DRAFT_KEY && e.key !== null) return;
   // Nothing in it: it was too large for this storage, and the larger one takes a moment longer.
-  if (e.newValue) put(parsed(e.newValue));
-  else setTimeout(() => void restoreKV(DRAFT_KEY).then((t) => put(parsed(t))), 400);
+  if (e.newValue) put(draftOf(e.newValue));
+  else setTimeout(() => void restoreKV(DRAFT_KEY).then((t) => put(draftOf(t))), 400);
 });
 
 /** The company being worked on, or the sample company when there is none yet. Every page outside the studio loads

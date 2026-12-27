@@ -37,7 +37,7 @@
 .sh-nav a[aria-current="page"], .sh-nav button[aria-current="true"] {
   background: var(--accent-tint); color: var(--accent); font-weight: 550;
 }
-.sh-navicon { width: 18px; text-align: center; flex: none; opacity: .85; }
+.sh-navicon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .sh-navcount {
   margin-left: auto; font-size: var(--fs-micro); font-weight: 600;
   font-variant-numeric: tabular-nums; color: var(--muted);
@@ -204,29 +204,42 @@
 .sh-pitem[data-active="true"] { background: var(--accent-tint); color: var(--accent); }
 .sh-pkind { margin-left: auto; font-size: var(--fs-micro); color: var(--muted); }
 
+/* ----------------------------------------------------- a page that stopped */
+.broken-h { margin: var(--s-8) 0 var(--s-2); font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 600; }
+.broken-note { margin: 0; max-width: var(--measure); color: var(--ink-2); }
+.broken-why { margin: var(--s-6) 0 0; padding: var(--s-3) var(--s-4); max-width: var(--measure); border: 1px solid var(--line); border-radius: var(--r-control); background: var(--panel2); font-family: var(--font-code); font-size: var(--fs-caption); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* ------------------------------------------------------------- responsive */
 @media (max-width: 1279px) {
   .sh-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1023px) {
-  .sh { grid-template-columns: 62px minmax(0, 1fr); }
-  .sh-side { padding-inline: var(--s-2); align-items: center; }
-  .sh-brand span:not(.sh-mark), .sh-nav a span:not(.sh-navicon),
-  .sh-nav button span:not(.sh-navicon), .sh-navlabel, .sh-navcount { display: none; }
-  .sh-nav a, .sh-nav button { justify-content: center; }
+  /* A narrow column. Every sign keeps its word: a sign alone has to be guessed. */
+  .sh { grid-template-columns: 84px minmax(0, 1fr); }
+  .sh-side { padding-inline: 6px; }
+  .sh-brand { justify-content: center; }
+  .sh-brand span:not(.sh-mark), .sh-navlabel, .sh-navcount { display: none; }
+  .sh-nav a { flex-direction: column; justify-content: center; gap: 4px; padding: 9px 2px; font-size: var(--fs-micro); line-height: var(--lh-micro); text-align: center; }
+  .sh-sidefoot { display: grid; justify-items: center; }
   .sh-cols, .sh-cols.wide { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .sh { grid-template-columns: minmax(0, 1fr); }
+  .sh { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .sh-side {
-    position: static; height: auto; flex-direction: row; overflow-x: auto;
-    border-right: 0; border-bottom: 1px solid var(--line); gap: 2px;
+    position: static; height: auto; overflow: visible; display: grid; grid-template-columns: 1fr auto; align-items: center;
+    padding: var(--s-2) var(--s-4) 0; border-right: 0; border-bottom: 1px solid var(--line);
   }
-  .sh-brand { margin-bottom: 0; }
-  .sh-nav { grid-auto-flow: column; }
-  .sh-sidefoot { margin-top: 0; padding-top: 0; border-top: 0; margin-left: auto; }
+  .sh-brand { justify-content: flex-start; margin: 0; padding: var(--s-1) 0; }
+  .sh-brand span:not(.sh-mark) { display: inline; }
+  .sh-sidefoot { grid-row: 1; grid-column: 2; margin: 0; padding: 0; border: 0; }
+  .sh-nav { grid-column: 1 / -1; display: flex; gap: 0; margin: 0 calc(-1 * var(--s-4)); padding: 0 var(--s-2); overflow-x: auto; scrollbar-width: none; }
+  .sh-nav::-webkit-scrollbar { display: none; }
+  .sh-nav a { flex: none; width: auto; min-height: 44px; padding: 0 var(--s-3); border-radius: 0; border-bottom: 2px solid transparent; font-size: var(--fs-sm); }
+  .sh-nav a[aria-current="page"] { background: none; border-bottom-color: var(--accent); }
+  .sh-navicon { display: none; }
   .sh-tiles { grid-template-columns: minmax(0, 1fr); }
   .sh-search, .sh-progress { display: none; }
+  .sh-top { padding-inline: var(--s-4); }
   .sh-body { padding: var(--s-4); }
   .sh-head { flex-direction: column; }
   .sh-headact { margin-left: 0; }

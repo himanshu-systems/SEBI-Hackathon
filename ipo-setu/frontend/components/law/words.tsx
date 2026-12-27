@@ -14,14 +14,17 @@ function Table({ rows }: { rows: Piece[][][] }) {
   const wide = Math.max(...rows.map((r) => r.length));
   const text = (cell?: Piece[]) => cell?.map((p) => p.text).join("") ?? "";
   const head = rows.length > 1 && !rows[0].some((c) => NUMBER.test(text(c)));
+  const body = rows.slice(head ? 1 : 0);
+  // A column of figures is set flush right, so that their digits stand below each other.
+  const figures = Array.from({ length: wide }, (_, i) => { const all = body.map((r) => text(r[i])).filter(Boolean); return all.length > 0 && all.every((t) => NUMBER.test(t)); });
   const line = (row: Piece[][], Cell: "td" | "th") => Array.from({ length: wide }, (_, i) => (
-    <Cell key={i} {...(Cell === "th" ? { scope: "col" } : {})}>{say(row[i] ?? [])}</Cell>
+    <Cell key={i} {...(Cell === "th" ? { scope: "col" } : {})} className={figures[i] ? "is-figure" : NUMBER.test(text(row[i])) ? "is-number" : undefined}>{say(row[i] ?? [])}</Cell>
   ));
   return (
     <div className="lt-table" role="region" aria-label="Table" tabIndex={0}>
       <table>
         {head && <thead><tr>{line(rows[0], "th")}</tr></thead>}
-        <tbody>{rows.slice(head ? 1 : 0).map((r, i) => <tr key={i}>{line(r, "td")}</tr>)}</tbody>
+        <tbody>{body.map((r, i) => <tr key={i}>{line(r, "td")}</tr>)}</tbody>
       </table>
     </div>
   );

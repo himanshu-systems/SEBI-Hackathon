@@ -12,8 +12,8 @@ import React, { useEffect, useId, useRef, useState } from "react";
 const cx = (...v: (string | false | null | undefined)[]) => v.filter(Boolean).join(" ");
 
 /* -------------------------------------------------------------------- button */
-type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
-type Size = "sm" | "md" | "lg";
+export type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
+export type Size = "sm" | "md" | "lg";
 
 export const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: BtnVariant; size?: Size; loading?: boolean; icon?: React.ReactNode;

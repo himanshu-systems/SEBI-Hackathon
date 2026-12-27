@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { api, download } from "@/lib/api";
+import { fileName } from "@/lib/copy";
 import { bytes, count } from "@/lib/humanise";
 import { said } from "@/lib/http";
 import { accepted, TEXTS } from "@/lib/texts";
@@ -16,7 +17,7 @@ const list = (x: string[]) => (x.length < 2 ? x.join("") : `${x.slice(0, -1).joi
 /** The two documents of this company, with what they are called for the way it sells its shares. */
 export function documentsOf(issuer: any): { kind: Kind; title: string; file: string; about: string }[] {
   const fixed = issuer?.offer?.mechanism === "FIXED_PRICE";
-  const name = (issuer?.identity?.legalName || "Draft").replace(/[^\p{L}\p{M}\p{N}&().-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 120) || "Draft";
+  const name = fileName(issuer);
   return [
     { kind: "prospectus", title: fixed ? "Draft prospectus" : "Draft red herring prospectus (DRHP)", file: `${name}-${fixed ? "Draft-Prospectus" : "DRHP"}.docx`,
       about: "The full offer document with every chapter the regulation asks for. The basis for the price and the discussion of your results are worked out from your accounts." },

@@ -8,6 +8,7 @@ import { count } from "@/lib/humanise";
 import { said } from "@/lib/http";
 import { kindOf, placeOf, wordsOf } from "@/lib/model";
 import { useAnswer } from "@/lib/useAnswer";
+import { OpenCopy, SaveCopy } from "../Copy";
 import { Button, Confirm, Notice } from "../ui";
 import { Fields, FormProvider, Group, PartAt } from "./form";
 import { Fold, Step, StepProps, Trouble } from "./Step";
@@ -17,7 +18,7 @@ import { UnitSwitch } from "./unit";
 const FIRST = ["identity.legalName", "identity.cin", "offer.platform", "offer.mechanism", "offer.components.freshIssue.amountMn", "offer.faceValue",
   "offer.designatedStockExchange", "identity.priorEntityType", "identity.conversionFromPriorEntityDate"];
 
-/** The three ways to begin. Whatever was there before is asked about first. */
+/** The ways to begin. Whatever was there before is asked about first. */
 export function Begin({ has }: { has?: string }) {
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
@@ -37,6 +38,8 @@ export function Begin({ has }: { has?: string }) {
             <Button loading={busy === "blank"} disabled={!!busy} onClick={() => start("blank")}>Start an empty form</Button></li>
           <li><h3>Look at a sample first</h3><p>Norspin International, from its public filing. Look around, change things, and start your own when you are ready.</p>
             <Button loading={busy === "demo"} disabled={!!busy} onClick={() => start("demo")}>Open the sample</Button></li>
+          <li><h3>Go on with a saved draft</h3><p>From another computer, or from somebody who sent you theirs: the file that “Save a copy” made.</p>
+            <OpenCopy size="md" /></li>
         </ul>
       ) : (
         <div className="btnrow">
@@ -50,7 +53,7 @@ export function Begin({ has }: { has?: string }) {
 
 export function IssuerStep({ issuer, schema, go }: StepProps & { schema: any }) {
   const [open, setOpen] = useState<string | null>(null);
-  const work = useAnswer(issuer, api.worklist, 1500);
+  const work = useAnswer(issuer, api.worklist, 1500), name = issuer.identity?.legalName || "the company you began";
   const { asked, perSection } = useMemo(() => {
     const asked = new Set<string>(), perSection: Record<string, number> = {};
     for (const g of work.data?.groups ?? []) for (const t of g.tasks) for (const a of t.asks ?? []) {
@@ -80,8 +83,12 @@ export function IssuerStep({ issuer, schema, go }: StepProps & { schema: any }) 
           ))}
         </div>
 
+        <h3 className="st-h3">This draft as a file</h3>
+        <p className="st-note">Your draft is kept in this browser only. Save a copy to go on working on another computer, or to send it to your lead manager. The papers you uploaded are not part of the copy.</p>
+        <div className="btnrow"><SaveCopy /><OpenCopy has={name} /></div>
+
         <h3 className="st-h3">Another company</h3>
-        <Begin has={issuer.identity?.legalName || "the company you began"} />
+        <Begin has={name} />
       </Step>
     </FormProvider>
   );

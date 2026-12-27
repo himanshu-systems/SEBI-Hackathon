@@ -99,6 +99,44 @@ export function lines(passages: { text: string; spans?: [number, number][] }[]):
 
 export const isMarked = (l: Line): boolean => l.pieces.some((p) => p.marked);
 
+const FEW = 14;                                             // rows of a table that are still taken in at a glance
+type Part = { text: string; spans: [number, number][] };
+/** What is shown first of a passage that answers something: the whole lines in which the answer stands. A figure without its
+ *  column heads says nothing, so a row brings its table, or the beginning of it and its neighbours. Lines that do not follow
+ *  each other are separate parts. Nothing is marked when all that is shown is the answer. `proof` is what one sentence of an answer
+ *  rests on: then that alone is marked, always, and nothing that was shown before goes away. */
+export function excerpt(text: string, answer: [number, number][], proof: [number, number][] = []): { parts: Part[]; whole: boolean } {
+  const spans = [...answer, ...proof], marks = proof.length ? proof : answer;
+  let at = 0;
+  const all = text.split("\n").map((line) => { const from = at, to = from + [...line].length; at = to + 1; return { line, from, to, row: isRow(line) }; })
+    .filter((l) => /[\p{L}\p{N}]/u.test(l.line));           // not the empty ones, nor a row of dashes
+  const said = all.map((l) => spans.some(([a, b]) => a < l.to && b > l.from)), keep = new Set<number>();
+  all.forEach((l, i) => {
+    if (said.includes(true) && !said[i]) return;
+    keep.add(i);
+    if (!l.row) return;
+    let first = i, last = i;
+    while (all[first - 1]?.row) first--;
+    while (all[last + 1]?.row) last++;
+    for (let k = first; k <= last; k++) if (last - first < FEW || k < first + 3 || Math.abs(k - i) < 3) keep.add(k);
+  });
+  const parts: Part[] = [];
+  let shown = 0, marked = 0;
+  all.forEach((l, i) => {
+    if (!keep.has(i)) return;
+    if (!keep.has(i - 1)) parts.push({ text: "", spans: [] });
+    const part = parts[parts.length - 1], from = part.text ? [...part.text].length + 1 : 0;
+    part.text += part.text ? `\n${l.line}` : l.line;
+    shown += l.to - l.from;
+    for (const [a, b] of marks) {
+      const x = Math.max(a, l.from), y = Math.min(b, l.to);
+      if (y > x) { part.spans.push([from + x - l.from, from + y - l.from]); marked += y - x; }
+    }
+  });
+  if (!proof.length && marked >= 0.9 * shown) for (const p of parts) p.spans = [];
+  return { parts, whole: keep.size === all.length };
+}
+
 /** The lines of exactly the clause somebody asked for: for "Reg 230(1)(g)" the line (g) below (1), with what belongs to
  *  it. Nothing when the whole provision was asked for, or when the clause cannot be told for certain. */
 export function askedFor(all: Line[][], ref: string): Set<Line> {

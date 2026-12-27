@@ -113,10 +113,27 @@ def from_document(text: str, kind: str, q: Q.Query) -> Spans:
             return [[0, len(text)]]
         parts = [s for r in rows for s in _split(text, r)]
         return _merge([parts[i] for i in best([text[a:b] for a, b in parts], q)[:4]], text)
-    data = next((i for i, r in enumerate(rows) if _is_data(text[slice(*r)])), 0)
-    head = rows[:min(data, 6)]
-    body = rows[len(head):] or rows
-    return _merge(sorted({*head, *(body[i] for i in best([text[a:b] for a, b in body], q, by_label=True)[:3])}), text)
+    said = [text[a:b] for a, b in rows]
+    data = next((i for i, line in enumerate(said) if _is_data(line)), 0)
+    body = rows[data:]
+    return _merge(sorted({*(rows[i] for i in _above(said, data)), *(body[i] for i in best(said[data:], q, by_label=True)[:3])}), text)
+
+
+def _above(said: list[str], data: int) -> list[int]:
+    """Of the lines above the first figures, those that say what the figures are: the heads of the columns, what the figures are
+    counted in, and the title. The company's name and number may stand there too, and say nothing about them."""
+    top = next((i for i in range(data) if is_row(said[i])), max(0, data - 1))
+    keep = list(range(top, data))
+    while top and _COUNTED_IN.search(said[top - 1]):
+        top -= 1
+        keep.append(top)
+    if top and not _COMPANY_NUMBER.search(said[top - 1]):
+        keep.append(top - 1)
+    return sorted(keep)[-12:]
+
+
+_COUNTED_IN = re.compile(r"\b(?:in|rs\.?|inr|rupees)\b.*\b(?:lakhs?|lacs?|crores?|millions?|thousands?)\b|₹", re.I)
+_COMPANY_NUMBER = re.compile(r"\bCIN\b|\b[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}\b")
 
 
 def _is_data(line: str) -> bool:

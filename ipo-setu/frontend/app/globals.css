@@ -476,7 +476,7 @@ kbd, code {
 /* -------------------------------------------------------------------- button */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
-  font: inherit; font-weight: 550; line-height: 1; white-space: nowrap; cursor: pointer;
+  font: inherit; font-weight: 550; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer;
   max-width: 100%;
   border-radius: var(--r-control); border: 1px solid transparent;
   transition: background var(--t-micro) var(--ease), border-color var(--t-micro) var(--ease),
@@ -505,6 +505,7 @@ kbd, code {
 }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
 
+.ui-copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-3); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); overflow-wrap: anywhere; }
 .ui-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .ui-confirmq { flex: 1 1 24ch; max-width: var(--measure); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink); }
 

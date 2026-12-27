@@ -105,10 +105,13 @@ export function humaniseShort(path: string, data?: any): string {
 export const UNSOURCED_HINT =
   "This figure is not in your data — check it against the source document before filing.";
 
+/** "registrar to the issue" as the first words of a line. */
+export const capital = (s: string): string => s && s[0].toUpperCase() + s.slice(1);
+
 /** A note from the server as a sentence of its own. */
 export const sentence = (s: string): string => {
   const t = s.trim();
-  return t && t[0].toUpperCase() + t.slice(1) + (/[.!?…”)]$/.test(t) ? "" : ".");
+  return t && capital(t) + (/[.!?…”)]$/.test(t) ? "" : ".");
 };
 
 export const bytes = (n: number): string =>

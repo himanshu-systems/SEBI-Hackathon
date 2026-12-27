@@ -5,6 +5,7 @@ import { changeDraft, useDraft } from "@/lib/draft";
 import { said } from "@/lib/http";
 import { loadSchema } from "@/lib/model";
 import { AppShell } from "@/components/AppShell";
+import { SaveCopy } from "@/components/Copy";
 import { FirstRun, ReplayExplainers } from "@/components/Explain";
 import { ViewerHost } from "@/components/files/PageViewer";
 import { SheetSkeleton } from "@/components/Loading";
@@ -84,7 +85,7 @@ function Studio() {
         : step === 6 ? <GenerateStep {...at} onDone={() => mark(6)} />
         : <ReviewStep {...at} onCertified={() => mark(7)} />}
 
-      <p className="studio-foot"><ReplayExplainers ids={STEPS.map((_, i) => `studio-step-${i}`)} /></p>
+      <div className="studio-foot">{issuer && step > 0 && <SaveCopy variant="ghost" />}<ReplayExplainers ids={STEPS.map((_, i) => `studio-step-${i}`)} /></div>
     </AppShell>
   );
 }

@@ -27,7 +27,8 @@ test("a provision opens however its number is written", async ({ page, open }) =
   await fits(page);
 });
 
-test("a word of a title narrows the contents, and a chapter leads to its provisions", async ({ page, open }) => {
+test("a word of a title narrows the contents, and a chapter leads to its provisions", async ({ page, open, expectFailure }) => {
+  expectFailure("404 /api/law/provision");                                          // "no such thing at all"
   await open("/law");
   const box = page.getByLabel("Provision, or a word of its title"), list = page.getByRole("navigation", { name: "What is in ICDR" });
   await box.fill("lock-in");
@@ -41,6 +42,7 @@ test("a word of a title narrows the contents, and a chapter leads to its provisi
   await box.fill("no such thing at all");
   await box.press("Enter");
   await expect(page.getByText("ICDR has nothing called “no such thing at all”")).toBeVisible();
+  await expect(page.getByRole("link", { name: "ask it as a question" })).toHaveAttribute("href", "/ask#q=no+such+thing+at+all&in=law");
   await expect(page.locator("#law-title")).toContainText("Regulation 239");           // what was open stays open
 });
 

@@ -1,6 +1,6 @@
-// The law: what is in force, what is about to change, and questions about both and about the company's own files.
-import { call, perhapsMine } from "./http";
-import type { Severity, Finding } from "./api";
+// The law: what is in force, what is about to change, and what was changed since.
+import { call } from "./http";
+import type { Severity } from "./api";
 
 export type LawStatus = "in_force" | "approved" | "proposed" | "notes";
 /** Only a text in force can fail a draft. The others are always marked as what they are. */
@@ -27,42 +27,6 @@ export interface LawNumber {
   id: string; name: string; value: number | null; unit: string; basis?: string; source: string; ref?: string; quote: string;
   from: string; provision: string; approvedBy?: string; then?: number | null; changes?: string; before?: number | null; note?: string;
 }
-
-/* ------------------------------------------------------------------- questions */
-
-export interface AnswerSource {
-  n: number; kind: "law" | "document"; id: number; title: string; short: string; ref: string; heading: string;
-  status: LawStatus | "document"; asOf?: string; page: number; link?: string; url?: string; topic?: string; amendments?: Amendment[];
-  text: string;
-  /** Which characters of `text` answer the question. */
-  quote: [number, number][];
-  doc?: string; pages?: number[]; find?: string; language?: string;
-}
-export interface DraftAnswer { path: string; section: string; of: string; value: unknown; label: string; also: string; score: number; shown: string }
-export interface Written {
-  sentences: { text: string; source: number; quote: string; at: number; notYetLaw?: boolean; page?: number; find?: string }[];
-  missing: string; dropped: { text: string; why: string }[]; engine: Engine; language: string;
-  sources: { n: number; about: string; text: string }[];
-}
-export interface Engine { provider: string; model: string; live: boolean }
-export interface Answer {
-  question: string; language: string; understoodAs: string; status: "answered" | "not_covered"; why: string; note: string;
-  leads: "law" | "documents" | "answers" | "coming" | "notes";
-  sources: AnswerSource[]; answers: DraftAnswer[]; numbers: LawNumber[]; coming: Change[]; checks: Finding[];
-  written: Written | null; writtenProblem: string; engine: Engine; confidence: number; ms: number;
-}
-export type Where = "all" | "law" | "documents";
-
-export const LANGUAGES: [string, string][] = [
-  ["en", "English"], ["hi", "हिन्दी (Hindi)"], ["mr", "मराठी (Marathi)"], ["gu", "ગુજરાતી (Gujarati)"], ["bn", "বাংলা (Bengali)"],
-  ["ta", "தமிழ் (Tamil)"], ["te", "తెలుగు (Telugu)"], ["kn", "ಕನ್ನಡ (Kannada)"], ["ml", "മലയാളം (Malayalam)"], ["pa", "ਪੰਜਾਬੀ (Punjabi)"], ["or", "ଓଡ଼ିଆ (Odia)"],
-];
-export const languageName = (code: string) => LANGUAGES.find(([c]) => c === code)?.[1] ?? "";
-
-export const ask = (question: string, opts: { write: boolean; where: Where; replyIn: string; issuer?: any; docs?: string[] }, signal?: AbortSignal) =>
-  perhapsMine<Answer>("/api/ask", { json: { question, ...opts }, signal, timeoutMs: opts.write ? 400_000 : 60_000 });
-
-/* --------------------------------------------------------------------- the law */
 
 export interface LawSource {
   id: string; title: string; short: string; kind: string; status: LawStatus; as_of: string; page: string; url: string; passages: number;

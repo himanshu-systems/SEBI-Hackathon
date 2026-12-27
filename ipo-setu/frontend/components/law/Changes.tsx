@@ -31,15 +31,16 @@ function Coming({ c }: { c: Change }) {
   );
 }
 
-/** Above a provision that is about to change: what it will be, one line each until somebody asks. */
-export function ComingHere({ changes }: { changes: Change[] }) {
+/** Beside a provision or an answer that is about to change: what it will be. One line each until somebody asks, or all `open`. */
+export function ComingHere({ changes, open: shown, days, heading = "" }: { changes: Change[]; open?: boolean; days?: number; heading?: string }) {
   const open = changes.filter((c) => !c.notified);
   if (!open.length) return null;
   return (
-    <section className="lc-here" aria-label="What SEBI has decided to change here">
-      <p><Badge tone="amber" dot>Decided, not yet law</Badge> <span>SEBI&rsquo;s Board decided on {day(open[0].decided)} to change this:</span></p>
+    <section className="lc-here" aria-label={heading || "What SEBI has decided to change here"}>
+      {heading && <h3>{heading}</h3>}
+      <p><Badge tone="amber" dot>Decided, not yet law</Badge> <span>SEBI&rsquo;s Board decided this on {day(open[0].decided)}. Today&rsquo;s rule applies until it is published in the Gazette{days ? `, and for ${days} days after that a company may choose between the two` : ""}.</span></p>
       {open.map((c) => (
-        <details key={c.id} className="lt-was"><summary>{c.title}</summary><NowThen now={c.now} then={c.then} />{c.note && <p className="lc-note">{c.note}</p>}<InWords c={c} /></details>
+        <details key={c.id} className="lt-was" open={shown}><summary>{c.title}</summary><NowThen now={c.now} then={c.then} />{c.note && <p className="lc-note">{c.note}</p>}<InWords c={c} /></details>
       ))}
     </section>
   );

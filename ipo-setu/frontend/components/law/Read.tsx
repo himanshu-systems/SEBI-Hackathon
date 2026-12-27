@@ -7,6 +7,7 @@ import { calm, fullName, headingOf, omittedText, whereIn } from "@/lib/clauses";
 import { count, day } from "@/lib/humanise";
 import { useIssuer } from "@/lib/draft";
 import { useAnswer } from "@/lib/useAnswer";
+import { askLink } from "@/lib/ask";
 import { Chapter, chapters, entryOf, law, lawLink, LawSource, LawStatus, narrowed, Provision, quantity, STATUS } from "@/lib/law";
 import { Badge, Button, Card, Empty, Field, GroupedSelect, Input, Notice, Skeleton } from "../ui";
 import { RowsSkeleton } from "../Loading";
@@ -122,7 +123,7 @@ function Contents({ source, sources, all, now, near, open, problem, loading, ret
             </Field>
           </form>
           <div aria-live="polite">
-            {none && <p className="lr-none">{source.short} has nothing called “{none}”. To search what the law says, <Link href={`/ask?${new URLSearchParams({ q: none })}`}>ask it as a question</Link>.</p>}
+            {none && <p className="lr-none">{source.short} has nothing called “{none}”. To search what the law says, <Link href={askLink(none, "law")}>ask it as a question</Link>.</p>}
           </div>
           <Trouble problem={trouble} retry={() => setTrouble("")} what="That could not be looked up" />
           <button type="button" className="lk lr-flip" aria-expanded={!shut} onClick={onList}>{shut ? "Show the contents" : "Hide the contents"}</button>

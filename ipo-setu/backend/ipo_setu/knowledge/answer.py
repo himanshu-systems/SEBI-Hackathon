@@ -204,7 +204,7 @@ def _legal(law: dict, q) -> tuple[list[dict], list[str]]:
     for i, h in enumerate(hits):
         ref = h["clause"] or next((r for r in asked if any(touches(r, x) for x in h["refs"])), "") or h["topicRef"] or h["ref"]
         src = h["source"]
-        out.append({"kind": "law", "id": h["id"], "title": src["title"], "short": src["short"], "ref": h["ref"], "heading": h["heading"],
+        out.append({"kind": "law", "id": h["id"], "source": src["id"], "title": src["title"], "short": src["short"], "ref": h["ref"], "heading": h["heading"],
                     "status": src["status"], "asOf": src["as_of"], "page": h["page"][0], "link": src["page"],
                     "url": f"{src['url']}#page={h['page'][0]}" if src["url"] and h["page"][0] else src["url"], "topic": h["topic"],
                     "amendments": h["meta"].get("amendments", []), "text": h["text"],

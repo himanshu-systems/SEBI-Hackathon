@@ -97,6 +97,17 @@ def test_a_line_without_words_is_never_quoted():
     assert quote.excerpt(text, spans) == "Less than or equal to ten crore rupees | One lakh rupees"
 
 
+@pytest.mark.parametrize("above, shown", [
+    ("Any Company Limited\nCIN: U18209HR2018PLC073551\n(All amounts in Rs. Lakhs)\n", "(All amounts in Rs. Lakhs)\n"),       # whose papers they are, the heading says
+    ("Any Company Limited\nDebtor balances\n", "Debtor balances\n"),                                                       # "Creditor balances" may be the next table
+    ("Notes\nBorrowings\n(Rs. in lakhs)\n", "Borrowings\n(Rs. in lakhs)\n"),
+    ("", ""),
+])
+def test_a_row_is_quoted_with_what_says_what_its_figures_are(above, shown):
+    text = above + "Particulars | Fiscal 2025 | Fiscal 2024\nRevenue from operations | 10,068.00 | 6,065.10\nOther income | 71.00 | 43.00"
+    spans = quote.from_document(text, "table", parse("what is the revenue from operations"))
+    assert "".join(text[a:b] for a, b in spans) == shown + "Particulars | Fiscal 2025 | Fiscal 2024\nRevenue from operations | 10,068.00 | 6,065.10"
+
 def test_quotes_are_positions_in_the_text_for_every_topic():
     """Every quotation is cut out of the source by position and never empty."""
     law = law_library()
